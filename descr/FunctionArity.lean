@@ -165,10 +165,9 @@ theorem phi_starter_zero (k : Int) (S : Term) (m : Nat) (hm : 12 ≤ m) :
         Elixir.Module.Types.Descr.«-apply_disjoint/2-fun-0-/3», ri m' (by omega), Elixir.Module.Types.Descr.«empty?/1»,
         he m' (by omega), isMember]
   obtain ⟨r, hr, run⟩ := apply
-  have sub : Elixir.Module.Types.Descr.«subtype?/2» (D (m' + 1)) r (.atom "term") = .ok (.atom "true") := by
-    rcases hr with rfl | rfl
-    · exact sub_none_term _
-    · exact Nest.sub_term_term _
+  have sub : Elixir.Module.Types.Descr.«subtype_seen?/3» (D (m' + 1)) r (.atom "term") S = .ok (.atom "true") := by
+    unfold Elixir.Module.Types.Descr.«subtype_seen?/3»
+    rw [diff_term_right, Lynx.Except.ok_bind, empty_none_seen]
   unfold Elixir.Module.Types.Descr.«phi_starter/4» Elixir.Module.Types.Descr.«disjoint_non_empty_domains?/3»
   simp [Term.list, Erlang.lists.«all/2», Erlang.erlang.«is_function/2»,
     Elixir.Module.Types.Descr.«all_non_empty_arguments?/2»,

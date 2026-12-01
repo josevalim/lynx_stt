@@ -379,7 +379,7 @@ theorem val_old_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) (f
     have sem : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w :=
       fun w => denMF_leaf ef sl g w
     obtain ⟨e, ri⟩ := init_total ef.mopsE ef.mdopsE ef.jopsU [] g.plain (fun e me => (sl.1 e me).2) (negs := []) (by simp)
-    have ri : Elixir.Module.Types.Descr.«init_map_line_empty?/4» (D (n + 6)) tag (fieldsTerm l) .nil (.map []) =
+    have ri : Elixir.Module.Types.Descr.«map_line_empty?/4» (D (n + 6)) tag (fieldsTerm l) .nil (.map []) =
         .ok (boolAtom e) := ri (n + 6) (by omega)
     cases e
     · have ne : ∃ w, MSem den tag l w := Classical.byContradiction fun none => by
@@ -403,14 +403,14 @@ theorem val_old_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) (f
             (.tuple #[.tuple #[.atom "constant", fld], .atom md]) (.atom "true") (.atom "true") := by
         unfold Elixir.Module.Types.Descr.«map_update_static/5»
         simp [getMapKeys_single, hb, Elixir.Module.Types.Descr.«map_leaf_empty?/1»,
-          Elixir.Module.Types.Descr.«init_map_line_empty?/3», ri, Lynx.Term.isMember, boolAtom, Term.list]
+          Elixir.Module.Types.Descr.«map_line_empty?/3», ri, Lynx.Term.isMember, boolAtom, Term.list]
       rw [unf] at run
       obtain ⟨T, Y, er, f, e, hT, sT⟩ := dnf_val_sem ef hn fld md hmd hkL fb _ hl (by simp) inB ok nr res run
       exact Or.inr ⟨T, Y, er, f, e, ⟨w₀, (sem w₀).mpr h₀⟩, hT, sT⟩
     · left
       unfold Elixir.Module.Types.Descr.«map_update_static/5» at run
       simp [getMapKeys_single, hb, Elixir.Module.Types.Descr.«map_leaf_empty?/1»,
-        Elixir.Module.Types.Descr.«init_map_line_empty?/3», ri, Lynx.Term.isMember, boolAtom] at run
+        Elixir.Module.Types.Descr.«map_line_empty?/3», ri, Lynx.Term.isMember, boolAtom] at run
       exact run.symm
   · have wb : Bdd (MLit E) b := by
       rcases fb with ⟨k, rfl⟩ | wb

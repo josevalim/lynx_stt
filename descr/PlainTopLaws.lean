@@ -36,7 +36,7 @@ theorem negation_term_none (d : Dispatcher) :
   simp [Elixir.Module.Types.Descr.«bare_negation/1»]
 
 /-- The negation of a negatable type, or of the top type, is a static map of fields. -/
-theorem negation_static (δ : Nat) {t : Term} {n : Nat} (_hn : 23 + 15 * n ≤ δ + 90) {a : Term}
+theorem negation_static (δ : Nat) {t : Term} {n : Nat} (_hn : 25 + 15 * n ≤ δ + 90) {a : Term}
     (ha : a = .atom "term" ∨ ∃ X, a = .map X ∧ Negatable (Nest t n) X) :
     (∃ N, Elixir.Module.Types.Descr.«bare_negation/1» (D (δ + 100)) a = .ok (.map N) ∧
       mapLookup N (.atom "dynamic") = Option.none) ∨
@@ -50,7 +50,7 @@ theorem negation_static (δ : Nat) {t : Term} {n : Nat} (_hn : 23 + 15 * n ≤ �
   exact Or.inl ⟨N, neg, sN.static⟩
 
 /-- De Morgan's law for any two negatable types or top types. -/
-theorem de_morgan_union_any (δ : Nat) {t : Term} {n : Nat} (hn : 23 + 15 * n ≤ δ + 90) {l r : Term}
+theorem de_morgan_union_any (δ : Nat) {t : Term} {n : Nat} (hn : 25 + 15 * n ≤ δ + 90) {l r : Term}
     (hl : l = .atom "term" ∨ ∃ L, l = .map L ∧ Negatable (Nest t n) L)
     (hr : r = .atom "term" ∨ ∃ R, r = .map R ∧ Negatable (Nest t n) R) :
     (do

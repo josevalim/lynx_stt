@@ -951,7 +951,7 @@ theorem no_negs (ef : EF nd E V den tl K) {n : Nat} (hn : K ≤ n) {r : Term} (w
     obtain ⟨L, mL, mq⟩ := List.mem_flatMap.mp mq
     exact (hh L mL).2.1 q mq
   refine ⟨P, ?_, fun p mp => pieces p (sub p mp), fun w => ?_⟩
-  · have run' : Elixir.Module.Types.Descr.«tuple_bdd_to_dnf/4» (D (n + 3)) .nil (.tuple #[.atom "open", .nil]) .nil r =
+  · have run' : Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6» (D (n + 3)) (.atom "tuple") .nil (.tuple #[.atom "open", .nil]) .nil r (.map []) =
         .ok (Term.list all) := by simpa using run
     simp [Elixir.Module.Types.Descr.«tuple_bdd_to_dnf_no_negations/1», run', fm, rd]
   · have hp : InPos den (.tuple #[.atom "open", .nil]) w := ⟨"open", [], rfl, InT.open_nil w⟩

@@ -662,7 +662,7 @@ other negations, and the meet carries on. -/
 theorem meet_step (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V den Safe) {m : Nat} (hm : K ≤ m)
     {S : List (Term × Term)} (hS : Safe S) (tag ntag : Term) (nfields : List (Term × Term)) (negs : List Term)
     (line : ∀ l, FieldsV E l → Inhabited den l → (∀ w, MSem den tag l w → CovM den negs w) →
-      Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
+      Elixir.Module.Types.Descr.«map_line_negs_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
         .ok (.atom "true"))
     (a : String) (f₁ f₂ : Term) (h₁ : FieldValue E f₁) (h₂ : FieldValue E f₂) (t₁ acc : List (Term × Term))
     (es : List Entry)
@@ -735,7 +735,7 @@ def MeetOK (E : Term → Prop) (den : Term → V → Prop) (m : Nat) (S : List (
 theorem meetOK_pos (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V den Safe) {m : Nat} (hm : K ≤ m)
     {S : List (Term × Term)} (hS : Safe S) (tag ntag : Term) (nfields : List (Term × Term)) (negs : List Term)
     (line : ∀ l, FieldsV E l → Inhabited den l → (∀ w, MSem den tag l w → CovM den negs w) →
-      Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
+      Elixir.Module.Types.Descr.«map_line_negs_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
         .ok (.atom "true"))
     (a : String) (f₁ f₂ : Term) (h₁ : FieldValue E f₁) (h₂ : FieldValue E f₂) (xs l₂ l₂' : List (Term × Term))
     (es : List Entry) (neg : ∀ w, MSem den ntag nfields w → FieldSem den f₂ (w (.atom a)))
@@ -765,7 +765,7 @@ theorem meetOK_neg (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K 
     {S : List (Term × Term)} (hS : Safe S) (tag ntag : Term) (gt : TagV E tag) (nfields : List (Term × Term))
     (negs : List Term)
     (line : ∀ l, FieldsV E l → Inhabited den l → (∀ w, MSem den tag l w → CovM den negs w) →
-      Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
+      Elixir.Module.Types.Descr.«map_line_negs_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
         .ok (.atom "true"))
     (b : String) (f₂ : Term) (h₂ : FieldValue E f₂) (l₁ ys : List (Term × Term)) (es : List Entry)
     (neg : ∀ w, MSem den ntag nfields w → FieldSem den f₂ (w (.atom b)))
@@ -858,7 +858,7 @@ theorem align_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V
     (jsem : ElemDisjSem E K V den Safe) {m : Nat} (hm : K + 3 ≤ m) {S : List (Term × Term)} (hS : Safe S)
     (tag ntag : Term) (gt : TagV E tag) (gn : TagV E ntag) (negs : List Term)
     (line : ∀ l, FieldsV E l → Inhabited den l → (∀ w, MSem den tag l w → CovM den negs w) →
-      Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
+      Elixir.Module.Types.Descr.«map_line_negs_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
         .ok (.atom "true"))
     (fields nfields : List (Term × Term)) (sf : FieldsV E fields) (snf : FieldsV E nfields) :
     ∀ N (l₁ l₂ : List (Term × Term)), l₁.length + l₂.length ≤ N →
@@ -1719,7 +1719,7 @@ theorem recur_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V
     (inh : Inhabited den fields) (at₁ : ∀ o, FSem den tag fields a o ↔ FieldSem den f₁ o)
     (at₂ : ∀ o, FSem den ntag nfields a o ↔ FieldSem den f₂ o)
     (line : ∀ l, FieldsV E l → Inhabited den l → (∀ w, MSem den tag l w → CovM den negs w) →
-      Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
+      Elixir.Module.Types.Descr.«map_line_negs_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
         .ok (.atom "true"))
     (H : ∀ w, MSem den tag fields w → ¬MSem den ntag nfields w → CovM den negs w) :
     Elixir.Module.Types.Descr.«map_line_fields_empty_recur?/7» (D m) (.atom a) f₁ f₂ tag (fieldsTerm fields)
@@ -1763,7 +1763,7 @@ theorem pos_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V d
     {S : List (Term × Term)} (hS : Safe S) {tag ntag : Term} (gn : TagV E ntag) (negs : List Term)
     {fields nfields : List (Term × Term)} (sf : FieldsV E fields) (inh : Inhabited den fields)
     (line : ∀ l, FieldsV E l → Inhabited den l → (∀ w, MSem den tag l w → CovM den negs w) →
-      Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
+      Elixir.Module.Types.Descr.«map_line_negs_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
         .ok (.atom "true"))
     (H : ∀ w, MSem den tag fields w → ¬MSem den ntag nfields w → CovM den negs w) :
     ∀ t : List (Term × Term), (∀ e ∈ t, e ∈ fields ∧ ∀ s : String, e.1 = .atom s → mapLookup nfields (.atom s) = Option.none) →
@@ -1787,7 +1787,7 @@ theorem neg_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V d
     {S : List (Term × Term)} (hS : Safe S) {tag ntag : Term} (gt : TagV E tag) (negs : List Term)
     {fields nfields : List (Term × Term)} (sf : FieldsV E fields) (snf : FieldsV E nfields) (inh : Inhabited den fields)
     (line : ∀ l, FieldsV E l → Inhabited den l → (∀ w, MSem den tag l w → CovM den negs w) →
-      Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
+      Elixir.Module.Types.Descr.«map_line_negs_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
         .ok (.atom "true"))
     (H : ∀ w, MSem den tag fields w → ¬MSem den ntag nfields w → CovM den negs w) :
     ∀ t : List (Term × Term), (∀ e ∈ t, e ∈ nfields ∧ ∀ s : String, e.1 = .atom s → mapLookup fields (.atom s) = Option.none) →
@@ -1811,7 +1811,7 @@ literal are disjoint, whenever the other negations cover the maps of the line ou
 theorem fields_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V den Safe) {m : Nat} (hm : K + 1 ≤ m)
     {S : List (Term × Term)} (hS : Safe S) {tag ntag : Term} (gt : TagV E tag) (gn : TagV E ntag) (negs : List Term)
     (line : ∀ l, FieldsV E l → Inhabited den l → (∀ w, MSem den tag l w → CovM den negs w) →
-      Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
+      Elixir.Module.Types.Descr.«map_line_negs_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
         .ok (.atom "true"))
     {fields nfields : List (Term × Term)} (sf : FieldsV E fields) (snf : FieldsV E nfields)
     (inh : Inhabited den fields) (H : ∀ w, MSem den tag fields w → ¬MSem den ntag nfields w → CovM den negs w) :
@@ -2088,7 +2088,7 @@ theorem line_general {m : Nat} {S : List (Term × Term)} {tag ntag : Term} {k : 
     (runc : Elixir.Module.Types.Descr.«map_check_domain_keys?/3» (D m) tag ntag (.map S) = .ok (boolAtom bc))
     (hor : Lynx.Except.orElse (Erlang.erlang.«==/2» tag (.atom "closed")) (Erlang.erlang.«==/2» ntag (.atom "open")) =
       .ok (boolAtom c))
-    {bk : Bool} (hrest : Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l) (Term.list rest)
+    {bk : Bool} (hrest : Elixir.Module.Types.Descr.«map_line_negs_empty?/4» (D m) tag (fieldsTerm l) (Term.list rest)
       (.map S) = .ok (boolAtom bk))
     {b : Bool} (hf : bc = Bool.false → b = bk)
     (ht : bc = Bool.true → c = Bool.true → ∃ r, Elixir.Module.Types.Descr.«map_line_disjoint/6» (D m) (fieldsTerm l)
@@ -2100,10 +2100,10 @@ theorem line_general {m : Nat} {S : List (Term × Term)} {tag ntag : Term} {k : 
         (fieldsTerm l) (Term.list rest) (.map S) = .ok (boolAtom b) ∨
       (Elixir.Module.Types.Descr.«map_line_fields_empty?/7» (D m) (fieldsTerm l) (fieldsTerm nl) tag ntag
         (fieldsTerm l) (Term.list rest) (.map S) = .error (Exception.throw (.atom "closed")) ∧ b = bk)) :
-    Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l)
+    Elixir.Module.Types.Descr.«map_line_negs_empty?/4» (D m) tag (fieldsTerm l)
       (Term.list (.tuple #[.integer k, ntag, fieldsTerm nl] :: rest)) (.map S) = .ok (boolAtom b) := by
   have notTop' : ¬(ntag = .atom "open" ∧ fieldsTerm nl = .nil) := fun ⟨a, e⟩ => notTop ⟨a, fieldsTerm_eq_nil'.mp e⟩
-  rw [list_cons, Elixir.Module.Types.Descr.«map_line_empty?/4».eq_def]
+  rw [list_cons, Elixir.Module.Types.Descr.«map_line_negs_empty?/4».eq_def]
   split
   all_goals first
     | (exfalso; simp_all; done)
@@ -2138,7 +2138,7 @@ theorem line_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V 
     (jsem : ElemDisjSem E K V den Safe) {m : Nat} (hm : K + 3 ≤ m) {S : List (Term × Term)} (hS : Safe S) :
     ∀ negs : List Term, (∀ t ∈ negs, MapLitV E t) → ∀ tag : Term, TagV E tag →
       ∀ l, FieldsV E l → Inhabited den l → (∀ w, MSem den tag l w → CovM den negs w) →
-      Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
+      Elixir.Module.Types.Descr.«map_line_negs_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
         .ok (.atom "true") := by
   intro negs
   induction negs with
@@ -2153,11 +2153,11 @@ theorem line_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V 
     have lits' : ∀ t ∈ rest, MapLitV E t := fun t m => lits t (List.mem_cons_of_mem _ m)
     by_cases top : ntag = .atom "open" ∧ nl = []
     · obtain ⟨rfl, rfl⟩ := top
-      rw [list_cons, Elixir.Module.Types.Descr.«map_line_empty?/4».eq_def]
+      rw [list_cons, Elixir.Module.Types.Descr.«map_line_negs_empty?/4».eq_def]
       simp [fieldsTerm, Term.list]
     by_cases skip : tag = .atom "open" ∧ ntag = .atom "closed"
     · obtain ⟨rfl, rfl⟩ := skip
-      rw [list_cons, Elixir.Module.Types.Descr.«map_line_empty?/4».eq_def]
+      rw [list_cons, Elixir.Module.Types.Descr.«map_line_negs_empty?/4».eq_def]
       simpa using ih lits' _ gt l sl inh (skip_fresh (escape_incl (open_not_closed esem)) cover)
     have rest_of : ∀ w, MSem den tag l w → ¬MSem den ntag nl w → CovM den rest w := fun w hw hn => by
       obtain ⟨N, mN, hN⟩ := cover w hw
@@ -2191,6 +2191,237 @@ theorem line_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V 
       · exact Or.inl (by simpa [boolAtom] using r)
       · exact Or.inr ⟨by simpa using r, (restTrue fun w hw => rest_of w hw (disj w hw)).symm⟩
 
+/-! Negations a line avoids: they require a key the line may lack. -/
+
+/-- Fields with atom keys in increasing order. -/
+def SortedAtoms (l : List (Term × Term)) : Prop :=
+  (∀ e ∈ l, ∃ s : String, e.1 = .atom s) ∧ l.Pairwise (fun a b => Term.compare (Term.fuel a.1 b.1) a.1 b.1 = .lt)
+
+theorem FieldsV.sorted {l : List (Term × Term)} (h : FieldsV E l) : SortedAtoms l :=
+  ⟨fun e me => (h.1 e me).1, h.2⟩
+
+theorem SortedAtoms.tail {e : Term × Term} {t : List (Term × Term)} (h : SortedAtoms (e :: t)) : SortedAtoms t :=
+  ⟨fun e' me => h.1 e' (List.mem_cons_of_mem _ me), (List.pairwise_cons.mp h.2).2⟩
+
+/-- Keys of the tail of sorted fields come after the head. -/
+theorem keys_after {b : String} {f : Term} {t : List (Term × Term)} (srt : SortedAtoms ((.atom b, f) :: t)) {s : String}
+    {x : Term} (h : mapLookup t (.atom s) = some x) : compare b s = .lt := by
+  obtain ⟨e, me, ek, -⟩ := lookup_mem_key h
+  obtain ⟨s', es⟩ := srt.1 e (List.mem_cons_of_mem _ me)
+  rw [es] at ek
+  have : s = s' := by simpa using ek
+  subst this
+  have := (List.pairwise_cons.mp srt.2).1 e me
+  rw [es, atoms_cmp] at this
+  exact this
+
+theorem lookup_sorted_cons {b : String} {f : Term} {t : List (Term × Term)} (srt : SortedAtoms ((.atom b, f) :: t))
+    {s : String} {x : Term} (h : mapLookup ((.atom b, f) :: t) (.atom s) = some x) : s = b ∨ compare b s = .lt := by
+  rw [lookup_cons_atom] at h
+  by_cases e : b = s
+  · exact Or.inl e.symm
+  · rw [if_neg e] at h
+    exact Or.inr (keys_after srt h)
+
+theorem lookup_below_sorted {b : String} {f : Term} {t : List (Term × Term)} (srt : SortedAtoms ((.atom b, f) :: t))
+    {s : String} (lt : compare s b = .lt) : mapLookup ((.atom b, f) :: t) (.atom s) = Option.none := by
+  cases h : mapLookup ((.atom b, f) :: t) (.atom s) with
+  | none => rfl
+  | some x =>
+    rcases lookup_sorted_cons srt h with rfl | h'
+    · simp [Std.ReflCmp.compare_self] at lt
+    · have := Std.TransCmp.lt_trans lt h'
+      simp [Std.ReflCmp.compare_self] at this
+
+/-- Fields avoid negated fields when the negated fields require a key the fields lack or hold optionally. -/
+theorem avoids_spec : ∀ (n : Nat) (l₁ l₂ : List (Term × Term)), l₁.length + l₂.length ≤ n → SortedAtoms l₁ →
+    SortedAtoms l₂ → avoidsNeg l₁ l₂ = Bool.true →
+    ∃ (s : String) (f₂ : Term), mapLookup l₂ (.atom s) = some f₂ ∧ optOf f₂ = Bool.false ∧
+      ∀ f₁, mapLookup l₁ (.atom s) = some f₁ → optOf f₁ = Bool.true := by
+  intro n
+  induction n with
+  | zero =>
+    intro l₁ l₂ len _ _ h
+    have : l₂ = [] := by cases l₂ <;> simp_all
+    subst this
+    cases l₁ <;> simp [avoidsNeg] at h
+  | succ n ih =>
+    intro l₁ l₂ len s₁ s₂ h
+    rcases l₂ with _ | ⟨⟨k₂, f₂⟩, t₂⟩
+    · cases l₁ <;> simp [avoidsNeg] at h
+    obtain ⟨b, rfl⟩ := s₂.1 _ List.mem_cons_self
+    have head₂ : mapLookup ((.atom b, f₂) :: t₂) (.atom b) = some f₂ := by rw [lookup_cons_atom]; simp
+    have tail₂ : ∀ {s x}, mapLookup t₂ (.atom s) = some x → mapLookup ((.atom b, f₂) :: t₂) (.atom s) = some x ∧
+        compare b s = .lt := by
+      intro s x hx
+      have lt := keys_after s₂ hx
+      refine ⟨?_, lt⟩
+      rw [lookup_cons_atom, if_neg]
+      · exact hx
+      · intro e; subst e; simp [Std.ReflCmp.compare_self] at lt
+    rcases l₁ with _ | ⟨⟨k₁, f₁⟩, t₁⟩
+    · simp only [avoidsNeg, Bool.or_eq_true, Bool.not_eq_true'] at h
+      rcases h with h | h
+      · exact ⟨b, f₂, head₂, h, fun f₁ e => by simp [mapLookup] at e⟩
+      · obtain ⟨s, f, hs, of, none⟩ := ih [] t₂ (by simp at len ⊢; omega) s₁ s₂.tail h
+        exact ⟨s, f, (tail₂ hs).1, of, none⟩
+    obtain ⟨a, rfl⟩ := s₁.1 _ List.mem_cons_self
+    have later : ∀ {s x}, mapLookup t₁ (.atom s) = some x → compare a s = .lt := fun hx => keys_after s₁ hx
+    have skip : ∀ {s}, a ≠ s → mapLookup ((.atom a, f₁) :: t₁) (.atom s) = mapLookup t₁ (.atom s) := by
+      intro s ne; rw [lookup_cons_atom, if_neg ne]
+    unfold avoidsNeg at h
+    rw [atoms_cmp] at h
+    by_cases lt : compare a b = .lt
+    · simp only [lt, Ordering.isLT_lt, ite_true] at h
+      obtain ⟨s, f, hs, of, none⟩ := ih t₁ ((.atom b, f₂) :: t₂) (by simp at len ⊢; omega) s₁.tail s₂ h
+      refine ⟨s, f, hs, of, fun f' e => none f' ?_⟩
+      have bs : s = b ∨ compare b s = .lt := lookup_sorted_cons s₂ hs
+      have as : a ≠ s := by
+        intro e'; subst e'
+        rcases bs with rfl | bs
+        · simp [Std.ReflCmp.compare_self] at lt
+        · have := Std.TransCmp.lt_trans lt bs; simp [Std.ReflCmp.compare_self] at this
+      rwa [skip as] at e
+    have nlt : (compare a b).isLT = Bool.false := by cases e : compare a b <;> simp_all
+    simp only [nlt, Bool.false_eq_true, ite_false] at h
+    by_cases eq : a = b
+    · subst eq
+      simp only [Term.equalExact_eq_decide, compareExact_eq_atom, decide_true, ite_true, Bool.or_eq_true,
+        Bool.and_eq_true, Bool.not_eq_true'] at h
+      rcases h with ⟨o₁, o₂⟩ | h
+      · exact ⟨a, f₂, head₂, o₂, fun f' e => by rw [lookup_cons_atom] at e; simp at e; subst e; exact o₁⟩
+      · obtain ⟨s, f, hs, of, none⟩ := ih t₁ t₂ (by simp at len ⊢; omega) s₁.tail s₂.tail h
+        obtain ⟨hs', lt'⟩ := tail₂ hs
+        have as : a ≠ s := by intro e'; subst e'; simp [Std.ReflCmp.compare_self] at lt'
+        exact ⟨s, f, hs', of, fun f' e => none f' (by rwa [skip as] at e)⟩
+    · have ne : Term.equalExact (Term.fuel (.atom b) (.atom a)) (.atom b) (.atom a) = Bool.false := by
+        simp only [Term.equalExact_eq_decide, compareExact_eq_atom]; simp [Ne.symm eq]
+      simp only [ne, Bool.false_eq_true, ite_false, Bool.or_eq_true, Bool.not_eq_true'] at h
+      have ba : compare b a = .lt := by
+        rw [Std.OrientedCmp.eq_swap (cmp := compare)] at lt
+        cases h' : compare b a <;> simp_all [Std.LawfulEqCmp.compare_eq_iff_eq]
+      rcases h with h | h
+      · exact ⟨b, f₂, head₂, h, fun f' e => by rw [lookup_below_sorted s₁ ba] at e; cases e⟩
+      · obtain ⟨s, f, hs, of, none⟩ := ih ((.atom a, f₁) :: t₁) t₂ (by simp at len ⊢; omega) s₁ s₂.tail h
+        exact ⟨s, f, (tail₂ hs).1, of, none⟩
+
+theorem FieldsV.opt {l : List (Term × Term)} (h : FieldsV E l) : OptFields l :=
+  FieldValue.opt fun e me => (h.1 e me).2
+
+theorem MapLitV.opt {t : Term} (h : MapLitV E t) : OptLit t :=
+  let ⟨_, tag, l, ho, _, hl⟩ := h; ⟨_, tag, l, ho, hl.opt⟩
+
+/-- Lines whose negations cover their maps avoid none of their negations. -/
+theorem avoid_false {tag : Term} {l : List (Term × Term)} (sl : FieldsV E l) (inh : Inhabited den l)
+    {negs : List Term} (lits : ∀ t ∈ negs, MapLitV E t) (cover : ∀ w, MSem den tag l w → CovM den negs w) :
+    (!negs.isEmpty && negs.all (avoidRes l)) = Bool.false := by
+  classical
+  rw [Bool.eq_false_iff]
+  intro hav
+  simp only [Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff, List.all_eq_true] at hav
+  -- The maps holding only the required keys of the line.
+  have each : ∀ f, (∃ e ∈ l, e.2 = f) → ∃ o, FieldSem den f o ∧ (optOf f = Bool.true → o = Option.none) := by
+    rintro f ⟨e, me, rfl⟩
+    obtain ⟨t, o, ho, -⟩ := (sl.1 e me).2
+    cases o
+    · obtain ⟨x, hx⟩ := inh e me
+      exact ⟨x, hx, fun h => by rw [ho, optOf_bool] at h; cases h⟩
+    · exact ⟨Option.none, by rw [ho]; exact fieldSem_mk.mpr (Or.inl ⟨rfl, rfl⟩), fun _ => rfl⟩
+  let w : MW V := fun k => match k with
+    | .atom s => match h : mapLookup l (.atom s) with
+      | some f => Classical.choose (each f (lookup_mem h))
+      | Option.none => Option.none
+    | .dom _ _ => Option.none
+  have hw : MSem den tag l w := by
+    refine ⟨fun s => ?_, fun k i => tagSem_none tag _⟩
+    unfold FSem
+    split
+    · next f h =>
+      simp only [w]
+      split
+      · next f' h' =>
+        rw [h] at h'; cases h'
+        exact (Classical.choose_spec (each _ (lookup_mem h))).1
+      · next h' => rw [h] at h'; cases h'
+    · next h =>
+      simp only [w]
+      split
+      · next f' h' => rw [h] at h'; cases h'
+      · exact tagSem_none tag "atom"
+  obtain ⟨N, mN, k, ntag, nl, rfl, hN⟩ := cover w hw
+  obtain ⟨k', tag', nl', e, -, snl⟩ := lits _ mN
+  obtain ⟨-, -, enl⟩ := tuple3_inj e
+  have enl' : nl = nl' := by
+    have := congrArg fieldsOf enl; simpa [fieldsOf_fieldsTerm] using this
+  subst enl'
+  have av := hav.2 _ mN
+  simp only [avoidRes, fieldsOf_fieldsTerm] at av
+  obtain ⟨s, f₂, h₂, o₂, opt₁⟩ := avoids_spec _ l nl (Nat.le_refl _) sl.sorted snl.sorted av
+  have none : w (.atom s) = Option.none := by
+    simp only [w]
+    split
+    · next f h => exact (Classical.choose_spec (each f (lookup_mem h))).2 (opt₁ f h)
+    · rfl
+  have := hN s
+  unfold FSem at this
+  rw [h₂, none] at this
+  obtain ⟨e₂, me₂, rfl⟩ := lookup_mem h₂
+  obtain ⟨t₂, o, ho, -⟩ := (snl.1 e₂ me₂).2
+  rw [ho] at this o₂
+  rw [optOf_bool] at o₂
+  subst o₂
+  rcases fieldSem_mk.mp this with ⟨-, h⟩ | ⟨x, h, -⟩ <;> cases h
+
+/-- A map of a line has a map of the line holding only the keys it requires. -/
+theorem min_witness {tag : Term} {l : List (Term × Term)} (sl : FieldsV E l) {w₁ : MW V} (h : MSem den tag l w₁) :
+    ∃ w₀, MSem den tag l w₀ ∧
+      ∀ s, (∀ f, mapLookup l (.atom s) = some f → optOf f = Bool.true) → w₀ (.atom s) = Option.none := by
+  classical
+  let w₀ : MW V := fun k => match k with
+    | .atom s => if ∃ f, mapLookup l (.atom s) = some f ∧ optOf f = Bool.false then w₁ (.atom s) else Option.none
+    | .dom _ _ => Option.none
+  refine ⟨w₀, ⟨fun s => ?_, fun k i => tagSem_none tag _⟩, fun s hs => ?_⟩
+  · have hs := h s
+    unfold FSem at hs ⊢
+    split
+    · next f e =>
+      rw [e] at hs
+      simp only [w₀]
+      split
+      · exact hs
+      · next n =>
+        obtain ⟨e', me, rfl⟩ := lookup_mem e
+        obtain ⟨t, o, ho, -⟩ := (sl.1 e' me).2
+        rw [ho]
+        cases o
+        · exact absurd ⟨_, e, by rw [ho, optOf_bool]⟩ n
+        · exact fieldSem_mk.mpr (Or.inl ⟨rfl, rfl⟩)
+    · next e =>
+      simp only [w₀]
+      split
+      · next h' => obtain ⟨f, e', -⟩ := h'; rw [e] at e'; cases e'
+      · exact tagSem_none tag "atom"
+  · simp only [w₀]
+    split
+    · next h' => obtain ⟨f, e, o⟩ := h'; rw [hs f e] at o; cases o
+    · rfl
+
+/-- Maps holding only the keys a line requires are outside the negations the line avoids. -/
+theorem avoid_excludes {l nl : List (Term × Term)} (sl : FieldsV E l) (snl : FieldsV E nl) (ntag : Term) {w₀ : MW V}
+    (hw : ∀ s, (∀ f, mapLookup l (.atom s) = some f → optOf f = Bool.true) → w₀ (.atom s) = Option.none)
+    (av : avoidsNeg l nl = Bool.true) : ¬MSem den ntag nl w₀ := by
+  intro hn
+  obtain ⟨s, f₂, h₂, o₂, opt₁⟩ := avoids_spec _ l nl (Nat.le_refl _) sl.sorted snl.sorted av
+  have := hn s
+  unfold FSem at this
+  rw [h₂, hw s opt₁] at this
+  obtain ⟨e₂, me₂, rfl⟩ := lookup_mem h₂
+  obtain ⟨t₂, o, ho, -⟩ := (snl.1 e₂ me₂).2
+  rw [ho] at this o₂
+  rw [optOf_bool] at o₂
+  subst o₂
+  rcases fieldSem_mk.mp this with ⟨-, h⟩ | ⟨x, h, -⟩ <;> cases h
+
 open Classical in
 /-- Required fields of empty types. -/
 noncomputable def reqEmpty (den : Term → V → Prop) (x : Term) : Bool :=
@@ -2203,11 +2434,11 @@ theorem init_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V 
     (jsem : ElemDisjSem E K V den Safe) {m : Nat} (hm : K + 4 ≤ m) {S : List (Term × Term)} (hS : Safe S) {tag : Term}
     (gt : TagV E tag) {l : List (Term × Term)} (sl : FieldsV E l) {negs : List Term}
     (lits : ∀ t ∈ negs, MapLitV E t) (cover : ∀ w, MSem den tag l w → CovM den negs w) :
-    Elixir.Module.Types.Descr.«init_map_line_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
+    Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l) (Term.list negs) (.map S) =
       .ok (.atom "true") := by
   obtain ⟨n, rfl, hn⟩ := succ_of_le (show 1 ≤ m by omega)
   have each : ∀ x ∈ l.map (fun e => Term.tuple #[e.1, e.2]),
-      Elixir.Module.Types.Descr.«-init_map_line_empty?/4-fun-0-/2» (D n) (.map S) x = .ok (boolAtom (reqEmpty den x)) := by
+      Elixir.Module.Types.Descr.«-map_line_empty?/4-fun-0-/2» (D n) (.map S) x = .ok (boolAtom (reqEmpty den x)) := by
     intro x mx
     obtain ⟨e, me, rfl⟩ := List.mem_map.mp mx
     obtain ⟨t, o, ho, ht⟩ := (sl.1 e me).2
@@ -2216,15 +2447,15 @@ theorem init_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V 
     · obtain ⟨b, hb⟩ := ops.empty ht S
       have run := hb n (by omega)
       have sem := esem.empty ht hS (by omega) run
-      simp only [Elixir.Module.Types.Descr.«-init_map_line_empty?/4-fun-0-/2», boolAtom, Bool.false_eq_true,
+      simp only [Elixir.Module.Types.Descr.«-map_line_empty?/4-fun-0-/2», boolAtom, Bool.false_eq_true,
         ite_false, reqEmpty]
       rw [run]
       cases b <;> simp at sem <;> simp [sem, boolAtom]
-    · simp [Elixir.Module.Types.Descr.«-init_map_line_empty?/4-fun-0-/2», boolAtom, reqEmpty]
+    · simp [Elixir.Module.Types.Descr.«-map_line_empty?/4-fun-0-/2», boolAtom, reqEmpty]
   have anyRun := any_list (D (n + 1)) _ _ _ (reqEmpty den) _ fun x mx => by
-    rw [Erlang.program.«Elixir.Module.Types.Descr:-init_map_line_empty?/4-fun-0-/1».pure]
+    rw [Erlang.program.«Elixir.Module.Types.Descr:-map_line_empty?/4-fun-0-/1».pure]
     exact each x mx
-  rw [Elixir.Module.Types.Descr.«init_map_line_empty?/4».eq_def]
+  rw [Elixir.Module.Types.Descr.«map_line_empty?/4».eq_def]
   simp only [fieldsTerm] at anyRun ⊢
   simp only [pure_bind, anyRun]
   cases hany : (l.map fun e => Term.tuple #[e.1, e.2]).any (reqEmpty den)
@@ -2242,8 +2473,10 @@ theorem init_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V 
         exact ⟨some x, (fieldSem_mk).mpr (Or.inr ⟨x, rfl, hx⟩)⟩
       · exact ⟨Option.none, (fieldSem_mk).mpr (Or.inl ⟨rfl, rfl⟩)⟩
     have := line_val ops dops esem jops jsem (show K + 3 ≤ n + 1 by omega) hS negs lits tag gt l sl inh cover
-    simp only [fieldsTerm] at this
-    simpa [boolAtom, Lynx.Except.orElse] using this
+    have avoid := avoids_negs_run (n + 1) l negs sl.opt fun N m => (lits N m).opt
+    rw [avoid_false sl inh lits cover] at avoid
+    simp only [fieldsTerm] at this avoid
+    simpa [boolAtom, Lynx.Except.orElse, avoid] using this
   · simp [boolAtom, Lynx.Except.orElse]
 
 end Elixir.STTDescrProofsTest.Nest

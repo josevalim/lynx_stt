@@ -87,7 +87,7 @@
 # types. The plain negation and De Morgan laws also hold for static types whose function
 # types hold any literals, modeled as Boolean combinations of arrows.
 #
-# Checked against Elixir v1.21.0-rc.0, Erlang/OTP 29.1.2.
+# Checked against Elixir v1.21.0-rc.1, Erlang/OTP 29.1.2.
 # Source reference: ../elixir/lib/elixir/lib/module/types/descr.ex.
 # These proofs depend on implementation details; rerun after Elixir upgrades.
 # Set LYNX_PATH to verify against a local checkout of Lynx instead of the release.
@@ -933,7 +933,7 @@ defmodule STTDescrProofsTest do
             | none => rfl
             | some w => rcases only _ _ h with ⟨e, -⟩ | ⟨e, -⟩ | ⟨e, -⟩ <;> simp at e
           simp [negation, run, Nest.lower_bound_run, Nest.lower, Nest.rmDyn_static staticI,
-            empty_gone (m := δ + 100) (by omega) I only]
+            empty_gone ops (m := δ + 100) (by omega) I only]
       · have t := Nest.arrows_gradual_gc (t := node) (m := δ + 100) (n := d) (by rw [Nest.level_K]; omega) descr gradual
         obtain ⟨n, i, r₁, r₂, r₃, eq⟩ := Nest.gd_inter_neg_lower t (m := δ + 100) (by rw [Nest.level_K]; omega)
         simp [r₁, r₂, r₃, eq]

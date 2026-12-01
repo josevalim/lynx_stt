@@ -2847,8 +2847,8 @@ variable {t : Term} {n : Nat}
 theorem dnf_top (k : Int) (m : Nat) : Elixir.Module.Types.Descr.«tuple_bdd_to_dnf_no_negations/1» (D (m + 10))
     (.tuple #[.integer k, .atom "open", .nil]) = .ok (Term.list [.tuple #[.atom "open", .nil]]) := by
   rw [Elixir.Module.Types.Descr.«tuple_bdd_to_dnf_no_negations/1»]
-  rw [Elixir.Module.Types.Descr.«tuple_bdd_to_dnf/4».eq_def]
-  simp [Elixir.Module.Types.Descr.«tuple_line_intersection/2», Erlang.erlang.«length/1»,
+  rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]
+  simp [line_inter_tuple, Elixir.Module.Types.Descr.«tuple_line_intersection/3», Erlang.erlang.«length/1»,
     Elixir.Module.Types.Descr.«tuple_sizes_strategy/4», Elixir.Module.Types.Descr.«zip_intersection/4»,
     Erlang.lists.«flatmap/2», Erlang.lists.«flatmap_1/2»,
     Elixir.Module.Types.Descr.«-tuple_bdd_to_dnf_no_negations/1-fun-0-/1»,
@@ -4376,7 +4376,7 @@ theorem put_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n)
     have sem : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w :=
       fun w => denMF_leaf ef sl g w
     obtain ⟨e, run⟩ := init_total ef.mopsE ef.mdopsE ef.jopsU [] g.plain (fun e me => (sl.1 e me).2) (negs := []) (by simp)
-    have run : Elixir.Module.Types.Descr.«init_map_line_empty?/4» (D (n + 4)) tag (fieldsTerm l) .nil (.map []) =
+    have run : Elixir.Module.Types.Descr.«map_line_empty?/4» (D (n + 4)) tag (fieldsTerm l) .nil (.map []) =
         .ok (boolAtom e) := run (n + 4) (by omega)
     cases e
     · have ne : ∃ w, MSem den tag l w := Classical.byContradiction fun none => by
@@ -4392,7 +4392,7 @@ theorem put_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n)
       refine ⟨_, ?_, Or.inr ⟨Y, rfl, ⟨w₀, (sem w₀).mpr h₀⟩, putMaps_field (fun w => ?_) pY⟩⟩
       · unfold Elixir.Module.Types.Descr.«map_update_static/5»
         simp [getMapKeys_single, hb, Elixir.Module.Types.Descr.«map_leaf_empty?/1»,
-          Elixir.Module.Types.Descr.«init_map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
+          Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
         simpa [Term.list] using rY
       · rw [sem]
         simp only [List.mem_singleton, exists_eq_left]
@@ -4400,7 +4400,7 @@ theorem put_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n)
     · refine ⟨.atom "badmap", ?_, Or.inl ⟨rfl, fun w => ?_⟩⟩
       · unfold Elixir.Module.Types.Descr.«map_update_static/5»
         simp [getMapKeys_single, hb, Elixir.Module.Types.Descr.«map_leaf_empty?/1»,
-          Elixir.Module.Types.Descr.«init_map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
+          Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
       · cases h : denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w
         · rfl
         · obtain ⟨N, mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZ ef.jopsU (m := n + 4) (by omega) rfl g sl (negs := []) (by simp) run w
@@ -4663,7 +4663,7 @@ theorem force_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ 
     have sem : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w :=
       fun w => denMF_leaf ef sl g w
     obtain ⟨e, run⟩ := init_total ef.mopsE ef.mdopsE ef.jopsU [] g.plain (fun e me => (sl.1 e me).2) (negs := []) (by simp)
-    have run : Elixir.Module.Types.Descr.«init_map_line_empty?/4» (D (n + 4)) tag (fieldsTerm l) .nil (.map []) =
+    have run : Elixir.Module.Types.Descr.«map_line_empty?/4» (D (n + 4)) tag (fieldsTerm l) .nil (.map []) =
         .ok (boolAtom e) := run (n + 4) (by omega)
     cases e
     · have ne : ∃ w, MSem den tag l w := Classical.byContradiction fun none => by
@@ -4684,7 +4684,7 @@ theorem force_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ 
       refine ⟨_, ?_, Or.inr ⟨T, Y, rfl, ⟨w₀, (sem w₀).mpr h₀⟩, hT, fun x => ?_, putMaps_field inB pY⟩⟩
       · unfold Elixir.Module.Types.Descr.«map_update_static/5»
         simp [getMapKeys_single, hb, Elixir.Module.Types.Descr.«map_leaf_empty?/1»,
-          Elixir.Module.Types.Descr.«init_map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
+          Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
         simpa [Term.list] using rY
       · rw [sT]
         exact ⟨fun ⟨L, mL, w, hw, wa⟩ => ⟨w, (inB w).mpr ⟨L, mL, hw⟩, wa⟩,
@@ -4692,7 +4692,7 @@ theorem force_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ 
     · refine ⟨.atom "badmap", ?_, Or.inl ⟨rfl, fun w => ?_⟩⟩
       · unfold Elixir.Module.Types.Descr.«map_update_static/5»
         simp [getMapKeys_single, hb, Elixir.Module.Types.Descr.«map_leaf_empty?/1»,
-          Elixir.Module.Types.Descr.«init_map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
+          Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
       · cases h : denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w
         · rfl
         · obtain ⟨N, mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZ ef.jopsU (m := n + 4) (by omega) rfl g sl (negs := []) (by simp) run w
@@ -4877,26 +4877,32 @@ theorem split_line (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) (a : S
   · exact absurd (hN w₀) (hn₀ N mN)
   simp only [List.append_nil] at rr
   have rr' := rr; simp only [Term.list] at rr'
-  have restNe : ∃ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]) w = Bool.true :=
-    ⟨_, (rest _).mpr split₀.2⟩
-  obtain ⟨s, acc', rk, hs₁, hs₂, hacc, sacc⟩ := mproj_value ef hn P (fun p mp => (hP p mp).1) hf hb restNe ha
+  have hPr : ∀ p ∈ P, MRestLit E den p := fun p mp => by
+    obtain ⟨-, f, k, ntag, nl, rfl, -, snl, -, rest⟩ := hP p mp
+    exact ⟨f, k, ntag, nl, rfl, snl, rest⟩
+  obtain ⟨full, acc', rfull, hrun, hacc, sacc⟩ := mproj_value ef hn P (fun p mp => (hP p mp).1) hPr
+    (fieldsV_eraseKey (a := a) sl) hb rest ⟨_, split₀.2⟩ hf ha
   refine ⟨k, P, acc', ?_, hacc, fun o => ?_, hf, hb, rest, hP, sP⟩
-  · cases s
-    · obtain ⟨Q, rQ, rf⟩ := hs₂ rfl
-      cases P with
-      | nil => simp [Elixir.Module.Types.Descr.«map_split_key_line/5», run,
-          Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rk, rQ, rf, Lynx.Term.isMember, boolAtom,
-          Term.list]
-      | cons p P => simp [Elixir.Module.Types.Descr.«map_split_key_line/5», run,
-          Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rk, rQ, rf, Lynx.Term.isMember, boolAtom,
-          Term.list]
+  · rcases hrun with ⟨eq, rfl⟩ | ⟨ne, s, rk, ⟨rfl, rfl⟩ | ⟨rfl, Q, rQ, rf⟩⟩
     · cases P with
       | nil => simp [Elixir.Module.Types.Descr.«map_split_key_line/5», run,
-          Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rk, hs₁ rfl, Lynx.Term.isMember, boolAtom,
-          Term.list]
+          Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rfull, Erlang.erlang.«==/2», eq, Term.list]
       | cons p P => simp [Elixir.Module.Types.Descr.«map_split_key_line/5», run,
-          Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rk, hs₁ rfl, Lynx.Term.isMember, boolAtom,
-          Term.list]
+          Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rfull, Erlang.erlang.«==/2», eq, Term.list]
+    · cases P with
+      | nil => simp [Elixir.Module.Types.Descr.«map_split_key_line/5», run,
+          Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rfull, Erlang.erlang.«==/2», ne, rk,
+          Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
+      | cons p P => simp [Elixir.Module.Types.Descr.«map_split_key_line/5», run,
+          Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rfull, Erlang.erlang.«==/2», ne, rk,
+          Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
+    · cases P with
+      | nil => simp [Elixir.Module.Types.Descr.«map_split_key_line/5», run,
+          Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rfull, Erlang.erlang.«==/2», ne, rk, rQ, rf,
+          Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
+      | cons p P => simp [Elixir.Module.Types.Descr.«map_split_key_line/5», run,
+          Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rfull, Erlang.erlang.«==/2», ne, rk, rQ, rf,
+          Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
   · rw [sacc]
     refine or_congr Iff.rfl ⟨fun ⟨w', hf', hr', out⟩ => long_of_rest ef a g hP sP hf' ((rest w').mp hr') out, ?_⟩
     rintro ⟨w, hw, rfl⟩
@@ -5896,7 +5902,7 @@ theorem keep_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n
     have sem : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w :=
       fun w => denMF_leaf ef sl g w
     obtain ⟨e, run⟩ := init_total ef.mopsE ef.mdopsE ef.jopsU [] g.plain (fun e me => (sl.1 e me).2) (negs := []) (by simp)
-    have run : Elixir.Module.Types.Descr.«init_map_line_empty?/4» (D (n + 4)) tag (fieldsTerm l) .nil (.map []) =
+    have run : Elixir.Module.Types.Descr.«map_line_empty?/4» (D (n + 4)) tag (fieldsTerm l) .nil (.map []) =
         .ok (boolAtom e) := run (n + 4) (by omega)
     cases e
     · have ne : ∃ w, MSem den tag l w := Classical.byContradiction fun none => by
@@ -5918,14 +5924,14 @@ theorem keep_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n
       refine ⟨res, ?_, Or.inr ⟨⟨w₀, (sem w₀).mpr h₀⟩, fun h => hbad ((longM_iff inB a none).mpr h), fun h => ?_⟩⟩
       · unfold Elixir.Module.Types.Descr.«map_update_static/5»
         simp [getMapKeys_single, hb, Elixir.Module.Types.Descr.«map_leaf_empty?/1»,
-          Elixir.Module.Types.Descr.«init_map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
+          Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
         simpa [Term.list] using rY
       · obtain ⟨T, Y, rfl, hT, sT, pY⟩ := hgood fun h' => h ((longM_iff inB a none).mp h')
         exact ⟨T, Y, rfl, hT, fun x => (sT x).trans (longM_iff inB a (some x)), putMaps_field inB pY⟩
     · refine ⟨.atom "badmap", ?_, Or.inl ⟨rfl, fun w => ?_⟩⟩
       · unfold Elixir.Module.Types.Descr.«map_update_static/5»
         simp [getMapKeys_single, hb, Elixir.Module.Types.Descr.«map_leaf_empty?/1»,
-          Elixir.Module.Types.Descr.«init_map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
+          Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
       · cases h : denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w
         · rfl
         · obtain ⟨N, mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZ ef.jopsU (m := n + 4) (by omega) rfl g sl (negs := []) (by simp) run w

@@ -293,7 +293,7 @@ theorem dnf_lit_map (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E K 
   simp only [Term.list] at e
   refine ⟨(all.filter keep).reverse, ?_, fun L mL => ?_, fun w => ?_⟩
   · unfold Elixir.Module.Types.Descr.«map_bdd_to_dnf_remove_empty/1»
-    have run' : Elixir.Module.Types.Descr.«map_bdd_to_dnf/5» (D m) .nil (.tuple #[.atom "open", .nil]) .nil r (.map []) =
+    have run' : Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6» (D m) (.atom "map") .nil (.tuple #[.atom "open", .nil]) .nil r (.map []) =
         .ok (Term.list all) := by simpa using run
     simp only [run', Lynx.Except.ok_bind]
     rw [show (do

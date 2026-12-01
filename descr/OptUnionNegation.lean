@@ -85,32 +85,38 @@ theorem tuple_top_nonempty (d : Dispatcher) {S : Term} (ok : SeenOk S) :
     Elixir.Module.Types.Descr.«tuple_empty?/2» d (.tuple #[.integer 61102469, .atom "open", .nil]) S =
       .ok (.atom "false") := by
   obtain ⟨L, rfl, fresh⟩ := seen_absent ok "tuple"
-  unfold Elixir.Module.Types.Descr.«tuple_empty?/2»
+  unfold Elixir.Module.Types.Descr.«tuple_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
+      Elixir.Module.Types.Descr.«bdd_line_top/1»
   simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», fresh,
     Term.false, Erlang.maps.«put/3»]
-  simp [Elixir.Module.Types.Descr.«tuple_bdd_empty?/4», Elixir.Module.Types.Descr.«tuple_line_intersection/2»,
+  simp [Elixir.Module.Types.Descr.«bdd_lines_empty?/6», Elixir.Module.Types.Descr.«bdd_line_intersection/4»,
+    Elixir.Module.Types.Descr.«bdd_line_empty?/4», Elixir.Module.Types.Descr.«tuple_line_intersection/3»,
     Erlang.erlang.«length/1», Elixir.Module.Types.Descr.«tuple_sizes_strategy/4»,
     Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Except.andAlso, Elixir.Module.Types.Descr.«zip_intersection/4»,
-    Erlang.lists.«reverse/2», Elixir.Module.Types.Descr.«tuple_line_empty_seen?/4»,
+    Erlang.lists.«reverse/2», Elixir.Module.Types.Descr.«tuple_line_empty?/4»,
     Elixir.Module.Types.Descr.«tuple_line_elements_empty?/2», any_nil, Erlang.erlang.«>=/2»]
 
 theorem map_top_nonempty (d : Dispatcher) {S : Term} (ok : SeenOk S) :
     Elixir.Module.Types.Descr.«map_empty?/2» d (.tuple #[.integer 61102469, .atom "open", .nil]) S =
       .ok (.atom "false") := by
   obtain ⟨L, rfl, fresh⟩ := seen_absent ok "map"
-  unfold Elixir.Module.Types.Descr.«map_empty?/2»
+  unfold Elixir.Module.Types.Descr.«map_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
+      Elixir.Module.Types.Descr.«bdd_line_top/1»
   simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», fresh,
     Term.false, Erlang.maps.«put/3»]
-  rw [Elixir.Module.Types.Descr.«map_bdd_empty?/4».eq_def]
+  rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
   have line := line_inter_open d 61102469 .nil
-  simp [line, Elixir.Module.Types.Descr.«init_map_line_empty?/4», any_nil]
-  rw [Elixir.Module.Types.Descr.«map_line_empty?/4».eq_def]
+  simp [line, Elixir.Module.Types.Descr.«bdd_line_intersection/4», Elixir.Module.Types.Descr.«bdd_lines_empty?/6»,
+    Elixir.Module.Types.Descr.«bdd_line_empty?/4», Elixir.Module.Types.Descr.«map_line_empty?/4»,
+    Elixir.Module.Types.Descr.«map_line_avoids_negs?/2», any_nil]
+  rw [Elixir.Module.Types.Descr.«map_line_negs_empty?/4».eq_def]
   simp
 
 theorem list_top_nonempty (d : Dispatcher) (S : Term) :
     Elixir.Module.Types.Descr.«list_empty?/2» d (.tuple #[.integer 46675407, .atom "term", .atom "term"]) S =
       .ok (.atom "false") := by
-  unfold Elixir.Module.Types.Descr.«list_empty?/2»
+  unfold Elixir.Module.Types.Descr.«list_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
+      Elixir.Module.Types.Descr.«bdd_line_top/1»
   simp
 
 theorem fun_top_nonempty (d : Dispatcher) (S : Term) :
@@ -940,18 +946,21 @@ theorem tuple_top_bool (L : List (Term × Term)) : ∃ b, ∀ d,
       .ok (boolAtom b) := by
   by_cases seen : L.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "tuple") (.tuple #[.integer 61102469, .atom "open", .nil])) e.1) (.cons (.atom "tuple") (.tuple #[.integer 61102469, .atom "open", .nil])) e.1 = .eq)) = Bool.true
   · refine ⟨Bool.true, fun d => ?_⟩
-    unfold Elixir.Module.Types.Descr.«tuple_empty?/2»
+    unfold Elixir.Module.Types.Descr.«tuple_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
+      Elixir.Module.Types.Descr.«bdd_line_top/1»
     simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», seen, Term.true, boolAtom]
   · have fresh : L.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "tuple") (.tuple #[.integer 61102469, .atom "open", .nil])) e.1) (.cons (.atom "tuple") (.tuple #[.integer 61102469, .atom "open", .nil])) e.1 = .eq)) = Bool.false := by
       simpa using seen
     refine ⟨Bool.false, fun d => ?_⟩
-    unfold Elixir.Module.Types.Descr.«tuple_empty?/2»
+    unfold Elixir.Module.Types.Descr.«tuple_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
+      Elixir.Module.Types.Descr.«bdd_line_top/1»
     simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», fresh,
       Term.false, Erlang.maps.«put/3»]
-    simp [Elixir.Module.Types.Descr.«tuple_bdd_empty?/4», Elixir.Module.Types.Descr.«tuple_line_intersection/2»,
+    simp [Elixir.Module.Types.Descr.«bdd_lines_empty?/6», Elixir.Module.Types.Descr.«bdd_line_intersection/4»,
+    Elixir.Module.Types.Descr.«bdd_line_empty?/4», Elixir.Module.Types.Descr.«tuple_line_intersection/3»,
       Erlang.erlang.«length/1», Elixir.Module.Types.Descr.«tuple_sizes_strategy/4»,
       Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Except.andAlso, Elixir.Module.Types.Descr.«zip_intersection/4»,
-      Erlang.lists.«reverse/2», Elixir.Module.Types.Descr.«tuple_line_empty_seen?/4»,
+      Erlang.lists.«reverse/2», Elixir.Module.Types.Descr.«tuple_line_empty?/4»,
       Elixir.Module.Types.Descr.«tuple_line_elements_empty?/2», any_nil, Erlang.erlang.«>=/2», boolAtom]
 
 theorem map_top_bool (L : List (Term × Term)) : ∃ b, ∀ d,
@@ -959,18 +968,22 @@ theorem map_top_bool (L : List (Term × Term)) : ∃ b, ∀ d,
       .ok (boolAtom b) := by
   by_cases seen : L.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "map") (.tuple #[.integer 61102469, .atom "open", .nil])) e.1) (.cons (.atom "map") (.tuple #[.integer 61102469, .atom "open", .nil])) e.1 = .eq)) = Bool.true
   · refine ⟨Bool.true, fun d => ?_⟩
-    unfold Elixir.Module.Types.Descr.«map_empty?/2»
+    unfold Elixir.Module.Types.Descr.«map_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
+      Elixir.Module.Types.Descr.«bdd_line_top/1»
     simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», seen, Term.true, boolAtom]
   · have fresh : L.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "map") (.tuple #[.integer 61102469, .atom "open", .nil])) e.1) (.cons (.atom "map") (.tuple #[.integer 61102469, .atom "open", .nil])) e.1 = .eq)) = Bool.false := by
       simpa using seen
     refine ⟨Bool.false, fun d => ?_⟩
-    unfold Elixir.Module.Types.Descr.«map_empty?/2»
+    unfold Elixir.Module.Types.Descr.«map_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
+      Elixir.Module.Types.Descr.«bdd_line_top/1»
     simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», fresh,
       Term.false, Erlang.maps.«put/3»]
-    rw [Elixir.Module.Types.Descr.«map_bdd_empty?/4».eq_def]
+    rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
     have line := line_inter_open d 61102469 .nil
-    simp [line, Elixir.Module.Types.Descr.«init_map_line_empty?/4», any_nil]
-    rw [Elixir.Module.Types.Descr.«map_line_empty?/4».eq_def]
+    simp [line, Elixir.Module.Types.Descr.«bdd_line_intersection/4», Elixir.Module.Types.Descr.«bdd_lines_empty?/6»,
+      Elixir.Module.Types.Descr.«bdd_line_empty?/4», Elixir.Module.Types.Descr.«map_line_empty?/4»,
+      Elixir.Module.Types.Descr.«map_line_avoids_negs?/2», any_nil]
+    rw [Elixir.Module.Types.Descr.«map_line_negs_empty?/4».eq_def]
     simp [boolAtom]
 
 /-- The emptiness of basic types does not depend on the call depth. -/
@@ -1102,20 +1115,20 @@ open Lynx Lynx.Term BddProofs
 negation when one of them is empty. -/
 theorem line_cons (d : Dispatcher) (tag : String) (l : List Term) (k : Int) (ntag : String) (nl rest : List Term)
     (S : Term) (notTop : ¬(ntag = "open" ∧ nl = [])) (notLast : ¬(tag = "open" ∧ ntag = "closed" ∧ rest = [])) :
-    Elixir.Module.Types.Descr.«tuple_line_empty?/4» d (.atom tag) (Term.list l)
+    Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» d (.atom tag) (Term.list l)
         (.cons (.tuple #[.integer k, .atom ntag, Term.list nl]) (Term.list rest)) S =
       if (tag = "closed" ∧ l.length < nl.length) ∨ (ntag = "closed" ∧ nl.length < l.length) then
-        Elixir.Module.Types.Descr.«tuple_line_empty?/4» d (.atom tag) (Term.list l) (Term.list rest) S
+        Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» d (.atom tag) (Term.list l) (Term.list rest) S
       else (Elixir.Module.Types.Descr.«tuple_elements_meets/4» d (Term.list l) (Term.list nl) .nil S).bind
         fun meets => match meets with
         | .atom "disjoint" =>
-          Elixir.Module.Types.Descr.«tuple_line_empty?/4» d (.atom tag) (Term.list l) (Term.list rest) S
+          Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» d (.atom tag) (Term.list l) (Term.list rest) S
         | meets => Lynx.Except.andAlso
           (Elixir.Module.Types.Descr.«tuple_elements_empty?/7» d .nil (.atom tag) (Term.list l) (Term.list nl) meets
             (Term.list rest) S)
           (Elixir.Module.Types.Descr.«tuple_empty_arity?/7» d (.integer l.length) (.integer nl.length) (.atom tag)
             (Term.list l) (.atom ntag) (Term.list rest) S) true := by
-  rw [Elixir.Module.Types.Descr.«tuple_line_empty?/4».eq_def]
+  rw [Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4».eq_def]
   have listNil : ∀ xs : List Term, Term.list xs = .nil ↔ xs = [] := by
     intro xs; cases xs <;> simp [Term.list]
   split
@@ -1142,9 +1155,9 @@ theorem line_cons (d : Dispatcher) (tag : String) (l : List Term) (k : Int) (nta
 theorem line_size (d : Dispatcher) (tag : String) (l : List Term) (k : Int) (ntag : String) (nl rest : List Term)
     (S : Term) (notTop : ¬(ntag = "open" ∧ nl = [])) (notLast : ¬(tag = "open" ∧ ntag = "closed" ∧ rest = []))
     (cond : (tag = "closed" ∧ l.length < nl.length) ∨ (ntag = "closed" ∧ nl.length < l.length)) :
-    Elixir.Module.Types.Descr.«tuple_line_empty?/4» d (.atom tag) (Term.list l)
+    Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» d (.atom tag) (Term.list l)
         (.cons (.tuple #[.integer k, .atom ntag, Term.list nl]) (Term.list rest)) S =
-      Elixir.Module.Types.Descr.«tuple_line_empty?/4» d (.atom tag) (Term.list l) (Term.list rest) S := by
+      Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» d (.atom tag) (Term.list l) (Term.list rest) S := by
   rw [line_cons d tag l k ntag nl rest S notTop notLast, ite_eq_left_of_eq_true _ _ (eq_true cond)]
 
 /-- `tuple_line_empty?/4` skips a negation disjoint from the line. -/
@@ -1153,9 +1166,9 @@ theorem line_disjoint (d : Dispatcher) (tag : String) (l : List Term) (k : Int) 
     (cond : ¬((tag = "closed" ∧ l.length < nl.length) ∨ (ntag = "closed" ∧ nl.length < l.length)))
     (hms : Elixir.Module.Types.Descr.«tuple_elements_meets/4» d (Term.list l) (Term.list nl) .nil S =
       .ok (.atom "disjoint")) :
-    Elixir.Module.Types.Descr.«tuple_line_empty?/4» d (.atom tag) (Term.list l)
+    Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» d (.atom tag) (Term.list l)
         (.cons (.tuple #[.integer k, .atom ntag, Term.list nl]) (Term.list rest)) S =
-      Elixir.Module.Types.Descr.«tuple_line_empty?/4» d (.atom tag) (Term.list l) (Term.list rest) S := by
+      Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» d (.atom tag) (Term.list l) (Term.list rest) S := by
   rw [line_cons d tag l k ntag nl rest S notTop notLast, ite_eq_right_of_eq_false _ _ (eq_false cond), hms]
   rfl
 
@@ -1165,7 +1178,7 @@ theorem line_meets (d : Dispatcher) (tag : String) (l : List Term) (k : Int) (nt
     (cond : ¬((tag = "closed" ∧ l.length < nl.length) ∨ (ntag = "closed" ∧ nl.length < l.length))) (ms : Term)
     (hms : Elixir.Module.Types.Descr.«tuple_elements_meets/4» d (Term.list l) (Term.list nl) .nil S = .ok ms)
     (nd : ms ≠ .atom "disjoint") :
-    Elixir.Module.Types.Descr.«tuple_line_empty?/4» d (.atom tag) (Term.list l)
+    Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» d (.atom tag) (Term.list l)
         (.cons (.tuple #[.integer k, .atom ntag, Term.list nl]) (Term.list rest)) S =
       Lynx.Except.andAlso
         (Elixir.Module.Types.Descr.«tuple_elements_empty?/7» d .nil (.atom tag) (Term.list l) (Term.list nl) ms
@@ -1253,7 +1266,7 @@ theorem elements_step (d : Dispatcher) (acc : List Term) (tag : Term) (l : List 
       Elixir.Module.Types.Descr.«tuple_elements_empty?/7» d (Term.list acc) tag (Term.list l)
         (.cons nt (Term.list nl)) (.cons meet ms) rest S =
       Lynx.Except.andAlso
-        (Elixir.Module.Types.Descr.«tuple_line_empty?/4» d tag (Term.list (acc.reverse ++ diff :: es)) rest S)
+        (Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» d tag (Term.list (acc.reverse ++ diff :: es)) rest S)
         (Elixir.Module.Types.Descr.«tuple_elements_empty?/7» d (Term.list (meet :: acc)) tag (Term.list es)
           (Term.list nl) ms rest S) true) := by
   refine ⟨fun emptyD => ?_, fun fullD => ?_⟩ <;>
@@ -1296,7 +1309,7 @@ theorem fill_list (l : List Term) (k : Nat) (h : l.length ≤ k) :
 
 /-- `tuple_empty_sizes?/5` checks the closed tuples of each size from `i` below `m`. -/
 theorem sizes_all (d : Dispatcher) (l : List Term) (m : Nat) (rest S : Term)
-    (lines : ∀ i, l.length ≤ i → i < m → Elixir.Module.Types.Descr.«tuple_line_empty?/4» d (.atom "closed")
+    (lines : ∀ i, l.length ≤ i → i < m → Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» d (.atom "closed")
       (Term.list (l ++ List.replicate (i - l.length) (Term.atom "term"))) rest S = .ok (Term.atom "true")) :
     ∀ i, l.length ≤ i → Elixir.Module.Types.Descr.«tuple_empty_sizes?/5» d (.integer i) (.integer m)
       (Term.list l) rest S = .ok (.atom "true") := by
@@ -1317,7 +1330,7 @@ theorem sizes_all (d : Dispatcher) (l : List Term) (m : Nat) (rest S : Term)
 theorem arity_true (d : Dispatcher) (n m : Nat) (tag : String) (l : List Term) (ntag : String) (rest S : Term)
     (ok : tag = "closed" ∨ (Elixir.Module.Types.Descr.«tuple_empty_sizes?/5» d (.integer n) (.integer m)
       (Term.list l) rest S = .ok (.atom "true") ∧ (ntag = "open" ∨ (l.length ≤ m + 1 ∧
-        Elixir.Module.Types.Descr.«tuple_line_empty?/4» d (.atom "open")
+        Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» d (.atom "open")
           (Term.list (l ++ List.replicate (m + 1 - l.length) (Term.atom "term"))) rest S = .ok (Term.atom "true"))))) :
     Elixir.Module.Types.Descr.«tuple_empty_arity?/7» d (.integer n) (.integer m) (.atom tag) (Term.list l)
       (.atom ntag) rest S = .ok (.atom "true") := by
@@ -1337,9 +1350,9 @@ theorem arity_true (d : Dispatcher) (n m : Nat) (tag : String) (l : List Term) (
 
 /-- A negated top literal empties any line. -/
 theorem line_top (d : Dispatcher) (tag l : Term) (k : Int) (rest S : Term) :
-    Elixir.Module.Types.Descr.«tuple_line_empty?/4» d tag l
+    Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» d tag l
       (.cons (.tuple #[.integer k, .atom "open", .nil]) rest) S = .ok (.atom "true") := by
-  rw [Elixir.Module.Types.Descr.«tuple_line_empty?/4».eq_def]
+  rw [Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4».eq_def]
   split <;> simp_all
 
 /-! Tuple lines whose negations hold `{}` or `{term, ...}`. -/
@@ -1365,7 +1378,7 @@ theorem list_cons (x : Term) (xs : List Term) : Term.list (x :: xs) = .cons x (T
 /-- `{}` minus the negations, which hold `{}`, is empty. -/
 theorem line_closed_empty (d : Dispatcher) (S : Term) : ∀ negs : List Term, (∀ t ∈ negs, TupleLit E t) →
     (∃ t ∈ negs, IsE t) →
-    Elixir.Module.Types.Descr.«tuple_line_empty?/4» d (.atom "closed") (Term.list []) (Term.list negs) S =
+    Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» d (.atom "closed") (Term.list []) (Term.list negs) S =
       .ok (.atom "true") := by
   intro negs
   induction negs with
@@ -1434,7 +1447,7 @@ theorem meets_cases (ops : ElemOk E K) (S : List (Term × Term)) : ∀ nl : List
 elements. -/
 theorem elements_all (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : K ≤ m) (S : List (Term × Term)) (tag rest : Term)
     (lineOk : ∀ l, l ≠ [] → (∀ e ∈ l, Full E K S e) →
-      Elixir.Module.Types.Descr.«tuple_line_empty?/4» (D m) tag (Term.list l) rest (.map S) = .ok (.atom "true")) :
+      Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» (D m) tag (Term.list l) rest (.map S) = .ok (.atom "true")) :
     ∀ nl : List Term, (∀ e ∈ nl, E e) → ∀ ms : List Term, ms.length = nl.length → (∀ e ∈ ms, Full E K S e) →
       ∀ acc l : List Term, (∀ e ∈ acc, Full E K S e) → (∀ e ∈ l, Full E K S e) →
       Elixir.Module.Types.Descr.«tuple_elements_empty?/7» (D m) (Term.list acc) tag (Term.list l)
@@ -1494,7 +1507,7 @@ theorem full_fill (ops : ElemOk E K) (S : List (Term × Term)) {l : List Term} (
 theorem line_full (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : K ≤ m) (S : List (Term × Term)) : ∀ negs : List Term,
     (∀ t ∈ negs, TupleLit E t) →
     (∃ t ∈ negs, IsH t) → ∀ (tag : String) (l : List Term), l ≠ [] → (∀ e ∈ l, Full E K S e) →
-    Elixir.Module.Types.Descr.«tuple_line_empty?/4» (D m) (.atom tag) (Term.list l) (Term.list negs) (.map S) =
+    Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» (D m) (.atom tag) (Term.list l) (Term.list negs) (.map S) =
       .ok (.atom "true") := by
   intro negs
   induction negs with
@@ -1575,7 +1588,7 @@ theorem line_full (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : K ≤
 /-- The empty open line minus negations that hold both `{}` and `{term, ...}` is empty. -/
 theorem line_open_both (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : K ≤ m) (S : List (Term × Term)) :
     ∀ negs : List Term, (∀ t ∈ negs, TupleLit E t) → (∃ t ∈ negs, IsE t) → (∃ t ∈ negs, IsH t) →
-    Elixir.Module.Types.Descr.«tuple_line_empty?/4» (D m) (.atom "open") (Term.list []) (Term.list negs) (.map S) =
+    Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» (D m) (.atom "open") (Term.list []) (Term.list negs) (.map S) =
       .ok (.atom "true") := by
   intro negs
   induction negs with
@@ -1615,7 +1628,7 @@ theorem line_open_both (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : 
   have cond : ¬(("open" = "closed" ∧ ([] : List Term).length < nl.length) ∨
       (tag' = "closed" ∧ nl.length < ([] : List Term).length)) := by simp
   have closedLines : (∃ t ∈ rest, IsE t) → (∃ t ∈ rest, IsH t) → ∀ i, ([] : List Term).length ≤ i → i < nl.length →
-      Elixir.Module.Types.Descr.«tuple_line_empty?/4» (D m) (.atom "closed")
+      Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» (D m) (.atom "closed")
         (Term.list (([] : List Term) ++ List.replicate (i - ([] : List Term).length) (Term.atom "term"))) (Term.list rest) (Term.map S) =
           .ok (.atom "true") := by
     intro hE' hH' i _ _
@@ -1675,7 +1688,7 @@ theorem line_both (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : K ≤
     (lits : ∀ t ∈ negs, TupleLit E t)
     (hE : ∃ t ∈ negs, IsE t) (hH : ∃ t ∈ negs, IsH t) (tag : String) (htag : tag = "open" ∨ tag = "closed")
     (l : List Term) (hl : ∀ e ∈ l, Full E K S e) :
-    Elixir.Module.Types.Descr.«tuple_line_empty?/4» (D m) (.atom tag) (Term.list l) (Term.list negs) (.map S) =
+    Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» (D m) (.atom tag) (Term.list l) (Term.list negs) (.map S) =
       .ok (.atom "true") := by
   by_cases ne : l ≠ []
   · exact line_full ops dops hm S negs lits hH tag l ne hl
@@ -1752,8 +1765,8 @@ def PosH (pos : Term) : Prop := ∃ tag x xs, pos = .tuple #[tag, .cons x xs]
 
 theorem inter_facts (ops : ElemOk E K) {m : Nat} (hm : K + 1 ≤ m) {pos lit : Term} (hp : TuplePos E pos)
     (hl : TupleOk E lit) :
-    Elixir.Module.Types.Descr.«tuple_line_intersection/2» (D m) pos lit = .ok (.atom "empty") ∨
-      ∃ pos', Elixir.Module.Types.Descr.«tuple_line_intersection/2» (D m) pos lit = .ok pos' ∧
+    (∀ seen, Elixir.Module.Types.Descr.«tuple_line_intersection/3» (D m) pos lit seen = .ok (.atom "empty")) ∨
+      ∃ pos', (∀ seen, Elixir.Module.Types.Descr.«tuple_line_intersection/3» (D m) pos lit seen = .ok pos') ∧
         TuplePos E pos' ∧ (PosE pos → PosE pos') ∧ (PosH pos → PosH pos') ∧ (IsE' lit → PosE pos') ∧
         (Sized lit → PosH pos') := by
   obtain ⟨t₁, l₁, rfl, g₁, e₁⟩ := hp
@@ -1761,17 +1774,18 @@ theorem inter_facts (ops : ElemOk E K) {m : Nat} (hm : K + 1 ≤ m) {pos lit : T
   obtain ⟨v, hv, disj⟩ := strategy_spec t₁ t₂ g₁ g₂ l₁.length l₂.length
   obtain ⟨r, zip, len, hr⟩ := zip_len ops hm l₁ e₁ l₂ e₂ [] (by simp)
   simp only [List.length_nil, Nat.zero_add] at len
-  unfold Elixir.Module.Types.Descr.«tuple_line_intersection/2»
+  unfold Elixir.Module.Types.Descr.«tuple_line_intersection/3»
   simp only [length_list, Lynx.Except.ok_bind, hv]
   by_cases d : Disj t₁ t₂ l₁.length l₂.length
   · left
+    intro _
     rw [disj.mpr d]
     rfl
   right
   have nv : v ≠ .atom "disjoint" := fun e => d (disj.mp e)
   let tag : String := if t₁ = "open" ∧ t₂ = "open" then "open" else "closed"
   have hr' : ∀ e ∈ r, E e := hr
-  refine ⟨.tuple #[.atom tag, Term.list r], ?_, ⟨tag, r, rfl, by simp only [tag]; split <;> simp, hr'⟩, ?_⟩
+  refine ⟨.tuple #[.atom tag, Term.list r], fun _ => ?_, ⟨tag, r, rfl, by simp only [tag]; split <;> simp, hr'⟩, ?_⟩
   · split
     · exact absurd rfl nv
     · simp only [Term.list] at zip
@@ -1936,10 +1950,10 @@ theorem elements_check (ops : ElemOk E K) (S : List (Term × Term)) (l : List Te
 theorem top_case (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : K + 1 ≤ m) (S : List (Term × Term)) {tag : String}
     {l : List Term} (g : tag = "open" ∨ tag = "closed") (el : ∀ e ∈ l, E e) {negs : List Term}
     (lits : ∀ t ∈ negs, TupleLit E t) (none : ∀ e, ¬Allowed (.tuple #[.atom tag, Term.list l]) negs e) :
-    Elixir.Module.Types.Descr.«tuple_line_empty_seen?/4» (D m) (.atom tag) (Term.list l) (Term.list negs) (.map S) =
+    Elixir.Module.Types.Descr.«tuple_line_empty?/4» (D m) (.atom tag) (Term.list l) (Term.list negs) (.map S) =
       .ok (.atom "true") := by
   obtain ⟨b, check, full⟩ := elements_check ops S l el
-  rw [Elixir.Module.Types.Descr.«tuple_line_empty_seen?/4».eq_def]
+  rw [Elixir.Module.Types.Descr.«tuple_line_empty?/4».eq_def]
   simp only [check m hm, Lynx.Except.ok_bind]
   cases b
   rotate_left
@@ -2022,28 +2036,27 @@ theorem flip_self (ρ : Term → Bool) (lit : Term) (v : Bool) : flip ρ lit v l
 theorem tuple_bdd_real (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : K + 1 ≤ m) (S : List (Term × Term)) {ok : Term → Prop}
     {r : Term} (wr : Bdd ok r) :
     (∀ t, ok t → TupleOk E t) → ∀ pos negs, TuplePos E pos → (∀ t ∈ negs, TupleLit E t) → RealUnsat pos negs r →
-      Elixir.Module.Types.Descr.«tuple_bdd_empty?/4» (D m) pos (Term.list negs) r (.map S) = .ok (.atom "true") := by
+      Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "tuple") pos (Term.list negs) r (.atom "bdd_top") (.map S) = .ok (.atom "true") := by
   refine Bdd.induction (P := fun ok r => (∀ t, ok t → TupleOk E t) → ∀ pos negs, TuplePos E pos →
     (∀ t ∈ negs, TupleLit E t) → RealUnsat pos negs r →
-    Elixir.Module.Types.Descr.«tuple_bdd_empty?/4» (D m) pos (Term.list negs) r (.map S) = .ok (.atom "true"))
+    Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "tuple") pos (Term.list negs) r (.atom "bdd_top") (.map S) = .ok (.atom "true"))
     ?_ ?_ ?_ ?_ ok r wr
   · intro ok _ pos negs hp lits g
     obtain ⟨tag, l, rfl, gt, el⟩ := hp
-    rw [Elixir.Module.Types.Descr.«tuple_bdd_empty?/4».eq_def]
-    simp only
+    rw [lines_top, line_empty_tuple]
     exact top_case ops dops hm S gt el lits fun e allowed => by
       have := g e allowed (realize e) (realize_resp e) (realize_consistent e)
       simp at this
   · intro ok _ pos negs _ _ _
-    rw [Elixir.Module.Types.Descr.«tuple_bdd_empty?/4».eq_def]
+    rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
     split <;> simp_all
   · intro ok k x y okl okLit pos negs hp lits g
     have hl := okLit _ okl
-    rw [Elixir.Module.Types.Descr.«tuple_bdd_empty?/4».eq_def]
+    rw [lines_leaf, line_inter_tuple]
     rcases inter_facts ops hm hp hl with empty | ⟨pos', run, hp', fE, fH, lE, lS⟩
     · simp [empty]
     obtain ⟨tag, l, rfl, gt, el⟩ := hp'
-    simp [run]
+    simp [run, line_empty_tuple]
     refine top_case ops dops hm S gt el lits fun e allowed => ?_
     have c := flip_pos (realize_consistent e) ⟨fun he => (allowed.1 he).2, fun he => (allowed.2 he).2⟩ lE lS
     have := g e ⟨fun he => ⟨(allowed.1 he).1, fun p => (allowed.1 he).2 (fH p)⟩,
@@ -2052,7 +2065,7 @@ theorem tuple_bdd_real (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : 
   · intro ok h lit c u d leaf okl hc hu hd ic iu idd okLit pos negs hp lits g
     have hl := okLit _ okl
     have okLit' : ∀ t, Above ok lit t → TupleOk E t := fun t ht => okLit t ht.1
-    have dPart : Elixir.Module.Types.Descr.«tuple_bdd_empty?/4» (D m) pos (Term.list (lit :: negs)) d (.map S) =
+    have dPart : Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "tuple") pos (Term.list (lit :: negs)) d (.atom "bdd_top") (.map S) =
         .ok (.atom "true") := by
       refine idd okLit' pos (lit :: negs) hp (fun t m => ?_) fun e allowed ρ resp cons => ?_
       · rcases List.mem_cons.mp m with rfl | m
@@ -2080,7 +2093,8 @@ theorem tuple_bdd_real (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : 
       · simp [hu'] at this
     rw [list_cons] at dPart
     obtain ⟨tag, l, rfl, gt, el⟩ := hp
-    rw [Elixir.Module.Types.Descr.«tuple_bdd_empty?/4».eq_def]
+    rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
+    simp only [line_inter_tuple]
     rcases inter_facts ops hm ⟨tag, l, rfl, gt, el⟩ hl with empty | ⟨pos2, run, hp2, fE, fH, lE, lS⟩
     · simp [empty, dPart, uPart, Lynx.Except.andAlso]
     have cRes := ic okLit' pos2 negs hp2 lits fun e allowed ρ resp cons => by
@@ -2100,7 +2114,8 @@ theorem tuple_empty_real (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm 
     Elixir.Module.Types.Descr.«tuple_empty?/2» (D m) r (.map []) = .ok (.atom "true") := by
   have run := tuple_bdd_real ops dops hm [(.cons (.atom "tuple") r, .atom "true")] wr okLit (.tuple #[.atom "open", .nil]) [] ⟨"open", [], rfl, Or.inl rfl, by simp⟩
     (by simp) fun e _ ρ resp cons => unsat ρ resp ⟨e, cons⟩
-  unfold Elixir.Module.Types.Descr.«tuple_empty?/2»
+  unfold Elixir.Module.Types.Descr.«tuple_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
+      Elixir.Module.Types.Descr.«bdd_line_top/1»
   simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», Term.false,
     Erlang.maps.«put/3»]
   simpa [Term.list] using run
@@ -2131,20 +2146,20 @@ theorem BoolAt.andAlso {K : Nat} {f g : Nat → Except Exception Term} (hf : Boo
   exact ⟨a && b, fun m hm => by dsimp only; rw [ha m hm, hb m hm, andAlso_bool]⟩
 
 theorem line_nil (d : Dispatcher) (tag l S : Term) :
-    Elixir.Module.Types.Descr.«tuple_line_empty?/4» d tag l .nil S = .ok (.atom "false") := by
-  rw [Elixir.Module.Types.Descr.«tuple_line_empty?/4».eq_def]
+    Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» d tag l .nil S = .ok (.atom "false") := by
+  rw [Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4».eq_def]
   split <;> simp_all
 
 theorem line_last (d : Dispatcher) (l : Term) (k : Int) (nl S : Term) :
-    Elixir.Module.Types.Descr.«tuple_line_empty?/4» d (.atom "open") l
+    Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» d (.atom "open") l
       (.cons (.tuple #[.integer k, .atom "closed", nl]) .nil) S = .ok (.atom "false") := by
-  rw [Elixir.Module.Types.Descr.«tuple_line_empty?/4».eq_def]
+  rw [Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4».eq_def]
   split <;> simp_all
 
 /-- Checking each element of a line against a negated literal and their full meets returns a Boolean. -/
 theorem elements_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term × Term)) (tag rest : Term)
     (lineOk : ∀ l, (∀ e ∈ l, Full E K S e) →
-      BoolAt K (fun m => Elixir.Module.Types.Descr.«tuple_line_empty?/4» (D m) tag (Term.list l) rest (.map S))) :
+      BoolAt K (fun m => Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» (D m) tag (Term.list l) rest (.map S))) :
     ∀ nl : List Term, (∀ e ∈ nl, E e) → ∀ ms : List Term, ms.length = nl.length → (∀ e ∈ ms, Full E K S e) →
       ∀ acc l : List Term, (∀ e ∈ acc, Full E K S e) → (∀ e ∈ l, Full E K S e) →
       BoolAt K (fun m => Elixir.Module.Types.Descr.«tuple_elements_empty?/7» (D m) (Term.list acc) tag
@@ -2204,7 +2219,7 @@ theorem elements_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term 
 
 /-- `tuple_empty_sizes?/5` returns a Boolean when each closed line does. -/
 theorem sizes_total (S : List (Term × Term)) (l : List Term) (m' : Nat) (rest : Term)
-    (lines : ∀ i, l.length ≤ i → i < m' → BoolAt K (fun m => Elixir.Module.Types.Descr.«tuple_line_empty?/4» (D m)
+    (lines : ∀ i, l.length ≤ i → i < m' → BoolAt K (fun m => Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» (D m)
       (Term.atom "closed") (Term.list (l ++ List.replicate (i - l.length) (Term.atom "term"))) rest (Term.map S))) :
     ∀ i, l.length ≤ i → BoolAt K (fun m => Elixir.Module.Types.Descr.«tuple_empty_sizes?/5» (D m) (.integer i)
       (.integer m') (Term.list l) rest (.map S)) := by
@@ -2232,7 +2247,7 @@ theorem arity_total (S : List (Term × Term)) (m' : Nat) (tag : String) (l : Lis
     (fits : ntag = "open" ∨ tag = "closed" ∨ l.length ≤ m')
     (sizes : BoolAt K (fun m => Elixir.Module.Types.Descr.«tuple_empty_sizes?/5» (D m) (.integer l.length)
       (.integer m') (Term.list l) rest (.map S)))
-    (big : l.length ≤ m' + 1 → BoolAt K (fun m => Elixir.Module.Types.Descr.«tuple_line_empty?/4» (D m)
+    (big : l.length ≤ m' + 1 → BoolAt K (fun m => Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» (D m)
       (Term.atom "open") (Term.list (l ++ List.replicate (m' + 1 - l.length) (Term.atom "term"))) rest (Term.map S))) :
     BoolAt K (fun m => Elixir.Module.Types.Descr.«tuple_empty_arity?/7» (D m) (.integer l.length) (.integer m')
       (.atom tag) (Term.list l) (.atom ntag) rest (.map S)) := by
@@ -2264,7 +2279,7 @@ theorem arity_total (S : List (Term × Term)) (m' : Nat) (tag : String) (l : Lis
 /-- A line of nonempty element types minus any negated literals returns a Boolean. -/
 theorem line_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term × Term)) :
     ∀ negs : List Term, (∀ t ∈ negs, TupleLit E t) → ∀ (tag : String) (l : List Term), (∀ e ∈ l, Full E K S e) →
-      BoolAt K (fun m => Elixir.Module.Types.Descr.«tuple_line_empty?/4» (D m) (.atom tag) (Term.list l)
+      BoolAt K (fun m => Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» (D m) (.atom tag) (Term.list l)
         (Term.list negs) (.map S)) := by
   intro negs
   induction negs with
@@ -2319,7 +2334,7 @@ theorem line_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term × T
 /-- Lines of element types return a Boolean, whether or not some element is empty. -/
 theorem line_seen_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term × Term)) {tag : String}
     {l : List Term} (el : ∀ e ∈ l, E e) {negs : List Term} (lits : ∀ t ∈ negs, TupleLit E t) :
-    BoolAt (K + 1) (fun m => Elixir.Module.Types.Descr.«tuple_line_empty_seen?/4» (D m) (.atom tag) (Term.list l)
+    BoolAt (K + 1) (fun m => Elixir.Module.Types.Descr.«tuple_line_empty?/4» (D m) (.atom tag) (Term.list l)
       (Term.list negs) (.map S)) := by
   obtain ⟨b, check, full⟩ := elements_check ops S l el
   cases b
@@ -2327,7 +2342,7 @@ theorem line_seen_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term
     | nil =>
       refine ⟨Bool.false, fun m hm => ?_⟩
       dsimp only
-      rw [Elixir.Module.Types.Descr.«tuple_line_empty_seen?/4».eq_def]
+      rw [Elixir.Module.Types.Descr.«tuple_line_empty?/4».eq_def]
       simp [check m hm, boolAtom, Erlang.erlang.«/=/2», Lynx.Except.andAlso, Term.list,
         Erlang.erlang.«==/2»]
     | cons N rest =>
@@ -2336,48 +2351,47 @@ theorem line_seen_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term
       dsimp only
       have notNil : Erlang.erlang.«==/2» (Term.list (N :: rest)) .nil = .ok (.atom "false") := by
         simp [Erlang.erlang.«==/2», Term.list, Term.false]
-      rw [Elixir.Module.Types.Descr.«tuple_line_empty_seen?/4».eq_def]
+      rw [Elixir.Module.Types.Descr.«tuple_line_empty?/4».eq_def]
       simp [check m hm, boolAtom, Erlang.erlang.«/=/2», Lynx.Except.andAlso, notNil]
       simpa [boolAtom] using hb m (by omega)
   · refine ⟨Bool.true, fun m hm => ?_⟩
     dsimp only
-    rw [Elixir.Module.Types.Descr.«tuple_line_empty_seen?/4».eq_def]
+    rw [Elixir.Module.Types.Descr.«tuple_line_empty?/4».eq_def]
     simp [check m hm, boolAtom, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
 
 /-- Tuple BDDs of element types return a Boolean along every path. -/
 theorem tuple_bdd_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term × Term)) {ok : Term → Prop}
     {r : Term} (wr : Bdd ok r) :
     (∀ t, ok t → TupleLit E t) → ∀ pos negs, TuplePos E pos → (∀ t ∈ negs, TupleLit E t) →
-      BoolAt (K + 1) (fun m => Elixir.Module.Types.Descr.«tuple_bdd_empty?/4» (D m) pos (Term.list negs) r
-        (.map S)) := by
+      BoolAt (K + 1) (fun m => Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "tuple") pos (Term.list negs) r (.atom "bdd_top") (.map S)) := by
   refine Bdd.induction (P := fun ok r => (∀ t, ok t → TupleLit E t) → ∀ pos negs, TuplePos E pos →
     (∀ t ∈ negs, TupleLit E t) →
-    BoolAt (K + 1) (fun m => Elixir.Module.Types.Descr.«tuple_bdd_empty?/4» (D m) pos (Term.list negs) r (.map S)))
+    BoolAt (K + 1) (fun m => Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "tuple") pos (Term.list negs) r (.atom "bdd_top") (.map S)))
     ?_ ?_ ?_ ?_ ok r wr
   · intro ok _ pos negs hp lits
     obtain ⟨tag, l, rfl, -, el⟩ := hp
     obtain ⟨b, hb⟩ := line_seen_total (tag := tag) ops dops S el lits
     refine ⟨b, fun m hm => ?_⟩
     dsimp only
-    rw [Elixir.Module.Types.Descr.«tuple_bdd_empty?/4».eq_def]
+    rw [lines_top, line_empty_tuple]
     exact hb m hm
   · intro ok _ pos negs _ _
     refine ⟨Bool.true, fun m _ => ?_⟩
     dsimp only
-    rw [Elixir.Module.Types.Descr.«tuple_bdd_empty?/4».eq_def]
+    rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
     split <;> simp_all [boolAtom]
   · intro ok k x y okl okLit pos negs hp lits
     rcases line_ok ops hp (okLit _ okl) with empty | ⟨pos', hp', run⟩
     · refine ⟨Bool.true, fun m hm => ?_⟩
       dsimp only
-      rw [Elixir.Module.Types.Descr.«tuple_bdd_empty?/4».eq_def]
-      simp [empty m hm, boolAtom]
+      rw [lines_leaf, line_inter_tuple]
+      simp [empty m _ hm, boolAtom]
     · obtain ⟨tag, l, rfl, -, el⟩ := hp'
       obtain ⟨b, hb⟩ := line_seen_total (tag := tag) ops dops S el lits
       refine ⟨b, fun m hm => ?_⟩
       dsimp only
-      rw [Elixir.Module.Types.Descr.«tuple_bdd_empty?/4».eq_def]
-      simp [run m hm]
+      rw [lines_leaf, line_inter_tuple]
+      simp [run m _ hm, line_empty_tuple]
       exact hb m hm
   · intro ok h lit c u d leaf okl hc hu hd ic iu idd okLit pos negs hp lits
     have okLit' : ∀ t, Above ok lit t → TupleLit E t := fun t ht => okLit t ht.1
@@ -2393,8 +2407,9 @@ theorem tuple_bdd_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term
       have dPart := hbd m hm
       rw [list_cons] at dPart
       obtain ⟨tag, l, rfl, -⟩ := hp
-      rw [Elixir.Module.Types.Descr.«tuple_bdd_empty?/4».eq_def]
-      cases bd <;> cases bu <;> simp [empty m hm, dPart, hbu m hm, Lynx.Except.andAlso, boolAtom]
+      rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
+      simp only [line_inter_tuple]
+      cases bd <;> cases bu <;> simp [empty m _ hm, dPart, hbu m hm, Lynx.Except.andAlso, boolAtom]
     · obtain ⟨bc, hbc⟩ := ic okLit' pos' negs hp' lits
       refine ⟨bd && bc && bu, fun m hm => ?_⟩
       dsimp only
@@ -2402,9 +2417,10 @@ theorem tuple_bdd_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term
       rw [list_cons] at dPart
       obtain ⟨tag, l, rfl, -⟩ := hp
       obtain ⟨tag2, l2, rfl, -⟩ := hp'
-      rw [Elixir.Module.Types.Descr.«tuple_bdd_empty?/4».eq_def]
+      rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
+      simp only [line_inter_tuple]
       cases bd <;> cases bc <;> cases bu <;>
-        simp [run m hm, dPart, hbu m hm, hbc m hm, Lynx.Except.andAlso, boolAtom]
+        simp [run m _ hm, dPart, hbu m hm, hbc m hm, Lynx.Except.andAlso, boolAtom]
 
 /-- Tuple types of element types decide their emptiness at every call depth from `K + 1`. -/
 theorem tuple_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term × Term)) {w : Term}
@@ -2417,7 +2433,8 @@ theorem tuple_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term × 
   by_cases seen : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "tuple") w) e.1) (.cons (.atom "tuple") w) e.1 = .eq)) = Bool.true
   · refine ⟨Bool.true, fun m _ => ?_⟩
     dsimp only
-    unfold Elixir.Module.Types.Descr.«tuple_empty?/2»
+    unfold Elixir.Module.Types.Descr.«tuple_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
+      Elixir.Module.Types.Descr.«bdd_line_top/1»
     simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», seen, Term.true, boolAtom]
   · have fresh : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "tuple") w) e.1) (.cons (.atom "tuple") w) e.1 = .eq)) = Bool.false := by
       simpa using seen
@@ -2428,7 +2445,8 @@ theorem tuple_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term × 
       ⟨"open", [], rfl, Or.inl rfl, by simp⟩ (by simp)
     refine ⟨b, fun m hm => ?_⟩
     dsimp only
-    unfold Elixir.Module.Types.Descr.«tuple_empty?/2»
+    unfold Elixir.Module.Types.Descr.«tuple_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
+      Elixir.Module.Types.Descr.«bdd_line_top/1»
     simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», fresh,
       Term.false, put]
     simpa [Term.list] using hb m hm
@@ -2702,7 +2720,7 @@ theorem disjoint_total (ops : ElemOk E K) (jops : ElemDisj E K) (S : List (Term 
 checked by subtracting it, and the meet carries on to the next field. -/
 theorem meet5_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term × Term)) (tag negs : Term)
     (lineOk : ∀ l, (∀ e ∈ l, FieldValue E e.2) →
-      BoolAt K (fun m => Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l) negs (.map S))) :
+      BoolAt K (fun m => Elixir.Module.Types.Descr.«map_line_negs_empty?/4» (D m) tag (fieldsTerm l) negs (.map S))) :
     ∀ es : List Entry, (∀ e ∈ es, EntryOk E e) → ∀ acc : List (Term × Term), (∀ e ∈ acc, FieldValue E e.2) →
       BoolAt K (fun m => Elixir.Module.Types.Descr.«map_line_meet_empty?/5» (D m) (entriesTerm es) tag
         (fieldsTerm acc) negs (.map S)) := by
@@ -2799,7 +2817,7 @@ theorem recur_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term × 
     {f₁ f₂ : Term} (h₁ : FieldValue E f₁) (h₂ : FieldValue E f₂) (fields : List (Term × Term))
     (hfs : ∀ e ∈ fields, FieldValue E e.2)
     (lineOk : ∀ l, (∀ e ∈ l, FieldValue E e.2) →
-      BoolAt K (fun m => Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l) negs (.map S))) :
+      BoolAt K (fun m => Elixir.Module.Types.Descr.«map_line_negs_empty?/4» (D m) tag (fieldsTerm l) negs (.map S))) :
     BoolAt K (fun m => Elixir.Module.Types.Descr.«map_line_fields_empty_recur?/7» (D m) key f₁ f₂ tag
       (fieldsTerm fields) negs (.map S)) := by
   obtain ⟨t₁, o₁, rfl, ht₁⟩ := h₁
@@ -2825,7 +2843,7 @@ theorem recur_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term × 
 theorem pos_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term × Term)) (tag negs : Term) {d : Term}
     (fd : FieldValue E d) (fields : List (Term × Term)) (hfs : ∀ e ∈ fields, FieldValue E e.2)
     (lineOk : ∀ l, (∀ e ∈ l, FieldValue E e.2) →
-      BoolAt K (fun m => Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l) negs (.map S))) :
+      BoolAt K (fun m => Elixir.Module.Types.Descr.«map_line_negs_empty?/4» (D m) tag (fieldsTerm l) negs (.map S))) :
     ∀ l : List (Term × Term), (∀ e ∈ l, FieldValue E e.2) →
       BoolAt K (fun m => Elixir.Module.Types.Descr.«map_line_fields_pos_empty?/6» (D m) (fieldsTerm l) d tag
         (fieldsTerm fields) negs (.map S)) ∧
@@ -2849,7 +2867,7 @@ theorem fields_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term ×
     (gt : MapTag E tag) (gn : MapTag E neg_tag) (negs : Term) (fields : List (Term × Term))
     (hfs : ∀ e ∈ fields, FieldValue E e.2)
     (lineOk : ∀ l, (∀ e ∈ l, FieldValue E e.2) →
-      BoolAt K (fun m => Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l) negs (.map S))) :
+      BoolAt K (fun m => Elixir.Module.Types.Descr.«map_line_negs_empty?/4» (D m) tag (fieldsTerm l) negs (.map S))) :
     ∀ N (l₁ l₂ : List (Term × Term)), l₁.length + l₂.length ≤ N → (∀ e ∈ l₁, FieldValue E e.2) →
       (∀ e ∈ l₂, FieldValue E e.2) →
       MeetAt K (fun m => Elixir.Module.Types.Descr.«map_line_fields_empty?/7» (D m) (fieldsTerm l₁) (fieldsTerm l₂)
@@ -3071,7 +3089,7 @@ theorem line_branch_of {tag ntag : Term} (gt : MapTag E tag) (gn : MapTag E ntag
 theorem map_line_total (ops : ElemOk E K) (dops : ElemDiff E K) (jops : ElemDisj E K) (S : List (Term × Term)) :
     ∀ negs : List Term, (∀ t ∈ negs, MapLit E t) → ∀ tag : Term, MapTag E tag →
       ∀ l : List (Term × Term), (∀ e ∈ l, FieldValue E e.2) →
-      BoolAt (K + 3) (fun m => Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l)
+      BoolAt (K + 3) (fun m => Elixir.Module.Types.Descr.«map_line_negs_empty?/4» (D m) tag (fieldsTerm l)
         (Term.list negs) (.map S)) := by
   have ops' := ops.mono (Nat.le_add_right K 3)
   have dops' := dops.mono (Nat.le_add_right K 3)
@@ -3081,7 +3099,7 @@ theorem map_line_total (ops : ElemOk E K) (dops : ElemDiff E K) (jops : ElemDisj
     intro _ tag _ l _
     refine ⟨Bool.false, fun m _ => ?_⟩
     dsimp only
-    rw [Elixir.Module.Types.Descr.«map_line_empty?/4».eq_def]
+    rw [Elixir.Module.Types.Descr.«map_line_negs_empty?/4».eq_def]
     simp [boolAtom]
   | cons N rest ih =>
     intro lits tag gt l hl
@@ -3092,14 +3110,14 @@ theorem map_line_total (ops : ElemOk E K) (dops : ElemDiff E K) (jops : ElemDisj
     · obtain ⟨rfl, rfl⟩ := top
       refine ⟨Bool.true, fun m _ => ?_⟩
       dsimp only
-      rw [Elixir.Module.Types.Descr.«map_line_empty?/4».eq_def]
+      rw [Elixir.Module.Types.Descr.«map_line_negs_empty?/4».eq_def]
       simp [fieldsTerm, Term.list, boolAtom]
     by_cases skip : tag = .atom "open" ∧ ntag = .atom "closed"
     · obtain ⟨rfl, rfl⟩ := skip
       obtain ⟨b, hb⟩ := ih' _ gt l hl
       refine ⟨b, fun m hm => ?_⟩
       dsimp only
-      rw [Elixir.Module.Types.Descr.«map_line_empty?/4».eq_def]
+      rw [Elixir.Module.Types.Descr.«map_line_negs_empty?/4».eq_def]
       simpa using hb m hm
     have notTop : ¬(ntag = .atom "open" ∧ fieldsTerm nl = .nil) := fun ⟨a, b⟩ => top ⟨a, fieldsTerm_eq_nil'.mp b⟩
     clear ih lits top
@@ -3116,14 +3134,14 @@ theorem map_line_total (ops : ElemOk E K) (dops : ElemDiff E K) (jops : ElemDisj
             (fieldsTerm l) (Term.list rest) (.map S) = .ok (boolAtom b) ∨
           (Elixir.Module.Types.Descr.«map_line_fields_empty?/7» (D m) (fieldsTerm l) (fieldsTerm nl) tag ntag
             (fieldsTerm l) (Term.list rest) (.map S) = .error (Exception.throw (.atom "closed")) ∧ b = bk)) →
-        Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l)
+        Elixir.Module.Types.Descr.«map_line_negs_empty?/4» (D m) tag (fieldsTerm l)
           (Term.cons (.tuple #[.integer k, ntag, fieldsTerm nl]) (Term.list rest)) (.map S) = .ok (boolAtom b) := by
       intro b m hm hf ht hw
       have hk' := hk m hm
       have hc' := hc m hm
       clear hk hc
       dsimp only at hk' hc' ⊢
-      rw [Elixir.Module.Types.Descr.«map_line_empty?/4».eq_def]
+      rw [Elixir.Module.Types.Descr.«map_line_negs_empty?/4».eq_def]
       split
       all_goals first
         | (exfalso; simp_all; done)
@@ -3173,10 +3191,10 @@ theorem map_line_total (ops : ElemOk E K) (dops : ElemDiff E K) (jops : ElemDisj
 theorem init_total (ops : ElemOk E K) (dops : ElemDiff E K) (jops : ElemDisj E K) (S : List (Term × Term))
     {tag : Term} (gt : MapTag E tag) {l : List (Term × Term)} (hl : ∀ e ∈ l, FieldValue E e.2)
     {negs : List Term} (lits : ∀ t ∈ negs, MapLit E t) :
-    BoolAt (K + 3) (fun m => Elixir.Module.Types.Descr.«init_map_line_empty?/4» (D m) tag (fieldsTerm l)
+    BoolAt (K + 3) (fun m => Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l)
       (Term.list negs) (.map S)) := by
   have each : ∀ x ∈ l.map (fun e => Term.tuple #[e.1, e.2]), ∃ b, ∀ m', K ≤ m' →
-      Elixir.Module.Types.Descr.«-init_map_line_empty?/4-fun-0-/2» (D m') (.map S) x = .ok (boolAtom b) := by
+      Elixir.Module.Types.Descr.«-map_line_empty?/4-fun-0-/2» (D m') (.map S) x = .ok (boolAtom b) := by
     intro x mx
     obtain ⟨e, me, rfl⟩ := List.mem_map.mp mx
     obtain ⟨t, o, ho, ht⟩ := hl e me
@@ -3184,67 +3202,69 @@ theorem init_total (ops : ElemOk E K) (dops : ElemDiff E K) (jops : ElemDisj E K
     cases o
     · obtain ⟨b, hb⟩ := ops.empty ht S
       exact ⟨b, fun m' h => by
-        simp only [Elixir.Module.Types.Descr.«-init_map_line_empty?/4-fun-0-/2», boolAtom]
+        simp only [Elixir.Module.Types.Descr.«-map_line_empty?/4-fun-0-/2», boolAtom]
         simpa [boolAtom] using hb m' h⟩
     · exact ⟨Bool.false, fun m' _ => by
-        simp [Elixir.Module.Types.Descr.«-init_map_line_empty?/4-fun-0-/2», boolAtom]⟩
+        simp [Elixir.Module.Types.Descr.«-map_line_empty?/4-fun-0-/2», boolAtom]⟩
   classical
   let res : Term → Bool := fun x =>
     if h : x ∈ l.map (fun e => Term.tuple #[e.1, e.2]) then Classical.choose (each x h) else Bool.false
   have hres : ∀ x ∈ l.map (fun e => Term.tuple #[e.1, e.2]), ∀ m', K ≤ m' →
-      Elixir.Module.Types.Descr.«-init_map_line_empty?/4-fun-0-/2» (D m') (.map S) x = .ok (boolAtom (res x)) := by
+      Elixir.Module.Types.Descr.«-map_line_empty?/4-fun-0-/2» (D m') (.map S) x = .ok (boolAtom (res x)) := by
     intro x mx m' h
     simp only [res, dite_eq_left mx]
     exact Classical.choose_spec (each x mx) m' h
   obtain ⟨bl, hbl⟩ := map_line_total ops dops jops S negs lits tag gt l hl
-  refine ⟨(l.map fun e => Term.tuple #[e.1, e.2]).any res || bl, fun m hm => ?_⟩
+  let av := !negs.isEmpty && negs.all (avoidRes l)
+  refine ⟨(l.map fun e => Term.tuple #[e.1, e.2]).any res || (!av && bl), fun m hm => ?_⟩
   obtain ⟨n, rfl, hn⟩ := succ_of_le hm
   have anyRun := any_list (D (n + 1)) _ _ _ res _ fun x mx => by
-    rw [Erlang.program.«Elixir.Module.Types.Descr:-init_map_line_empty?/4-fun-0-/1».pure]
+    rw [Erlang.program.«Elixir.Module.Types.Descr:-map_line_empty?/4-fun-0-/1».pure]
     exact hres x mx n (by omega)
+  have avoid := avoids_negs_run (n + 1) l negs (FieldValue.opt hl) fun N m => (lits N m).opt
   have line := hbl (n + 1) (by omega)
   dsimp only at line ⊢
-  rw [Elixir.Module.Types.Descr.«init_map_line_empty?/4».eq_def]
-  simp only [fieldsTerm] at anyRun line ⊢
-  simp only [pure_bind, anyRun]
+  rw [Elixir.Module.Types.Descr.«map_line_empty?/4».eq_def]
+  simp only [fieldsTerm] at anyRun line avoid ⊢
+  simp only [pure_bind, anyRun, avoid]
   cases (l.map fun e => Term.tuple #[e.1, e.2]).any res
-  · simpa [boolAtom, Lynx.Except.orElse] using line
+  · cases hav : av <;> simp only [av] at hav <;> simp [hav, boolAtom, Lynx.Except.orElse] at line ⊢
+    exact line
   · simp [boolAtom, Lynx.Except.orElse]
 
 /-- Map BDDs of element types return a Boolean along every path. -/
 theorem map_bdd_total (ops : ElemOk E K) (dops : ElemDiff E K) (jops : ElemDisj E K) (S : List (Term × Term))
     {ok : Term → Prop} {r : Term} (wr : Bdd ok r) :
     (∀ t, ok t → MapLit E t) → ∀ pos negs, MapPos E pos → (∀ t ∈ negs, MapLit E t) →
-      BoolAt (K + 4) (fun m => Elixir.Module.Types.Descr.«map_bdd_empty?/4» (D m) pos (Term.list negs) r
-        (.map S)) := by
+      BoolAt (K + 4) (fun m => Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "map") pos (Term.list negs) r (.atom "bdd_top") (.map S)) := by
   refine Bdd.induction (P := fun ok r => (∀ t, ok t → MapLit E t) → ∀ pos negs, MapPos E pos →
     (∀ t ∈ negs, MapLit E t) →
-    BoolAt (K + 4) (fun m => Elixir.Module.Types.Descr.«map_bdd_empty?/4» (D m) pos (Term.list negs) r (.map S)))
+    BoolAt (K + 4) (fun m => Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "map") pos (Term.list negs) r (.atom "bdd_top") (.map S)))
     ?_ ?_ ?_ ?_ ok r wr
   · intro ok _ pos negs hp lits
     obtain ⟨tag, l, rfl, gt, hl⟩ := hp
     obtain ⟨b, hb⟩ := init_total ops dops jops S gt hl lits
     refine ⟨b, fun m hm => ?_⟩
     dsimp only
-    rw [Elixir.Module.Types.Descr.«map_bdd_empty?/4».eq_def]
+    rw [lines_top, line_empty_map]
     exact hb m (by omega)
   · intro ok _ pos negs _ _
     refine ⟨Bool.true, fun m _ => ?_⟩
     dsimp only
-    rw [Elixir.Module.Types.Descr.«map_bdd_empty?/4».eq_def]
+    rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
     split <;> simp_all [boolAtom]
   · intro ok k x y okl okLit pos negs hp lits
     rcases map_line_ok ops S hp (okLit _ okl) with empty | ⟨pos', hp', run⟩
     · refine ⟨Bool.true, fun m hm => ?_⟩
       dsimp only
-      rw [Elixir.Module.Types.Descr.«map_bdd_empty?/4».eq_def]
+      rw [lines_leaf, line_inter_map]
       simp [empty m (by omega), boolAtom]
     · obtain ⟨tag, l, rfl, gt, hl⟩ := hp'
       obtain ⟨b, hb⟩ := init_total ops dops jops S gt hl lits
       refine ⟨b, fun m hm => ?_⟩
       dsimp only
-      rw [Elixir.Module.Types.Descr.«map_bdd_empty?/4».eq_def]
-      simp [run m (by omega)]
+      rw [lines_leaf, line_inter_map]
+      simp [run m (by omega), line_empty_map]
       exact hb m (by omega)
   · intro ok h lit c u d leaf okl hc hu hd ic iu idd okLit pos negs hp lits
     have okLit' : ∀ t, Above ok lit t → MapLit E t := fun t ht => okLit t ht.1
@@ -3260,7 +3280,8 @@ theorem map_bdd_total (ops : ElemOk E K) (dops : ElemDiff E K) (jops : ElemDisj 
       rw [list_cons] at dPart
       obtain ⟨tag, l, rfl, -⟩ := hp
       dsimp only
-      rw [Elixir.Module.Types.Descr.«map_bdd_empty?/4».eq_def]
+      rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
+      simp only [line_inter_map]
       cases bd <;> cases bu <;> simp [empty m (by omega), dPart, hbu m hm, Lynx.Except.andAlso, boolAtom]
     · obtain ⟨bc, hbc⟩ := ic okLit' pos' negs hp' lits
       refine ⟨bd && bc && bu, fun m hm => ?_⟩
@@ -3269,7 +3290,8 @@ theorem map_bdd_total (ops : ElemOk E K) (dops : ElemDiff E K) (jops : ElemDisj 
       obtain ⟨tag, l, rfl, -⟩ := hp
       obtain ⟨tag2, l2, rfl, -⟩ := hp'
       dsimp only
-      rw [Elixir.Module.Types.Descr.«map_bdd_empty?/4».eq_def]
+      rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
+      simp only [line_inter_map]
       cases bd <;> cases bc <;> cases bu <;>
         simp [run m (by omega), dPart, hbu m hm, hbc m hm, Lynx.Except.andAlso, boolAtom]
 
@@ -3284,7 +3306,8 @@ theorem map_total (ops : ElemOk E K) (dops : ElemDiff E K) (jops : ElemDisj E K)
   by_cases seen : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "map") w) e.1) (.cons (.atom "map") w) e.1 = .eq)) = Bool.true
   · refine ⟨Bool.true, fun m _ => ?_⟩
     dsimp only
-    unfold Elixir.Module.Types.Descr.«map_empty?/2»
+    unfold Elixir.Module.Types.Descr.«map_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
+      Elixir.Module.Types.Descr.«bdd_line_top/1»
     simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», seen, Term.true, boolAtom]
   · have fresh : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "map") w) e.1) (.cons (.atom "map") w) e.1 = .eq)) = Bool.false := by
       simpa using seen
@@ -3295,7 +3318,8 @@ theorem map_total (ops : ElemOk E K) (dops : ElemDiff E K) (jops : ElemDisj E K)
       ⟨.atom "open", [], rfl, MapTag.atom_open, by simp⟩ (by simp)
     refine ⟨b, fun m hm => ?_⟩
     dsimp only
-    unfold Elixir.Module.Types.Descr.«map_empty?/2»
+    unfold Elixir.Module.Types.Descr.«map_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
+      Elixir.Module.Types.Descr.«bdd_line_top/1»
     simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», fresh,
       Term.false, put]
     simpa [Term.list] using hb m hm
@@ -3463,23 +3487,25 @@ theorem denL_bdd {x : Term} (wx : Bdd ListOk x) (ρ : Term → Bool) : denL x ρ
 theorem denL_top (k : Int) (ρ : Term → Bool) : denL (.tuple #[.integer k, .atom "term", .atom "term"]) ρ = Bool.true := by
   simp [denL, isListTop]
 
-theorem list_union_spec {x y : Term} (fx : ListField x) (fy : ListField y) :
-    ∃ w, Elixir.Module.Types.Descr.«list_union/2» x y = .ok w ∧ ListField w ∧
+theorem list_union_spec {x y : Term} (fx : LField E x) (fy : LField E y) :
+    ∃ w, Elixir.Module.Types.Descr.«list_union/2» x y = .ok w ∧ LField E w ∧
       (∀ ρ, Resp ρ → denL w ρ = (denL x ρ || denL y ρ)) ∧ isListTop w = (isListTop x || isListTop y) := by
-  rcases fx with ⟨k, rfl⟩ | wx
+  rcases fx with ⟨k, rfl⟩ | lx
   · refine ⟨_, by unfold Elixir.Module.Types.Descr.«list_union/2»; rfl, Or.inl ⟨k, rfl⟩, fun ρ _ => ?_, ?_⟩
     · simp [denL_top]
     · simp [isListTop]
-  rcases fy with ⟨k, rfl⟩ | wy
+  have wx := lx.mono fun _ h => h.1
+  rcases fy with ⟨k, rfl⟩ | ly
   · have nx := not_top_leaf wx
     refine ⟨_, ?_, Or.inl ⟨k, rfl⟩, fun ρ _ => ?_, ?_⟩
     · unfold Elixir.Module.Types.Descr.«list_union/2»
       split <;> simp_all
     · simp [denL_top]
     · simp [isListTop]
+  have wy := ly.mono fun _ h => h.1
   obtain ⟨w, run, keep, sem⟩ := union_ok wx wy
   have ww := keep _ wx wy
-  refine ⟨w, ?_, Or.inr ww, fun ρ resp => by rw [denL_bdd ww, denL_bdd wx, denL_bdd wy, sem ρ resp], by
+  refine ⟨w, ?_, Or.inr (keep _ lx ly), fun ρ resp => by rw [denL_bdd ww, denL_bdd wx, denL_bdd wy, sem ρ resp], by
     rw [listTop_bdd ww, listTop_bdd wx, listTop_bdd wy]; rfl⟩
   unfold Elixir.Module.Types.Descr.«list_union/2»
   split
@@ -3490,18 +3516,19 @@ theorem list_union_spec {x y : Term} (fx : ListField x) (fy : ListField y) :
 theorem list_bdd_ne_zero {x : Term} (wx : Bdd ListOk x) : x ≠ .integer 0 := by
   rintro rfl; simp [Bdd] at wx
 
-theorem list_neg_spec {x : Term} (fx : ListField x) :
+theorem list_neg_spec {x : Term} (fx : LField E x) :
     ∃ w, Elixir.Module.Types.Descr.«list_difference/2» (.tuple #[.integer 46675407, .atom "term", .atom "term"]) x =
         .ok w ∧
-      (kept (.atom "list", w) = Bool.true → ListField w ∧ isListTop w = Bool.false ∧
+      (kept (.atom "list", w) = Bool.true → LField E w ∧ isListTop w = Bool.false ∧
         ∀ ρ, Resp ρ → denL w ρ = !denL x ρ) ∧
       (kept (.atom "list", w) = Bool.false → ∀ ρ, Resp ρ → denL x ρ = Bool.true) := by
-  rcases fx with ⟨k, rfl⟩ | wx
+  rcases fx with ⟨k, rfl⟩ | lx
   · refine ⟨.atom "bdd_bot", by unfold Elixir.Module.Types.Descr.«list_difference/2»; rfl, fun k => by simp [kept] at k,
       fun _ ρ _ => denL_top k ρ⟩
+  have wx := lx.mono fun _ h => h.1
   obtain ⟨w, run, keep, sem, -⟩ := neg_okN wx
   have ww := keep _ wx
-  refine ⟨w, by rw [list_difference_bdd _ wx, run], fun k => ⟨Or.inr ww, listTop_bdd ww, fun ρ resp => ?_⟩,
+  refine ⟨w, by rw [list_difference_bdd _ wx, run], fun k => ⟨Or.inr (keep _ lx), listTop_bdd ww, fun ρ resp => ?_⟩,
     fun k ρ resp => ?_⟩
   · rw [denL_bdd ww, denL_bdd wx, sem ρ resp]
   · rcases dropped k with h | h
@@ -3511,9 +3538,9 @@ theorem list_neg_spec {x : Term} (fx : ListField x) :
       rw [denL_bdd wx]
       cases e : eval ρ x <;> simp_all
 
-theorem list_inter_spec {x y : Term} (fx : ListField x) (fy : ListField y) :
+theorem list_inter_spec {x y : Term} (fx : LField E x) (fy : LField E y) :
     ∃ w, Elixir.Module.Types.Descr.«list_intersection/2» x y = .ok w ∧
-      (kept (.atom "list", w) = Bool.true → ListField w ∧ (∀ ρ, Resp ρ → denL w ρ = (denL x ρ && denL y ρ)) ∧
+      (kept (.atom "list", w) = Bool.true → LField E w ∧ (∀ ρ, Resp ρ → denL w ρ = (denL x ρ && denL y ρ)) ∧
         isListTop w = (isListTop x && isListTop y)) ∧
       (kept (.atom "list", w) = Bool.false → (∀ ρ, Resp ρ → (denL x ρ && denL y ρ) = Bool.false) ∧
         (isListTop x && isListTop y) = Bool.false) := by
@@ -3522,23 +3549,26 @@ theorem list_inter_spec {x y : Term} (fx : ListField x) (fy : ListField y) :
     rcases dropped k with h | h
     · exact absurd h (list_bdd_ne_zero ww)
     · rw [h]; rfl
-  rcases fx with ⟨k, rfl⟩ | wx
+  rcases fx with ⟨k, rfl⟩ | lx
   · refine ⟨y, by unfold Elixir.Module.Types.Descr.«list_intersection/2»; rfl, fun _ => ⟨fy, fun ρ _ => ?_, ?_⟩,
       fun kk => ?_⟩
     · simp [denL_top]
     · simp [isListTop]
-    · rcases fy with ⟨k', rfl⟩ | wy
+    · rcases fy with ⟨k', rfl⟩ | ly
       · simp [kept] at kk
-      · exact ⟨fun ρ _ => by rw [denL_bdd wy, dropBdd wy kk]; simp, by rw [listTop_bdd wy]; simp⟩
-  rcases fy with ⟨k, rfl⟩ | wy
+      · have wy := ly.mono fun _ h => h.1
+        exact ⟨fun ρ _ => by rw [denL_bdd wy, dropBdd wy kk]; simp, by rw [listTop_bdd wy]; simp⟩
+  have wx := lx.mono fun _ h => h.1
+  rcases fy with ⟨k, rfl⟩ | ly
   · have nx := not_top_leaf wx
-    refine ⟨x, ?_, fun _ => ⟨Or.inr wx, fun ρ _ => by simp [denL_top], by simp [isListTop]⟩, fun kk =>
+    refine ⟨x, ?_, fun _ => ⟨Or.inr lx, fun ρ _ => by simp [denL_top], by simp [isListTop]⟩, fun kk =>
       ⟨fun ρ _ => by rw [denL_bdd wx, dropBdd wx kk]; simp, by rw [listTop_bdd wx]; simp⟩⟩
     unfold Elixir.Module.Types.Descr.«list_intersection/2»
     split <;> simp_all
+  have wy := ly.mono fun _ h => h.1
   obtain ⟨w, run, keep, sem⟩ := inter_ok wx wy
   have ww := keep _ wx wy
-  refine ⟨w, ?_, fun _ => ⟨Or.inr ww, fun ρ resp => by rw [denL_bdd ww, denL_bdd wx, denL_bdd wy, sem ρ resp],
+  refine ⟨w, ?_, fun _ => ⟨Or.inr (keep _ lx ly), fun ρ resp => by rw [denL_bdd ww, denL_bdd wx, denL_bdd wy, sem ρ resp],
     by rw [listTop_bdd ww, listTop_bdd wx, listTop_bdd wy]; rfl⟩, fun kk => ⟨fun ρ resp => ?_,
     by rw [listTop_bdd wx]; rfl⟩⟩
   · unfold Elixir.Module.Types.Descr.«list_intersection/2»
@@ -3548,32 +3578,36 @@ theorem list_inter_spec {x y : Term} (fx : ListField x) (fy : ListField y) :
     · exact run
   · rw [denL_bdd wx, denL_bdd wy, ← sem ρ resp, dropBdd ww kk]
 
-theorem list_sub_spec (d : Dispatcher) {a : Term} (fa : ListField a) (b : Option Term)
-    (fb : ∀ y, b = some y → ListField y)
+theorem list_sub_spec (ops : ElemOk E K) {m : Nat} (hm : K ≤ m) {a : Term} (fa : LField E a) (b : Option Term)
+    (fb : ∀ y, b = some y → LField E y)
     (incl : ∀ ρ, Resp ρ → denL a ρ = Bool.true → b.elim Bool.false (denL · ρ) = Bool.true)
     (side : ∀ y, b = some y → isListTop y = Bool.true → isListTop a = Bool.true) :
     (∀ y, b = some y → ∃ w, Elixir.Module.Types.Descr.«list_difference/2» a y = .ok w ∧
       (w = .integer 0 ∨ w = .atom "bdd_bot" ∨
-        Elixir.Module.Types.Descr.«list_empty?/2» d w (.map []) = .ok (.atom "true"))) ∧
-    (b = Option.none → Elixir.Module.Types.Descr.«list_empty?/2» d a (.map []) = .ok (.atom "true")) := by
+        Elixir.Module.Types.Descr.«list_empty?/2» (D m) w (.map []) = .ok (.atom "true"))) ∧
+    (b = Option.none → Elixir.Module.Types.Descr.«list_empty?/2» (D m) a (.map []) = .ok (.atom "true")) := by
   refine ⟨fun y hb => ?_, fun hb => ?_⟩
   · subst hb
     have fy := fb y rfl
-    rcases fa with ⟨k, rfl⟩ | wa
-    · rcases fy with ⟨k', rfl⟩ | wy
+    rcases fa with ⟨k, rfl⟩ | la
+    · rcases fy with ⟨k', rfl⟩ | ly
       · exact ⟨.atom "bdd_bot", by unfold Elixir.Module.Types.Descr.«list_difference/2»; rfl, Or.inr (Or.inl rfl)⟩
-      · obtain ⟨w, run, keep, sem⟩ := neg_ok wy
-        refine ⟨w, by rw [list_difference_bdd _ wy, run], Or.inr (Or.inr (list_empty_unsat d (keep _ wy)
-          (fun ρ resp => ?_) []))⟩
+      · have wy := ly.mono fun _ h => h.1
+        obtain ⟨w, run, keep, sem⟩ := neg_ok wy
+        refine ⟨w, by rw [list_difference_bdd _ wy, run], Or.inr (Or.inr (list_empty_unsat ops hm (keep _ ly)
+          (fun t ht => ht.2) (fun ρ resp => ?_) []))⟩
         have := incl ρ resp (denL_top k ρ)
         simp only [Option.elim, denL_bdd wy] at this
         rw [sem ρ resp, this]; rfl
-    · rcases fy with ⟨k', rfl⟩ | wy
+    · have wa := la.mono fun _ h => h.1
+      rcases fy with ⟨k', rfl⟩ | ly
       · have := side _ rfl (by simp [isListTop])
         rw [listTop_bdd wa] at this
         cases this
-      · obtain ⟨w, run, keep, sem⟩ := diff_ok wa wy
-        refine ⟨w, ?_, Or.inr (Or.inr (list_empty_unsat d (keep _ wa wy) (fun ρ resp => ?_) []))⟩
+      · have wy := ly.mono fun _ h => h.1
+        obtain ⟨w, run, keep, sem⟩ := diff_ok wa wy
+        refine ⟨w, ?_, Or.inr (Or.inr (list_empty_unsat ops hm (keep _ la ly) (fun t ht => ht.2)
+          (fun ρ resp => ?_) []))⟩
         · unfold Elixir.Module.Types.Descr.«list_difference/2»
           split
           · exact absurd rfl (not_top_leaf wa _)
@@ -3586,10 +3620,11 @@ theorem list_sub_spec (d : Dispatcher) {a : Term} (fa : ListField a) (b : Option
             simp only [Option.elim, denL_bdd wy] at this
             simp [this]
   · subst hb
-    rcases fa with ⟨k, rfl⟩ | wa
+    rcases fa with ⟨k, rfl⟩ | la
     · have := incl _ (resp_const Bool.true) (denL_top k _)
       simp [Option.elim] at this
-    · refine list_empty_unsat d wa (fun ρ resp => ?_) []
+    · have wa := la.mono fun _ h => h.1
+      refine list_empty_unsat ops hm la (fun t ht => ht.2) (fun ρ resp => ?_) []
       cases e : eval ρ a
       · rfl
       · have := incl ρ resp (by rw [denL_bdd wa, e])
@@ -4807,7 +4842,7 @@ def names : List String := ["bitmap", "atom", "fun", "list", "tuple", "map"]
 
 def FieldK (E : Term → Prop) (name : String) (x : Term) : Prop :=
   (name = "bitmap" ∧ BitField x) ∨ (name = "atom" ∧ AtomF x) ∨ (name = "fun" ∧ FunF x) ∨
-    (name = "list" ∧ ListField x) ∨ (name = "tuple" ∧ OField (TupleOk E) x) ∨ (name = "map" ∧ OField (MapOk E) x)
+    (name = "list" ∧ LField E x) ∨ (name = "tuple" ∧ OField (TupleOk E) x) ∨ (name = "map" ∧ OField (MapOk E) x)
 
 structure Sem (E : Term → Prop) (X : List (Term × Term)) : Prop where
   keys : ∀ q, (mapLookup X q).isSome → ∃ name ∈ names, q = .atom name
@@ -5049,9 +5084,9 @@ theorem field_sub (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : K + 3
       obtain ⟨w, run, h⟩ := some y hb
       refine Or.inl ⟨y, w, hb, run, ?_⟩
       simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using h
-  · have fb' : ∀ y, mapLookup B (.atom "list") = some y → ListField y := kind fun y h => by
+  · have fb' : ∀ y, mapLookup B (.atom "list") = some y → LField E y := kind fun y h => by
       rcases h with ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨_, h⟩ | ⟨e, _⟩ | ⟨e, _⟩ <;> first | exact h | simp at e
-    obtain ⟨some, none⟩ := list_sub_spec (D (n + 3)) fa _ fb' (fun ρ resp h => by
+    obtain ⟨some, none⟩ := list_sub_spec ops (m := n + 3) (by omega) fa _ fb' (fun ρ resp h => by
       have := incl (0, .nil, ρ) ⟨resp, fun e => by simp at e, fun e => by simp at e⟩ (by simpa [dn_list])
       rw [dn_elim] at this
       simpa [dn_list] using this) (side rfl)
@@ -5558,6 +5593,315 @@ theorem line_list_total (ops : ElemOk E K) (dops : ElemDiff E K) (tail : TailOk 
   unfold Elixir.Module.Types.Descr.«list_line_empty?/4»
   simp only [ht m (by omega), Lynx.Except.ok_bind, h₁ m (by omega), h₂ m (by omega), e₃, orElse_bool]
 
+theorem lines_leaf_next_empty (dsp : Dispatcher) (kind pos negs next S : Term) (k x y : Term)
+    (h : Elixir.Module.Types.Descr.«bdd_line_intersection/4» dsp kind pos (.tuple #[k, x, y]) S = .ok (.atom "empty")) :
+    Elixir.Module.Types.Descr.«bdd_lines_empty?/6» dsp kind pos negs (.tuple #[k, x, y]) next S = .ok (.atom "true") := by
+  rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
+  split <;> simp_all
+
+theorem lines_leaf_next_pos (dsp : Dispatcher) (kind pos negs next S : Term) (k x y a b : Term)
+    (h : Elixir.Module.Types.Descr.«bdd_line_intersection/4» dsp kind pos (.tuple #[k, x, y]) S = .ok (.tuple #[a, b])) :
+    Elixir.Module.Types.Descr.«bdd_lines_empty?/6» dsp kind pos negs (.tuple #[k, x, y]) next S =
+      Elixir.Module.Types.Descr.«bdd_lines_empty?/6» dsp kind (.tuple #[a, b]) negs (.atom "bdd_top") next S := by
+  conv => lhs; rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
+  split <;> simp_all
+
+theorem lines_top_next (dsp : Dispatcher) (kind pos negs next S : Term) (h : next ≠ .atom "bdd_top") :
+    Elixir.Module.Types.Descr.«bdd_lines_empty?/6» dsp kind pos negs (.atom "bdd_top") next S =
+      Elixir.Module.Types.Descr.«bdd_lines_empty?/6» dsp kind pos negs next (.atom "bdd_top") S := by
+  conv => lhs; rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
+  split <;> simp_all
+
+/-- Walking the lines of a BDD, continuing each into `next`, answers exactly whether no point of the walked positives,
+outside the negations, satisfies both, when intersecting positives with literals is exact and so is the walk of `next`. -/
+theorem walk_exact_next {W : Type} (dsp : Dispatcher) (kind S next : Term) (Inv L : Term → Prop) (Good : W → Prop)
+    (InP LitS : Term → W → Prop) (val : W → Term → Bool) (hval : ∀ w t, L t → (val w t = Bool.true ↔ LitS t w))
+    (inter : ∀ p t, Inv p → L t →
+      (Elixir.Module.Types.Descr.«bdd_line_intersection/4» dsp kind p t S = .ok (.atom "empty") ∧
+          ∀ w, Good w → InP p w → ¬LitS t w) ∨
+        ∃ p', Inv p' ∧ (∃ a b, p' = .tuple #[a, b]) ∧
+          Elixir.Module.Types.Descr.«bdd_line_intersection/4» dsp kind p t S = .ok p' ∧
+          ∀ w, Good w → (InP p' w ↔ InP p w ∧ LitS t w))
+    (hnext : ∀ pos negs, Inv pos → (∀ N ∈ negs, L N) → ∃ b : Bool,
+      Elixir.Module.Types.Descr.«bdd_lines_empty?/6» dsp kind pos (Term.list negs) (.atom "bdd_top") next S =
+        .ok (boolAtom b) ∧
+      (b = Bool.true ↔ ∀ w, Good w → InP pos w → (∀ N ∈ negs, ¬LitS N w) → eval (val w) next = Bool.false)) :
+    ∀ (ok : Term → Prop) (x : Term), Bdd ok x → (∀ t, ok t → L t) → ∀ pos negs, Inv pos → (∀ N ∈ negs, L N) →
+      ∃ b : Bool, Elixir.Module.Types.Descr.«bdd_lines_empty?/6» dsp kind pos (Term.list negs) x next S =
+          .ok (boolAtom b) ∧
+        (b = Bool.true ↔ ∀ w, Good w → InP pos w → (∀ N ∈ negs, ¬LitS N w) →
+          (eval (val w) x && eval (val w) next) = Bool.false) := by
+  refine Bdd.induction (P := fun ok x => (∀ t, ok t → L t) → ∀ pos negs, Inv pos → (∀ N ∈ negs, L N) →
+      ∃ b : Bool, Elixir.Module.Types.Descr.«bdd_lines_empty?/6» dsp kind pos (Term.list negs) x next S =
+          .ok (boolAtom b) ∧
+        (b = Bool.true ↔ ∀ w, Good w → InP pos w → (∀ N ∈ negs, ¬LitS N w) →
+          (eval (val w) x && eval (val w) next) = Bool.false)) ?_ ?_ ?_ ?_
+  · intro ok _ pos negs hp hn
+    obtain ⟨b, run, sem⟩ := hnext pos negs hp hn
+    exact ⟨b, run, by simpa using sem⟩
+  · intro ok _ pos negs _ _
+    exact ⟨Bool.true, lines_bot _ _ _ _ _ _, by simp⟩
+  · intro ok k x y okl lits pos negs hp hn
+    have hl := lits _ okl
+    rcases inter pos _ hp hl with ⟨empty, none⟩ | ⟨p', hp', ⟨a, b, rfl⟩, run, sem'⟩
+    · refine ⟨Bool.true, lines_leaf_next_empty _ _ _ _ _ _ _ _ _ empty, ?_⟩
+      simp only [true_iff]
+      intro w g hw _
+      rw [eval_leaf]
+      cases e : val w (.tuple #[.integer k, x, y])
+      · rfl
+      · exact absurd ((hval w _ hl).mp e) (none w g hw)
+    · obtain ⟨b, run', sem⟩ := hnext _ negs hp' hn
+      refine ⟨b, by rw [lines_leaf_next_pos _ _ _ _ _ _ _ _ _ _ _ run]; exact run', ?_⟩
+      rw [sem]
+      constructor
+      · intro h w g hw hneg
+        rw [eval_leaf]
+        cases e : val w (.tuple #[.integer k, x, y])
+        · rfl
+        · rw [h w g ((sem' w g).mpr ⟨hw, (hval w _ hl).mp e⟩) hneg]; rfl
+      · intro h w g hw' hneg
+        obtain ⟨hw, hlit⟩ := (sem' w g).mp hw'
+        have := h w g hw hneg
+        rw [eval_leaf, (hval w _ hl).mpr hlit] at this
+        simpa using this
+  · intro ok h lit c u d isl okl hc hu hd ic iu idd lits pos negs hp hn
+    have hl := lits _ okl
+    have lits' : ∀ t, Above ok lit t → L t := fun t ht => lits t ht.1
+    have hn' : ∀ N ∈ lit :: negs, L N := fun N m => by
+      rcases List.mem_cons.mp m with rfl | m
+      · exact hl
+      · exact hn N m
+    obtain ⟨bd, rd, sd⟩ := idd lits' pos (lit :: negs) hp hn'
+    obtain ⟨bu, ru, su⟩ := iu lits' pos negs hp hn
+    rw [list_cons] at rd
+    -- The points along the path that the literal holds, and those it does not.
+    have dPart : (bd = Bool.true) ↔ ∀ w, Good w → InP pos w → (∀ N ∈ negs, ¬LitS N w) → val w lit = Bool.false →
+        (eval (val w) d && eval (val w) next) = Bool.false := by
+      rw [sd]
+      constructor
+      · intro hh w g hw hneg nl
+        exact hh w g hw fun N m => by
+          rcases List.mem_cons.mp m with rfl | m
+          · exact fun h => by rw [(hval w _ hl).mpr h] at nl; cases nl
+          · exact hneg N m
+      · intro hh w g hw hneg
+        exact hh w g hw (fun N m => hneg N (List.mem_cons_of_mem _ m)) (by
+          cases e : val w lit
+          · rfl
+          · exact absurd ((hval w _ hl).mp e) (hneg lit List.mem_cons_self))
+    rcases inter pos lit hp hl with ⟨empty, none⟩ | ⟨p2, hp2, ⟨a, b, rfl⟩, run, sem2⟩
+    · refine ⟨bd && bu, ?_, ?_⟩
+      · rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
+        cases bd <;> cases bu <;> simp [empty, rd, ru, Lynx.Except.andAlso, boolAtom]
+      · simp only [Bool.and_eq_true, dPart, su]
+        constructor
+        · rintro ⟨hd', hu'⟩ w g hw hneg
+          have nl : val w lit = Bool.false := by
+            cases e : val w lit
+            · rfl
+            · exact absurd ((hval w _ hl).mp e) (none w g hw)
+          have a := hd' w g hw hneg nl
+          have b := hu' w g hw hneg
+          rw [eval_node]
+          revert a b nl
+          generalize eval (val w) c = C at *; generalize eval (val w) u = U at *; generalize eval (val w) d = Dd at *; generalize eval (val w) next = Nx at *; generalize val w lit = Lt at *
+          cases C <;> cases U <;> cases Dd <;> cases Nx <;> cases Lt <;> simp
+        · intro hh
+          refine ⟨fun w g hw hneg nl => ?_, fun w g hw hneg => ?_⟩
+          · have := hh w g hw hneg
+            rw [eval_node] at this
+            revert this nl
+            generalize eval (val w) c = C at *; generalize eval (val w) u = U at *; generalize eval (val w) d = Dd at *; generalize eval (val w) next = Nx at *; generalize val w lit = Lt at *
+            cases C <;> cases U <;> cases Dd <;> cases Nx <;> cases Lt <;> simp
+          · have := hh w g hw hneg
+            rw [eval_node] at this
+            revert this
+            generalize eval (val w) c = C at *; generalize eval (val w) u = U at *; generalize eval (val w) d = Dd at *; generalize eval (val w) next = Nx at *; generalize val w lit = Lt at *
+            cases C <;> cases U <;> cases Dd <;> cases Nx <;> cases Lt <;> simp
+    · obtain ⟨bc, rc, sc⟩ := ic lits' _ negs hp2 hn
+      refine ⟨bd && bc && bu, ?_, ?_⟩
+      · rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
+        cases bd <;> cases bc <;> cases bu <;> simp [run, rd, rc, ru, Lynx.Except.andAlso, boolAtom]
+      · simp only [Bool.and_eq_true, dPart, sc, su]
+        constructor
+        · rintro ⟨⟨hd', hc'⟩, hu'⟩ w g hw hneg
+          have b := hu' w g hw hneg
+          rw [eval_node]
+          cases e : val w lit
+          · have a := hd' w g hw hneg e
+            revert a b e
+            generalize eval (val w) c = C at *; generalize eval (val w) u = U at *; generalize eval (val w) d = Dd at *; generalize eval (val w) next = Nx at *; generalize val w lit = Lt at *
+            cases C <;> cases U <;> cases Dd <;> cases Nx <;> cases Lt <;> simp
+          · have a := hc' w g ((sem2 w g).mpr ⟨hw, (hval w _ hl).mp e⟩) hneg
+            revert a b e
+            generalize eval (val w) c = C at *; generalize eval (val w) u = U at *; generalize eval (val w) d = Dd at *; generalize eval (val w) next = Nx at *; generalize val w lit = Lt at *
+            cases C <;> cases U <;> cases Dd <;> cases Nx <;> cases Lt <;> simp
+        · intro hh
+          refine ⟨⟨fun w g hw hneg nl => ?_, fun w g hw' hneg => ?_⟩, fun w g hw hneg => ?_⟩
+          · have := hh w g hw hneg
+            rw [eval_node] at this
+            revert this nl
+            generalize eval (val w) c = C at *; generalize eval (val w) u = U at *; generalize eval (val w) d = Dd at *; generalize eval (val w) next = Nx at *; generalize val w lit = Lt at *
+            cases C <;> cases U <;> cases Dd <;> cases Nx <;> cases Lt <;> simp
+          · obtain ⟨hw, hlit⟩ := (sem2 w g).mp hw'
+            have := hh w g hw hneg
+            have e := (hval w _ hl).mpr hlit
+            rw [eval_node] at this
+            revert this e
+            generalize eval (val w) c = C at *; generalize eval (val w) u = U at *; generalize eval (val w) d = Dd at *; generalize eval (val w) next = Nx at *; generalize val w lit = Lt at *
+            cases C <;> cases U <;> cases Dd <;> cases Nx <;> cases Lt <;> simp
+          · have := hh w g hw hneg
+            rw [eval_node] at this
+            revert this
+            generalize eval (val w) c = C at *; generalize eval (val w) u = U at *; generalize eval (val w) d = Dd at *; generalize eval (val w) next = Nx at *; generalize val w lit = Lt at *
+            cases C <;> cases U <;> cases Dd <;> cases Nx <;> cases Lt <;> simp
+
+/-- Walking the lines of BDDs, continuing each line into `next`, returns a Boolean when intersecting their
+positives with literals and continuing lines do. -/
+theorem lines_total_next (kind next : Term) (Kb : Nat) (S : List (Term × Term)) (Inv L : Term → Prop)
+    (inter : ∀ p t, Inv p → L t →
+      (∀ m, Kb ≤ m → Elixir.Module.Types.Descr.«bdd_line_intersection/4» (D m) kind p t (.map S) = .ok (.atom "empty")) ∨
+        ∃ p', Inv p' ∧ (∃ a b, p' = .tuple #[a, b]) ∧
+          ∀ m, Kb ≤ m → Elixir.Module.Types.Descr.«bdd_line_intersection/4» (D m) kind p t (.map S) = .ok p')
+    (top : ∀ p negs, Inv p → (∀ t ∈ negs, L t) →
+      BoolAt Kb (fun m => Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) kind p (Term.list negs)
+        (.atom "bdd_top") next (.map S)))
+    {ok : Term → Prop} {r : Term} (wr : Bdd ok r) :
+    (∀ t, ok t → L t) → ∀ pos negs, Inv pos → (∀ t ∈ negs, L t) →
+      BoolAt Kb (fun m => Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) kind pos (Term.list negs) r
+        next (.map S)) := by
+  refine Bdd.induction (P := fun ok r => (∀ t, ok t → L t) → ∀ pos negs, Inv pos → (∀ t ∈ negs, L t) →
+    BoolAt Kb (fun m => Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) kind pos (Term.list negs) r
+      next (.map S))) ?_ ?_ ?_ ?_ ok r wr
+  · intro ok _ pos negs hp lits
+    exact top pos negs hp lits
+  · intro ok _ pos negs _ _
+    exact ⟨Bool.true, fun m _ => by dsimp only; rw [lines_bot]; rfl⟩
+  · intro ok k x y okl okLit pos negs hp lits
+    rcases inter pos _ hp (okLit _ okl) with empty | ⟨pos', hp', ⟨a, b, rfl⟩, run⟩
+    · exact ⟨Bool.true, fun m hm => by dsimp only; rw [lines_leaf_next_empty _ _ _ _ _ _ _ _ _ (empty m hm)]; rfl⟩
+    · obtain ⟨b, hb⟩ := top _ negs hp' lits
+      exact ⟨b, fun m hm => by dsimp only; rw [lines_leaf_next_pos _ _ _ _ _ _ _ _ _ _ _ (run m hm)]; exact hb m hm⟩
+  · intro ok h lit c u d leaf okl hc hu hd ic iu idd okLit pos negs hp lits
+    have okLit' : ∀ t, Above ok lit t → L t := fun t ht => okLit t ht.1
+    have hl := okLit _ okl
+    obtain ⟨bd, hbd⟩ := idd okLit' pos (lit :: negs) hp (fun t m => by
+      rcases List.mem_cons.mp m with rfl | m
+      · exact hl
+      · exact lits t m)
+    obtain ⟨bu, hbu⟩ := iu okLit' pos negs hp lits
+    rcases inter pos lit hp hl with empty | ⟨pos', hp', ⟨a, b, rfl⟩, run⟩
+    · refine ⟨bd && bu, fun m hm => ?_⟩
+      have dPart := hbd m hm
+      rw [list_cons] at dPart
+      dsimp only
+      rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
+      cases bd <;> cases bu <;> simp [empty m hm, dPart, hbu m hm, Lynx.Except.andAlso, boolAtom]
+    · obtain ⟨bc, hbc⟩ := ic okLit' _ negs hp' lits
+      refine ⟨bd && bc && bu, fun m hm => ?_⟩
+      have dPart := hbd m hm
+      rw [list_cons] at dPart
+      dsimp only
+      rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
+      cases bd <;> cases bc <;> cases bu <;>
+        simp [run m hm, dPart, hbu m hm, hbc m hm, Lynx.Except.andAlso, boolAtom]
+
+/-- Walking the lines of BDDs returns a Boolean when intersecting their positives with literals and checking
+their lines do. -/
+theorem lines_total (kind : Term) (Kb : Nat) (S : List (Term × Term)) (Inv L : Term → Prop)
+    (inter : ∀ p t, Inv p → L t →
+      (∀ m, Kb ≤ m → Elixir.Module.Types.Descr.«bdd_line_intersection/4» (D m) kind p t (.map S) = .ok (.atom "empty")) ∨
+        ∃ p', Inv p' ∧ (∃ a b, p' = .tuple #[a, b]) ∧
+          ∀ m, Kb ≤ m → Elixir.Module.Types.Descr.«bdd_line_intersection/4» (D m) kind p t (.map S) = .ok p')
+    (line : ∀ p negs, Inv p → (∀ t ∈ negs, L t) →
+      BoolAt Kb (fun m => Elixir.Module.Types.Descr.«bdd_line_empty?/4» (D m) kind p (Term.list negs) (.map S)))
+    {ok : Term → Prop} {r : Term} (wr : Bdd ok r) :
+    (∀ t, ok t → L t) → ∀ pos negs, Inv pos → (∀ t ∈ negs, L t) →
+      BoolAt Kb (fun m => Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) kind pos (Term.list negs) r
+        (.atom "bdd_top") (.map S)) :=
+  lines_total_next kind (.atom "bdd_top") Kb S Inv L inter (fun p negs hp lits => by
+    obtain ⟨b, hb⟩ := line p negs hp lits
+    exact ⟨b, fun m hm => by dsimp only; rw [lines_top]; exact hb m hm⟩) wr
+
+/-- `bdd_disjoint?/4` returns a Boolean when walking the lines of BDDs does, and so does the emptiness of each
+BDD. -/
+theorem bdd_disjoint_total (kind top0 : Term) (Kb : Nat) (Inv L : Term → Prop)
+    (htop : Elixir.Module.Types.Descr.«bdd_line_top/1» kind = .ok top0) (hInv : Inv top0)
+    (inter : ∀ (S : List (Term × Term)) p t, Inv p → L t →
+      (∀ m, Kb ≤ m → Elixir.Module.Types.Descr.«bdd_line_intersection/4» (D m) kind p t (.map S) = .ok (.atom "empty")) ∨
+        ∃ p', Inv p' ∧ (∃ a b, p' = .tuple #[a, b]) ∧
+          ∀ m, Kb ≤ m → Elixir.Module.Types.Descr.«bdd_line_intersection/4» (D m) kind p t (.map S) = .ok p')
+    (line : ∀ (S : List (Term × Term)) p negs, Inv p → (∀ t ∈ negs, L t) →
+      BoolAt Kb (fun m => Elixir.Module.Types.Descr.«bdd_line_empty?/4» (D m) kind p (Term.list negs) (.map S)))
+    (S : List (Term × Term)) {x y : Term} {okx oky : Term → Prop} (wx : Bdd okx x) (lx : ∀ t, okx t → L t)
+    (wy : Bdd oky y) (ly : ∀ t, oky t → L t)
+    (same : BoolAt Kb (fun m => Elixir.Module.Types.Descr.«empty_key?/3» (D m) kind x (.map S))) :
+    BoolAt Kb (fun m => Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) kind x y (.map S)) := by
+  -- Walking `y` from any line gives a Boolean, so does walking `x` continuing into `y`.
+  have walkY : ∀ S' p negs, Inv p → (∀ t ∈ negs, L t) →
+      BoolAt Kb (fun m => Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) kind p (Term.list negs)
+        (.atom "bdd_top") y (.map S')) := by
+    intro S' p negs hp hn
+    by_cases yt : y = .atom "bdd_top"
+    · subst yt
+      obtain ⟨b, hb⟩ := line S' p negs hp hn
+      exact ⟨b, fun m hm => by dsimp only; rw [lines_top]; exact hb m hm⟩
+    · obtain ⟨b, hb⟩ := lines_total kind Kb S' Inv L (inter S') (line S') wy ly p negs hp hn
+      exact ⟨b, fun m hm => by dsimp only; rw [lines_top_next _ _ _ _ _ _ yt]; exact hb m hm⟩
+  have walkXY : ∀ S', BoolAt Kb (fun m => Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) kind top0 .nil x
+      y (.map S')) := fun S' => by
+    have := lines_total_next kind y Kb S' Inv L (inter S') (walkY S') wx lx top0 [] hInv (by simp)
+    simpa [Term.list] using this
+  by_cases xb : x = .atom "bdd_bot"
+  · subst xb
+    exact ⟨Bool.true, fun m _ => by dsimp only; unfold Elixir.Module.Types.Descr.«bdd_disjoint?/4»; rfl⟩
+  by_cases yb : y = .atom "bdd_bot"
+  · subst yb
+    refine ⟨Bool.true, fun m _ => ?_⟩
+    dsimp only
+    unfold Elixir.Module.Types.Descr.«bdd_disjoint?/4»
+    split <;> simp_all [boolAtom]
+  have unfold3 : ∀ m (g : Except Exception Term → Prop),
+      g (if compareExact (fuel y x) y x = .eq then Elixir.Module.Types.Descr.«empty_key?/3» (D m) kind x (.map S)
+        else Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) kind x y (.map S)) →
+      g (Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) kind x y (.map S)) := by
+    intro m g h
+    by_cases e : compareExact (fuel y x) y x = .eq
+    · rw [if_pos e] at h
+      unfold Elixir.Module.Types.Descr.«bdd_disjoint?/4»
+      split
+      · exact absurd rfl xb
+      · exact absurd rfl yb
+      · simpa [Erlang.erlang.«=:=/2», Lynx.Except.guard, e, Term.true] using h
+    · rwa [if_neg e] at h
+  by_cases e : compareExact (fuel y x) y x = .eq
+  · obtain ⟨b, hb⟩ := same
+    exact ⟨b, fun m hm => by dsimp only; exact unfold3 m (· = _) (by rw [if_pos e]; exact hb m hm)⟩
+  by_cases seen : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.tuple #[.atom "disjoint", kind]) (.cons x y)) e.1) (.cons (.tuple #[.atom "disjoint", kind]) (.cons x y)) e.1 = .eq)) = Bool.true
+  · exact ⟨Bool.true, fun m _ => by
+      dsimp only
+      unfold Elixir.Module.Types.Descr.«bdd_disjoint?/4»
+      split
+      · exact absurd rfl xb
+      · exact absurd rfl yb
+      · simp [Erlang.erlang.«=:=/2», Lynx.Except.guard, e, Term.false, Erlang.erlang.«is_map_key/2», seen,
+          Term.true, boolAtom]⟩
+  have fresh : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.tuple #[.atom "disjoint", kind]) (.cons x y)) e.1) (.cons (.tuple #[.atom "disjoint", kind]) (.cons x y)) e.1 = .eq)) = Bool.false := by
+    simpa using seen
+  obtain ⟨S', put⟩ : ∃ S', Erlang.maps.«put/3» (.cons (.tuple #[.atom "disjoint", kind]) (.cons x y)) (.atom "true")
+      (.map S) = .ok (.map S') := by
+    simp [Erlang.maps.«put/3»]
+  obtain ⟨b, hb⟩ := walkXY S'
+  refine ⟨b, fun m hm => ?_⟩
+  dsimp only
+  unfold Elixir.Module.Types.Descr.«bdd_disjoint?/4»
+  split
+  · exact absurd rfl xb
+  · exact absurd rfl yb
+  · simp [Erlang.erlang.«=:=/2», Lynx.Except.guard, e, Term.false, Erlang.erlang.«is_map_key/2», fresh, put, htop]
+    exact hb m hm
+
 /-- List types of element types decide their emptiness at every call depth from `K + 2`. -/
 theorem list_total (ops : ElemOk E K) (dops : ElemDiff E K) (tail : TailOk E) (S : List (Term × Term)) {w : Term}
     (wl : Bdd (LLit E) w) :
@@ -5568,7 +5912,8 @@ theorem list_total (ops : ElemOk E K) (dops : ElemDiff E K) (tail : TailOk E) (S
   by_cases seen : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "list") w) e.1) (.cons (.atom "list") w) e.1 = .eq)) = Bool.true
   · refine ⟨Bool.true, fun m _ => ?_⟩
     dsimp only
-    unfold Elixir.Module.Types.Descr.«list_empty?/2»
+    unfold Elixir.Module.Types.Descr.«list_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
+      Elixir.Module.Types.Descr.«bdd_line_top/1»
     split
     · exact absurd rfl top
     · simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», seen, Term.true,
@@ -5578,39 +5923,28 @@ theorem list_total (ops : ElemOk E K) (dops : ElemDiff E K) (tail : TailOk E) (S
   obtain ⟨S', put⟩ : ∃ S', Erlang.maps.«put/3» (.cons (.atom "list") w) (.atom "true") (.map S) =
       .ok (.map S') := by
     simp [Erlang.maps.«put/3»]
-  obtain ⟨lines, dnf, hlines⟩ := dnf_lines wl (LLit E) (fun _ h => h) [] [] [] (by simp) (by simp) (by simp)
-  have each : ∀ x ∈ lines, ∃ b, ∀ m', K + 1 ≤ m' →
-      Elixir.Module.Types.Descr.«-list_empty?/2-fun-0-/2» (D m') (.map S') x = .ok (boolAtom b) := by
-    intro x mx
-    obtain ⟨pos, negs, rfl, hp, hn⟩ := hlines x mx
-    rcases literals_total ops S' pos hp with empty | ⟨a, b, ha, hb, run⟩
-    · exact ⟨Bool.true, fun m' h => by
-        simp [Elixir.Module.Types.Descr.«-list_empty?/2-fun-0-/2», empty m' h, boolAtom]⟩
-    · obtain ⟨bl, hbl⟩ := line_list_total ops dops tail S' ha hb hn
-      exact ⟨bl, fun m' h => by
-        have := hbl m' (by omega)
-        dsimp only at this
-        simp [Elixir.Module.Types.Descr.«-list_empty?/2-fun-0-/2», run m' h, this]⟩
-  classical
-  let res : Term → Bool := fun x => if h : x ∈ lines then Classical.choose (each x h) else Bool.false
-  have hres : ∀ x ∈ lines, ∀ m', K + 1 ≤ m' →
-      Elixir.Module.Types.Descr.«-list_empty?/2-fun-0-/2» (D m') (.map S') x = .ok (boolAtom (res x)) := by
-    intro x mx m' h
-    simp only [res, dite_eq_left mx]
-    exact Classical.choose_spec (each x mx) m' h
-  refine ⟨lines.all res, fun m hm => ?_⟩
-  obtain ⟨n, rfl, hn⟩ := succ_of_le (show K + 1 + 1 ≤ m by omega)
-  have all := all_list (D (n + 1)) _ _ _ res lines fun x mx => by
-    rw [Erlang.program.«Elixir.Module.Types.Descr:-list_empty?/2-fun-0-/1».pure]
-    exact hres x mx n hn
+  obtain ⟨b, hb⟩ := lines_total (.atom "list") (K + 2) S' (ListPos E) (LLit E)
+    (fun p t hp ht => by
+      simp only [line_inter_list]
+      obtain ⟨q, hq, run⟩ := list_line_ok ops hp ht S'
+      rcases hq with rfl | hq
+      · exact Or.inl fun m hm => run m (by omega)
+      · refine Or.inr ⟨q, hq, ?_, fun m hm => run m (by omega)⟩
+        obtain ⟨a, b, rfl, -⟩ := hq
+        exact ⟨a, b, rfl⟩)
+    (fun p negs hp hn => by
+      obtain ⟨a, b, rfl, ha, hb⟩ := hp
+      obtain ⟨bl, hbl⟩ := line_list_total ops dops tail S' ha hb hn
+      exact ⟨bl, fun m hm => by dsimp only; rw [line_empty_list]; exact hbl m (by omega)⟩)
+    wl (fun _ h => h) _ [] ⟨_, _, rfl, ops.term, ops.term⟩ (by simp)
+  refine ⟨b, fun m hm => ?_⟩
   dsimp only
-  unfold Elixir.Module.Types.Descr.«list_empty?/2»
+  unfold Elixir.Module.Types.Descr.«list_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
+    Elixir.Module.Types.Descr.«bdd_line_top/1»
   split
   · exact absurd rfl top
-  · simp only [Term.list] at dnf
-    simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», fresh,
-      Term.false, put, Elixir.Module.Types.Descr.«bdd_to_dnf/1», dnf]
-    exact all
+  · simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», fresh, Term.false, put]
+    simpa [Term.list] using hb m hm
 
 /-! Function types of element types decide their emptiness, whatever their lines. -/
 
@@ -6418,19 +6752,19 @@ theorem phi_starter_total (ops : ElemOk E K) (dops : ElemDiff E K) (fops : ElemF
     unfold Elixir.Module.Types.Descr.«phi_starter/4»
     simp [rv m hm, margs, rneg m (by omega), e]
   · obtain ⟨a, ha, ra⟩ := apply_disjoint_total fops dm hnone n args hargs pos hpos
-    obtain ⟨sb, hsb⟩ := fops.sub ha hret
+    obtain ⟨dd, hdd, rdd⟩ := dops.diff ha hret
+    obtain ⟨sb, hsb⟩ := ops.empty hdd S
     refine ⟨sb, fun m hm => ?_⟩
-    have e := hsb m (by omega)
-    dsimp only at e ⊢
+    dsimp only
     unfold Elixir.Module.Types.Descr.«phi_starter/4»
-    simp [rv m hm, ra m (by omega), e]
+    simp [rv m hm, ra m (by omega), Elixir.Module.Types.Descr.«subtype_seen?/3», rdd m (by omega), hsb m (by omega)]
   · obtain ⟨a, ha, ra⟩ := apply_static_total ops dops fops hnone n args hargs len pos hpos
-    obtain ⟨sb, hsb⟩ := fops.sub ha hret
+    obtain ⟨dd, hdd, rdd⟩ := dops.diff ha hret
+    obtain ⟨sb, hsb⟩ := ops.empty hdd S
     refine ⟨sb, fun m hm => ?_⟩
-    have e := hsb m (by omega)
-    dsimp only at e ⊢
+    dsimp only
     unfold Elixir.Module.Types.Descr.«phi_starter/4»
-    simp [rv m hm, ra m (by omega), e]
+    simp [rv m hm, ra m (by omega), Elixir.Module.Types.Descr.«subtype_seen?/3», rdd m (by omega), hsb m (by omega)]
 
 theorem fetch_domain_total (dm : DomOk Dm E K) (n : Int) (pos : List Term) (hpos : ∀ t ∈ pos, FunLit E n t) :
     ∃ fd, Dm fd ∧ ∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«fetch_domain/1» (D m) (Term.list pos) = .ok fd := by
@@ -6667,26 +7001,57 @@ theorem subtype_maps (K : Nat) (A B : List (Term × Term)) (sA : mapLookup A (.a
 /-- Looking for a non-empty common field gives the same Boolean at every call depth from `K` plus
 the number of fields walked. -/
 theorem iterator_disj_uni (K : Nat) (B : List (Term × Term)) (Sm : Term) :
-    ∀ es : List (Term × Term),
+    ∀ es : List (Term × Term), (∀ e ∈ es, ∃ name, e.1 = .atom name) →
       (∀ e ∈ es, ∀ y, mapLookup B e.1 = some y → ∃ r, (∀ m, K ≤ m →
         Elixir.Module.Types.Descr.«bare_intersection/3» (D m) e.1 e.2 y = .ok r) ∧
         (kept (e.1, r) = Bool.true →
           BoolAt K (fun m => Elixir.Module.Types.Descr.«empty_key?/3» (D m) e.1 r Sm))) →
+      (∀ e ∈ es, (e.1 = .atom "map" ∨ e.1 = .atom "tuple" ∨ e.1 = .atom "list") → ∀ y, mapLookup B e.1 = some y →
+        BoolAt K (fun m => Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) e.1 e.2 y Sm)) →
       BoolAt (K + es.length) (fun m => do
         let it ← Erlang.maps.«next/1» (Term.list (es.map fun (e : Term × Term) => .tuple #[e.1, e.2]))
         Elixir.Module.Types.Descr.«iterator_non_disjoint_intersection?/3» (D m) it (.map B) Sm) := by
   intro es
   induction es with
   | nil =>
-    intro _
+    intro _ _ _
     exact ⟨Bool.false, fun m _ => by
       dsimp only
       simp [Term.list, Erlang.maps.«next/1»]
       rw [Elixir.Module.Types.Descr.«iterator_non_disjoint_intersection?/3».eq_def]
       rfl⟩
   | cons e rest ih =>
-    intro both
-    obtain ⟨bt, ht⟩ := ih (fun e' m => both e' (List.mem_cons_of_mem _ m))
+    intro keys both lazy
+    obtain ⟨bt, ht⟩ := ih (fun e' m => keys e' (List.mem_cons_of_mem _ m))
+      (fun e' m => both e' (List.mem_cons_of_mem _ m)) (fun e' m => lazy e' (List.mem_cons_of_mem _ m))
+    obtain ⟨name, hname⟩ := keys e List.mem_cons_self
+    by_cases lz : name = "map" ∨ name = "tuple" ∨ name = "list"
+    · have lz' : e.1 = .atom "map" ∨ e.1 = .atom "tuple" ∨ e.1 = .atom "list" := by
+        rw [hname]; rcases lz with rfl | rfl | rfl <;> simp
+      have mem : Term.isMember e.1 [.atom "map", .atom "tuple", .atom "list"] = Term.true := by
+        rcases lz' with h | h | h <;> rw [h] <;> rfl
+      cases hb : mapLookup B e.1 with
+      | none =>
+        refine ⟨bt, fun m hm => ?_⟩
+        have h := ht m (by simp at hm; omega)
+        dsimp only at h ⊢
+        simp only [List.map, Term.list, next_cons, Lynx.Except.ok_bind]
+        rw [Elixir.Module.Types.Descr.«iterator_non_disjoint_intersection?/3».eq_def]
+        simp [mem, Lynx.Except.guard, Term.true, getMapKeys_single, hb]
+        simpa [Term.list] using h
+      | some y =>
+        obtain ⟨bd, hbd⟩ := lazy e List.mem_cons_self lz' y hb
+        refine ⟨!bd || bt, fun m hm => ?_⟩
+        have h := ht m (by simp at hm; omega)
+        have hd := hbd m (by simp at hm; omega)
+        dsimp only at h hd ⊢
+        simp only [List.map, Term.list, next_cons, Lynx.Except.ok_bind]
+        rw [Elixir.Module.Types.Descr.«iterator_non_disjoint_intersection?/3».eq_def]
+        cases bd <;> simp [mem, Lynx.Except.guard, Term.true, getMapKeys_single, hb, hd, boolAtom]
+        simpa [Term.list, boolAtom] using h
+    have nmem : Term.isMember e.1 [.atom "map", .atom "tuple", .atom "list"] = Term.false := by
+      rw [hname]; simp only [not_or] at lz
+      simp [Term.isMember, lz.1, lz.2.1, lz.2.2, Term.false]
     have cont : ∀ m x, K + rest.length + 1 ≤ m → (D m).pure (.function false "Elixir.Module.Types.Descr"
         "-iterator_non_disjoint_intersection?/3-fun-0-" 1
         #[Term.list (rest.map fun (e : Term × Term) => .tuple #[e.1, e.2]), .map B, Sm]) #[x] = .ok (boolAtom bt) := by
@@ -6702,7 +7067,7 @@ theorem iterator_disj_uni (K : Nat) (B : List (Term × Term)) (Sm : Term) :
       dsimp only
       simp only [List.map, Term.list, next_cons, Lynx.Except.ok_bind]
       rw [Elixir.Module.Types.Descr.«iterator_non_disjoint_intersection?/3».eq_def]
-      simp [getMapKeys_single, hb, cont m _ (by simp at hm; omega)]
+      simp [nmem, Lynx.Except.guard, Term.false, getMapKeys_single, hb, cont m _ (by simp at hm; omega)]
     | some y =>
       obtain ⟨r, rr, kk⟩ := both e List.mem_cons_self y hb
       by_cases k : kept (e.1, r) = Bool.true
@@ -6714,7 +7079,7 @@ theorem iterator_disj_uni (K : Nat) (B : List (Term × Term)) (Sm : Term) :
         dsimp only at h ⊢
         simp only [List.map, Term.list, next_cons, Lynx.Except.ok_bind]
         rw [Elixir.Module.Types.Descr.«iterator_non_disjoint_intersection?/3».eq_def]
-        cases eb <;> simp [getMapKeys_single, hb, rr m (by simp at hm; omega), z, b0, h,
+        cases eb <;> simp [nmem, Lynx.Except.guard, Term.false, getMapKeys_single, hb, rr m (by simp at hm; omega), z, b0, h,
           Erlang.erlang.«=:=/2»,
           cont m _ (by simp at hm; omega)]
       · refine ⟨bt, fun m hm => ?_⟩
@@ -6722,7 +7087,7 @@ theorem iterator_disj_uni (K : Nat) (B : List (Term × Term)) (Sm : Term) :
         simp only [List.map, Term.list, next_cons, Lynx.Except.ok_bind]
         rw [Elixir.Module.Types.Descr.«iterator_non_disjoint_intersection?/3».eq_def]
         rcases dropped (by simpa using k) with h | h <;> rw [h] at rr <;>
-          simp [getMapKeys_single, hb, rr m (by simp at hm; omega),
+          simp [nmem, Lynx.Except.guard, Term.false, getMapKeys_single, hb, rr m (by simp at hm; omega),
             Erlang.erlang.«=:=/2», cont m _ (by simp at hm; omega)]
 
 theorem subtype_term_l {T : List (Term × Term)} (term : Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T))
@@ -6773,7 +7138,9 @@ theorem nondisj_fields (K : Nat) (F : String → Term → Prop) (A B : List (Ter
       Elixir.Module.Types.Descr.«bare_intersection/3» (D m) (.atom name) x y = .ok r) ∧
       (kept (.atom name, r) = Bool.true → F name r))
     (empty : ∀ name x, F name x →
-      BoolAt K (fun m => Elixir.Module.Types.Descr.«empty_key?/3» (D m) (.atom name) x Sm)) :
+      BoolAt K (fun m => Elixir.Module.Types.Descr.«empty_key?/3» (D m) (.atom name) x Sm))
+    (disj : ∀ name x y, (name = "map" ∨ name = "tuple" ∨ name = "list") → F name x → F name y →
+      BoolAt K (fun m => Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) (.atom name) x y Sm)) :
     BoolAt (K + 6) (fun m => Elixir.Module.Types.Descr.«non_disjoint_intersection?/3» (D m) (.map A) (.map B) Sm) := by
   have name_of : ∀ (X : List (Term × Term)) q, (mapLookup X q).isSome →
       (q = .atom "bitmap" ∨ q = .atom "atom" ∨ q = .atom "fun" ∨ q = .atom "list" ∨ q = .atom "tuple" ∨
@@ -6783,12 +7150,18 @@ theorem nondisj_fields (K : Nat) (F : String → Term → Prop) (A B : List (Ter
   have walk := fun (X Y : List (Term × Term)) (kX : ∀ q, (mapLookup X q).isSome → ∃ name, q = .atom name)
       (fX : ∀ name w, mapLookup X (.atom name) = some w → F name w)
       (fY : ∀ name w, mapLookup Y (.atom name) = some w → F name w) =>
-    iterator_disj_uni K Y Sm (mapEntries X) (fun e me y hy => by
-      have hx := mapLookup_of_mem_mapEntries me
-      obtain ⟨name, key⟩ := kX e.1 (by rw [hx]; rfl)
-      rw [key] at hx hy ⊢
-      obtain ⟨r, rr, kr⟩ := inter name e.2 y (fX _ _ hx) (fY _ _ hy)
-      exact ⟨r, rr, fun k => empty name r (kr k)⟩)
+    iterator_disj_uni K Y Sm (mapEntries X) (fun e me => kX e.1 (by rw [mapLookup_of_mem_mapEntries me]; rfl))
+      (fun e me y hy => by
+        have hx := mapLookup_of_mem_mapEntries me
+        obtain ⟨name, key⟩ := kX e.1 (by rw [hx]; rfl)
+        rw [key] at hx hy ⊢
+        obtain ⟨r, rr, kr⟩ := inter name e.2 y (fX _ _ hx) (fY _ _ hy)
+        exact ⟨r, rr, fun k => empty name r (kr k)⟩)
+      (fun e me lz y hy => by
+        have hx := mapLookup_of_mem_mapEntries me
+        obtain ⟨name, key⟩ := kX e.1 (by rw [hx]; rfl)
+        rw [key] at hx hy lz ⊢
+        exact disj name e.2 y (by simpa using lz) (fX _ _ hx) (fY _ _ hy))
   obtain ⟨ba, ha⟩ := walk A B (fun q h => name_of A q h (kA q h)) fA fB
   obtain ⟨bb, hb⟩ := walk B A (fun q h => name_of B q h (kB q h)) fB fA
   have lA := entries_le_six kA
@@ -6820,9 +7193,11 @@ theorem disj_fields (K : Nat) (F : String → Term → Prop) (A B : List (Term �
       Elixir.Module.Types.Descr.«bare_intersection/3» (D m) (.atom name) x y = .ok r) ∧
       (kept (.atom name, r) = Bool.true → F name r))
     (empty : ∀ name x, F name x →
-      BoolAt K (fun m => Elixir.Module.Types.Descr.«empty_key?/3» (D m) (.atom name) x (.map []))) :
+      BoolAt K (fun m => Elixir.Module.Types.Descr.«empty_key?/3» (D m) (.atom name) x (.map [])))
+    (disj : ∀ name x y, (name = "map" ∨ name = "tuple" ∨ name = "list") → F name x → F name y →
+      BoolAt K (fun m => Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) (.atom name) x y (.map []))) :
     BoolAt (K + 6) (fun m => Elixir.Module.Types.Descr.«disjoint?/2» (D m) (.map A) (.map B)) := by
-  obtain ⟨b, hb⟩ := nondisj_fields K F A B (.map []) kA kB fA fB inter empty
+  obtain ⟨b, hb⟩ := nondisj_fields K F A B (.map []) kA kB fA fB inter empty disj
   refine ⟨!b, fun m hm => ?_⟩
   have e := hb m hm
   dsimp only at e ⊢
@@ -7644,6 +8019,77 @@ theorem nfield_empty (ops : ElemOk E K) (dops : ElemDiff E K) (jops : ElemDisj E
   · obtain ⟨b, hb⟩ := list_total ops dops tail S fx
     exact ⟨b, fun m hm => by dsimp only; unfold Elixir.Module.Types.Descr.«empty_key?/3»; exact hb m (by omega)⟩
 
+/-- Disjointness checks of a type with itself are emptiness checks. -/
+theorem disjoint_same (d : Dispatcher) (kind x y S : Term) (e : compareExact (fuel y x) y x = .eq)
+    (xb : x ≠ .atom "bdd_bot") (yb : y ≠ .atom "bdd_bot") :
+    Elixir.Module.Types.Descr.«bdd_disjoint?/4» d kind x y S = Elixir.Module.Types.Descr.«empty_key?/3» d kind x S := by
+  unfold Elixir.Module.Types.Descr.«bdd_disjoint?/4»
+  split
+  · exact absurd rfl xb
+  · exact absurd rfl yb
+  · simp [Erlang.erlang.«=:=/2», Lynx.Except.guard, e, Term.true]
+
+/-- Nested fields of maps, tuples, and lists decide their disjointness at every call depth from `K + 5`. -/
+theorem nfield_disjoint (ops : ElemOk E K) (dops : ElemDiff E K) (jops : ElemDisj E K) (fops : ElemFun E K)
+    (dm : DomOk Dm E K) (hnone : E (.map [])) (tail : TailOk E) {name : String} {x y : Term} (hx : NField E name x)
+    (hy : NField E name y) (nm : name = "map" ∨ name = "tuple" ∨ name = "list") (S : List (Term × Term)) :
+    BoolAt (K + 5) (fun m => Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) (.atom name) x y (.map S)) := by
+  have same := nfield_empty ops dops jops fops dm hnone tail hx S
+  rcases hx with ⟨nt, nm', nl, -, -⟩ | ⟨rfl, -⟩ | ⟨rfl, fx⟩ | ⟨rfl, fx⟩ | ⟨rfl, fx⟩
+  · rcases nm with rfl | rfl | rfl <;> simp_all
+  · simp at nm
+  · have fy : OField (TupleOk E) y := by
+      rcases hy with h | ⟨e, -⟩ | ⟨-, fy⟩ | ⟨e, -⟩ | ⟨e, -⟩ <;> first | exact fy | simp_all
+    have wl : ∀ {w}, OField (TupleOk E) w → Bdd (TupleLit E) w := fun {w} f => by
+      rcases f with ⟨k, rfl⟩ | wx
+      · exact Bdd.leaf_iff.mpr ⟨k, "open", [], rfl, Or.inl rfl, by simp⟩
+      · exact wx.mono fun _ h => h.1
+    refine bdd_disjoint_total (.atom "tuple") (.tuple #[.atom "open", .nil]) (K + 5) (TuplePos E) (TupleLit E) rfl
+      ⟨"open", [], rfl, Or.inl rfl, by simp⟩ (fun S p t hp ht => ?_) (fun S p negs hp hn => ?_) S (wl fx)
+      (fun _ h => h) (wl fy) (fun _ h => h) same
+    · simp only [line_inter_tuple]
+      rcases line_ok ops hp ht with line | ⟨p', hp', line⟩
+      · exact Or.inl fun m hm => line m _ (by omega)
+      · refine Or.inr ⟨p', hp', ?_, fun m hm => line m _ (by omega)⟩
+        obtain ⟨_, _, rfl, _⟩ := hp'
+        exact ⟨_, _, rfl⟩
+    · obtain ⟨tag, l, rfl, -, el⟩ := hp
+      obtain ⟨b, hb⟩ := line_seen_total (tag := tag) ops dops S el hn
+      exact ⟨b, fun m hm => by dsimp only; rw [line_empty_tuple]; exact hb m (by omega)⟩
+  · have fy : OField (MapOk E) y := by
+      rcases hy with h | ⟨e, -⟩ | ⟨e, -⟩ | ⟨-, fy⟩ | ⟨e, -⟩ <;> first | exact fy | simp_all
+    have wl : ∀ {w}, OField (MapOk E) w → Bdd (MapLit E) w := fun {w} f => by
+      rcases f with ⟨k, rfl⟩ | wx
+      · exact Bdd.leaf_iff.mpr ⟨k, .atom "open", [], rfl, MapTag.atom_open, by simp⟩
+      · exact wx.mono fun _ h => h.1
+    refine bdd_disjoint_total (.atom "map") (.tuple #[.atom "open", .nil]) (K + 5) (MapPos E) (MapLit E) rfl
+      ⟨.atom "open", [], rfl, MapTag.atom_open, by simp⟩ (fun S p t hp ht => ?_) (fun S p negs hp hn => ?_) S
+      (wl fx) (fun _ h => h) (wl fy) (fun _ h => h) same
+    · simp only [line_inter_map]
+      rcases map_line_ok ops S hp ht with line | ⟨p', hp', line⟩
+      · exact Or.inl fun m hm => line m (by omega)
+      · refine Or.inr ⟨p', hp', ?_, fun m hm => line m (by omega)⟩
+        obtain ⟨_, _, rfl, _⟩ := hp'
+        exact ⟨_, _, rfl⟩
+    · obtain ⟨tag, l, rfl, gt, hl⟩ := hp
+      obtain ⟨b, hb⟩ := init_total ops dops jops S gt hl hn
+      exact ⟨b, fun m hm => by dsimp only; rw [line_empty_map]; exact hb m (by omega)⟩
+  · have fy : Bdd (LLit E) y := by
+      rcases hy with h | ⟨e, -⟩ | ⟨e, -⟩ | ⟨e, -⟩ | ⟨-, fy⟩ <;> first | exact fy | simp_all
+    refine bdd_disjoint_total (.atom "list") (.tuple #[.atom "term", .atom "term"]) (K + 5) (ListPos E) (LLit E) rfl
+      ⟨_, _, rfl, ops.term, ops.term⟩ (fun S p t hp ht => ?_) (fun S p negs hp hn => ?_) S fx (fun _ h => h) fy
+      (fun _ h => h) same
+    · simp only [line_inter_list]
+      obtain ⟨q, hq, run⟩ := list_line_ok ops hp ht S
+      rcases hq with rfl | hq
+      · exact Or.inl fun m hm => run m (by omega)
+      · refine Or.inr ⟨q, hq, ?_, fun m hm => run m (by omega)⟩
+        obtain ⟨a, b, rfl, -⟩ := hq
+        exact ⟨a, b, rfl⟩
+    · obtain ⟨a, b, rfl, ha, hb⟩ := hp
+      obtain ⟨bl, hbl⟩ := line_list_total ops dops tail S ha hb hn
+      exact ⟨bl, fun m hm => by dsimp only; rw [line_empty_list]; exact hbl m (by omega)⟩
+
 /-- Unions of nested types are nested types, whose fields are fields of either type. -/
 theorem nest_union (A B : List (Term × Term)) (nA : NestFields E A)
     (nB : NestFields E B) :
@@ -7947,7 +8393,9 @@ theorem class_sub_disj (C : Term → Prop) (F : String → Term → Prop) (P : L
       (kept (.atom name, r) = Bool.true → F name r))
     (empty : ∀ name x, F name x →
       BoolAt K (fun m => Elixir.Module.Types.Descr.«empty_key?/3» (D m) (.atom name) x (.map [])))
-    (emptyC : ∀ {a}, C a → BoolAt K (fun m => Elixir.Module.Types.Descr.«empty?/1» (D m) a)) :
+    (emptyC : ∀ {a}, C a → BoolAt K (fun m => Elixir.Module.Types.Descr.«empty?/1» (D m) a))
+    (disj : ∀ name x y, (name = "map" ∨ name = "tuple" ∨ name = "list") → F name x → F name y →
+      BoolAt K (fun m => Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) (.atom name) x y (.map []))) :
     (∀ {a b}, C a → C b → BoolAt K (fun m => Elixir.Module.Types.Descr.«subtype?/2» (D m) a b)) ∧
       (∀ {a b}, C a → C b → BoolAt (K + 6) (fun m => Elixir.Module.Types.Descr.«disjoint?/2» (D m) a b)) := by
   obtain ⟨T, term, pT⟩ := top
@@ -7976,7 +8424,7 @@ theorem class_sub_disj (C : Term → Prop) (F : String → Term → Prop) (P : L
     rcases hC hb with rfl | ⟨B, rfl, pB⟩
     · obtain ⟨r, hr⟩ := emptyC ha
       exact ⟨r, fun m hm => by dsimp only; rw [disjoint_term_r]; exact hr m (by omega)⟩
-    exact disj_fields K F A B (static pA) (static pB) (keys pA) (keys pB) (fields pA) (fields pB) inter empty
+    exact disj_fields K F A B (static pA) (static pB) (keys pA) (keys pB) (fields pA) (fields pB) inter empty disj
 
 theorem nestFun (ops : ElemOk E K) (dops : ElemDiff E K) (jops : ElemDisj E (K + 3)) (fops : ElemFun E K)
     (hnone : E (.map [])) (tail : TailOk E) : ElemFun (NestC E) (K + 14) := by
@@ -8003,6 +8451,8 @@ theorem nestFun (ops : ElemOk E K) (dops : ElemDiff E K) (jops : ElemDisj E (K +
       · exact ⟨Bool.false, fun m _ => by dsimp only; unfold Elixir.Module.Types.Descr.«empty?/1»; rfl⟩
       · obtain ⟨b, hb⟩ := nops.empty (Or.inr ⟨A, rfl, nA⟩) []
         exact ⟨b, fun m hm => by dsimp only; unfold Elixir.Module.Types.Descr.«empty?/1»; exact hb m hm⟩)
+    (fun name x y nm hx hy => nfield_disjoint (ops.mono (Nat.le_add_right K 3)) (dops.mono (Nat.le_add_right K 3))
+      jops (fops.mono (Nat.le_add_right K 3)) dm hnone tail hx hy nm [])
   refine ⟨fun {a} ha => ?_, fun {a b} ha hb => ?_, fun ha hb => (sub ha hb).mono (by omega), disj⟩
   · rcases ha with rfl | ⟨A, rfl, nA⟩
     · exact Or.inl rfl
@@ -8039,6 +8489,8 @@ theorem nestDisj (ops : ElemOk E K) (dops : ElemDiff E K) (jops : ElemDisj E (K 
       exact ⟨r, fun m hm => by obtain ⟨n, rfl, -⟩ := succ_of_le (show 1 ≤ m by omega); exact run n, k⟩)
     (fun name x hx => nfield_empty (ops.mono (Nat.le_add_right K 3)) (dops.mono (Nat.le_add_right K 3)) jops
       (fops.mono (Nat.le_add_right K 3)) dm hnone tail hx S)
+    (fun name x y nm hx hy => nfield_disjoint (ops.mono (Nat.le_add_right K 3)) (dops.mono (Nat.le_add_right K 3))
+      jops (fops.mono (Nat.le_add_right K 3)) dm hnone tail hx hy nm S)
   refine ⟨!b, fun m hm => ?_⟩
   have e := hb m (by omega)
   dsimp only at e ⊢
@@ -8098,6 +8550,19 @@ theorem lelemFun : ElemFun LElem 8 := by
       · exact ⟨Bool.false, fun m _ => by dsimp only; unfold Elixir.Module.Types.Descr.«empty?/1»; rfl⟩
       · obtain ⟨b, hb⟩ := lelemOk.empty (Or.inr ⟨A, rfl, bA⟩) []
         exact ⟨b, fun m hm => by dsimp only; unfold Elixir.Module.Types.Descr.«empty?/1»; exact hb m hm⟩)
+    (fun name x y nm hx hy => by
+      -- Map, tuple, and list fields of these types are the top literals.
+      have top : ∀ {w}, FieldOk name w → topValue name = some w := fun {w} h => by
+        rcases h with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨-, -, t⟩
+        · rcases nm with h | h | h <;> simp at h
+        · rcases nm with h | h | h <;> simp at h
+        · exact t
+      have e : x = y := Option.some.inj ((top hx).symm.trans (top hy))
+      subst e
+      have nb : x ≠ .atom "bdd_bot" := fun h => by
+        have := top hx; subst h; rcases nm with rfl | rfl | rfl <;> simp [topValue] at this
+      exact ⟨Bool.false, fun m _ => by
+        dsimp only; rw [disjoint_same _ _ _ _ _ (Term.compareExact_self _) nb nb]; exact fieldok_empty (D m) name hx⟩)
   refine ⟨fun {a} ha => ?_, fun {a b} ha hb => ?_, fun ha hb => (sub ha hb).mono (by omega), disj⟩
   · rcases ha with rfl | ⟨A, rfl, bA⟩
     · exact Or.inl rfl
