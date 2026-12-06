@@ -1037,9 +1037,9 @@ theorem insert_pieces (ef : EF nd E V den tl K) {x : Term} (hx : E x) (i : Nat) 
 theorem insert_static (ef : EF nd E V den tl K) {n : Nat} (hn : K ≤ n) {X : List (Term × Term)} {b : Term}
     (hb : mapLookup X (.atom "tuple") = some b) (fb : TField E b) {x : Term} (hx : E x) (i : Nat) {res : Term}
     (run : Elixir.Module.Types.Descr.«tuple_insert_static/3» (D (n + 3)) (.map X) (.integer i) x = .ok res) :
-    ∃ b', res = .map ((.atom "tuple", b') :: X) ∧ TField E b' ∧
+    ∃ b', res = .map (mapPut (.atom "tuple") b' X) ∧ TField E b' ∧
       ∀ w, denTF E den b' w = Bool.true ↔ Ins (fun u => denTF E den b u = Bool.true) i (den x) w := by
-  have upd : ∀ b', Erlang.maps.«update/3» (.atom "tuple") b' (.map X) = .ok (.map ((.atom "tuple", b') :: X)) := by
+  have upd : ∀ b', Erlang.maps.«update/3» (.atom "tuple") b' (.map X) = .ok (.map (mapPut (.atom "tuple") b' X)) := by
     intro b'
     have : (X.find? fun entry => decide (compareExact (fuel (.atom "tuple") entry.1) (.atom "tuple") entry.1 = .eq)).isSome := by
       have := congrArg Option.isSome hb
@@ -1102,15 +1102,15 @@ theorem insert_static (ef : EF nd E V den tl K) {n : Nat} (hn : K ≤ n) {X : Li
 end
 
 theorem lookup_put (X : List (Term × Term)) (b' : Term) (name : String) :
-    mapLookup ((.atom "tuple", b') :: X) (.atom name) = if name = "tuple" then some b' else mapLookup X (.atom name) := by
-  by_cases h : name = "tuple" <;> simp [mapLookup, h]
+    mapLookup (mapPut (.atom "tuple") b' X) (.atom name) = if name = "tuple" then some b' else mapLookup X (.atom name) := by
+  by_cases h : name = "tuple" <;> simp [h]
 
 theorem descrC_put {Fn TF LF MF : Term → Prop} {X : List (Term × Term)} (sX : DescrC Fn TF LF MF X) {b' : Term}
-    (tb : TF b') : DescrC Fn TF LF MF ((.atom "tuple", b') :: X) where
+    (tb : TF b') : DescrC Fn TF LF MF (mapPut (.atom "tuple") b' X) where
   keys q h := by
     by_cases e : compareExact (fuel q (.atom "tuple")) q (.atom "tuple") = .eq
     · exact ⟨"tuple", by simp [names], (compareExact_eq_atom _ _).mp e⟩
-    · have : (mapLookup X q).isSome := by simpa [mapLookup, List.find?_cons, e] using h
+    · have : (mapLookup X q).isSome := by simpa [e] using h
       exact sX.keys q this
   fields name x h := by
     rw [lookup_put] at h
@@ -1203,7 +1203,7 @@ theorem insert_tuple {X : List (Term × Term)} (hX : DE (level t n).E (.map X)) 
     obtain ⟨b', e, tb', sb'⟩ := insert_static (den := (level t n).den) (level t n).ef (n := k) (by omega) hb fb hx i run
     simp only [Term.map.injEq] at e
     subst e
-    have ttY : ∀ w, TT t n ((.atom "tuple", b') :: X) w ↔ denTF (level t n).E (level t n).den b' w = Bool.true :=
+    have ttY : ∀ w, TT t n (mapPut (.atom "tuple") b' X) w ↔ denTF (level t n).E (level t n).den b' w = Bool.true :=
       fun w => by simp [TT, lookup_put]
     refine ⟨onlyX, ssz rfl, Or.inr ⟨_, rfl, descrC_put sX tb'⟩, fun v hv => ?_, fun w => ?_⟩
     · by_cases h : v.1.1 = "tuple"
@@ -1685,7 +1685,7 @@ theorem insert_pieces_ok (ef : EF nd E V den tl K) {x : Term} (hx : E x) (i : Na
 theorem insert_static_ok (ef : EF nd E V den tl K) {n : Nat} (hn : K ≤ n) {X : List (Term × Term)} {b : Term}
     (hb : mapLookup X (.atom "tuple") = some b) (fb : TField E b) {x : Term} (hx : E x) (i : Nat) :
     ∃ res, Elixir.Module.Types.Descr.«tuple_insert_static/3» (D (n + 3)) (.map X) (.integer i) x = .ok res := by
-  have upd : ∀ b', Erlang.maps.«update/3» (.atom "tuple") b' (.map X) = .ok (.map ((.atom "tuple", b') :: X)) := by
+  have upd : ∀ b', Erlang.maps.«update/3» (.atom "tuple") b' (.map X) = .ok (.map (mapPut (.atom "tuple") b' X)) := by
     intro b'
     have : (X.find? fun entry => decide (compareExact (fuel (.atom "tuple") entry.1) (.atom "tuple") entry.1 = .eq)).isSome := by
       have := congrArg Option.isSome hb
@@ -1696,19 +1696,19 @@ theorem insert_static_ok (ef : EF nd E V den tl K) {n : Nat} (hn : K ≤ n) {X :
   · have lit : TupleLit E (.tuple #[.integer k, .atom "open", .nil]) := ⟨k, "open", [], rfl, Or.inl rfl, by simp⟩
     obtain ⟨r, run⟩ := insert_leaves_ok (den := den) ef hx i (TupleLit E) _ (Bdd.leaf_iff.mpr lit) (fun t h => h)
       (by simp [Elixir.Module.Types.Descr.«tuple_bdd_positive?/1», boolAtom]) (.atom "bdd_bot") (Or.inr Bdd.bot)
-    exact ⟨.map ((.atom "tuple", r) :: X), by simp [Elixir.Module.Types.Descr.«tuple_insert_static/3», getMapKeys_single, hb,
+    exact ⟨.map (mapPut (.atom "tuple") r X), by simp [Elixir.Module.Types.Descr.«tuple_insert_static/3», getMapKeys_single, hb,
       Elixir.Module.Types.Descr.«tuple_bdd_positive?/1», Lynx.Term.isMember, run,
       Erlang.erlang.«is_map/1», upd]⟩
   · obtain ⟨q, rq⟩ := positive_run _ b wb
     cases q
     · obtain ⟨P, rP, tP, -⟩ := no_negs (den := den) ef hn wb
       obtain ⟨r, run⟩ := insert_pieces_ok (den := den) ef hx i P tP (m := n + 2)
-      exact ⟨.map ((.atom "tuple", r) :: X), by
+      exact ⟨.map (mapPut (.atom "tuple") r X), by
         unfold Elixir.Module.Types.Descr.«tuple_insert_static/3»
         simp [hb', rq, rP, Lynx.Term.isMember, boolAtom, run, Erlang.erlang.«is_map/1», upd]⟩
     · obtain ⟨r, run⟩ := insert_leaves_ok (den := den) ef hx i _ b wb (fun t h => h.1.1) rq (.atom "bdd_bot")
         (Or.inr Bdd.bot)
-      exact ⟨.map ((.atom "tuple", r) :: X), by
+      exact ⟨.map (mapPut (.atom "tuple") r X), by
         unfold Elixir.Module.Types.Descr.«tuple_insert_static/3»
         simp [hb', rq, Lynx.Term.isMember, boolAtom, run, Erlang.erlang.«is_map/1», upd]⟩
 
@@ -2008,7 +2008,7 @@ theorem insert_checked_ok {X : List (Term × Term)} (hX : DE (level t n).E (.map
       simpa [Lynx.Except.orElse] using rs
   obtain ⟨res, rres⟩ := insert_static_ok (den := (level t n).den) (level t n).ef (n := k) (by omega) hb fb hx i
   obtain ⟨b', rfl, -⟩ := insert_static (den := (level t n).den) (level t n).ef (n := k) (by omega) hb fb hx i rres
-  refine ⟨(.atom "tuple", b') :: X, ?_⟩
+  refine ⟨mapPut (.atom "tuple") b' X, ?_⟩
   unfold Elixir.Module.Types.Descr.«tuple_insert_at_checked/3»
   simp only [Erlang.maps.«take/2», sX.static, Lynx.Except.ok_bind]
   simp only [key, rc, size]

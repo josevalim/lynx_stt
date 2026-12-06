@@ -15,7 +15,7 @@ def litN (e : Term) (k : Int) : Term := .tuple #[.integer k, .atom "closed", Ter
 
 /-- The expansion of a node. -/
 def expN (e : Term) (k : Int) : Term :=
-  .map [(.atom "tuple", litN e k), (.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]])]
+  .map [(.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]]), (.atom "tuple", litN e k)]
 
 theorem tuple_node_run {r : List Nat} {e : Term} (h : NodeAt r e) {k : Int}
     (leaf : Elixir.Module.Types.Descr.«bdd_leaf_new/2» (.atom "closed") (Term.list [.atom "term", e]) =
@@ -68,7 +68,7 @@ theorem expand_node_of {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k :
   rw [run]
   unfold Elixir.Module.Types.Descr.«bare_union/2»
   simp [expN, Erlang.erlang.«==/2», Lynx.Term.getMapKeys, Elixir.Module.Types.Descr.«symmetrical_merge/3»,
-    Erlang.maps.«merge_with/3», mapEntries_singleton, mapLookup]
+    Erlang.maps.«merge_with/3», mapEntries_singleton, mapLookup, mapPutAll, mapPut]
 
 
 
@@ -201,8 +201,8 @@ theorem disj_node_l {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : In
     · exact absurd (by rw [ht]) hb
     · simp [run, unfold_map, expN, getMapKeys, ue]
   case map X =>
-    have hE : mapLookup [(.atom "tuple", litN (.tuple #[.reference r, .map S, gen]) k),
-        (.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]])] (.atom "dynamic") = none := by
+    have hE : mapLookup [(.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]]),
+        (.atom "tuple", litN (.tuple #[.reference r, .map S, gen]) k)] (.atom "dynamic") = none := by
       simp [mapLookup]
     simp [run, unfold_map, expN, getMapKeys_single, getMapKeys_tuple, ue, sb X rfl, hE]
   all_goals simp [run, unfold_map, expN, getMapKeys, ue]
@@ -216,8 +216,8 @@ theorem disj_node_r {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : In
   obtain ⟨S, rfl, -⟩ := h
   have ue := upper_expN (D (m + 1)) (.tuple #[.reference r, .map S, gen]) k
   simp only [expN] at ue
-  have hE : mapLookup [(.atom "tuple", litN (.tuple #[.reference r, .map S, gen]) k),
-      (.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]])] (.atom "dynamic") = none := by
+  have hE : mapLookup [(.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]]),
+      (.atom "tuple", litN (.tuple #[.reference r, .map S, gen]) k)] (.atom "dynamic") = none := by
     simp [mapLookup]
   rw [Elixir.Module.Types.Descr.«disjoint?/2».eq_def, Elixir.Module.Types.Descr.«disjoint?/2».eq_def]
   cases a
@@ -913,7 +913,7 @@ theorem empty_pure {t : Term} {M : List (Term × Term)} (pM : PureMap t M) (S : 
 def Pure (t a : Term) : Prop := a = .atom "term" ∨ IsT t a ∨ ∃ M, a = .map M ∧ PureMap t M
 
 theorem expN_pure {t e : Term} (he : IsT t e) : PureMap t
-    [(.atom "tuple", litN e (keyOf t)), (.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]])] := by
+    [(.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]]), (.atom "tuple", litN e (keyOf t))] := by
   refine ⟨fun q h => ?_, fun name w h => ?_⟩
   · simp only [mapLookup, List.find?, equalExact_eq_decide] at h
     by_cases t₁ : Term.compareExact (Term.fuel q (.atom "tuple")) q (.atom "tuple") = .eq
@@ -930,7 +930,7 @@ theorem expN_pure {t e : Term} (he : IsT t e) : PureMap t
       · subst t₂
         simp [mapLookup] at h
         subst h
-        exact Or.inl (Or.inr (Or.inl ⟨rfl, ⟨Bool.true, [(.atom "nil", .nil)], rfl, by simp [Erlang.sets.elements?]⟩, .atom "nil", by
+        exact Or.inl (Or.inr (Or.inl ⟨rfl, ⟨Bool.true, [(.atom "nil", .nil)], rfl, by simp [Lynx.Sets.elements?]⟩, .atom "nil", by
           simp [amemV, mapLookup]⟩))
       · simp [mapLookup, t₁, t₂] at h
 
@@ -1503,7 +1503,7 @@ theorem expN_nest {E : Term → Prop} (hterm : E (.atom "term")) {e : Term} (he 
         simp [mapLookup] at h
         subst h
         exact Or.inl ⟨by decide, by decide, by decide, by decide, Or.inr (Or.inl ⟨rfl,
-          ⟨Bool.true, [(.atom "nil", .nil)], rfl, by simp [Erlang.sets.elements?]⟩, .atom "nil",
+          ⟨Bool.true, [(.atom "nil", .nil)], rfl, by simp [Lynx.Sets.elements?]⟩, .atom "nil",
           by simp [amemV, mapLookup]⟩)⟩
       · simp [mapLookup, t₁, t₂] at h
 
@@ -2963,7 +2963,7 @@ theorem opt_bdd_seen_map (S : List (Term × Term)) (op a b : Term) :
       ∃ S', Elixir.Module.Types.Descr.«opt_bdd_seen/4» (.map S) op a b = .ok (.tuple #[.atom "ok", .map S']) := by
   unfold Elixir.Module.Types.Descr.«opt_bdd_seen/4»
   cases h : mapLookup S (.tuple #[op, a, b]) with
-  | none => exact Or.inr ⟨(.tuple #[op, a, b], .atom "true") :: S, by simp [getMapKeys_single, h, Erlang.maps.«put/3»]⟩
+  | none => exact Or.inr ⟨mapPut (.tuple #[op, a, b]) (.atom "true") S, by simp [getMapKeys_single, h, Erlang.maps.«put/3»]⟩
   | some w => exact Or.inl (by simp [getMapKeys_single, h])
 
 end Elixir.STTDescrProofsTest

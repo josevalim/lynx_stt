@@ -899,12 +899,12 @@ theorem pure_empty_val {x : Term} (fx : OField (PureLit t) x) {S : List (Term ×
     Elixir.Module.Types.Descr.«tuple_empty?/2» (D m) x (.map S) =
       .ok (boolAtom (!denO x (fun _ => Bool.true) && !denO x (fun _ => Bool.false))) := by
   have walk : Elixir.Module.Types.Descr.«tuple_empty?/2» (D m) x (.map S) =
-      Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "tuple") (.tuple #[.atom "open", .nil]) .nil x (.atom "bdd_top") (.map ((.cons (.atom "tuple") x, .atom "true") :: S)) := by
+      Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "tuple") (.tuple #[.atom "open", .nil]) .nil x (.atom "bdd_top") (.map (S ++ [(.cons (.atom "tuple") x, .atom "true")])) := by
     unfold Elixir.Module.Types.Descr.«tuple_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
       Elixir.Module.Types.Descr.«bdd_line_top/1»
     simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», fresh,
-      Term.false, Erlang.maps.«put/3»]
-  have noid' : idIn (refOf t) ((.cons (.atom "tuple") x, .atom "true") :: S) = Bool.false := by
+      Term.false, Erlang.maps.«put/3», mapPut_fresh fresh]
+  have noid' : idIn (refOf t) (S ++ [(.cons (.atom "tuple") x, .atom "true")]) = Bool.false := by
     simp [idIn] at noid ⊢
     exact noid
   obtain ⟨m', rfl⟩ : ∃ m', m = m' + 2 := ⟨m - 2, by omega⟩
@@ -1057,9 +1057,9 @@ theorem not_seen {N : Nat} {S : List (Term × Term)} (hS : SafeN N S) {x : Term}
 
 /-- Seeing a BDD with literals keeps the seen set safe below it. -/
 theorem safe_put {N : Nat} {S : List (Term × Term)} (hS : SafeN N S) {x : Term} (hx : lh x < N) (one : 1 ≤ lh x)
-    (kind : String) : SafeN (lh x) ((.cons (.atom kind) x, .atom "true") :: S) := by
+    (kind : String) : SafeN (lh x) (S ++ [(.cons (.atom kind) x, .atom "true")]) := by
   intro e me
-  rcases List.mem_cons.mp me with rfl | me
+  rcases mem_put_seen me with rfl | me
   · exact ⟨.atom kind, x, rfl, one, Nat.le_refl _⟩
   · obtain ⟨kind', b, e₁, one', hb⟩ := hS e me
     exact ⟨kind', b, e₁, one', by omega⟩
@@ -1076,9 +1076,9 @@ theorem not_seenT {N : Nat} {S : List (Term × Term)} (hS : SafeT N S) {x : Term
   · simp at hit
 
 theorem safe_putT {N : Nat} {S : List (Term × Term)} (hS : SafeT N S) {x : Term} (hx : lh x < N) (one : 1 ≤ lh x)
-    (kind : String) : SafeN (lh x) ((.cons (.atom kind) x, .atom "true") :: S) := by
+    (kind : String) : SafeN (lh x) (S ++ [(.cons (.atom kind) x, .atom "true")]) := by
   intro e me
-  rcases List.mem_cons.mp me with rfl | me
+  rcases mem_put_seen me with rfl | me
   · exact ⟨.atom kind, x, rfl, one, Nat.le_refl _⟩
   · obtain ⟨h, b, e₁, one', hb⟩ := hS e me
     exact ⟨h, b, e₁, one', by omega⟩
@@ -1086,11 +1086,11 @@ theorem safe_putT {N : Nat} {S : List (Term × Term)} (hS : SafeT N S) {x : Term
 theorem tuple_empty_step {d : Dispatcher} {x : Term} {S : List (Term × Term)}
     (fresh : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "tuple") x) e.1) (.cons (.atom "tuple") x) e.1 = .eq)) = Bool.false) :
     Elixir.Module.Types.Descr.«tuple_empty?/2» d x (.map S) =
-      Elixir.Module.Types.Descr.«bdd_lines_empty?/6» d (.atom "tuple") (.tuple #[.atom "open", .nil]) .nil x (.atom "bdd_top") (.map ((.cons (.atom "tuple") x, .atom "true") :: S)) := by
+      Elixir.Module.Types.Descr.«bdd_lines_empty?/6» d (.atom "tuple") (.tuple #[.atom "open", .nil]) .nil x (.atom "bdd_top") (.map (S ++ [(.cons (.atom "tuple") x, .atom "true")])) := by
   unfold Elixir.Module.Types.Descr.«tuple_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
       Elixir.Module.Types.Descr.«bdd_line_top/1»
   simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», fresh,
-    Term.false, Erlang.maps.«put/3»]
+    Term.false, Erlang.maps.«put/3», mapPut_fresh fresh]
 
 theorem tlit_bdd_lh {x : Term} (wx : Bdd (TLit E) x) (nt : x ≠ .atom "bdd_top") (nb : x ≠ .atom "bdd_bot") :
     1 ≤ lh x := by
@@ -1391,9 +1391,9 @@ theorem tuple_empty_exact (ef : EF nd E V den tl K) {x : Term} (fx : TField E x)
     · have := ((tlit_lh ⟨⟨⟨k, tag, l, rfl, g, el⟩, nt⟩, key⟩).2 k tag l rfl e me).1
       exact ⟨he, by omega⟩
   · have l1 : lh x = 1 := by omega
-    have hS1 : Safe1 nd ((.cons (.atom "tuple") x, .atom "true") :: S) := by
+    have hS1 : Safe1 nd (S ++ [(.cons (.atom "tuple") x, .atom "true")]) := by
       refine ⟨by have := safe_putT hS hx one "tuple"; rwa [l1] at this, fun e me p fp hit => ?_⟩
-      rcases List.mem_cons.mp me with rfl | me
+      rcases mem_put_seen me with rfl | me
       · rw [compareExact_cons, Ordering.then_eq_eq] at hit
         exact pure (pure_of_exact ef fp wx hit.2)
       · obtain ⟨h', b', e₁, -, hb'⟩ := hS e me
@@ -1703,9 +1703,9 @@ theorem disj_fresh {N : Nat} {S : List (Term × Term)} (hS : SafeN N S) {x y : T
 
 theorem disj_safe_put {N : Nat} {S : List (Term × Term)} (hS : SafeN N S) {x y : Term} (hx : lh x < N)
     (hy : lh y < N) (one : 1 ≤ max (lh x) (lh y)) (kind : String) :
-    SafeN (max (lh x) (lh y)) ((disjKey kind x y, .atom "true") :: S) := by
+    SafeN (max (lh x) (lh y)) (S ++ [(disjKey kind x y, .atom "true")]) := by
   intro e me
-  rcases List.mem_cons.mp me with rfl | me
+  rcases mem_put_seen me with rfl | me
   · exact ⟨_, .cons x y, rfl, by rw [lh_cons]; exact one, by rw [lh_cons]; exact Nat.le_refl _⟩
   · obtain ⟨k, b, e₁, one', hb⟩ := hS e me
     exact ⟨k, b, e₁, one', by omega⟩
@@ -1718,7 +1718,7 @@ theorem disj_step {d : Dispatcher} {kind : String} {x y top : Term} {S : List (T
       Bool.false) :
     Elixir.Module.Types.Descr.«bdd_disjoint?/4» d (.atom kind) x y (.map S) =
       Elixir.Module.Types.Descr.«bdd_lines_empty?/6» d (.atom kind) top .nil x y
-        (.map ((disjKey kind x y, .atom "true") :: S)) := by
+        (.map (S ++ [(disjKey kind x y, .atom "true")])) := by
   unfold Elixir.Module.Types.Descr.«bdd_disjoint?/4»
   split
   · exact absurd rfl xb
@@ -1734,7 +1734,7 @@ theorem disj_step {d : Dispatcher} {kind : String} {x y top : Term} {S : List (T
       exact this he
     simp [Erlang.erlang.«=:=/2», Lynx.Except.guard, ne, Term.false, Erlang.erlang.«is_map_key/2»]
     rw [if_neg (by rw [fresh']; simp)]
-    simp [Erlang.maps.«put/3», htop, disjKey]
+    simp [Erlang.maps.«put/3», htop, disjKey, mapPut_fresh fresh]
 
 /-! Disjointness checks of tuple types. -/
 
@@ -1922,7 +1922,7 @@ theorem tuple_disj_exact (ef : EF nd E V den tl K) {x y : Term} (fx : TField E x
   have hS' := disj_safe_put hS hx hy one "tuple"
   -- Bounded walks agree with the walks of the element types.
   have finish : ∀ {C : Term → Prop} {Safe : List (Term × Term) → Prop}, ElemOk C K → ElemDiff C K →
-      ElemSem C K V den Safe → Safe ((disjKey "tuple" x y, .atom "true") :: S) →
+      ElemSem C K V den Safe → Safe (S ++ [(disjKey "tuple" x y, .atom "true")]) →
       (∀ t, (TLit E t ∧ lh t ≤ max (lh x) (lh y)) → TupleLit C t) →
       (b = Bool.true ↔ ∀ v, (denTF E den x v && denTF E den y v) = Bool.false) := by
     intro C Safe ops' dops' sem' safe okLit
@@ -1952,9 +1952,9 @@ theorem tuple_disj_exact (ef : EF nd E V den tl K) {x y : Term} (fx : TField E x
     · have := ((tlit_lh ⟨⟨⟨k, tag, l, rfl, g, el⟩, nt⟩, key⟩).2 k tag l rfl e me).1
       exact ⟨he, by omega⟩
   · have l1 : max (lh x) (lh y) = 1 := by omega
-    have hS1 : Safe1 nd ((disjKey "tuple" x y, .atom "true") :: S) := by
+    have hS1 : Safe1 nd (S ++ [(disjKey "tuple" x y, .atom "true")]) := by
       refine ⟨by rw [← l1]; exact hS', fun e me p fp hit => ?_⟩
-      rcases List.mem_cons.mp me with rfl | me
+      rcases mem_put_seen me with rfl | me
       · simp only [disjKey, compareExact_cons, Ordering.then_eq_eq] at hit
         have := (atom_exact hit.1 (s := "tuple")).mp rfl
         simp at this
@@ -2297,7 +2297,7 @@ and the seen set with it keeps the emptiness of elements exact. -/
 theorem nl_list_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E K V den Safe) {tl : V → Prop}
     (tsem : TailSem E den tl) {m : Nat} (hm : K + 2 ≤ m) {r : Term} (wr : Bdd (LLit E) r) (S : List (Term × Term))
     (fresh : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "list") r) e.1) (.cons (.atom "list") r) e.1 = .eq)) = Bool.false)
-    (safe : Safe ((.cons (.atom "list") r, .atom "true") :: S))
+    (safe : Safe (S ++ [(.cons (.atom "list") r, .atom "true")]))
     (run : Elixir.Module.Types.Descr.«list_empty?/2» (D m) r (.map S) = .ok (.atom "true")) :
     ∀ v : LV V, v.xs ≠ [] → ¬tl v.last → eval (valL E den v) r = Bool.false := by
   by_cases top : r = .tuple #[.integer 46675407, .atom "term", .atom "term"]
@@ -2309,7 +2309,7 @@ theorem nl_list_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E 
   split at run
   · exact absurd rfl top
   simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Elixir.Module.Types.Descr.«bdd_line_top/1»,
-    Erlang.erlang.«is_map_key/2», fresh, Term.false, Erlang.maps.«put/3»] at run
+    Erlang.erlang.«is_map_key/2», fresh, Term.false, Erlang.maps.«put/3», mapPut_fresh fresh] at run
   exact list_bdd_sound ops dops sem tsem (m := m) (by omega) _ safe wr (fun _ h => h) _ [] ⟨_, _, rfl, ops.term, ops.term⟩
     (by simp) (by simpa [Term.list] using run) v ne ny (inPosL_iff.mpr ⟨fun x _ => sem.term x, sem.term _⟩) (by simp)
 
@@ -2411,9 +2411,9 @@ theorem nl_fresh {N : Nat} {S : List (Term × Term)} (hS : SafeN N S) {r : Term}
     omega
 
 theorem nl_safe_put {N : Nat} {S : List (Term × Term)} (hS : SafeN N S) {r : Term} (hr : lh r < N) (one : 1 ≤ lh r)
-    (kind : String) : SafeN (lh r) ((.cons (.atom kind) r, .atom "true") :: S) := by
+    (kind : String) : SafeN (lh r) (S ++ [(.cons (.atom kind) r, .atom "true")]) := by
   intro e me
-  rcases List.mem_cons.mp me with rfl | me
+  rcases mem_put_seen me with rfl | me
   · exact ⟨.atom kind, r, rfl, one, Nat.le_refl _⟩
   · obtain ⟨k, b, e₁, one', hb⟩ := hS e me
     exact ⟨k, b, e₁, one', by omega⟩
@@ -2427,12 +2427,12 @@ theorem nl_valL_eq (ef : EF nd E V den tl K) {N : Nat} (v : LV V) {t : Term} (ht
 
 theorem nl_safeF_put {N : Nat} {S : List (Term × Term)} (hS : SafeN N S) (r : Term)
     (nt : compareExact (fuel (.tuple #[.integer 61102469, .atom "open", .nil]) r) (.tuple #[.integer 61102469, .atom "open", .nil]) r ≠ .eq) (kind : String) :
-    SafeF ((.cons (.atom kind) r, .atom "true") :: S) := by
+    SafeF (S ++ [(.cons (.atom kind) r, .atom "true")]) := by
   obtain ⟨L, e, all⟩ := safeF_of hS
   simp only [Term.map.injEq] at e
   subst e
   refine ⟨_, rfl, fun e me k hit => ?_⟩
-  rcases List.mem_cons.mp me with rfl | me
+  rcases mem_put_seen me with rfl | me
   · rw [compareExact_cons, Ordering.then_eq_eq] at hit
     exact nt hit.2
   · exact all e me k hit
@@ -2555,7 +2555,7 @@ theorem nl_list_empty (ef : EF nd E V den tl K) {x : Term} (wx : Bdd (LLit E) x)
       have := list_empty_val (ef.ops _ one) (ef.dops _) (ef.sem _) (ef.tsem _) (Nat.le_refl _) wb S
         (fun S' put => by
           simp only [Erlang.maps.«put/3», Except.ok.injEq, Term.map.injEq] at put
-          subst put; exact safe)
+          subst put; rw [mapPut_fresh fresh]; exact safe)
         fun v ne nl => by rw [agree v]; exact unsat v ⟨ne, nl⟩
       rw [run] at this
       cases b <;> simp_all [boolAtom]
@@ -3579,9 +3579,9 @@ structure FunC (K : Nat) (Fn : Term → Prop) (FV : Term → (Term → Bool) →
 
 theorem lh_int (n : Int) : lh (.integer n) = 0 := by simp [lh]
 
-theorem lh_set {S : List (Term × Term)} (set : Erlang.sets.elements? (.map S) = some S) : lh (.map S) = 0 := by
+theorem lh_set {S : List (Term × Term)} (set : Lynx.Sets.elements? (.map S) = some S) : lh (.map S) = 0 := by
   refine Nat.le_zero.mp (lh_map_le.mpr fun e' me' => ?_)
-  simp only [Erlang.sets.elements?] at set
+  simp only [Lynx.Sets.elements?] at set
   split at set
   · rename_i all
     have := List.all_eq_true.mp all e' me'

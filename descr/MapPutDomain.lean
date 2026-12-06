@@ -781,7 +781,7 @@ theorem map_opt_diff1 (ef : EF nd E V den tl K) {m : Nat} (hm : K + 1 ≤ m) {a 
     (fb : MField E b) :
     ∃ r, Elixir.Module.Types.Descr.«opt_difference/2» (D (m + 2)) (.map [(.atom "map", a)]) (.map [(.atom "map", b)]) =
         .ok r ∧ ((r = .map [] ∧ ∀ w, (denMF E den a w && !denMF E den b w) = Bool.false) ∨
-        ∃ c, r = .map [(.atom "map", c), (.atom "map", a)] ∧ MField E c ∧
+        ∃ c, r = .map [(.atom "map", c)] ∧ MField E c ∧
           ∀ w, denMF E den c w = (denMF E den a w && !denMF E den b w)) := by
   obtain ⟨r, run, k, d⟩ := map_field_opt_diff (den := den) ef hm fa fb []
   let g : Term → Term → Term → Term := fun _ _ _ => r
@@ -1435,7 +1435,7 @@ theorem box_runD (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) (lines :
         (Term.list (Ds.map Term.atom)) (forceOp v) (Term.list (AK.map Term.atom)) = .ok res ∧ (∀ s ∈ AK, s ∈ NK) ∧
       (∀ L ∈ lines, ∀ s, LineNames L s → s ∈ NK) ∧ (∀ s ∈ NK, s ∈ AK ∨ ∃ L ∈ lines, LineNames L s) ∧
       ((res = .map [] ∧ ∀ w, ¬(BoxSynD den lines ks NK Ds v w ∧ ¬UnsetSemD den ks AK Ds v w)) ∨
-        ∃ c o, res = .map [(.atom "map", c), (.atom "map", o)] ∧ MField E c ∧
+        ∃ c, res = .map [(.atom "map", c)] ∧ MField E c ∧
           ∀ w, denMF E den c w = Bool.true ↔ BoxSynD den lines ks NK Ds v w ∧ ¬UnsetSemD den ks AK Ds v w) := by
   have hl' : ∀ L ∈ lines, MLine E L := fun L m => (hl L m).1
   obtain ⟨X, NK, rX, rNK, ndNK, saNK, akNK, lnNK, orNK⟩ := box_named (E := E) (n + 1) lines hl' AK
@@ -1626,7 +1626,7 @@ theorem box_runD (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) (lines :
       cases h : denMF E den bu w
       · rw [h] at this; cases this
       · exact hu ((sbu w).mp h)
-    · refine Or.inr ⟨c, bo, rfl, fc, fun w => ?_⟩
+    · refine Or.inr ⟨c, rfl, fc, fun w => ?_⟩
       rw [sc, Bool.and_eq_true, Bool.not_eq_true', sbo, semBo]
       constructor
       · rintro ⟨hb, hu⟩; exact ⟨hb, fun h => by rw [(sbu w).mpr h] at hu; cases hu⟩
@@ -1880,14 +1880,14 @@ theorem neg_keys_lits (ef : EF nd E V den tl K) (N : List (Term × Term)) (m : N
         ∀ w, denMF E den b (swapW s c w) = denMF E den b w := by
   obtain ⟨R, run, hR, swap⟩ := neg_keys (den := den) ef N m (Or.inr wb)
   obtain ⟨new, run', hn, hk⟩ := neg_reduce (E := E) N m wb []
-  have e : R = (mapEntries new).map Prod.fst := by
+  have e : R = (mapEntries (mapPutAll [] new.reverse)).map Prod.fst := by
     have r2 : Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (m + 1)) (.map N) b =
-        .ok (Term.list ((mapEntries new).map Prod.fst)) := by
+        .ok (Term.list ((mapEntries (mapPutAll [] new.reverse)).map Prod.fst)) := by
       simp [Elixir.Module.Types.Descr.«map_keys_from_negated_set/2», run', Erlang.maps.«keys/1»]
     exact list_inj (Except.ok.inj (run.symm.trans r2))
   refine ⟨R, run, hR, hk.mono fun t ⟨lt, nt⟩ => ⟨lt, fun k tag l et s ms => ?_⟩, swap⟩
   by_cases sN : mapLookup N (.atom s) = none
-  · right; rw [e]; exact lookup_entries_atom (nt k tag l et s ms sN)
+  · right; rw [e]; exact neg_entries_atom (nt k tag l et s ms sN)
   · exact Or.inl sN
 
 
@@ -2822,7 +2822,7 @@ theorem domains_result (ef : EF nd E V den tl K) {m : Nat} (hm : K + 1 ≤ m) (U
     rcases hr with ⟨rfl, emp⟩ | ⟨c', rfl, fc', sc'⟩
     · exact ⟨[], by simpa [emptyMapT] using rr,
         mapsD_nil fun w h => by have := (semU w).mpr h; rw [emp w] at this; cases this⟩
-    · refine ⟨[(.atom "map", c'), (.atom "map", u)], by simpa [emptyMapT] using rr, fun q hq => ?_, fun c hc => ?_,
+    · refine ⟨[(.atom "map", c')], by simpa [emptyMapT] using rr, fun q hq => ?_, fun c hc => ?_,
         fun w => ?_⟩
       · by_cases e : q = .atom "map"
         · exact e
@@ -3779,9 +3779,9 @@ theorem filter_eq_single {a : String} : ∀ {l : List String}, l.Nodup → a ∈
 
 /-- The result of `map_update_box/6` as a type holding only maps. -/
 theorem mapsD_box {res : Term} {S : MW V → Prop}
-    (h : (res = .map [] ∧ ∀ w, ¬S w) ∨ ∃ c o, res = .map [(.atom "map", c), (.atom "map", o)] ∧ MField E c ∧
+    (h : (res = .map [] ∧ ∀ w, ¬S w) ∨ ∃ c, res = .map [(.atom "map", c)] ∧ MField E c ∧
       ∀ w, denMF E den c w = Bool.true ↔ S w) : ∃ R, res = .map R ∧ MapsD E den R S := by
-  rcases h with ⟨rfl, emp⟩ | ⟨c, o, rfl, fc, sc⟩
+  rcases h with ⟨rfl, emp⟩ | ⟨c, rfl, fc, sc⟩
   · exact ⟨[], rfl, mapsD_nil emp⟩
   · refine ⟨_, rfl, fun q hq => ?_, fun c' hc => ?_, fun w => ?_⟩
     · by_cases e : q = .atom "map"

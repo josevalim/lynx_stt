@@ -690,7 +690,7 @@ theorem term_basic {T : List (Term × Term)} (term : Elixir.Module.Types.Descr.�
       simp only [Term.atom.injEq] at e <;> subst e
     · exact Or.inl ⟨rfl, 255, rfl, by omega, by omega⟩
     · obtain ⟨q, hq⟩ := fresh_atom []
-      exact Or.inr (Or.inl ⟨rfl, ⟨false, [], rfl, by simp [Erlang.sets.elements?]⟩, q, by simp [amemV, mapLookup]⟩)
+      exact Or.inr (Or.inl ⟨rfl, ⟨false, [], rfl, by simp [Lynx.Sets.elements?]⟩, q, by simp [amemV, mapLookup]⟩)
     all_goals exact Or.inr (Or.inr ⟨by decide, by decide, rfl⟩)
   · simp [amem, amemV, mapLookup]
   · simp only [has]
@@ -6198,12 +6198,13 @@ def PhiArgs (E : Term → Prop) (args : List Term) : Prop :=
 def PhiCache (C : List (Term × Term)) : Prop := ∀ q v, mapLookup C q = some v → ∃ b : Bool, v = boolAtom b
 
 theorem PhiCache.put {C : List (Term × Term)} (hC : PhiCache C) (k : Term) (b : Bool) :
-    PhiCache ((k, boolAtom b) :: C) := by
+    PhiCache (mapPut k (boolAtom b) C) := by
   intro q v h
-  by_cases e : compareExact (fuel q k) q k = .eq
-  · simp [mapLookup, e] at h
-    exact ⟨b, h.symm⟩
-  · exact hC q v (by simpa [mapLookup, List.find?_cons, e] using h)
+  rw [mapLookup_mapPut] at h
+  split at h
+  · cases h
+    exact ⟨b, rfl⟩
+  · exact hC q v h
 
 theorem phi_nil (ops : ElemOk E K) (S : List (Term × Term)) (args : List Term) (hargs : PhiArgs E args)
     (b : Bool) {t : Term} (ht : E t) (C : List (Term × Term)) (hC : PhiCache C) :
@@ -6865,9 +6866,9 @@ theorem fun_total (ops : ElemOk E K) (dops : ElemDiff E K) (fops : ElemFun E K) 
       have fresh : S.any (fun s => decide (Term.compareExact (Term.fuel (.cons e.1 e.2) s.1) (.cons e.1 e.2) s.1 = .eq)) = Bool.false := by simpa using seen
       obtain ⟨lines, dnf, hlines⟩ := dnf_lines wv (FunLit E n) conv [] [] [] (by simp) (by simp) (by simp)
       obtain ⟨lb, hlb⟩ := all_uni (K + 4) "Elixir.Module.Types.Descr" "-fun_empty?/2-fun-0-"
-        #[.map ((.cons e.1 e.2, .atom "true") :: S)] lines (fun l ml => by
+        #[.map (mapPut (.cons e.1 e.2) (.atom "true") S)] lines (fun l ml => by
           obtain ⟨pos, negs, rfl, hp, hn⟩ := hlines l ml
-          obtain ⟨b, hb⟩ := fun_line_total ops dops fops dm hnone n ((.cons e.1 e.2, .atom "true") :: S) pos negs hp hn
+          obtain ⟨b, hb⟩ := fun_line_total ops dops fops dm hnone n (mapPut (.cons e.1 e.2) (.atom "true") S) pos negs hp hn
           refine ⟨b, fun m hm => ?_⟩
           obtain ⟨m', rfl, hm'⟩ := succ_of_le hm
           have h := hb m' hm'
@@ -8273,7 +8274,7 @@ theorem tailTerm_basic : Basic tailTerm := by
     · rename_i e; subst e; cases h; exact Or.inr (Or.inr ⟨by decide, by decide, rfl⟩)
     split at h
     · rename_i e; subst e; cases h
-      exact Or.inr (Or.inl ⟨rfl, ⟨Bool.false, [], rfl, by simp [Erlang.sets.elements?]⟩,
+      exact Or.inr (Or.inl ⟨rfl, ⟨Bool.false, [], rfl, by simp [Lynx.Sets.elements?]⟩,
         atom_nonempty Bool.false [] (by simp)⟩)
     · cases h
 

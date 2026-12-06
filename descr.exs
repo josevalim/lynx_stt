@@ -90,10 +90,10 @@
 # Checked against Elixir v1.21.0-rc.1, Erlang/OTP 29.1.2.
 # Source reference: ../elixir/lib/elixir/lib/module/types/descr.ex.
 # These proofs depend on implementation details; rerun after Elixir upgrades.
-# Set LYNX_PATH to verify against a local checkout of Lynx instead of the release.
+# Set LYNX_PATH to verify against a local checkout of Lynx instead of the pinned commit.
 lynx =
   case System.get_env("LYNX_PATH") do
-    nil -> {:lynx, "0.2.0"}
+    nil -> {:lynx, github: "josevalim/lynx", ref: "36666b6997fb33e249d68366fc61a505cfa06031"}
     path -> {:lynx, path: Path.expand(path)}
   end
 
@@ -777,9 +777,6 @@ defmodule STTDescrProofsTest do
   defp tag_value(:closed), do: Descr.none()
 
   laws "static" do
-    # Elixir's default map field access falls back to a remote call on non-maps.
-    cutoff(&:elixir_erl_pass.no_parens_remote/2)
-
     # Lines with negative tuple or map literals are not modeled, so their
     # emptiness is cut off.
 
@@ -857,7 +854,7 @@ defmodule STTDescrProofsTest do
 
     law(intersection_none_empty(descr),
       requires: descr?(descr),
-      expects: Descr.empty?(Descr.bare_intersection(descr, Descr.none())),
+      ensures: Descr.empty?(Descr.bare_intersection(descr, Descr.none())),
       proof: ~LEAN"""
       -- The proofs run from a depth of 100 on.
       refine ⟨100, fun depth deep => ?_⟩
@@ -888,7 +885,7 @@ defmodule STTDescrProofsTest do
       requires:
         (negatable?(descr, {depth, node}) or arrows_gradual?(descr, {depth, node})) and
           depth?(depth),
-      expects:
+      ensures:
         Descr.empty?(
           Descr.lower_bound(Descr.bare_intersection(descr, Descr.bare_negation(descr)))
         ),
@@ -942,7 +939,7 @@ defmodule STTDescrProofsTest do
 
     law(opt_intersection_negation_empty(descr, depth, node),
       requires: arrows_gradual?(descr, {depth, node}) and depth?(depth),
-      expects:
+      ensures:
         Descr.empty?(Descr.lower_bound(Descr.opt_intersection(descr, Descr.opt_negation(descr)))),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
@@ -969,7 +966,7 @@ defmodule STTDescrProofsTest do
       requires:
         (negatable?(descr, {depth, node}) or arrows_gradual?(descr, {depth, node})) and
           depth?(depth),
-      expects:
+      ensures:
         Descr.subtype?(
           Descr.term(),
           Descr.upper_bound(Descr.bare_union(descr, Descr.bare_negation(descr)))
@@ -1017,7 +1014,7 @@ defmodule STTDescrProofsTest do
 
     law(opt_union_negation_term(descr, depth, node),
       requires: arrows_gradual?(descr, {depth, node}) and depth?(depth),
-      expects:
+      ensures:
         Descr.subtype?(
           Descr.term(),
           Descr.upper_bound(Descr.opt_union(descr, Descr.opt_negation(descr)))
@@ -1048,7 +1045,7 @@ defmodule STTDescrProofsTest do
         ((negatable?(left, {depth, node}) and negatable?(right, {depth, node})) or
            (arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}))) and
           depth?(depth),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.bare_negation(Descr.bare_union(left, right)),
           Descr.bare_intersection(Descr.bare_negation(left), Descr.bare_negation(right))
@@ -1084,7 +1081,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           depth?(depth),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.opt_negation(Descr.opt_union(left, right)),
           Descr.opt_intersection(Descr.opt_negation(left), Descr.opt_negation(right))
@@ -1116,7 +1113,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           depth?(depth),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.opt_negation(Descr.opt_intersection(left, right)),
           Descr.opt_union(Descr.opt_negation(left), Descr.opt_negation(right))
@@ -1148,7 +1145,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           depth?(depth),
-      expects:
+      ensures:
         Descr.subtype?(Descr.opt_intersection(left, right), left) and
           Descr.subtype?(Descr.opt_intersection(left, right), right),
       proof: ~LEAN"""
@@ -1177,7 +1174,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           depth?(depth),
-      expects:
+      ensures:
         Descr.subtype?(left, Descr.opt_union(left, right)) and
           Descr.subtype?(right, Descr.opt_union(left, right)),
       proof: ~LEAN"""
@@ -1206,7 +1203,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           depth?(depth),
-      expects:
+      ensures:
         Descr.subtype?(Descr.bare_intersection(left, right), left) and
           Descr.subtype?(Descr.bare_intersection(left, right), right),
       proof: ~LEAN"""
@@ -1235,7 +1232,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           depth?(depth),
-      expects:
+      ensures:
         Descr.subtype?(left, Descr.bare_union(left, right)) and
           Descr.subtype?(right, Descr.bare_union(left, right)),
       proof: ~LEAN"""
@@ -1264,7 +1261,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           depth?(depth),
-      expects: Descr.equal?(Descr.bare_union(left, right), Descr.opt_union(left, right)),
+      ensures: Descr.equal?(Descr.bare_union(left, right), Descr.opt_union(left, right)),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
       -- precondition from its own bound.
@@ -1291,7 +1288,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           depth?(depth),
-      expects:
+      ensures:
         Descr.equal?(Descr.bare_intersection(left, right), Descr.opt_intersection(left, right)),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
@@ -1319,7 +1316,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(descr, {depth, node}) and arrows_gradual?(left, {depth, node}) and
           arrows_gradual?(right, {depth, node}) and depth?(depth),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.bare_intersection(descr, Descr.bare_union(left, right)),
           Descr.bare_union(
@@ -1353,7 +1350,7 @@ defmodule STTDescrProofsTest do
 
     law(opt_negation_equal(descr, depth, node),
       requires: arrows_gradual?(descr, {depth, node}) and depth?(depth),
-      expects: Descr.equal?(Descr.bare_negation(descr), Descr.opt_negation(descr)),
+      ensures: Descr.equal?(Descr.bare_negation(descr), Descr.opt_negation(descr)),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
       -- precondition from its own bound.
@@ -1379,7 +1376,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           depth?(depth),
-      expects:
+      ensures:
         Descr.equal?(Descr.bare_difference(left, right), Descr.opt_difference(left, right)),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
@@ -1405,7 +1402,7 @@ defmodule STTDescrProofsTest do
 
     law(fun_arity_equal(arity),
       requires: is_integer(arity) and arity >= 0,
-      expects:
+      ensures:
         Descr.equal?(
           Descr.fun(arity),
           Descr.fun(:lists.duplicate(arity, Descr.none()), Descr.term())
@@ -1432,7 +1429,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           depth?(depth),
-      expects:
+      ensures:
         Descr.compatible?(left, right) ==
           (Descr.subtype?(Descr.lower_bound(left), Descr.upper_bound(right)) and
              not Descr.disjoint?(left, right)),
@@ -1460,7 +1457,7 @@ defmodule STTDescrProofsTest do
 
     law(subtype_reflexive(descr),
       requires: descr?(descr),
-      expects: Descr.subtype?(descr, descr),
+      ensures: Descr.subtype?(descr, descr),
       proof: ~LEAN"""
       -- The proofs run from a depth of 1 on.
       refine ⟨1, fun depth _ => ?_⟩
@@ -1481,7 +1478,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(middle, {depth, node}) and
           arrows_gradual?(right, {depth, node}) and depth?(depth),
-      expects:
+      ensures:
         not (Descr.subtype?(left, middle) and Descr.subtype?(middle, right)) or
           Descr.subtype?(left, right),
       proof: ~LEAN"""
@@ -1522,7 +1519,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           depth?(depth),
-      expects:
+      ensures:
         Descr.equal?(left, right) == (Descr.subtype?(left, right) and Descr.subtype?(right, left)),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
@@ -1551,7 +1548,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           depth?(depth),
-      expects: Descr.disjoint?(left, right) == Descr.empty?(Descr.bare_intersection(left, right)),
+      ensures: Descr.disjoint?(left, right) == Descr.empty?(Descr.bare_intersection(left, right)),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
       -- precondition from its own bound.
@@ -1579,7 +1576,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           depth?(depth),
-      expects: Descr.equal?(Descr.bare_union(left, right), Descr.bare_union(right, left)),
+      ensures: Descr.equal?(Descr.bare_union(left, right), Descr.bare_union(right, left)),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
       -- precondition from its own bound.
@@ -1611,7 +1608,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           depth?(depth),
-      expects:
+      ensures:
         Descr.equal?(Descr.bare_intersection(left, right), Descr.bare_intersection(right, left)),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
@@ -1644,7 +1641,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(middle, {depth, node}) and
           arrows_gradual?(right, {depth, node}) and depth?(depth),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.bare_union(Descr.bare_union(left, middle), right),
           Descr.bare_union(left, Descr.bare_union(middle, right))
@@ -1683,7 +1680,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(middle, {depth, node}) and
           arrows_gradual?(right, {depth, node}) and depth?(depth),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.bare_intersection(Descr.bare_intersection(left, middle), right),
           Descr.bare_intersection(left, Descr.bare_intersection(middle, right))
@@ -1720,7 +1717,7 @@ defmodule STTDescrProofsTest do
 
     law(union_idempotent(descr, depth, node),
       requires: arrows_gradual?(descr, {depth, node}) and depth?(depth),
-      expects: Descr.equal?(Descr.bare_union(descr, descr), descr),
+      ensures: Descr.equal?(Descr.bare_union(descr, descr), descr),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
       -- precondition from its own bound.
@@ -1748,7 +1745,7 @@ defmodule STTDescrProofsTest do
 
     law(intersection_idempotent(descr, depth, node),
       requires: arrows_gradual?(descr, {depth, node}) and depth?(depth),
-      expects: Descr.equal?(Descr.bare_intersection(descr, descr), descr),
+      ensures: Descr.equal?(Descr.bare_intersection(descr, descr), descr),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
       -- precondition from its own bound.
@@ -1778,7 +1775,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           depth?(depth),
-      expects: Descr.equal?(Descr.bare_union(left, Descr.bare_intersection(left, right)), left),
+      ensures: Descr.equal?(Descr.bare_union(left, Descr.bare_intersection(left, right)), left),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
       -- precondition from its own bound.
@@ -1810,7 +1807,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           depth?(depth),
-      expects: Descr.equal?(Descr.bare_intersection(left, Descr.bare_union(left, right)), left),
+      ensures: Descr.equal?(Descr.bare_intersection(left, Descr.bare_union(left, right)), left),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
       -- precondition from its own bound.
@@ -1842,7 +1839,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(descr, {depth, node}) and arrows_gradual?(left, {depth, node}) and
           arrows_gradual?(right, {depth, node}) and depth?(depth),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.bare_union(descr, Descr.bare_intersection(left, right)),
           Descr.bare_intersection(Descr.bare_union(descr, left), Descr.bare_union(descr, right))
@@ -1882,7 +1879,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           depth?(depth),
-      expects: Descr.subtype?(left, right) == Descr.equal?(Descr.bare_union(left, right), right),
+      ensures: Descr.subtype?(left, right) == Descr.equal?(Descr.bare_union(left, right), right),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
       -- precondition from its own bound.
@@ -1911,7 +1908,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           depth?(depth),
-      expects:
+      ensures:
         Descr.subtype?(left, right) == Descr.equal?(Descr.bare_intersection(left, right), left),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
@@ -1941,7 +1938,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_static?(left, {depth, node}) and arrows_static?(right, {depth, node}) and
           depth?(depth),
-      expects: Descr.subtype?(left, right) == Descr.empty?(Descr.bare_difference(left, right)),
+      ensures: Descr.subtype?(left, right) == Descr.empty?(Descr.bare_difference(left, right)),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on.
       open Lynx Lynx.Term in
@@ -1963,7 +1960,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_static?(left, {depth, node}) and arrows_static?(right, {depth, node}) and
           depth?(depth),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.bare_union(
             Descr.bare_difference(left, right),
@@ -1999,7 +1996,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_static?(left, {depth, node}) and arrows_static?(right, {depth, node}) and
           depth?(depth),
-      expects: Descr.disjoint?(Descr.bare_difference(left, right), right),
+      ensures: Descr.disjoint?(Descr.bare_difference(left, right), right),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on.
       open Lynx Lynx.Term in
@@ -2021,7 +2018,7 @@ defmodule STTDescrProofsTest do
 
     law(negation_involutive(descr, depth, node),
       requires: arrows_static?(descr, {depth, node}) and depth?(depth),
-      expects: Descr.equal?(Descr.bare_negation(Descr.bare_negation(descr)), descr),
+      ensures: Descr.equal?(Descr.bare_negation(Descr.bare_negation(descr)), descr),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on.
       open Lynx Lynx.Term in
@@ -2044,7 +2041,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_static?(tuple, {depth, node}) and depth?(depth) and is_integer(index) and
           match?({false, _}, Descr.tuple_fetch(tuple, index)),
-      expects:
+      ensures:
         Descr.subtype?(
           tuple,
           Descr.open_tuple(
@@ -2111,7 +2108,7 @@ defmodule STTDescrProofsTest do
             tuple,
             Descr.open_tuple(:lists.duplicate(index, Descr.term()) ++ [element])
           ),
-      expects: Descr.subtype?(elem(Descr.tuple_fetch(tuple, index), 1), element),
+      ensures: Descr.subtype?(elem(Descr.tuple_fetch(tuple, index), 1), element),
       proof: ~LEAN"""
       -- The tuple nests at most `d + 1` levels and the element `d`, so the proofs run from the bound of level `d + 1`
       -- on, and the precondition from its own bound.
@@ -2179,7 +2176,7 @@ defmodule STTDescrProofsTest do
         arrows_static?(tuple, {depth, node}) and depth?(depth) and is_integer(index) and
           index >= 0 and
           Descr.subtype?(tuple, Descr.tuple()) and not Descr.empty?(tuple),
-      expects:
+      ensures:
         Descr.tuple_fetch(tuple, index) == :badindex ==
           not Descr.subtype?(tuple, Descr.open_tuple(:lists.duplicate(index + 1, Descr.term()))),
       proof: ~LEAN"""
@@ -2262,7 +2259,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_static?(map, {depth, node}) and depth?(depth) and is_atom(key) and
           match?({false, _}, Descr.map_fetch_key(map, key)),
-      expects:
+      ensures:
         Descr.subtype?(
           map,
           Descr.open_map([{key, {elem(Descr.map_fetch_key(map, key), 1), false}}])
@@ -2309,7 +2306,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           is_atom(key) and match?({false, _}, Descr.map_fetch_key(map, key)) and
           Descr.subtype?(map, Descr.open_map([{key, {value, false}}])),
-      expects: Descr.subtype?(elem(Descr.map_fetch_key(map, key), 1), value),
+      ensures: Descr.subtype?(elem(Descr.map_fetch_key(map, key), 1), value),
       proof: ~LEAN"""
       -- The map nests at most `d + 1` levels and the value `d`, so the proofs run from the bound of level `d + 1` on,
       -- and the precondition from its own bound.
@@ -2367,7 +2364,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_static?(map, {depth, node}) and depth?(depth) and is_atom(key) and
           Descr.subtype?(map, Descr.open_map()) and not Descr.empty?(map),
-      expects:
+      ensures:
         Descr.map_fetch_key(map, key) == :badkey ==
           not Descr.subtype?(map, Descr.open_map([{key, {Descr.term(), false}}])),
       proof: ~LEAN"""
@@ -2448,7 +2445,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           is_atom(key) and not Descr.empty?(value) and
           match?({:ok, _}, Descr.map_put_key(map, key, value)),
-      expects:
+      ensures:
         match?({false, _}, Descr.map_fetch_key(elem(Descr.map_put_key(map, key, value), 1), key)) and
           Descr.equal?(
             elem(Descr.map_fetch_key(elem(Descr.map_put_key(map, key, value), 1), key), 1),
@@ -2537,7 +2534,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           is_atom(key) and is_atom(other) and key != other and not Descr.empty?(value) and
           match?({:ok, _}, Descr.map_put_key(map, key, value)),
-      expects:
+      ensures:
         Descr.map_fetch_key(elem(Descr.map_put_key(map, key, value), 1), other) == :badkey ==
           (Descr.map_fetch_key(map, other) == :badkey) and
           (Descr.map_fetch_key(map, other) == :badkey or
@@ -2658,7 +2655,7 @@ defmodule STTDescrProofsTest do
           is_atom(key) and Descr.subtype?(left, right) and Descr.subtype?(small, large) and
           match?({:ok, _}, Descr.map_put_key(left, key, small)) and
           match?({:ok, _}, Descr.map_put_key(right, key, large)),
-      expects:
+      ensures:
         Descr.subtype?(
           elem(Descr.map_put_key(left, key, small), 1),
           elem(Descr.map_put_key(right, key, large), 1)
@@ -2741,7 +2738,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           is_atom(key) and not Descr.empty?(value) and
           match?({:ok, _}, Descr.map_put_key(map, key, value)),
-      expects:
+      ensures:
         Descr.subtype?(
           Descr.opt_intersection(map, Descr.open_map([{key, {value, false}}])),
           elem(Descr.map_put_key(map, key, value), 1)
@@ -2818,7 +2815,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           is_atom(key) and not Descr.empty?(value) and
           match?({:ok, _}, Descr.map_put_key(map, key, value)),
-      expects:
+      ensures:
         Descr.equal?(
           elem(Descr.map_put_key(elem(Descr.map_put_key(map, key, value), 1), key, value), 1),
           elem(Descr.map_put_key(map, key, value), 1)
@@ -2911,7 +2908,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           is_atom(key) and not Descr.empty?(value) and
           match?({:ok, _}, Descr.map_put_key(map, key, value)),
-      expects:
+      ensures:
         Descr.equal?(
           elem(
             Descr.map_update(
@@ -3018,7 +3015,7 @@ defmodule STTDescrProofsTest do
           Descr.subtype?(small, large) and
           match?({:ok, _}, Descr.map_put(left, small_key, small)) and
           match?({:ok, _}, Descr.map_put(right, large_key, large)),
-      expects:
+      ensures:
         Descr.subtype?(
           elem(Descr.map_put(left, small_key, small), 1),
           elem(Descr.map_put(right, large_key, large), 1)
@@ -3115,7 +3112,7 @@ defmodule STTDescrProofsTest do
           Descr.subtype?(Descr.atom([atom]), key) and
           match?({:ok, _}, Descr.map_put_key(map, atom, value)) and
           match?({:ok, _}, Descr.map_put(map, key, value)),
-      expects:
+      ensures:
         Descr.subtype?(
           elem(Descr.map_put_key(map, atom, value), 1),
           elem(Descr.map_put(map, key, value), 1)
@@ -3199,7 +3196,7 @@ defmodule STTDescrProofsTest do
           arrows_static?(value, {depth, node}) and depth?(depth) and not Descr.empty?(key) and
           not Descr.empty?(value) and match?({:ok, _}, Descr.map_put(map, key, value)) and
           not Descr.empty?(elem(Descr.map_put(map, key, value), 1)),
-      expects:
+      ensures:
         Descr.subtype?(value, got(Descr.map_get(elem(Descr.map_put(map, key, value), 1), key))) and
           Descr.subtype?(
             got(Descr.map_get(elem(Descr.map_put(map, key, value), 1), key)),
@@ -3317,7 +3314,7 @@ defmodule STTDescrProofsTest do
           Descr.disjoint?(Descr.atom([other]), key) and
           match?({:ok, _}, Descr.map_put(map, key, value)) and
           not Descr.empty?(elem(Descr.map_put(map, key, value), 1)),
-      expects:
+      ensures:
         same_fetch?(
           Descr.map_fetch_key(elem(Descr.map_put(map, key, value), 1), other),
           Descr.map_fetch_key(map, other)
@@ -3431,7 +3428,7 @@ defmodule STTDescrProofsTest do
           Descr.disjoint?(key_type([], [kind]), key) and
           match?({:ok, _}, Descr.map_put(map, key, value)) and
           not Descr.empty?(elem(Descr.map_put(map, key, value), 1)),
-      expects:
+      ensures:
         same_get?(
           Descr.map_get(elem(Descr.map_put(map, key, value), 1), key_type([], [kind])),
           Descr.map_get(map, key_type([], [kind]))
@@ -3587,7 +3584,7 @@ defmodule STTDescrProofsTest do
           keys?(atoms, []) and atoms != [] and :lists.usort(atoms) == atoms and
           not Descr.empty?(value) and
           match?({:ok, _}, Descr.map_put(map, Descr.atom(atoms), value)),
-      expects:
+      ensures:
         match?({_, _, []}, Descr.map_update(map, Descr.atom(atoms), value, :force, true)) and
           Descr.equal?(
             elem(Descr.map_update(map, Descr.atom(atoms), value, :force, true), 1),
@@ -3689,7 +3686,7 @@ defmodule STTDescrProofsTest do
           not Descr.empty?(value) and
           mode in [:keep, :reject] and
           match?({:ok, _}, Descr.map_put(map, Descr.atom(atoms), value)),
-      expects:
+      ensures:
         case Descr.map_update(map, Descr.atom(atoms), value, mode, true) do
           {:error, errors} ->
             length(lacking(map, atoms)) == length(atoms) and
@@ -3877,7 +3874,7 @@ defmodule STTDescrProofsTest do
         arrows_static?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
           arrows_static?(value, {depth, node}) and depth?(depth) and not Descr.empty?(value) and
           match?({:ok, _}, Descr.map_put(map, key, value)),
-      expects:
+      ensures:
         case Descr.map_update(map, key, value, :force, true) do
           {_, descr, _} -> Descr.equal?(descr, elem(Descr.map_put(map, key, value), 1))
           {:error, _} -> Descr.empty?(elem(Descr.map_put(map, key, value), 1))
@@ -3939,7 +3936,7 @@ defmodule STTDescrProofsTest do
           mode in [:force, :keep, :reject] and
           not Descr.empty?(value) and
           match?({_, _, _}, Descr.map_update(map, key, value, mode, true)),
-      expects:
+      ensures:
         Descr.equal?(
           elem(Descr.map_update(map, key, value, mode, true), 0),
           got(Descr.map_get(map, key))
@@ -4072,7 +4069,7 @@ defmodule STTDescrProofsTest do
           is_atom(atom) and Descr.subtype?(Descr.atom([atom]), key) and not Descr.empty?(value) and
           match?({_, _, _}, Descr.map_update(map, Descr.atom([atom]), value, mode, true)) and
           match?({_, _, _}, Descr.map_update(map, key, value, mode, true)),
-      expects:
+      ensures:
         Descr.subtype?(
           elem(Descr.map_update(map, Descr.atom([atom]), value, mode, true), 1),
           elem(Descr.map_update(map, key, value, mode, true), 1)
@@ -4219,7 +4216,7 @@ defmodule STTDescrProofsTest do
           not Descr.empty?(small) and
           match?({_, _, _}, Descr.map_update(left, small_key, small, mode, true)) and
           match?({_, _, _}, Descr.map_update(right, large_key, large, mode, true)),
-      expects:
+      ensures:
         Descr.subtype?(
           elem(Descr.map_update(left, small_key, small, mode, true), 1),
           elem(Descr.map_update(right, large_key, large, mode, true), 1)
@@ -4378,7 +4375,7 @@ defmodule STTDescrProofsTest do
           Descr.subtype?(Descr.atom([atom]), key) and
           match?({_, _, _}, Descr.map_update(map, Descr.atom([atom]), :delete, mode, true)) and
           match?({_, _, _}, Descr.map_update(map, key, :delete, mode, true)),
-      expects:
+      ensures:
         Descr.subtype?(
           elem(Descr.map_update(map, Descr.atom([atom]), :delete, mode, true), 1),
           elem(Descr.map_update(map, key, :delete, mode, true), 1)
@@ -4500,7 +4497,7 @@ defmodule STTDescrProofsTest do
           Descr.subtype?(small_key, large_key) and
           match?({_, _, _}, Descr.map_update(left, small_key, :delete, mode, true)) and
           match?({_, _, _}, Descr.map_update(right, large_key, :delete, mode, true)),
-      expects:
+      ensures:
         Descr.subtype?(
           elem(Descr.map_update(left, small_key, :delete, mode, true), 1),
           elem(Descr.map_update(right, large_key, :delete, mode, true), 1)
@@ -4617,7 +4614,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           mode in [:force, :keep, :reject] and
           match?({_, _, _}, Descr.map_update(map, key, :delete, mode, true)),
-      expects:
+      ensures:
         Descr.equal?(
           elem(Descr.map_update(map, key, :delete, mode, true), 0),
           got(Descr.map_get(map, key))
@@ -4713,7 +4710,7 @@ defmodule STTDescrProofsTest do
             Descr.map_put_key(Descr.upper_bound(map), atom, Descr.upper_bound(value))
           ) and
           match?({:ok, _}, Descr.map_put(map, key, value)),
-      expects:
+      ensures:
         Descr.subtype?(
           elem(Descr.map_put_key(Descr.upper_bound(map), atom, Descr.upper_bound(value)), 1),
           Descr.upper_bound(elem(Descr.map_put(map, key, value), 1))
@@ -4893,7 +4890,7 @@ defmodule STTDescrProofsTest do
               Descr.upper_bound(value)
             )
           ),
-      expects:
+      ensures:
         Descr.subtype?(
           Descr.upper_bound(elem(Descr.map_put(map, key, value), 1)),
           elem(
@@ -5061,7 +5058,7 @@ defmodule STTDescrProofsTest do
               true
             )
           ),
-      expects:
+      ensures:
         Descr.subtype?(
           Descr.upper_bound(elem(Descr.map_update(map, key, value, mode, true), 1)),
           elem(
@@ -5357,7 +5354,7 @@ defmodule STTDescrProofsTest do
             {_, _, _},
             Descr.map_update(Descr.upper_bound(map), Descr.upper_bound(key), :delete, mode, true)
           ),
-      expects:
+      ensures:
         Descr.subtype?(
           Descr.upper_bound(elem(Descr.map_update(map, key, :delete, mode, true), 1)),
           elem(
@@ -5498,7 +5495,7 @@ defmodule STTDescrProofsTest do
           not Descr.empty?(value) and
           match?({_, _, _}, Descr.map_update(map, key, value, mode, true)) and
           match?({_, _, _}, Descr.map_update(Descr.lower_bound(map), key, value, mode, true)),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.lower_bound(elem(Descr.map_update(map, key, value, mode, true), 1)),
           elem(Descr.map_update(Descr.lower_bound(map), key, value, mode, true), 1)
@@ -5613,7 +5610,7 @@ defmodule STTDescrProofsTest do
           mode in [:force, :keep, :reject] and
           match?({_, _, _}, Descr.map_update(map, key, :delete, mode, true)) and
           match?({_, _, _}, Descr.map_update(Descr.lower_bound(map), key, :delete, mode, true)),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.lower_bound(elem(Descr.map_update(map, key, :delete, mode, true), 1)),
           elem(Descr.map_update(Descr.lower_bound(map), key, :delete, mode, true), 1)
@@ -5711,7 +5708,7 @@ defmodule STTDescrProofsTest do
           arrows_gradual?(value, {depth, node}) and depth?(depth) and
           match?({:ok, _}, Descr.map_put(map, key, value)) and
           match?({:ok, _}, Descr.map_put(Descr.upper_bound(map), key, Descr.upper_bound(value))),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.upper_bound(elem(Descr.map_put(map, key, value), 1)),
           elem(Descr.map_put(Descr.upper_bound(map), key, Descr.upper_bound(value)), 1)
@@ -5854,7 +5851,7 @@ defmodule STTDescrProofsTest do
         arrows_gradual?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
           arrows_static?(value, {depth, node}) and depth?(depth) and
           match?({:ok, _}, Descr.map_put(map, key, value)),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.lower_bound(elem(Descr.map_put(map, key, value), 1)),
           got(Descr.map_put(Descr.lower_bound(map), key, value))
@@ -5969,7 +5966,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           is_atom(key) and not Descr.empty?(value) and
           match?({:ok, _}, Descr.map_put_key(map, key, value)),
-      expects:
+      ensures:
         Descr.equal?(
           elem(Descr.map_update(map, Descr.atom([key]), value, :force, true), 1),
           elem(Descr.map_put_key(map, key, value), 1)
@@ -6069,7 +6066,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           is_atom(key) and mode in [:keep, :reject] and not Descr.empty?(value) and
           match?({:ok, _}, Descr.map_put_key(map, key, value)),
-      expects:
+      ensures:
         if Descr.map_fetch_key(map, key) == :badkey do
           Descr.map_update(map, Descr.atom([key]), value, mode, true) == {:error, [badkey: key]}
         else
@@ -6203,7 +6200,7 @@ defmodule STTDescrProofsTest do
           arrows_static?(value, {depth, node}) and depth?(depth) and mode in [:keep, :reject] and
           unnamed_keys?(key, atoms) and not Descr.empty?(value) and
           Descr.map_update(map, key, value, mode, true) != :badmap,
-      expects:
+      ensures:
         match?({:error, _}, Descr.map_update(map, key, value, mode, true)) ==
           Descr.empty?(got(Descr.map_get(map, key))),
       proof: ~LEAN"""
@@ -6353,7 +6350,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           mode in [:keep, :reject] and unnamed_keys?(key, atoms) and
           Descr.map_update(map, key, :delete, mode, true) != :badmap,
-      expects:
+      ensures:
         match?({:error, _}, Descr.map_update(map, key, :delete, mode, true)) ==
           Descr.empty?(got(Descr.map_get(map, key))),
       proof: ~LEAN"""
@@ -6477,7 +6474,7 @@ defmodule STTDescrProofsTest do
           mode in [:force, :keep, :reject] and
           not Descr.empty?(value) and
           match?({_, _, _}, Descr.map_update(map, key, value, mode, true)),
-      expects:
+      ensures:
         baddomains?(
           map,
           key,
@@ -6612,7 +6609,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           mode in [:force, :keep, :reject] and
           match?({_, _, _}, Descr.map_update(map, key, :delete, mode, true)),
-      expects:
+      ensures:
         baddomains?(
           map,
           key,
@@ -6715,7 +6712,7 @@ defmodule STTDescrProofsTest do
         arrows_static?(map, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
           depth?(depth) and
           is_atom(key),
-      expects:
+      ensures:
         Descr.map_put_key(map, key, value) == :badmap ==
           not (Descr.subtype?(map, Descr.open_map()) and not Descr.empty?(map)),
       proof: ~LEAN"""
@@ -6780,7 +6777,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           is_integer(index) and not Descr.empty?(value) and
           is_map(Descr.tuple_insert_at(tuple, index, value)),
-      expects:
+      ensures:
         match?({false, _}, Descr.tuple_fetch(Descr.tuple_insert_at(tuple, index, value), index)) and
           Descr.equal?(
             elem(Descr.tuple_fetch(Descr.tuple_insert_at(tuple, index, value), index), 1),
@@ -6881,7 +6878,7 @@ defmodule STTDescrProofsTest do
           is_integer(index) and Descr.subtype?(left, right) and Descr.subtype?(small, large) and
           is_map(Descr.tuple_insert_at(left, index, small)) and
           is_map(Descr.tuple_insert_at(right, index, large)),
-      expects:
+      ensures:
         Descr.subtype?(
           Descr.tuple_insert_at(left, index, small),
           Descr.tuple_insert_at(right, index, large)
@@ -6984,7 +6981,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           is_integer(index) and not Descr.empty?(value) and
           is_map(Descr.tuple_insert_at(tuple, index, value)),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.tuple_delete_at(Descr.tuple_insert_at(tuple, index, value), index),
           tuple
@@ -7095,7 +7092,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           is_integer(index) and is_integer(other) and other != index and not Descr.empty?(value) and
           is_map(Descr.tuple_insert_at(tuple, index, value)),
-      expects:
+      ensures:
         same_fetch?(
           Descr.tuple_fetch(Descr.tuple_insert_at(tuple, index, value), other),
           Descr.tuple_fetch(tuple, if(other < index, do: other, else: other - 1))
@@ -7191,7 +7188,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           is_integer(index) and not Descr.empty?(value) and
           is_map(Descr.tuple_replace_at(tuple, index, value)),
-      expects:
+      ensures:
         match?({false, _}, Descr.tuple_fetch(Descr.tuple_replace_at(tuple, index, value), index)) and
           Descr.equal?(
             elem(Descr.tuple_fetch(Descr.tuple_replace_at(tuple, index, value), index), 1),
@@ -7288,7 +7285,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           is_integer(index) and is_integer(other) and other != index and not Descr.empty?(value) and
           is_map(Descr.tuple_replace_at(tuple, index, value)),
-      expects:
+      ensures:
         same_fetch?(
           Descr.tuple_fetch(Descr.tuple_replace_at(tuple, index, value), other),
           Descr.tuple_fetch(tuple, other)
@@ -7392,7 +7389,7 @@ defmodule STTDescrProofsTest do
           is_integer(index) and Descr.subtype?(left, right) and Descr.subtype?(small, large) and
           is_map(Descr.tuple_replace_at(left, index, small)) and
           is_map(Descr.tuple_replace_at(right, index, large)),
-      expects:
+      ensures:
         Descr.subtype?(
           Descr.tuple_replace_at(left, index, small),
           Descr.tuple_replace_at(right, index, large)
@@ -7492,7 +7489,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           is_integer(index) and index >= 0 and Descr.subtype?(tuple, Descr.tuple()) and
           not Descr.empty?(tuple),
-      expects:
+      ensures:
         case Descr.tuple_replace_at(tuple, index, value) do
           :badindex ->
             not Descr.subtype?(tuple, Descr.open_tuple(:lists.duplicate(index + 1, Descr.term())))
@@ -7601,7 +7598,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           is_integer(index) and not Descr.empty?(value) and
           is_map(Descr.tuple_replace_at(tuple, index, value)),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.tuple_replace_at(Descr.tuple_replace_at(tuple, index, value), index, value),
           Descr.tuple_replace_at(tuple, index, value)
@@ -7698,7 +7695,7 @@ defmodule STTDescrProofsTest do
         arrows_static?(tuple, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
           depth?(depth) and
           is_integer(index) and is_map(Descr.tuple_replace_at(tuple, index, value)),
-      expects:
+      ensures:
         Descr.subtype?(
           Descr.opt_intersection(
             tuple,
@@ -7794,7 +7791,7 @@ defmodule STTDescrProofsTest do
           is_integer(index) and Descr.subtype?(left, right) and
           is_map(Descr.tuple_delete_at(left, index)) and
           is_map(Descr.tuple_delete_at(right, index)),
-      expects:
+      ensures:
         Descr.subtype?(Descr.tuple_delete_at(left, index), Descr.tuple_delete_at(right, index)),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the precondition from its
@@ -7861,7 +7858,7 @@ defmodule STTDescrProofsTest do
         arrows_static?(tuple, {depth, node}) and depth?(depth) and is_integer(index) and
           is_integer(other) and
           is_map(Descr.tuple_delete_at(tuple, index)),
-      expects:
+      ensures:
         same_fetch?(
           Descr.tuple_fetch(Descr.tuple_delete_at(tuple, index), other),
           Descr.tuple_fetch(tuple, if(other < index, do: other, else: other + 1))
@@ -7922,7 +7919,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_static?(tuple, {depth, node}) and depth?(depth) and is_integer(index) and
           is_map(Descr.tuple_delete_at(tuple, index)),
-      expects:
+      ensures:
         Descr.subtype?(
           Descr.opt_intersection(
             tuple,
@@ -8010,7 +8007,7 @@ defmodule STTDescrProofsTest do
           is_integer(index) and is_map(Descr.tuple_delete_at(tuple, index)) and
           is_map(Descr.tuple_insert_at(other, index, Descr.term())) and
           Descr.subtype?(tuple, Descr.tuple_insert_at(other, index, Descr.term())),
-      expects: Descr.subtype?(Descr.tuple_delete_at(tuple, index), other),
+      ensures: Descr.subtype?(Descr.tuple_delete_at(tuple, index), other),
       proof: ~LEAN"""
       -- The type nests at most `d` levels, so the proofs run from the bound of level `d` on, and the precondition from its
       -- own bound.
@@ -8085,7 +8082,7 @@ defmodule STTDescrProofsTest do
         arrows_static?(tuple, {depth, node}) and depth?(depth) and is_integer(index) and
           index >= 0 and
           Descr.subtype?(tuple, Descr.tuple()) and not Descr.empty?(tuple),
-      expects:
+      ensures:
         case Descr.tuple_delete_at(tuple, index) do
           :badindex ->
             not Descr.subtype?(tuple, Descr.open_tuple(:lists.duplicate(index + 1, Descr.term())))
@@ -8177,7 +8174,7 @@ defmodule STTDescrProofsTest do
         arrows_static?(tuple, {depth, node}) and depth?(depth) and is_integer(index) and
           index >= 0 and
           Descr.tuple_values(tuple) != :badtuple,
-      expects:
+      ensures:
         Descr.subtype?(
           Descr.opt_intersection(
             tuple,
@@ -8265,7 +8262,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           sizes?(sizes) and Descr.tuple_values(tuple) != :badtuple and
           Descr.subtype?(tuple, closed_tuples(sizes, value)),
-      expects: Descr.subtype?(Descr.tuple_values(tuple), value),
+      ensures: Descr.subtype?(Descr.tuple_values(tuple), value),
       proof: ~LEAN"""
       -- The tuple nests at most `d + 1` levels and the value `d`, so the proofs run from the bound of level `d + 1` on, and
       -- the precondition from its own bound.
@@ -8342,7 +8339,7 @@ defmodule STTDescrProofsTest do
 
     law(tuple_values_badtuple(tuple, depth, node),
       requires: arrows_static?(tuple, {depth, node}) and depth?(depth),
-      expects:
+      ensures:
         Descr.tuple_values(tuple) == :badtuple ==
           (Descr.empty?(tuple) or not Descr.subtype?(tuple, Descr.tuple())),
       proof: ~LEAN"""
@@ -8409,7 +8406,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and is_integer(index) and
           index >= 0 and is_map(Descr.tuple_insert_at(tuple, index, value)) and
           is_map(Descr.tuple_insert_at(Descr.upper_bound(tuple), index, Descr.upper_bound(value))),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.upper_bound(Descr.tuple_insert_at(tuple, index, value)),
           Descr.tuple_insert_at(Descr.upper_bound(tuple), index, Descr.upper_bound(value))
@@ -8508,7 +8505,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and is_integer(index) and
           index >= 0 and is_map(Descr.tuple_insert_at(tuple, index, value)) and
           is_map(Descr.tuple_insert_at(Descr.lower_bound(tuple), index, value)),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.lower_bound(Descr.tuple_insert_at(tuple, index, value)),
           Descr.tuple_insert_at(Descr.lower_bound(tuple), index, value)
@@ -8600,7 +8597,7 @@ defmodule STTDescrProofsTest do
           is_map(
             Descr.tuple_replace_at(Descr.upper_bound(tuple), index, Descr.upper_bound(value))
           ),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.upper_bound(Descr.tuple_replace_at(tuple, index, value)),
           Descr.tuple_replace_at(Descr.upper_bound(tuple), index, Descr.upper_bound(value))
@@ -8711,7 +8708,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and is_integer(index) and
           index >= 0 and is_map(Descr.tuple_replace_at(tuple, index, value)) and
           is_map(Descr.tuple_replace_at(Descr.lower_bound(tuple), index, value)),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.lower_bound(Descr.tuple_replace_at(tuple, index, value)),
           Descr.tuple_replace_at(Descr.lower_bound(tuple), index, value)
@@ -8803,7 +8800,7 @@ defmodule STTDescrProofsTest do
         arrows_gradual?(tuple, {depth + 1, node}) and depth?(depth) and is_integer(index) and
           index >= 0 and is_map(Descr.tuple_delete_at(tuple, index)) and
           is_map(Descr.tuple_delete_at(Descr.upper_bound(tuple), index)),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.upper_bound(Descr.tuple_delete_at(tuple, index)),
           Descr.tuple_delete_at(Descr.upper_bound(tuple), index)
@@ -8891,7 +8888,7 @@ defmodule STTDescrProofsTest do
         arrows_gradual?(tuple, {depth + 1, node}) and depth?(depth) and is_integer(index) and
           index >= 0 and is_map(Descr.tuple_delete_at(tuple, index)) and
           is_map(Descr.tuple_delete_at(Descr.lower_bound(tuple), index)),
-      expects:
+      ensures:
         Descr.equal?(
           Descr.lower_bound(Descr.tuple_delete_at(tuple, index)),
           Descr.tuple_delete_at(Descr.lower_bound(tuple), index)
@@ -8965,7 +8962,7 @@ defmodule STTDescrProofsTest do
         arrows_gradual?(tuple, {depth + 1, node}) and depth?(depth) and is_integer(index) and
           index >= 0 and match?({_, _}, Descr.tuple_fetch(tuple, index)) and
           match?({_, _}, Descr.tuple_fetch(Descr.upper_bound(tuple), index)),
-      expects:
+      ensures:
         elem(Descr.tuple_fetch(tuple, index), 0) ==
           elem(Descr.tuple_fetch(Descr.upper_bound(tuple), index), 0) and
           Descr.equal?(
@@ -9091,7 +9088,7 @@ defmodule STTDescrProofsTest do
         arrows_gradual?(tuple, {depth + 1, node}) and depth?(depth) and is_integer(index) and
           index >= 0 and match?({_, _}, Descr.tuple_fetch(tuple, index)) and
           match?({_, _}, Descr.tuple_fetch(Descr.lower_bound(tuple), index)),
-      expects:
+      ensures:
         (elem(Descr.tuple_fetch(tuple, index), 0) or
            not elem(Descr.tuple_fetch(Descr.lower_bound(tuple), index), 0)) and
           Descr.equal?(
@@ -9193,7 +9190,7 @@ defmodule STTDescrProofsTest do
         arrows_gradual?(tuple, {depth + 1, node}) and depth?(depth) and
           Descr.tuple_values(tuple) != :badtuple and
           Descr.tuple_values(Descr.upper_bound(tuple)) != :badtuple,
-      expects:
+      ensures:
         Descr.equal?(
           Descr.upper_bound(Descr.tuple_values(tuple)),
           Descr.tuple_values(Descr.upper_bound(tuple))
@@ -9287,7 +9284,7 @@ defmodule STTDescrProofsTest do
         arrows_gradual?(tuple, {depth + 1, node}) and depth?(depth) and
           Descr.tuple_values(tuple) != :badtuple and
           Descr.tuple_values(Descr.lower_bound(tuple)) != :badtuple,
-      expects:
+      ensures:
         Descr.equal?(
           Descr.lower_bound(Descr.tuple_values(tuple)),
           Descr.tuple_values(Descr.lower_bound(tuple))
@@ -9368,7 +9365,7 @@ defmodule STTDescrProofsTest do
 
     law(map_get_fetch_key(map, key, depth, node),
       requires: arrows_static?(map, {depth, node}) and depth?(depth) and is_atom(key),
-      expects:
+      ensures:
         case {Descr.map_get(map, Descr.atom([key])), Descr.map_fetch_key(map, key)} do
           {{:ok, got}, {_, fetched}} ->
             Descr.equal?(got, fetched)
@@ -9457,7 +9454,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_static?(map, {depth, node}) and depth?(depth) and keys?(atoms, kinds) and
           match?({:ok, _}, Descr.map_get(map, key_type(atoms, kinds))),
-      expects:
+      ensures:
         Descr.subtype?(
           map,
           keys_hold(atoms, kinds, elem(Descr.map_get(map, key_type(atoms, kinds)), 1))
@@ -9506,7 +9503,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           keys?(atoms, kinds) and match?({:ok, _}, Descr.map_get(map, key_type(atoms, kinds))) and
           Descr.subtype?(map, keys_hold(atoms, kinds, value)),
-      expects: Descr.subtype?(elem(Descr.map_get(map, key_type(atoms, kinds)), 1), value),
+      ensures: Descr.subtype?(elem(Descr.map_get(map, key_type(atoms, kinds)), 1), value),
       proof: ~LEAN"""
       -- The map nests at most `d + 1` levels and the value `d`, so the proofs run from the bound of level `d + 1` on, and
       -- the precondition from its own bound.
@@ -9565,7 +9562,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_static?(map, {depth, node}) and depth?(depth) and keys?(atoms, kinds) and
           Descr.subtype?(map, Descr.open_map()) and not Descr.empty?(map),
-      expects:
+      ensures:
         Descr.map_get(map, key_type(atoms, kinds)) == :error ==
           Descr.subtype?(map, keys_hold(atoms, kinds, Descr.none())),
       proof: ~LEAN"""
@@ -9633,7 +9630,7 @@ defmodule STTDescrProofsTest do
 
     law(map_get_badmap(map, atoms, kinds, depth, node),
       requires: arrows_static?(map, {depth, node}) and depth?(depth) and keys?(atoms, kinds),
-      expects:
+      ensures:
         Descr.map_get(map, key_type(atoms, kinds)) == :badmap ==
           not (Descr.subtype?(map, Descr.open_map()) and not Descr.empty?(map)),
       proof: ~LEAN"""
@@ -9681,7 +9678,7 @@ defmodule STTDescrProofsTest do
         arrows_static?(map, {depth + 1, node}) and depth?(depth) and is_atom(key) and
           match?({:ok, _}, Descr.map_to_list(map)) and
           match?({:ok, _}, Descr.map_get(map, Descr.atom([key]))),
-      expects:
+      ensures:
         Descr.subtype?(
           Descr.non_empty_list(
             Descr.tuple([Descr.atom([key]), elem(Descr.map_get(map, Descr.atom([key])), 1)])
@@ -9772,7 +9769,7 @@ defmodule STTDescrProofsTest do
           kind != :atom and
           match?({:ok, _}, Descr.map_to_list(map)) and
           match?({:ok, _}, Descr.map_get(map, key_type([], [kind]))),
-      expects:
+      ensures:
         Descr.subtype?(
           Descr.non_empty_list(
             Descr.tuple([key_type([], [kind]), elem(Descr.map_get(map, key_type([], [kind])), 1)])
@@ -9872,7 +9869,7 @@ defmodule STTDescrProofsTest do
         arrows_static?(map, {depth + 1, node}) and depth?(depth) and
           match?({:ok, _}, Descr.map_to_list(map)) and
           match?({:ok, _}, Descr.map_get(map, Descr.term())),
-      expects:
+      ensures:
         Descr.subtype?(
           elem(Descr.map_to_list(map), 1),
           Descr.list(Descr.tuple([Descr.term(), elem(Descr.map_get(map, Descr.term()), 1)]))
@@ -9944,7 +9941,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_static?(map, {depth + 1, node}) and depth?(depth) and
           match?({:ok, _}, Descr.map_to_list(map)),
-      expects:
+      ensures:
         Descr.subtype?(elem(Descr.map_to_list(map), 1), Descr.empty_list()) ==
           Descr.subtype?(map, Descr.empty_map()),
       proof: ~LEAN"""
@@ -10012,7 +10009,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_static?(map, {depth + 1, node}) and depth?(depth) and
           match?({:ok, _}, Descr.map_to_list(map)),
-      expects:
+      ensures:
         Descr.subtype?(Descr.empty_list(), elem(Descr.map_to_list(map), 1)) ==
           not Descr.disjoint?(map, Descr.empty_map()),
       proof: ~LEAN"""
@@ -10090,7 +10087,7 @@ defmodule STTDescrProofsTest do
 
     law(map_to_list_badmap(map, depth, node),
       requires: arrows_static?(map, {depth + 1, node}) and depth?(depth),
-      expects:
+      ensures:
         Descr.map_to_list(map) == :badmap ==
           not (Descr.subtype?(map, Descr.open_map()) and not Descr.empty?(map)),
       proof: ~LEAN"""
@@ -10141,7 +10138,7 @@ defmodule STTDescrProofsTest do
 
     law(map_constructor_closed_open(pairs, depth, node),
       requires: map_pairs?(pairs, {depth, node}) and depth?(depth),
-      expects: Descr.subtype?(Descr.closed_map(pairs), Descr.open_map(pairs)),
+      ensures: Descr.subtype?(Descr.closed_map(pairs), Descr.open_map(pairs)),
       proof: ~LEAN"""
       simp only [«map_constructor_closed_open:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
       obtain ⟨hp, hd⟩ := requires
@@ -10155,7 +10152,7 @@ defmodule STTDescrProofsTest do
     )
 
     law(map_constructor_empty(),
-      expects: Descr.equal?(Descr.empty_map(), Descr.closed_map([])),
+      ensures: Descr.equal?(Descr.empty_map(), Descr.closed_map([])),
       proof: ~LEAN"""
       refine ⟨(Nest.level (.atom "term") 0).K + 26, fun depth deep => ?_⟩
       obtain ⟨m, rfl⟩ : ∃ m, depth = m + 1 := ⟨depth - 1, by omega⟩
@@ -10168,7 +10165,7 @@ defmodule STTDescrProofsTest do
       requires:
         tag in [:open, :closed] and map_pairs?(pairs, {depth, node}) and depth?(depth) and
           is_atom(key),
-      expects:
+      ensures:
         Descr.subtype?(
           construct(tag, pairs),
           Descr.open_map([{key, atom_field(tag, pairs, key)}])
@@ -10195,7 +10192,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and is_atom(key) and is_boolean(optional) and
           not Descr.empty?(construct(tag, pairs)) and
           Descr.subtype?(construct(tag, pairs), Descr.open_map([{key, {value, optional}}])),
-      expects:
+      ensures:
         Descr.subtype?(elem(atom_field(tag, pairs, key), 0), value) and
           (optional or not elem(atom_field(tag, pairs, key), 1)),
       proof: ~LEAN"""
@@ -10227,7 +10224,7 @@ defmodule STTDescrProofsTest do
         tag in [:open, :closed] and map_pairs?(pairs, {depth, node}) and depth?(depth) and
           keys?([], [kind]) and
           kind != :atom,
-      expects:
+      ensures:
         Descr.subtype?(
           construct(tag, pairs),
           Descr.open_map([{[kind], domain_value(tag, pairs, kind)}])
@@ -10256,7 +10253,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and keys?([], [kind]) and kind != :atom and
           not Descr.empty?(construct(tag, pairs)) and
           Descr.subtype?(construct(tag, pairs), Descr.open_map([{[kind], value}])),
-      expects: Descr.subtype?(domain_value(tag, pairs, kind), value),
+      ensures: Descr.subtype?(domain_value(tag, pairs, kind), value),
       proof: ~LEAN"""
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
@@ -10287,7 +10284,7 @@ defmodule STTDescrProofsTest do
         arrows_static?(fun, {depth + 1, node}) and arguments?(args, {depth, node}) and
           depth?(depth) and
           match?({:ok, _}, Descr.fun_apply(fun, args, static?)),
-      expects: Descr.subtype?(fun, Descr.fun(args, elem(Descr.fun_apply(fun, args, static?), 1))),
+      ensures: Descr.subtype?(fun, Descr.fun(args, elem(Descr.fun_apply(fun, args, static?), 1))),
       proof: ~LEAN"""
       -- The function nests at most `d + 1` levels and the arguments `d`, so the proofs run from the bound of level
       -- `d + 1` on, and the precondition from its own bound.
@@ -10331,7 +10328,7 @@ defmodule STTDescrProofsTest do
         arrows_static?(fun, {depth + 1, node}) and arguments?(args, {depth, node}) and
           depth?(depth) and
           match?({:ok, _}, Descr.fun_apply(fun, args, static?)),
-      expects: Descr.subtype?(fun, Descr.fun(length(args))),
+      ensures: Descr.subtype?(fun, Descr.fun(length(args))),
       proof: ~LEAN"""
       -- The function nests at most `d + 1` levels and the arguments `d`, so the proofs run from the bound of level
       -- `d + 1` on, and the precondition from its own bound.
@@ -10376,7 +10373,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           inhabited?(args) and not Descr.empty?(fun) and
           Descr.subtype?(fun, Descr.fun(args, Descr.term())),
-      expects: match?({:ok, _}, Descr.fun_apply(fun, args, static?)),
+      ensures: match?({:ok, _}, Descr.fun_apply(fun, args, static?)),
       proof: ~LEAN"""
       -- The function nests at most `d + 1` levels and the arguments `d`, so the proofs run from the bound of level
       -- `d + 1` on, and the precondition from its own bound.
@@ -10411,7 +10408,7 @@ defmodule STTDescrProofsTest do
         arrows_static?(fun, {depth + 1, node}) and arguments?(args, {depth, node}) and
           depth?(depth) and
           inhabited?(args) and (Descr.empty?(fun) or not Descr.subtype?(fun, Descr.fun())),
-      expects: Descr.fun_apply(fun, args, static?) == :badfun,
+      ensures: Descr.fun_apply(fun, args, static?) == :badfun,
       proof: ~LEAN"""
       -- The function nests at most `d + 1` levels and the arguments `d`, so the proofs run from the bound of level
       -- `d + 1` on, and the precondition from its own bound.
@@ -10449,7 +10446,7 @@ defmodule STTDescrProofsTest do
           materializes?(g, fun) and all_materialize?(ss, args) and
           match?({:ok, _}, Descr.fun_apply(fun, args, static?)) and
           match?({:ok, _}, Descr.fun_apply(g, ss, static?)),
-      expects:
+      ensures:
         Descr.subtype?(
           elem(Descr.fun_apply(g, ss, static?), 1),
           Descr.upper_bound(elem(Descr.fun_apply(fun, args, static?), 1))
@@ -10541,7 +10538,7 @@ defmodule STTDescrProofsTest do
           gradual_arguments?(others, {depth, node}) and is_boolean(static?) and depth?(depth) and
           uppers_in?(args, others) and match?({:ok, _}, Descr.fun_apply(fun, args, static?)) and
           match?({:ok, _}, Descr.fun_apply(fun, others, static?)),
-      expects:
+      ensures:
         Descr.subtype?(
           Descr.upper_bound(elem(Descr.fun_apply(fun, args, static?), 1)),
           Descr.upper_bound(elem(Descr.fun_apply(fun, others, static?), 1))
@@ -10623,7 +10620,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           precise?(fun, fun2) and all_precise?(args, args2) and
           match?({:ok, _}, Descr.fun_apply(fun, args, false)),
-      expects:
+      ensures:
         case Descr.fun_apply(fun2, args2, false) do
           {:ok, result2} -> precise?(elem(Descr.fun_apply(fun, args, false), 1), result2)
           _ -> false
@@ -10705,7 +10702,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           (match?({:ok, _}, Descr.fun_apply(fun, args, true)) or
              match?({:ok, _}, Descr.fun_apply(fun, args, false))),
-      expects:
+      ensures:
         case {Descr.fun_apply(fun, args, true), Descr.fun_apply(fun, args, false)} do
           {{:ok, strict}, {:ok, gradual}} ->
             Descr.equal?(Descr.upper_bound(strict), Descr.upper_bound(gradual))
@@ -10778,7 +10775,7 @@ defmodule STTDescrProofsTest do
           arrows_gradual?(left2, {depth, node}) and
           arrows_gradual?(right2, {depth, node}) and depth?(depth) and precise?(left, left2) and
           precise?(right, right2),
-      expects: precise?(Descr.bare_union(left, right), Descr.bare_union(left2, right2)),
+      ensures: precise?(Descr.bare_union(left, right), Descr.bare_union(left2, right2)),
       proof: ~LEAN"""
       -- The bounds of the results are the bounds' unions, which keep the order of precision.
       obtain ⟨bound, requires⟩ := requires
@@ -10807,7 +10804,7 @@ defmodule STTDescrProofsTest do
           arrows_gradual?(left2, {depth, node}) and
           arrows_gradual?(right2, {depth, node}) and depth?(depth) and precise?(left, left2) and
           precise?(right, right2),
-      expects:
+      ensures:
         precise?(Descr.bare_intersection(left, right), Descr.bare_intersection(left2, right2)),
       proof: ~LEAN"""
       -- The bounds of the results are the bounds' intersections, which keep the order of precision.
@@ -10837,7 +10834,7 @@ defmodule STTDescrProofsTest do
           arrows_gradual?(left2, {depth, node}) and
           arrows_gradual?(right2, {depth, node}) and depth?(depth) and precise?(left, left2) and
           precise?(right, right2),
-      expects: precise?(Descr.bare_difference(left, right), Descr.bare_difference(left2, right2)),
+      ensures: precise?(Descr.bare_difference(left, right), Descr.bare_difference(left2, right2)),
       proof: ~LEAN"""
       -- The bounds of the results are the bounds' differences, which keep the order of precision.
       obtain ⟨bound, requires⟩ := requires
@@ -10864,7 +10861,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(descr, {depth, node}) and arrows_gradual?(descr2, {depth, node}) and
           depth?(depth) and precise?(descr, descr2),
-      expects: precise?(Descr.bare_negation(descr), Descr.bare_negation(descr2)),
+      ensures: precise?(Descr.bare_negation(descr), Descr.bare_negation(descr2)),
       proof: ~LEAN"""
       -- The bounds of the results are the bounds' negations, which keep the order of precision.
       obtain ⟨bound, requires⟩ := requires
@@ -10893,7 +10890,7 @@ defmodule STTDescrProofsTest do
           index >= 0 and
           not Descr.empty?(value) and precise?(tuple, tuple2) and precise?(value, value2) and
           is_map(Descr.tuple_insert_at(tuple, index, value)),
-      expects:
+      ensures:
         case Descr.tuple_insert_at(tuple2, index, value2) do
           result when is_map(result) ->
             precise?(Descr.tuple_insert_at(tuple, index, value), result)
@@ -10962,7 +10959,7 @@ defmodule STTDescrProofsTest do
           index >= 0 and
           not Descr.empty?(value) and precise?(tuple, tuple2) and precise?(value, value2) and
           is_map(Descr.tuple_replace_at(tuple, index, value)),
-      expects:
+      ensures:
         case Descr.tuple_replace_at(tuple2, index, value2) do
           result when is_map(result) ->
             precise?(Descr.tuple_replace_at(tuple, index, value), result)
@@ -11029,7 +11026,7 @@ defmodule STTDescrProofsTest do
         arrows_gradual?(tuple, {depth + 1, node}) and arrows_gradual?(tuple2, {depth + 1, node}) and
           depth?(depth) and is_integer(index) and
           index >= 0 and precise?(tuple, tuple2) and is_map(Descr.tuple_delete_at(tuple, index)),
-      expects:
+      ensures:
         case Descr.tuple_delete_at(tuple2, index) do
           result when is_map(result) -> precise?(Descr.tuple_delete_at(tuple, index), result)
           _ -> false
@@ -11086,7 +11083,7 @@ defmodule STTDescrProofsTest do
         arrows_gradual?(tuple, {depth + 1, node}) and arrows_gradual?(tuple2, {depth + 1, node}) and
           depth?(depth) and precise?(tuple, tuple2) and
           Descr.tuple_values(tuple) != :badtuple,
-      expects:
+      ensures:
         case Descr.tuple_values(tuple2) do
           :badtuple -> false
           values -> precise?(Descr.tuple_values(tuple), values)
@@ -11140,7 +11137,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and is_integer(index) and
           index >= 0 and precise?(tuple, tuple2) and kept_dynamic?(tuple, tuple2) and
           match?({_, _}, Descr.tuple_fetch(tuple, index)),
-      expects:
+      ensures:
         case Descr.tuple_fetch(tuple2, index) do
           {optional2, element2} ->
             (not elem(Descr.tuple_fetch(tuple, index), 0) or optional2) and
@@ -11216,7 +11213,7 @@ defmodule STTDescrProofsTest do
           arrows_gradual?(map2, {depth + 1, node}) and depth?(depth) and
           precise?(map, map2) and kept_dynamic?(map, map2) and
           match?({:ok, _}, Descr.map_get(map, key)),
-      expects:
+      ensures:
         case Descr.map_get(map2, key) do
           {:ok, value2} -> precise?(elem(Descr.map_get(map, key), 1), value2)
           _ -> false
@@ -11276,7 +11273,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           precise?(map, map2) and kept_dynamic?(map, map2) and precise?(value, value2) and
           kept_dynamic?(value, value2) and match?({:ok, _}, Descr.map_put(map, key, value)),
-      expects:
+      ensures:
         case Descr.map_put(map2, key, value2) do
           {:ok, descr2} -> precise?(elem(Descr.map_put(map, key, value), 1), descr2)
           _ -> false
@@ -11372,7 +11369,7 @@ defmodule STTDescrProofsTest do
           mode in [:force, :keep, :reject] and not Descr.empty?(value) and precise?(map, map2) and
           kept_dynamic?(map, map2) and precise?(value, value2) and kept_dynamic?(value, value2) and
           match?({_, _, _}, Descr.map_update(map, key, value, mode, true)),
-      expects:
+      ensures:
         case Descr.map_update(map2, key, value2, mode, true) do
           {old2, descr2, _} ->
             precise?(elem(Descr.map_update(map, key, value, mode, true), 0), old2) and
@@ -11547,7 +11544,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           precise?(map, map2) and kept_dynamic?(map, map2) and
           match?({:ok, _}, Descr.map_to_list(map)),
-      expects:
+      ensures:
         case Descr.map_to_list(map2) do
           {:ok, list2} -> precise?(elem(Descr.map_to_list(map), 1), list2)
           _ -> false
@@ -11606,7 +11603,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(map, {depth + 1, node}) and arrows_gradual?(key, {depth, node}) and
           depth?(depth),
-      expects:
+      ensures:
         case {Descr.map_get(map, key), Descr.map_get(map, Descr.upper_bound(key))} do
           {{:ok, value}, {:ok, value2}} -> Descr.equal?(value, value2)
           {result, result2} -> result == result2
@@ -11660,7 +11657,7 @@ defmodule STTDescrProofsTest do
         arrows_gradual?(map, {depth + 1, node}) and arrows_gradual?(key, {depth, node}) and
           arrows_gradual?(value, {depth, node}) and depth?(depth) and
           match?({:ok, _}, Descr.map_put(map, key, value)),
-      expects:
+      ensures:
         case Descr.map_put(map, Descr.upper_bound(key), value) do
           {:ok, descr2} -> Descr.subtype?(elem(Descr.map_put(map, key, value), 1), descr2)
           _ -> false
@@ -11735,7 +11732,7 @@ defmodule STTDescrProofsTest do
           mode in [:force, :keep, :reject] and
           not Descr.empty?(value) and
           match?({_, _, _}, Descr.map_update(map, key, value, mode, true)),
-      expects:
+      ensures:
         case Descr.map_update(map, Descr.upper_bound(key), value, mode, true) do
           {old2, descr2, _} ->
             Descr.subtype?(elem(Descr.map_update(map, key, value, mode, true), 0), old2) and
@@ -11873,7 +11870,7 @@ defmodule STTDescrProofsTest do
           depth?(depth) and
           mode in [:force, :keep, :reject] and
           match?({_, _, _}, Descr.map_update(map, key, :delete, mode, true)),
-      expects:
+      ensures:
         case Descr.map_update(map, Descr.upper_bound(key), :delete, mode, true) do
           {old2, descr2, _} ->
             Descr.subtype?(elem(Descr.map_update(map, key, :delete, mode, true), 0), old2) and
@@ -11953,7 +11950,7 @@ defmodule STTDescrProofsTest do
           arrows_gradual?(map2, {depth + 1, node}) and depth?(depth) and
           mode in [:force, :keep, :reject] and precise?(map, map2) and kept_dynamic?(map, map2) and
           match?({_, _, _}, Descr.map_update(map, key, :delete, mode, true)),
-      expects:
+      ensures:
         case Descr.map_update(map2, key, :delete, mode, true) do
           {old2, descr2, _} ->
             precise?(elem(Descr.map_update(map, key, :delete, mode, true), 0), old2) and

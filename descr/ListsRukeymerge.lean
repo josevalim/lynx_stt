@@ -2645,7 +2645,7 @@ theorem leaf_map_new {tag : Term} (ht : tag ≠ .atom "closed") (Y : List (Term 
 list, with the empty list for `list/1`. -/
 theorem list_run {e : Term} (he : Static e) (m : Nat) : ∃ k : Int,
     Elixir.Module.Types.Descr.«list/1» (D m) e =
-      .ok (.map [(.atom "bitmap", .integer 4), (.atom "list", .tuple #[.integer k, e, nilT])]) ∧
+      .ok (.map [(.atom "list", .tuple #[.integer k, e, nilT]), (.atom "bitmap", .integer 4)]) ∧
     Elixir.Module.Types.Descr.«non_empty_list/1» (D m) e = .ok (.map [(.atom "list", .tuple #[.integer k, e, nilT])]) := by
   have ne : e ≠ .atom "closed" := by rcases he with rfl | ⟨X, rfl, -⟩ | ⟨r, -, -, rfl⟩ <;> simp
   obtain ⟨k, leaf⟩ := leaf_map_new ne [(.atom "bitmap", .integer 4)]
@@ -3027,7 +3027,7 @@ theorem dn_nil_list {inner : Term} (hi : DE (level t n).E inner) (k : Int) {p : 
 
 /-- The list types of element types: lists of them ending in the empty list, and the empty list when `nil` holds. -/
 def lTy (nil : Bool) (k : Int) (inner : Term) : Term :=
-  if nil then .map [(.atom "bitmap", .integer 4), (.atom "list", .tuple #[.integer k, inner, nilT])]
+  if nil then .map [(.atom "list", .tuple #[.integer k, inner, nilT]), (.atom "bitmap", .integer 4)]
   else .map [(.atom "list", .tuple #[.integer k, inner, nilT])]
 
 theorem lTy_de (nil : Bool) (k : Int) {inner : Term} (hi : DE (level t n).E inner) :
@@ -3069,14 +3069,14 @@ theorem lTy_den (nil : Bool) (k : Int) {inner : Term} (hi : DE (level t n).E inn
   · cases nil
     · simp [lTy, denD_map, hl, mapLookup, dn_none]
     · by_cases hb : q.1.1 = "bitmap"
-      · have look : mapLookup [(.atom "bitmap", .integer 4), (.atom "list", .tuple #[.integer k, inner, nilT])]
+      · have look : mapLookup [(.atom "list", .tuple #[.integer k, inner, nilT]), (.atom "bitmap", .integer 4)]
             (.atom "bitmap") = some (.integer 4) := by simp [mapLookup]
         simp only [lTy, ite_true, denD_map, hb, look, true_and]
         rw [dn_bitmap, bitOf]
         have : (4 : Int).toNat = 2 ^ 2 := rfl
         rw [this, Nat.testBit_two_pow]
         simp [eq_comm]
-      · have look : mapLookup [(.atom "bitmap", .integer 4), (.atom "list", .tuple #[.integer k, inner, nilT])]
+      · have look : mapLookup [(.atom "list", .tuple #[.integer k, inner, nilT]), (.atom "bitmap", .integer 4)]
             (.atom q.1.1) = none := by
           rw [lookup_cons_atom, lookup_cons_atom]; simp [Ne.symm hb, Ne.symm hl, mapLookup]
         simp [lTy, denD_map, look, dn_none, hb, hl]
@@ -3229,7 +3229,7 @@ theorem ptKind_field {v : PN t n} {d : String} (h : ptKind v = d) (hd : d = "ato
   · exact h
 
 theorem domT_list : DomT t n "list"
-    (.map [(.atom "bitmap", .integer 4), (.atom "list", .tuple #[.integer 46675407, .atom "term", .atom "term"])]) := by
+    (.map [(.atom "list", .tuple #[.integer 46675407, .atom "term", .atom "term"]), (.atom "bitmap", .integer 4)]) := by
   have fl : FieldC (FunA (level t n).E) (TField (level t n).E) (LF (level t n).E) (MField (level t n).E) "list"
       (.tuple #[.integer 46675407, .atom "term", .atom "term"]) :=
     Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, Bdd.leaf_iff.mpr ⟨_, _, _, rfl, (level t n).ef.term, (level t n).ef.term⟩⟩)))
@@ -3472,7 +3472,7 @@ section
 variable {t : Term} {n : Nat}
 
 theorem atomT_de (s : String) : DE (level t n).E (atomT s) :=
-  single_de (by simp [names]) (Or.inr (Or.inl ⟨rfl, ⟨Bool.true, _, rfl, by simp [Erlang.sets.elements?]⟩, .atom s,
+  single_de (by simp [names]) (Or.inr (Or.inl ⟨rfl, ⟨Bool.true, _, rfl, by simp [Lynx.Sets.elements?]⟩, .atom s,
     by simp [amemV, mapLookup]⟩))
 
 theorem atomT_static (s : String) : Static (atomT s) := Or.inr (Or.inl ⟨_, rfl, by simp [mapLookup]⟩)
@@ -3539,22 +3539,24 @@ theorem fetch_step {M : Nat} (hM : (level t (n + 1)).K + 23 ≤ M) (lines : List
   obtain ⟨vt, hvt, ⟨o', rfl⟩, svt⟩ := fieldValue_den (den := (level t (n + 1)).den) hF
   have vals : ∀ x, (level t (n + 1)).den vt x ↔ ∃ L ∈ lines, LongM (level t (n + 1)).den L s (some x) :=
     fun x => (svt x).trans (sF _)
-  have hS' : SeenOk ((.atom s, .nil) :: S) := fun e me => (List.mem_cons.mp me).elim (fun h => ⟨s, h⟩) (hS e)
+  have hS' : SeenOk (S ++ [(.atom s, .nil)]) := fun e me => (mem_put_seen me).elim (fun h => ⟨s, h⟩) (hS e)
+  have sn : mapLookup S (.atom s) = none := by simpa using seen
   obtain ⟨eb, reb, seb⟩ := (level t (n + 1)).ef.empty_pub hvt
   cases eb
   · obtain ⟨P, rP, dP, sP⟩ := mtl_pair (t := t) (n := n + 1) (e_succ (atomT_de s)) hvt (atomT_static s)
       ((level t (n + 1)).ef.static hvt) (M + 3)
     obtain ⟨c, hc, rc, sc⟩ := (ef_next t (n + 1)).opt_union [] ha.1 dP (m := M + 3) (by omega)
-    refine ⟨(.atom s, .nil) :: S, c, ?_, hS', List.mem_cons_self, fun e me => List.mem_cons_of_mem _ me, hc, fun p => ?_⟩
+    refine ⟨S ++ [(.atom s, .nil)], c, ?_, hS', by simp, fun e me => List.mem_append_left _ me, hc, fun p => ?_⟩
     · simp [Elixir.Module.Types.Descr.«-map_to_list_static/3-fun-2-/5», Erlang.erlang.«is_map_key/2», any_key, seen,
         Lynx.Term.isMember, Term.false, rF, Erlang.maps.«put/3», reb (M + 3) (by rw [level_K] at hM ⊢; omega), boolAtom,
+        mapPut_of_lookup_none sn,
         Elixir.Module.Types.Descr.«opt_union/2»]
       rw [atom_one]
       simp [rP, rc]
     · have pe : PairPt t (n + 1) (atomT s) vt p ↔ AtomPair t n lines s p := by
         simp only [PairPt, AtomPair, vals]
       rw [sc, ha.2, sP, pe]
-      simp only [List.mem_cons, Prod.mk.injEq, Term.atom.injEq, and_true]
+      simp only [mem_put_seen_iff, List.mem_cons, Prod.mk.injEq, Term.atom.injEq, and_true]
       constructor
       · rintro ((h | ⟨s', m', h⟩) | h)
         · exact Or.inl h
@@ -3564,13 +3566,14 @@ theorem fetch_step {M : Nat} (hM : (level t (n + 1)).K + 23 ≤ M) (lines : List
         · exact Or.inl (Or.inl h)
         · subst e; exact Or.inr h
         · exact Or.inl (Or.inr ⟨s', m', h⟩)
-  · refine ⟨(.atom s, .nil) :: S, acc, ?_, hS', List.mem_cons_self, fun e me => List.mem_cons_of_mem _ me, ha.1,
+  · refine ⟨S ++ [(.atom s, .nil)], acc, ?_, hS', by simp, fun e me => List.mem_append_left _ me, ha.1,
       fun p => ?_⟩
     · simp [Elixir.Module.Types.Descr.«-map_to_list_static/3-fun-2-/5», Erlang.erlang.«is_map_key/2», any_key, seen,
-        Lynx.Term.isMember, Term.false, rF, Erlang.maps.«put/3», reb (M + 3) (by rw [level_K] at hM ⊢; omega), boolAtom]
+        Lynx.Term.isMember, Term.false, rF, Erlang.maps.«put/3», reb (M + 3) (by rw [level_K] at hM ⊢; omega), boolAtom,
+        mapPut_of_lookup_none sn]
     · rw [ha.2]
       have none : ¬AtomPair t n lines s p := fun ⟨_, _, _, x, _, _, h⟩ => seb.mp rfl x ((vals x).mpr h)
-      simp only [List.mem_cons, Prod.mk.injEq, Term.atom.injEq, and_true]
+      simp only [mem_put_seen_iff, List.mem_cons, Prod.mk.injEq, Term.atom.injEq, and_true]
       constructor
       · rintro (h | ⟨s', m', h⟩)
         · exact Or.inl h
@@ -5337,6 +5340,13 @@ theorem lookup_other {v f g val : Term} {es : List (Term × Term)} (hf : UKey v 
     mapLookup ((f, val) :: es) g = mapLookup es g := by
   simp [mapLookup, keyed_apart hf hg ne]
 
+theorem lookup_same_put {f val : Term} {es : List (Term × Term)} : mapLookup (mapPut f val es) f = some val := by
+  simp
+
+theorem lookup_other_put {v f g val : Term} {es : List (Term × Term)} (hf : UKey v f) (hg : UKey v g) (ne : f ≠ g) :
+    mapLookup (mapPut f val es) g = mapLookup es g := by
+  simp [keyed_apart hf hg ne]
+
 /-- Groups of rests by field: every binding names a field of updates and rests of pairs with that field, and every
 pair is found by its field. -/
 def GInv (v : Term) (pre : List Term) (entries : List (Term × Term)) : Prop :=
@@ -5370,18 +5380,25 @@ theorem group_fold {v : Term} (m : Nat) (pairs : List Term)
           have : e.1 = f := Classical.byContradiction fun ne => keyed_apart ke kf ne ee
           rw [this] at hb
           exact ⟨rs, Or.inl (by rw [hv]), hb⟩
-      refine ⟨Term.map ((f, Term.list (b :: rs)) :: entries), ⟨fun q' mq' => ?_, _, rfl, fun e me => ?_,
+      refine ⟨Term.map (mapPut f (Term.list (b :: rs)) entries), ⟨fun q' mq' => ?_, _, rfl, fun e me => ?_,
         fun g b' mb => ?_⟩, ?_⟩
       · rcases List.mem_append.mp mq' with mq' | mq'
         · exact kp q' mq'
         · rw [List.mem_singleton] at mq'; exact ⟨f, b, mq', kf⟩
-      · rcases List.mem_cons.mp me with rfl | me
+      · rcases mem_mapPut_cases me with rfl | me | ⟨⟨w, mw⟩, qe, e2⟩
         · refine ⟨kf, b :: rs, rfl, fun b'' mb'' => ?_⟩
           rcases List.mem_cons.mp mb'' with rfl | mb''
           · exact List.mem_append_right _ (List.mem_singleton_self _)
           · exact List.mem_append_left _ (hrs b'' mb'')
         · obtain ⟨ke, rs', hv, hb⟩ := h₁ e me
           exact ⟨ke, rs', hv, fun b'' mb'' => List.mem_append_left _ (hb b'' mb'')⟩
+        · obtain ⟨ke, -, -, -⟩ := h₁ _ mw
+          have same : e.1 = f := Classical.byContradiction fun ne => keyed_apart ke kf ne qe
+          refine ⟨ke, b :: rs, e2, fun b'' mb'' => ?_⟩
+          rw [same]
+          rcases List.mem_cons.mp mb'' with rfl | mb''
+          · exact List.mem_append_right _ (List.mem_singleton_self _)
+          · exact List.mem_append_left _ (hrs b'' mb'')
       · rcases List.mem_append.mp mb with mb | mb
         · obtain ⟨f', b'', e', kg⟩ := kp _ mb
           simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at e'
@@ -5393,13 +5410,13 @@ theorem group_fold {v : Term} (m : Nat) (pairs : List Term)
             · rw [hl₀] at hl
               have e₁ := congrArg Term.properList? (Option.some.inj hl)
               simp only [Term.properList?_list, Option.some.injEq] at e₁
-              exact ⟨b :: rs, lookup_same, List.mem_cons_of_mem _ (e₁ ▸ mb₀)⟩
+              exact ⟨b :: rs, lookup_same_put, List.mem_cons_of_mem _ (e₁ ▸ mb₀)⟩
             · rw [hl₀] at hl; cases hl
-          · exact ⟨rs₀, by rw [lookup_other kf kg e, hl₀], mb₀⟩
+          · exact ⟨rs₀, by rw [lookup_other_put kf kg e, hl₀], mb₀⟩
         · rw [List.mem_singleton] at mb
           simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at mb
           rw [mb.1, mb.2]
-          exact ⟨b :: rs, lookup_same, List.mem_cons_self⟩
+          exact ⟨b :: rs, lookup_same_put, List.mem_cons_self⟩
       · rcases hl with hl | ⟨hl, rfl⟩
         · have found : (entries.find? fun entry => decide (compareExact (fuel f entry.1) f entry.1 = .eq)).isSome := by
             simp only [mapLookup, Option.map_eq_some_iff, equalExact_eq_decide] at hl

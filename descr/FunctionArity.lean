@@ -45,8 +45,7 @@ theorem fun_none_run (n : Nat) : ∃ k : Int, ∀ m, 1 ≤ m →
 theorem fun_top_diff (n : Nat) (L : Term) (leaf : IsLeaf L) (m : Nat) : ∃ h : Int,
     Elixir.Module.Types.Descr.«bare_difference/3» (D (m + 1)) (.atom "fun")
         (.tuple #[.atom "union", .map [(.integer n, .atom "bdd_top")]]) (.tuple #[.atom "union", .map [(.integer n, L)]]) =
-      .ok (.tuple #[.atom "union", .map [(.integer n, .tuple #[.integer h, L, .atom "bdd_bot", .atom "bdd_bot", .atom "bdd_top"]),
-        (.integer n, .atom "bdd_top")]]) := by
+      .ok (.tuple #[.atom "union", .map [(.integer n, .tuple #[.integer h, L, .atom "bdd_bot", .atom "bdd_bot", .atom "bdd_top"])]]) := by
   obtain ⟨h, hN⟩ := node_new (okc := fun _ => True) (oku := fun _ => True) (okd := fun _ => True) L (.atom "bdd_bot")
     (.atom "bdd_bot") (.atom "bdd_top") leaf (by simp [Bdd]) (by simp [Bdd]) (by simp [Bdd])
   obtain ⟨k, x, y, rfl⟩ := leaf
@@ -254,7 +253,7 @@ theorem fun_empty_top (n : Nat) (k h : Int) (m : Nat) (hm : 18 ≤ m)
       .ok (.tuple #[.integer k, noneArgs n, .atom "term"])) :
     Elixir.Module.Types.Descr.«fun_empty?/2» (D m) (.tuple #[.atom "union", .map [(.integer n,
         .tuple #[.integer h, .tuple #[.integer k, noneArgs n, .atom "term"], .atom "bdd_bot", .atom "bdd_bot",
-          .atom "bdd_top"]), (.integer n, .atom "bdd_top")]]) (.map []) = .ok (.atom "true") := by
+          .atom "bdd_top"])]]) (.map []) = .ok (.atom "true") := by
   obtain ⟨m', rfl⟩ : ∃ m', m = m' + 2 := ⟨m - 2, by omega⟩
   unfold Elixir.Module.Types.Descr.«fun_empty?/2»
   simp only [Erlang.maps.«to_list/1», Lynx.Except.ok_bind]

@@ -2508,7 +2508,7 @@ theorem box_runG (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) (lines :
           cases h : denMF E den bu w
           · rw [h] at this; cases this
           · exact ((hq hS).2 hp).1 hu ((sbu w).mp h)
-        · refine Or.inr ⟨c, bo, rfl, fc, fun w => ?_⟩
+        · refine Or.inr ⟨c, rfl, fc, fun w => ?_⟩
           rw [sc, Bool.and_eq_true, Bool.not_eq_true', sbo, semBo]
           constructor
           · rintro ⟨hb, hu'⟩

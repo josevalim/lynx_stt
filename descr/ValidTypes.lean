@@ -8,6 +8,74 @@ public import Erlang.program
 namespace Elixir.STTDescrProofsTest
 open Lynx Lynx.Term
 
+/-- Putting a key in the empty map binds it alone, as map literals do. -/
+@[simp] theorem mapPut_nil (key value : Term) : mapPut key value [] = [(key, value)] := rfl
+
+/-- Putting no pairs leaves the entries alone. -/
+@[simp] theorem mapPutAll_nil (entries : List (Term × Term)) : mapPutAll entries [] = entries := rfl
+
+/-- Putting a single pair puts its key. -/
+@[simp] theorem mapPutAll_singleton (entries : List (Term × Term)) (pair : Term × Term) :
+    mapPutAll entries [pair] = mapPut pair.1 pair.2 entries := rfl
+
+/-- Putting appended pairs puts the first ones, then the others. -/
+theorem mapPutAll_append (entries first second : List (Term × Term)) :
+    mapPutAll entries (first ++ second) = mapPutAll (mapPutAll entries first) second := by
+  simp [mapPutAll, List.foldl_append]
+
+/-- Putting the key of the first binding replaces it. -/
+@[simp] theorem mapPut_cons_self (key value old : Term) (rest : List (Term × Term)) :
+    mapPut key value ((key, old) :: rest) = (key, value) :: rest := by
+  simp [mapPut]
+
+/-- A binding of entries with a pair added after them is that pair or one of the entries. -/
+theorem mem_put_seen {e p : Term × Term} {S : List (Term × Term)} (h : e ∈ S ++ [p]) : e = p ∨ e ∈ S := by
+  rcases List.mem_append.mp h with h | h
+  · exact .inr h
+  · exact .inl (List.mem_singleton.mp h)
+
+/-- A binding after putting a key is the new binding, an old one, or an old key exactly equal to the
+put key, now bound to the new value. -/
+theorem mem_mapPut_cases {e : Term × Term} {key value : Term} {entries : List (Term × Term)}
+    (h : e ∈ mapPut key value entries) :
+    e = (key, value) ∨ e ∈ entries ∨
+      (∃ w, (e.1, w) ∈ entries) ∧ compareExact (fuel key e.1) key e.1 = .eq ∧ e.2 = value := by
+  induction entries with
+  | nil => simp only [mapPut, List.mem_singleton] at h; exact .inl h
+  | cons head rest ih =>
+    simp only [mapPut] at h
+    split at h
+    · rename_i hit
+      rcases List.mem_cons.mp h with rfl | h
+      · exact .inr (.inr ⟨⟨head.2, List.mem_cons_self⟩, by simpa using hit, rfl⟩)
+      · exact .inr (.inl (List.mem_cons_of_mem _ h))
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact .inr (.inl List.mem_cons_self)
+      · rcases ih h with h | h | ⟨⟨w, hw⟩, c, v⟩
+        · exact .inl h
+        · exact .inr (.inl (List.mem_cons_of_mem _ h))
+        · exact .inr (.inr ⟨⟨w, List.mem_cons_of_mem _ hw⟩, c, v⟩)
+
+theorem mem_put_seen_iff {e p : Term × Term} {S : List (Term × Term)} : e ∈ S ++ [p] ↔ e = p ∨ e ∈ S := by
+  simp [or_comm]
+
+/-- Putting a key the entries do not bind adds it after them. -/
+theorem mapPut_fresh {key value : Term} {entries : List (Term × Term)}
+    (fresh : entries.any (fun e => decide (compareExact (fuel key e.1) key e.1 = .eq)) = Bool.false) :
+    mapPut key value entries = entries ++ [(key, value)] := by
+  induction entries with
+  | nil => rfl
+  | cons e rest ih =>
+    simp only [List.any_cons, Bool.or_eq_false_iff] at fresh
+    simp only [mapPut, equalExact_eq_decide, fresh.1, ih fresh.2, Bool.false_eq_true, ite_false, List.cons_append]
+
+/-- Putting a key the entries do not bind adds it after them. -/
+theorem mapPut_of_lookup_none {key value : Term} {entries : List (Term × Term)}
+    (h : mapLookup entries key = none) : mapPut key value entries = entries ++ [(key, value)] := by
+  apply mapPut_fresh
+  simp only [mapLookup, Option.map_eq_none_iff, List.find?_eq_none, equalExact_eq_decide] at h
+  simpa [List.any_eq_false] using h
+
 /-! Valid types: every field is a non-empty bitmap or an atom type. -/
 
 /-- Removing a key's bindings, as `maps:remove/2` filters them, leaves the bindings of other keys. -/
@@ -33,7 +101,7 @@ theorem mapLookup_remove (entries : List (Term × Term)) (key query : Term) :
 abbrev AtomField (w : Term) : Prop :=
   ∃ (pos : Bool) (S : List (Term × Term)),
     w = .tuple #[.atom (if pos then "union" else "negation"), .map S] ∧
-      Erlang.sets.elements? (.map S) = some S
+      Lynx.Sets.elements? (.map S) = some S
 
 /-- What `valid?/1` checks of a type. -/
 structure Valid (X : List (Term × Term)) : Prop where
@@ -45,7 +113,7 @@ structure Valid (X : List (Term × Term)) : Prop where
 /-- Atom sets hold [] for each element, so they are version 2 sets. -/
 theorem atom_keys_set (S : List (Term × Term))
     (atoms : «atom_keys?/1» (Term.list ((mapEntries S).map fun e => .tuple #[e.1, e.2])) =
-      .ok Term.true) : Erlang.sets.elements? (.map S) = some S := by
+      .ok Term.true) : Lynx.Sets.elements? (.map S) = some S := by
   have empty : ∀ es : List (Term × Term),
       «atom_keys?/1» (Term.list (es.map fun e => .tuple #[e.1, e.2])) = .ok Term.true →
       es.all (fun entry => entry.2 matches .nil) := by
@@ -64,7 +132,7 @@ theorem atom_keys_set (S : List (Term × Term))
         simp [ih valid.2]
       · rename_i heq; simp at heq
       · simp at valid
-  simp only [Erlang.sets.elements?]
+  simp only [Lynx.Sets.elements?]
   exact ite_eq_left (empty _ atoms)
 
 /-- Every field of a valid type is a bitmap or an atom field. -/
@@ -177,14 +245,14 @@ theorem find_atom (X : List (Term × Term)) (name : String) :
 
 /-- The union of two atom types holds the atoms of either. -/
 theorem atom_union (p₁ : Bool) (S₁ : List (Term × Term)) (p₂ : Bool) (S₂ : List (Term × Term))
-    (set₁ : Erlang.sets.elements? (.map S₁) = some S₁)
-    (set₂ : Erlang.sets.elements? (.map S₂) = some S₂) :
+    (set₁ : Lynx.Sets.elements? (.map S₁) = some S₁)
+    (set₂ : Lynx.Sets.elements? (.map S₂) = some S₂) :
     ∃ (p : Bool) (E : List (Term × Term)),
       Elixir.Module.Types.Descr.«atom_union/2»
           (.tuple #[.atom (if p₁ then "union" else "negation"), .map S₁])
           (.tuple #[.atom (if p₂ then "union" else "negation"), .map S₂]) =
         .ok (.tuple #[.atom (if p then "union" else "negation"), .map E]) ∧
-      Erlang.sets.elements? (.map E) = some E ∧
+      Lynx.Sets.elements? (.map E) = some E ∧
       ∀ q, (p == (mapLookup E q).isSome) =
         ((p₁ == (mapLookup S₁ q).isSome) || (p₂ == (mapLookup S₂ q).isSome)) := by
   cases p₁ <;> cases p₂
@@ -225,14 +293,14 @@ theorem union_or_empty (E : List (Term × Term)) :
 
 /-- The intersection of two atom types holds the atoms of both, and is `0` when empty. -/
 theorem atom_intersection (p₁ : Bool) (S₁ : List (Term × Term)) (p₂ : Bool) (S₂ : List (Term × Term))
-    (set₁ : Erlang.sets.elements? (.map S₁) = some S₁)
-    (set₂ : Erlang.sets.elements? (.map S₂) = some S₂) :
+    (set₁ : Lynx.Sets.elements? (.map S₁) = some S₁)
+    (set₂ : Lynx.Sets.elements? (.map S₂) = some S₂) :
     (∃ (p : Bool) (E : List (Term × Term)),
       Elixir.Module.Types.Descr.«atom_intersection/2»
           (.tuple #[.atom (if p₁ then "union" else "negation"), .map S₁])
           (.tuple #[.atom (if p₂ then "union" else "negation"), .map S₂]) =
         .ok (.tuple #[.atom (if p then "union" else "negation"), .map E]) ∧
-      Erlang.sets.elements? (.map E) = some E ∧
+      Lynx.Sets.elements? (.map E) = some E ∧
       -- Intersections are unions unless both types are negations, and are not empty.
       p = (p₁ || p₂) ∧ (p = Bool.true → E ≠ []) ∧
       ∀ q, (p == (mapLookup E q).isSome) =
@@ -314,7 +382,7 @@ def differenceStep (g : Term → Term → Term → Term) (acc : List (Term × Te
     List (Term × Term) :=
   match mapLookup acc entry.1 with
   | some v₁ =>
-    if kept (entry.1, g entry.1 v₁ entry.2) then (entry.1, g entry.1 v₁ entry.2) :: acc
+    if kept (entry.1, g entry.1 v₁ entry.2) then mapPut entry.1 (g entry.1 v₁ entry.2) acc
     else acc.filter fun e => !decide (compareExact (fuel entry.1 e.1) entry.1 e.1 = .eq)
   | none => acc
 
@@ -349,7 +417,7 @@ theorem step_other (g : Term → Term → Term → Term) (acc : List (Term × Te
   | none => rfl
   | some v₁ =>
     by_cases keep : kept (e.1, g e.1 v₁ e.2)
-    · simp [keep, mapLookup, other]
+    · simp [keep, other]
     · simp only [keep, Bool.false_eq_true, ite_false]
       rw [mapLookup_remove]
       simp [other]
@@ -363,7 +431,7 @@ theorem step_same (g : Term → Term → Term → Term) (acc : List (Term × Ter
   | none => simp only [Option.bind_none]; rw [mapLookup_congr same, found]
   | some v₁ =>
     by_cases keep : kept (e.1, g e.1 v₁ e.2)
-    · simp [keep, mapLookup, same]
+    · simp [keep, same]
     · simp only [keep, Bool.false_eq_true, ite_false, Option.bind_some]
       rw [mapLookup_remove]
       simp [same]
@@ -450,14 +518,14 @@ theorem testBit_sub_and (a b i : Nat) :
 
 /-- The difference of two atom types holds the atoms of the first only, and is `0` when empty. -/
 theorem atom_difference (p₁ : Bool) (S₁ : List (Term × Term)) (p₂ : Bool) (S₂ : List (Term × Term))
-    (set₁ : Erlang.sets.elements? (.map S₁) = some S₁)
-    (set₂ : Erlang.sets.elements? (.map S₂) = some S₂) :
+    (set₁ : Lynx.Sets.elements? (.map S₁) = some S₁)
+    (set₂ : Lynx.Sets.elements? (.map S₂) = some S₂) :
     (∃ (p : Bool) (E : List (Term × Term)),
       Elixir.Module.Types.Descr.«atom_difference/2»
           (.tuple #[.atom (if p₁ then "union" else "negation"), .map S₁])
           (.tuple #[.atom (if p₂ then "union" else "negation"), .map S₂]) =
         .ok (.tuple #[.atom (if p then "union" else "negation"), .map E]) ∧
-      Erlang.sets.elements? (.map E) = some E ∧
+      Lynx.Sets.elements? (.map E) = some E ∧
       -- Differences are unions unless a negation removes a union.
       p = (p₁ || !p₂) ∧ (p = Bool.true → E ≠ []) ∧
       ∀ q, (p == (mapLookup E q).isSome) =
@@ -2842,7 +2910,7 @@ theorem intersect_with_eq (d : Dispatcher) (module name : String) (captures : Ar
 
 /-- The entries `maps:merge_with/3` returns with a combiner returning `g`. -/
 def mergeList (g : Term → Term → Term → Term) (l r : List (Term × Term)) : List (Term × Term) :=
-  ((mapEntries r).map fun e => (e.1, match mapLookup l e.1 with | some v => g e.1 v e.2 | none => e.2)) ++ l
+  mapPutAll l ((mapEntries r).map fun e => (e.1, match mapLookup l e.1 with | some v => g e.1 v e.2 | none => e.2)).reverse
 
 theorem merge_with_eq (d : Dispatcher) (module name : String) (captures : Array Term)
     (l r : List (Term × Term)) (g : Term → Term → Term → Term)
@@ -5500,7 +5568,7 @@ theorem intersection_disjoint (depth : Nat) (L R : List (Term × Term)) (validL 
       ∃ (p₁ : Bool) (S₁ : List (Term × Term)) (p₂ : Bool) (S₂ : List (Term × Term)),
         x = .tuple #[.atom (if p₁ then "union" else "negation"), .map S₁] ∧
         y = .tuple #[.atom (if p₂ then "union" else "negation"), .map S₂] ∧
-        Erlang.sets.elements? (.map S₁) = some S₁ ∧ Erlang.sets.elements? (.map S₂) = some S₂ ∧
+        Lynx.Sets.elements? (.map S₁) = some S₁ ∧ Lynx.Sets.elements? (.map S₂) = some S₂ ∧
         (p₁ || p₂) = Bool.true ∧
         ∀ q, ((p₁ == (mapLookup S₁ q).isSome) && (p₂ == (mapLookup S₂ q).isSome)) = Bool.false)
     (funs : ∀ x y, mapLookup L (.atom "fun") = some x → mapLookup R (.atom "fun") = some y →
@@ -5592,7 +5660,7 @@ theorem negation_fields (ops : ElemOk E K) (depth : Nat) (X : List (Term × Term
         ∃ (p₁ : Bool) (S₁ : List (Term × Term)) (p₂ : Bool) (S₂ : List (Term × Term)),
           x = .tuple #[.atom (if p₁ then "union" else "negation"), .map S₁] ∧
           y = .tuple #[.atom (if p₂ then "union" else "negation"), .map S₂] ∧
-          Erlang.sets.elements? (.map S₁) = some S₁ ∧ Erlang.sets.elements? (.map S₂) = some S₂ ∧
+          Lynx.Sets.elements? (.map S₁) = some S₁ ∧ Lynx.Sets.elements? (.map S₂) = some S₂ ∧
           (p₁ || p₂) = Bool.true ∧
           ∀ q, ((p₁ == (mapLookup S₁ q).isSome) && (p₂ == (mapLookup S₂ q).isSome)) = Bool.false) ∧
       (∀ x y, mapLookup X (.atom "fun") = some x → mapLookup N (.atom "fun") = some y → ∀ m,
@@ -5633,7 +5701,7 @@ theorem negation_fields (ops : ElemOk E K) (depth : Nat) (X : List (Term × Term
       k₀ v₁ v₂ with
     | .ok w => w
     | .error _ => .nil
-  have noAtoms : Erlang.sets.elements? (.map []) = some [] := by simp [Erlang.sets.elements?]
+  have noAtoms : Lynx.Sets.elements? (.map []) = some [] := by simp [Lynx.Sets.elements?]
   obtain ⟨N, fold, lookN, -⟩ := difference_fold depth (.function false "Elixir.Module.Types.Descr" "bare_difference" 3 #[])
     g (mapEntries X) T (mapEntries_distinct X) (by
     intro e member v₁ found
@@ -5916,7 +5984,7 @@ theorem bitmap_key (dn du dc : Dispatcher) (b : Nat) (le : b ≤ 255) :
       omega
     · simp [Elixir.Module.Types.Descr.«bare_difference/3», Erlang.erlang.«band/2»]
 
-theorem no_atoms : Erlang.sets.elements? (.map []) = some [] := by simp [Erlang.sets.elements?]
+theorem no_atoms : Lynx.Sets.elements? (.map []) = some [] := by simp [Lynx.Sets.elements?]
 
 /-- Sets without members are empty. -/
 theorem set_none {left right : Term} {f : Term → Term → Except Exception Term} {E : List (Term × Term)}
@@ -5933,7 +6001,7 @@ theorem atom_absent (dc : Dispatcher) :
     Erlang.erlang.«==/2», Lynx.Except.andAlso, Erlang.sets.«size/1»]
 
 theorem atom_key (dn du dc : Dispatcher) (p : Bool) (S : List (Term × Term))
-    (set : Erlang.sets.elements? (.map S) = some S) :
+    (set : Lynx.Sets.elements? (.map S) = some S) :
     KeyOk dn du dc (.atom "atom") (.tuple #[.atom "negation", .map []])
       (.tuple #[.atom (if p then "union" else "negation"), .map S]) := by
   cases p

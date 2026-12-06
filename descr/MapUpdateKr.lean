@@ -4142,7 +4142,7 @@ variable {t : Term} {n : Nat}
 
 /-- The literal of the list domain holds the points of its two fields. -/
 theorem listLit_den (v : PN t n) :
-    denD (.map [(.atom "bitmap", .integer 4), (.atom "list", .tuple #[.integer 46675407, .atom "term", .atom "term"])]) v ↔
+    denD (.map [(.atom "list", .tuple #[.integer 46675407, .atom "term", .atom "term"]), (.atom "bitmap", .integer 4)]) v ↔
       denD (.map [(.atom "bitmap", .integer 4)]) v ∨
         denD (.map [(.atom "list", .tuple #[.integer 46675407, .atom "term", .atom "term"])]) v := by
   rw [denD_field, denD_field, denD_field]
@@ -4167,8 +4167,8 @@ theorem kind_exact {k : String} (hk : k ∈ domainKinds) (ka : k ≠ "atom") {m 
     · exact h
   by_cases kl : k = "list"
   · subst kl
-    have eL : dkdT "list" = .map [(.atom "bitmap", .integer 4),
-        (.atom "list", .tuple #[.integer 46675407, .atom "term", .atom "term"])] := rfl
+    have eL : dkdT "list" = .map [(.atom "list", .tuple #[.integer 46675407, .atom "term", .atom "term"]),
+        (.atom "bitmap", .integer 4)] := rfl
     have b2 := kind_bit (t := t) (n := n) 2 (by omega)
     simp only [show ((2 ^ 2 : Nat) : Int) = 4 from rfl] at b2
     have dl : DE (level t n).E (.map [(.atom "list", .tuple #[.integer 46675407, .atom "term", .atom "term"])]) :=
@@ -4461,7 +4461,7 @@ theorem ins_any {X : List (Term × Term)} (hX : DE (level t n).E (.map X))
     obtain ⟨res, rres⟩ := insert_static_ok (den := (level t n).den) (level t n).ef (n := k) (by omega) hb fb hx i
     obtain ⟨b', rfl, tb', sb'⟩ := insert_static (den := (level t n).den) (level t n).ef (n := k) (by omega) hb fb hx i rres
     have tt : ∀ w, TT t n X w ↔ denTF (level t n).E (level t n).den b w = Bool.true := fun w => by simp [TT, hb]
-    have ttY : ∀ w, TT t n ((.atom "tuple", b') :: X) w ↔ denTF (level t n).E (level t n).den b' w = Bool.true :=
+    have ttY : ∀ w, TT t n (mapPut (.atom "tuple") b' X) w ↔ denTF (level t n).E (level t n).den b' w = Bool.true :=
       fun w => by simp [TT, lookup_put]
     refine ⟨_, rres, Or.inr ⟨_, rfl, descrC_put sX tb'⟩, fun v hv => ?_, fun w => ?_⟩
     · by_cases h : v.1.1 = "tuple"
@@ -5382,7 +5382,8 @@ theorem dyn_el_union {c₁ : Term} (hc₁ : DE (level t d).E c₁) {e : Term} (h
       have cm : Term.compare (Term.fuel (.tuple #[.reference r, .map S, gen]) (.map [])) (.tuple #[.reference r, .map S, gen])
           (.map []) ≠ .eq := by
         rw [Term.compare_step]; simp [Compare.compareStep]
-      simp [getMapKeys_single, Erlang.erlang.«==/2», sY, hA, ex, unfold_map, Erlang.maps.«put/3», alignT, cm]
+      simp [getMapKeys_single, Erlang.erlang.«==/2», sY, hA, ex, unfold_map, Erlang.maps.«put/3», alignT, cm,
+        mapPut_of_lookup_none sY]
     · rw [lo, sem]; exact ⟨fun h => h.resolve_left (noA v), Or.inr⟩
     · rw [up, upA, sem, upper_tc hc]
 

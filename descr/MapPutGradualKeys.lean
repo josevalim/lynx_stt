@@ -662,7 +662,7 @@ end Elixir.STTDescrProofsTest
 namespace Elixir.STTDescrProofsTest.Nest
 open Lynx Lynx.Term BddProofs
 
-theorem aset_elements {S : List (Term × Term)} (h : ASet S) : Erlang.sets.elements? (.map S) = some S := by
+theorem aset_elements {S : List (Term × Term)} (h : ASet S) : Lynx.Sets.elements? (.map S) = some S := by
   rw [Erlang.sets.elements_iff]
   intro key value found
   obtain ⟨e, me, -, rfl⟩ := entry_of_lookup_entries found
@@ -707,7 +707,7 @@ theorem aset_list {S : List (Term × Term)} (h : ASet S) (d : Dispatcher) :
     injection ec with ec; subst ec; exact ms'
 
 /-- Set operations on sets of atoms give sets of atoms. -/
-theorem aset_of_elements {R : List (Term × Term)} (hR : Erlang.sets.elements? (.map R) = some R)
+theorem aset_of_elements {R : List (Term × Term)} (hR : Lynx.Sets.elements? (.map R) = some R)
     (ha : ∀ q, (mapLookup R q).isSome → ∃ s, q = .atom s) : ASet R := by
   intro e me
   have := (Erlang.sets.elements_iff R).mp hR e.1 e.2 (mapLookup_of_mem_mapEntries me)

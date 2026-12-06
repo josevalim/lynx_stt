@@ -1277,7 +1277,8 @@ theorem el_dyn_union {c₁ : Term} (hc₁ : DE (level t d).E c₁) {e : Term} (h
       have cm : Term.compare (Term.fuel (.tuple #[.reference r, .map S, gen]) (.map [])) (.tuple #[.reference r, .map S, gen])
           (.map []) ≠ .eq := by
         rw [Term.compare_step]; simp [Compare.compareStep]
-      simp [getMapKeys_single, Erlang.erlang.«==/2», sY, hA, ex, unfold_map, Erlang.maps.«put/3», alignT, cm]
+      simp [getMapKeys_single, Erlang.erlang.«==/2», sY, hA, ex, unfold_map, Erlang.maps.«put/3», alignT, cm,
+        mapPut_of_lookup_none sY]
     · rw [lo, sem]; exact ⟨fun h => h.resolve_right (noA v), Or.inl⟩
     · rw [up, upA, sem, upper_tc hc]
 

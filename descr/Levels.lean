@@ -39,7 +39,7 @@ theorem expN_descr {nd : Term} {TF LF MF : Term → Prop} {e : Term} (tf : TF (l
     · subst t; simp at hw; subst hw; exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, tf⟩))))
     · by_cases a : name = "atom"
       · subst a; simp at hw; subst hw
-        exact Or.inr (Or.inl ⟨rfl, ⟨Bool.true, [(.atom "nil", .nil)], rfl, by simp [Erlang.sets.elements?]⟩,
+        exact Or.inr (Or.inl ⟨rfl, ⟨Bool.true, [(.atom "nil", .nil)], rfl, by simp [Lynx.Sets.elements?]⟩,
           .atom "nil", by simp [amemV, mapLookup]⟩)
       · simp [t, a] at hw
 
@@ -1288,9 +1288,12 @@ theorem GC.inv {a : Term} (ha : GC L a) (v : TP L) (h : denD a v) : denD (upper 
 def alignT (X : List (Term × Term)) : List (Term × Term) :=
   match mapLookup X (.atom "dynamic") with
   | some _ => X
-  | none => (.atom "dynamic", .map X) :: X
+  | none => X ++ [(.atom "dynamic", .map X)]
 
 theorem rmDyn_cons_dyn (X : List (Term × Term)) (w : Term) : rmDyn ((.atom "dynamic", w) :: X) = rmDyn X := by
+  simp [rmDyn]
+
+theorem rmDyn_append_dyn (X : List (Term × Term)) (w : Term) : rmDyn (X ++ [(.atom "dynamic", w)]) = rmDyn X := by
   simp [rmDyn]
 
 /-- Aligned maps of gradual types: their dynamic part is the upper bound, and their fields those of the type. -/
@@ -1301,10 +1304,11 @@ theorem align_gc {X : List (Term × Term)} (hX : GC L (.map X)) :
   · cases h
   · simp only [Term.map.injEq] at e; subst e
     have st := sX.static
-    refine ⟨by rw [alignT, st, upper_tc (Or.inr ⟨X, rfl, sX⟩)]; simp [mapLookup], ?_, fun v => ?_⟩
-    · rw [alignT, st]; simp only; rw [rmDyn_cons_dyn, rmDyn_static st]; exact sX
+    refine ⟨by rw [alignT, st, upper_tc (Or.inr ⟨X, rfl, sX⟩)]; simp only; rw [mapLookup_append, st]; simp [mapLookup],
+      ?_, fun v => ?_⟩
+    · rw [alignT, st]; simp only; rw [rmDyn_append_dyn, rmDyn_static st]; exact sX
     · rw [alignT, st]; simp only
-      rw [← denD_rmDyn, rmDyn_cons_dyn, denD_rmDyn]
+      rw [← denD_rmDyn, rmDyn_append_dyn, denD_rmDyn]
   · simp only [Term.map.injEq] at e; subst e
     refine ⟨by simp [alignT, hD, upper], by simpa [alignT, hD] using sX, fun v => by simp [alignT, hD]⟩
 
@@ -1326,7 +1330,7 @@ def InterL (f : Term → Term → Term → Except Exception Term) (L R I : List 
 
 theorem rmDyn_alignT (X : List (Term × Term)) : rmDyn (alignT X) = rmDyn X := by
   unfold alignT
-  cases mapLookup X (.atom "dynamic") <;> simp [rmDyn_cons_dyn]
+  cases mapLookup X (.atom "dynamic") <;> simp [rmDyn_append_dyn]
 
 /-- Merging maps with dynamic parts merges their fields and their dynamic parts. -/
 theorem merge_grad {d : Dispatcher} {module name : String} {caps : Array Term}
@@ -1449,7 +1453,7 @@ theorem union_run_grad (d : Dispatcher) {X Y : List (Term × Term)} (nX : X ≠ 
   unfold Elixir.Module.Types.Descr.«bare_union/2»
   cases hX : mapLookup X (.atom "dynamic") <;> cases hY : mapLookup Y (.atom "dynamic") <;> rw [hX, hY] at g <;>
     simp at g <;>
-    simp [getMapKeys_single, Erlang.erlang.«==/2», hX, hY, nX, nY, Erlang.maps.«put/3», alignT]
+    simp [getMapKeys_single, Erlang.erlang.«==/2», hX, hY, nX, nY, Erlang.maps.«put/3», alignT, mapPut_of_lookup_none]
 
 theorem opt_union_run_grad (d : Dispatcher) {X Y : List (Term × Term)} (S : Term) (nX : X ≠ []) (nY : Y ≠ [])
     (g : (mapLookup X (.atom "dynamic")).isSome ∨ (mapLookup Y (.atom "dynamic")).isSome) :
@@ -1459,7 +1463,7 @@ theorem opt_union_run_grad (d : Dispatcher) {X Y : List (Term × Term)} (S : Ter
   unfold Elixir.Module.Types.Descr.«opt_union/3»
   cases hX : mapLookup X (.atom "dynamic") <;> cases hY : mapLookup Y (.atom "dynamic") <;> rw [hX, hY] at g <;>
     simp at g <;>
-    simp [getMapKeys_single, Erlang.erlang.«==/2», hX, hY, nX, nY, Erlang.maps.«put/3», alignT]
+    simp [getMapKeys_single, Erlang.erlang.«==/2», hX, hY, nX, nY, Erlang.maps.«put/3», alignT, mapPut_of_lookup_none]
 
 theorem GC.shape {a : Term} (ha : GC L a) : a = .atom "term" ∨ ∃ X, a = .map X := by
   rcases ha with (h | ⟨X, rfl, -⟩) | ⟨X, -, rfl, -⟩
@@ -1765,7 +1769,7 @@ theorem inter_run_grad (d : Dispatcher) {X Y : List (Term × Term)}
   unfold Elixir.Module.Types.Descr.«bare_intersection/2»
   cases hX : mapLookup X (.atom "dynamic") <;> cases hY : mapLookup Y (.atom "dynamic") <;> rw [hX, hY] at g <;>
     simp at g <;>
-    simp [getMapKeys_single, hX, hY, Erlang.maps.«put/3», alignT]
+    simp [getMapKeys_single, hX, hY, Erlang.maps.«put/3», alignT, mapPut_of_lookup_none]
 
 theorem opt_inter_run_grad (d : Dispatcher) {X Y : List (Term × Term)} (S : Term)
     (g : (mapLookup X (.atom "dynamic")).isSome ∨ (mapLookup Y (.atom "dynamic")).isSome) :
@@ -1775,7 +1779,7 @@ theorem opt_inter_run_grad (d : Dispatcher) {X Y : List (Term × Term)} (S : Ter
   unfold Elixir.Module.Types.Descr.«opt_intersection/3»
   cases hX : mapLookup X (.atom "dynamic") <;> cases hY : mapLookup Y (.atom "dynamic") <;> rw [hX, hY] at g <;>
     simp at g <;>
-    simp [getMapKeys_single, hX, hY, Erlang.maps.«put/3», alignT]
+    simp [getMapKeys_single, hX, hY, Erlang.maps.«put/3», alignT, mapPut_of_lookup_none]
 
 theorem isem_term_l (a : Term) : ISem L (.atom "term") a a :=
   ⟨fun v => by simp [denD_term], fun v => by simp [upper_term, denD_term]⟩
@@ -1995,13 +1999,14 @@ theorem put_dyn_sem {sp dp : Term} (hs : TC L sp) (hd : TC L dp) (inv : ∀ v : 
     unfold Elixir.Module.Types.Descr.«put_dynamic/2»
     simp [Erlang.erlang.«==/2», e₁, e₂]
   have st := sS.static
-  have hD : mapLookup ((.atom "dynamic", dp) :: S) (.atom "dynamic") = some dp := by simp [mapLookup]
-  have same : ∀ v : TP L, denD (.map ((.atom "dynamic", dp) :: S)) v ↔ denD (.map S) v := fun v => by
-    rw [← denD_rmDyn, rmDyn_cons_dyn, rmDyn_static st]
-  refine ⟨_, Or.inr ⟨_, dp, rfl, hD, hd, by rw [rmDyn_cons_dyn, rmDyn_static st]; exact sS,
+  have hD : mapLookup (S ++ [(.atom "dynamic", dp)]) (.atom "dynamic") = some dp := by
+    rw [mapLookup_append, st]; simp [mapLookup]
+  have same : ∀ v : TP L, denD (.map (S ++ [(.atom "dynamic", dp)])) v ↔ denD (.map S) v := fun v => by
+    rw [← denD_rmDyn, rmDyn_append_dyn, rmDyn_static st]
+  refine ⟨_, Or.inr ⟨_, dp, rfl, hD, hd, by rw [rmDyn_append_dyn, rmDyn_static st]; exact sS,
     fun v h => inv v ((same v).mp h)⟩, ?_, same, fun v => by rw [upper_dyn hD]⟩
   unfold Elixir.Module.Types.Descr.«put_dynamic/2»
-  simp [Erlang.erlang.«==/2», e₁, e₂, Erlang.maps.«put/3»]
+  simp [Erlang.erlang.«==/2», e₁, e₂, Erlang.maps.«put/3», mapPut_of_lookup_none st]
 
 /-- Differences hold the points of the first type outside the second, crossing the bounds. -/
 def DSem (L : Level) (a b c : Term) : Prop :=

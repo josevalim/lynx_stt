@@ -467,9 +467,9 @@ theorem disj_expN {e e' : Term} (he : IsT t e) (he' : IsT t e') {m : Nat} (hm : 
   simp [getMapKeys_single, mapLookup, boolAtom] at h
   unfold Elixir.Module.Types.Descr.«non_disjoint_intersection?/2» at h
   rw [Elixir.Module.Types.Descr.«non_disjoint_intersection?/3».eq_def] at h
-  have hA : mapLookup [(.atom "tuple", litN e (keyOf t)), (.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]])]
+  have hA : mapLookup [(.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]]), (.atom "tuple", litN e (keyOf t))]
       (.atom "atom") = some (.tuple #[.atom "union", .map [(.atom "nil", .nil)]]) := by simp [mapLookup]
-  have hB : mapLookup [(.atom "tuple", litN e' (keyOf t)), (.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]])]
+  have hB : mapLookup [(.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]]), (.atom "tuple", litN e' (keyOf t))]
       (.atom "atom") = some (.tuple #[.atom "union", .map [(.atom "nil", .nil)]]) := by simp [mapLookup]
   by_cases g : sa > sb
   · simp [hsa, hsb, g, Erlang.maps.«iterator/1»] at h
@@ -772,7 +772,7 @@ theorem pelem_pure {a : Term} (h : PElem t a) : Pure t a := by
   · exact Or.inr (Or.inr ⟨C, rfl, pC⟩)
 
 theorem expN_nil (e : Term) (k : Int) :
-    amemV (mapLookup [(.atom "tuple", litN e k), (.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]])]
+    amemV (mapLookup [(.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]]), (.atom "tuple", litN e k)]
       (.atom "atom")) (.atom "nil") = Bool.true := by
   simp [mapLookup, amemV]
 
@@ -1319,7 +1319,7 @@ theorem pure_disj_sound {x y : Term} (fx : OField (PureLit t) x) (fy : OField (P
       cases h : (!denO x (fun _ => Bool.true) && !denO x (fun _ => Bool.false)) <;> simp_all [boolAtom]
     cases β <;> simp_all
   rw [disj_step rfl xb yb same (disj_fresh hS hx hy "tuple")] at run
-  have noid : idIn (refOf t) ((disjKey "tuple" x y, .atom "true") :: S) = Bool.false := by
+  have noid : idIn (refOf t) (S ++ [(disjKey "tuple" x y, .atom "true")]) = Bool.false := by
     have := safeN_noid hS (refOf t)
     simp [idIn, disjKey] at this ⊢
     exact this
@@ -1327,7 +1327,7 @@ theorem pure_disj_sound {x y : Term} (fx : OField (PureLit t) x) (fy : OField (P
   have tot : ∀ negs, (∀ N ∈ negs, ∃ e, IsT t e ∧ N = litN e (keyOf t)) → ∀ p', PInv t p' → ∀ negs',
       (negs' = negs ∨ ∃ e, IsT t e ∧ negs' = litN e (keyOf t) :: negs) →
       ∃ b : Bool, Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D (7 + 3)) (.atom "tuple") p' (Term.list negs')
-        (.atom "bdd_top") (.atom "bdd_top") (.map ((disjKey "tuple" x y, .atom "true") :: S)) =
+        (.atom "bdd_top") (.atom "bdd_top") (.map (S ++ [(disjKey "tuple" x y, .atom "true")])) =
           .ok (boolAtom b) := by
     intro negs negsL p' hp' negs' hn'
     refine pure_line_tot hp' ?_ _ 7
@@ -1339,7 +1339,7 @@ theorem pure_disj_sound {x y : Term} (fx : OField (PureLit t) x) (fy : OField (P
       · exact negsL N mN
   have totY : ∀ p, PInv t p → ∀ negs, (∀ N ∈ negs, ∃ e, IsT t e ∧ N = litN e (keyOf t)) →
       ∃ b : Bool, Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D 10) (.atom "tuple") p (Term.list negs)
-        (.atom "bdd_top") y (.map ((disjKey "tuple" x y, .atom "true") :: S)) = .ok (boolAtom b) := by
+        (.atom "bdd_top") y (.map (S ++ [(disjKey "tuple" x y, .atom "true")])) = .ok (boolAtom b) := by
     intro p hp negs negsL
     by_cases yt : y = .atom "bdd_top"
     · subst yt
@@ -1349,7 +1349,7 @@ theorem pure_disj_sound {x y : Term} (fx : OField (PureLit t) x) (fy : OField (P
   have falseY : ∀ p, PInv t p → (p = .tuple #[.atom "open", .nil] ∨ β = Bool.true) → ∀ negs,
       (negs = [] ∨ (β = Bool.false ∧ ∃ e, IsT t e ∧ negs = [litN e (keyOf t)])) →
       Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D 10) (.atom "tuple") p (Term.list negs)
-        (.atom "bdd_top") y (.map ((disjKey "tuple" x y, .atom "true") :: S)) = .ok (.atom "false") := by
+        (.atom "bdd_top") y (.map (S ++ [(disjKey "tuple" x y, .atom "true")])) = .ok (.atom "false") := by
     intro p hp hβ negs hn
     have negsL : ∀ N ∈ negs, ∃ e, IsT t e ∧ N = litN e (keyOf t) := by
       rcases hn with rfl | ⟨-, e, he, rfl⟩
@@ -1358,7 +1358,7 @@ theorem pure_disj_sound {x y : Term} (fx : OField (PureLit t) x) (fy : OField (P
     have fls : ∀ p', PInv t p' → (p' = .tuple #[.atom "open", .nil] ∨ β = Bool.true) → ∀ negs',
         (negs' = negs ∨ (β = Bool.false ∧ ∃ e, IsT t e ∧ negs' = litN e (keyOf t) :: negs)) →
         Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D (7 + 3)) (.atom "tuple") p' (Term.list negs')
-          (.atom "bdd_top") (.atom "bdd_top") (.map ((disjKey "tuple" x y, .atom "true") :: S)) =
+          (.atom "bdd_top") (.atom "bdd_top") (.map (S ++ [(disjKey "tuple" x y, .atom "true")])) =
             .ok (.atom "false") := by
       intro p' hp' hβ' negs' hn'
       refine pure_line_false hp' hβ' ?_ noid 6
@@ -1424,11 +1424,11 @@ theorem pure_disj_exact {x y : Term} (fx : OField (PureLit t) x) (fy : OField (P
     rw [h₁, h₂] at run
     cases b <;> simp_all [boolAtom]
   rw [disj_step rfl xb yb same (disj_fresh hS hx hy "tuple")] at run
-  have noid : idIn (refOf t) ((disjKey "tuple" x y, .atom "true") :: S) = Bool.false := by
+  have noid : idIn (refOf t) (S ++ [(disjKey "tuple" x y, .atom "true")]) = Bool.false := by
     have := safeN_noid hS (refOf t)
     simp [idIn, disjKey] at this ⊢
     exact this
-  have walk := walk_pure_true (m := 7) (S := .map ((disjKey "tuple" x y, .atom "true") :: S)) (next := y) fx
+  have walk := walk_pure_true (m := 7) (S := .map (S ++ [(disjKey "tuple" x y, .atom "true")])) (next := y) fx
     (p := .tuple #[.atom "open", .nil]) (negs := []) (Or.inl rfl)
     (fun β => denO y (fun _ => β)) (fun β _ _ => hc β) (fun p' negs' hp' hpn cond => ?_)
   · simp only [Term.list] at walk
@@ -2104,15 +2104,27 @@ theorem semR_cmp (cg : DenCongr E den) {r r' : Bool × Term} (h : E r.2) (h' : E
   simp only [semR, boolAtom_cmp eb, cg h h' ea]
 
 /-- Storing an answer keeps the cache correct. -/
-theorem cache_put {cache : Term} (ok : CacheOk E den n cache) {args : List (Bool × Term)} {ret : Bool × Term}
-    {P : List (Term × List Term × Term)} (v : PhiOk E n args ret P) {b : Bool}
+theorem cache_put (cg : DenCongr E den) {cache : Term} (ok : CacheOk E den n cache) {args : List (Bool × Term)}
+    {ret : Bool × Term} {P : List (Term × List Term × Term)} (v : PhiOk E n args ret P) {b : Bool}
     (sem : b = Bool.true ↔ FunSem.phiS (semA den args) (semR den ret) (semP den P)) :
     ∃ c, Erlang.maps.«put/3» (.tuple #[encA args, encR ret, encP P]) (boolAtom b) cache = .ok c ∧ CacheOk E den n c := by
   obtain ⟨M, rfl, hM⟩ := ok
   refine ⟨_, rfl, _, rfl, fun e me => ?_⟩
-  rcases List.mem_cons.mp me with rfl | me
+  rcases mem_mapPut_cases me with rfl | me | ⟨⟨w, mw⟩, qe, e2⟩
   · exact ⟨args, ret, P, b, v, rfl, rfl, sem⟩
   · exact hM e me
+  · obtain ⟨args', ret', P', b', v', e1, -, -⟩ := hM _ mw
+    simp only at e1
+    rw [e1] at qe
+    have ce := compare_eq_of_compareExact_eq _ _ qe
+    obtain ⟨b₀, b₁, b₂, eq, c₀, c₁, c₂⟩ := tuple3_cmp ce
+    simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq] at eq
+    obtain ⟨rfl, rfl, rfl, -⟩ := eq
+    refine ⟨args', ret', P', b, v', e1, e2, ?_⟩
+    rw [← semA_cmp cg v.1 v'.1 c₀, ← semR_cmp cg v.2.2.1 v'.2.2.1 c₁,
+      ← semP_cmp cg (fun p mp => ⟨(v.2.2.2 p mp).1, (v.2.2.2 p mp).2.1⟩)
+        (fun p mp => ⟨(v'.2.2.2 p mp).1, (v'.2.2.2 p mp).2.1⟩) c₂]
+    exact sem
 
 /-- A cached answer is the answer. -/
 theorem cache_get (cg : DenCongr E den) {cache : Term} (ok : CacheOk E den n cache) {args : List (Bool × Term)}
@@ -2223,7 +2235,7 @@ theorem phi_base (ctx : PhiCtx E den K seen) {args : List (Bool × Term)} {ret :
       · obtain ⟨p, mp, rfl⟩ := List.mem_map.mp mq
         exact Or.inl ⟨p, mp, hb, he⟩
       · exact Or.inr ⟨hb, he⟩
-  obtain ⟨c, put, okc⟩ := cache_put ok ⟨vA, vL, vR, by simp⟩ sem
+  obtain ⟨c, put, okc⟩ := cache_put ctx.congr ok ⟨vA, vL, vR, by simp⟩ sem
   refine ⟨r, c, ?_, sem, okc⟩
   have er := ctx.empty vR (k + 1) (by omega)
   have v11 : Lynx.Except.orElse (Erlang.lists.«any/2» (D (k + 1))
@@ -2487,7 +2499,7 @@ theorem phi_run (ctx : PhiCtx E den K seen) {m : Nat} (hm : K + 1 ≤ m) :
       rw [key_eq] at miss
       cases b₁
       · -- The arrow used is not covered: the answer is false.
-        obtain ⟨c', put, o'⟩ := cache_put o₁ valid (b := Bool.false)
+        obtain ⟨c', put, o'⟩ := cache_put ctx.congr o₁ valid (b := Bool.false)
           (by simp only [Bool.false_eq_true, false_iff, unfoldS, not_and]; intro h; exact absurd h (by simpa using s₁))
         refine ⟨Bool.false, c', ?_, ?_, o'⟩
         · rw [Elixir.Module.Types.Descr.«phi/5».eq_def]
@@ -2504,7 +2516,7 @@ theorem phi_run (ctx : PhiCtx E den K seen) {m : Nat} (hm : K + 1 ≤ m) :
           (fun args' cache h l o => ih args' ret cache h l hR o) us 0 (by simp [lU]) hU c₁ o₁
         have sem : b₂ = Bool.true ↔ FunSem.phiS (semA den args) (semR den ret) (semP den ((key, us, s) :: P)) := by
           rw [unfoldS, s₂]; simp only [s₁.mp rfl, true_and]
-        obtain ⟨c', put, o'⟩ := cache_put o₂ valid sem
+        obtain ⟨c', put, o'⟩ := cache_put ctx.congr o₂ valid sem
         refine ⟨b₂, c', ?_, sem, o'⟩
         rw [Elixir.Module.Types.Descr.«phi/5».eq_def]
         rw [key_eq] at put
@@ -3980,7 +3992,7 @@ theorem fun_union_sem (cg : DenCongr E den) {K : Nat} (R S : List (Term × Term)
       (∀ p ∈ P, L e.2 n (.tuple #[p.1, Term.list p.2.1, p.2.2])) →
       (∀ p ∈ N, L e.2 n (.tuple #[p.1, Term.list p.2.1, p.2.2])) →
       ∃ b : Bool, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«fun_line_empty?/3» (D m) (encP P) (encP N)
-        (.map ((.cons e.1 e.2, .atom "true") :: S)) = .ok (boolAtom b)) ∧
+        (.map (S ++ [(.cons e.1 e.2, .atom "true")])) = .ok (boolAtom b)) ∧
         (b = Bool.true ↔ FunSem.LineEmpty n (semP den P) (semP den N))) :
     ∃ b : Bool, (∀ m, K + 2 ≤ m →
       Elixir.Module.Types.Descr.«fun_empty?/2» (D m) (.tuple #[.atom "union", .map R]) (.map S) = .ok (boolAtom b)) ∧
@@ -4015,7 +4027,7 @@ theorem fun_union_sem (cg : DenCongr E den) {K : Nat} (R S : List (Term × Term)
       FunSem.LineEmpty n (semP den l.1) (semP den l.2))
     obtain ⟨m', rfl, hm'⟩ := succ_of_le hm
     have all := all_list (D m') "Elixir.Module.Types.Descr" "-fun_empty?/2-fun-0-"
-      #[.map ((.cons e.1 e.2, .atom "true") :: S)] resL (ls.map fun l => .tuple #[encP l.1, encP l.2]) (by
+      #[.map (S ++ [(.cons e.1 e.2, .atom "true")])] resL (ls.map fun l => .tuple #[encP l.1, encP l.2]) (by
         intro t mt
         obtain ⟨l, ml, rfl⟩ := List.mem_map.mp mt
         obtain ⟨hP, hN, LP, LN⟩ := hls l ml
@@ -4049,7 +4061,7 @@ theorem fun_union_sem (cg : DenCongr E den) {K : Nat} (R S : List (Term × Term)
     simp only [Term.list] at dnf
     rw [Erlang.program.«Elixir.Module.Types.Descr:-fun_empty?/2-fun-1-/1».pure]
     simp [Elixir.Module.Types.Descr.«-fun_empty?/2-fun-1-/2», Elixir.Module.Types.Descr.«empty_bdd_seen_key/2»,
-      Erlang.erlang.«is_map_key/2», fresh e me, Term.false, Erlang.maps.«put/3»,
+      Erlang.erlang.«is_map_key/2», fresh e me, Term.false, Erlang.maps.«put/3», mapPut_fresh (fresh e me),
       Elixir.Module.Types.Descr.«bdd_to_dnf/1», dnf, all, allIff]
   have run : ∀ m, K + 2 ≤ m → Erlang.lists.«all/2» (D m)
       (.function false "Elixir.Module.Types.Descr" "-fun_empty?/2-fun-1-" 1 #[.map S])
@@ -5635,15 +5647,15 @@ theorem funA_empty (ef : EF nd E V den tl K)
       (fun e me => not_seen_any hS (below e me)) (by
         intro e me n hn P N' hP hN LP LN
         have one : 1 ≤ lh e.2 := fbdd_pos (bR _ _ (mapLookup_of_mem_mapEntries me)) fun _ ht => funArity_shape ht
-        have hS' : SafeN (lh e.2) ((.cons e.1 e.2, .atom "true") :: S) := by
+        have hS' : SafeN (lh e.2) (S ++ [(.cons e.1 e.2, .atom "true")]) := by
           intro s ms
-          rcases List.mem_cons.mp ms with rfl | ms
+          rcases mem_put_seen ms with rfl | ms
           · exact ⟨e.1, e.2, rfl, one, Nat.le_refl _⟩
           · obtain ⟨h', b', e₁, one', hb'⟩ := hS s ms
             exact ⟨h', b', e₁, one', by have := below e me; omega⟩
-        have hT : SafeT (lh e.2 + 1) ((.cons e.1 e.2, .atom "true") :: S) := by
+        have hT : SafeT (lh e.2 + 1) (S ++ [(.cons e.1 e.2, .atom "true")]) := by
           intro s ms
-          rcases List.mem_cons.mp ms with rfl | ms
+          rcases mem_put_seen ms with rfl | ms
           · exact ⟨e.1, e.2, rfl, one, Or.inr ⟨⟨n, hn⟩, Nat.le_refl _⟩⟩
           · obtain ⟨h', b', e₁, one', hb'⟩ := hS s ms
             exact ⟨h', b', e₁, one', Or.inl (by have := below e me; omega)⟩
@@ -6448,13 +6460,13 @@ theorem lh_expN {e : Term} (he : IsT nd e) : lh (expN e (keyOf nd)) = 1 := by
     have := mem_of_mem_mapEntries mx
     simp only [List.mem_cons, List.mem_nil_iff, or_false] at this
     have la : lh (.tuple #[.atom "union", .map [(.atom "nil", .nil)]]) = 0 :=
-      lh_atomF ⟨⟨Bool.true, [(.atom "nil", .nil)], rfl, by simp [Erlang.sets.elements?]⟩, .atom "nil",
+      lh_atomF ⟨⟨Bool.true, [(.atom "nil", .nil)], rfl, by simp [Lynx.Sets.elements?]⟩, .atom "nil",
         by simp [amemV, mapLookup]⟩
     rcases this with rfl | rfl
-    · exact Nat.le_of_eq (lh_litN he _)
     · simp only [la]; omega
-  · have := lh_field_le (X := [(.atom "tuple", litN e (keyOf nd)), (.atom "atom", .tuple #[.atom "union",
-      .map [(.atom "nil", .nil)]])]) (q := .atom "tuple") (x := litN e (keyOf nd)) (by simp [mapLookup])
+    · exact Nat.le_of_eq (lh_litN he _)
+  · have := lh_field_le (X := [(.atom "atom", .tuple #[.atom "union",
+      .map [(.atom "nil", .nil)]]), (.atom "tuple", litN e (keyOf nd))]) (q := .atom "tuple") (x := litN e (keyOf nd)) (by simp [mapLookup])
     rw [lh_litN he _] at this
     exact this
 
@@ -6468,7 +6480,7 @@ theorem combo_expN {e : Term} (he : IsT nd e) : Combo nd (expN e (keyOf nd)) := 
     · exact absurd t nt
     · by_cases a : name = "atom"
       · subst a; simp at hw; subst hw
-        exact lh_atomF ⟨⟨Bool.true, [(.atom "nil", .nil)], rfl, by simp [Erlang.sets.elements?]⟩, .atom "nil",
+        exact lh_atomF ⟨⟨Bool.true, [(.atom "nil", .nil)], rfl, by simp [Lynx.Sets.elements?]⟩, .atom "nil",
           by simp [amemV, mapLookup]⟩
       · simp [t, a] at hw
 
@@ -6933,8 +6945,8 @@ theorem an_fuse (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (n : In
   exact sem v
 
 theorem noList_expN (e : Term) (k : Int) :
-    noList [(.atom "tuple", litN e k), (.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]])] =
-      [(.atom "tuple", litN e k), (.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]])] := by
+    noList [(.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]]), (.atom "tuple", litN e k)] =
+      [(.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]]), (.atom "tuple", litN e k)] := by
   simp [noList]
 
 theorem an_tail (ef : EF nd E V den tl K) (h : NodeOk nd E) {e : Term} (he : DEN nd E e) :
@@ -6982,11 +6994,11 @@ theorem expN_exact {e e' : Term} (he : IsT nd e) (he' : IsT nd e') (k : Int) :
   apply map_compareExact_eq_of_lookup
   intro q
   simp only [mapLookup, equalExact_eq_decide, List.find?_cons, List.find?_nil]
-  by_cases t : compareExact (fuel q (.atom "tuple")) q (.atom "tuple") = .eq
-  · simp [t, litN, Term.list, compareExact_tuple, List.compareLex_cons_cons, compareExact_cons, ee,
-      List.compareLex_nil_nil]
   by_cases a : compareExact (fuel q (.atom "atom")) q (.atom "atom") = .eq
-  · simp [t, a]
+  · simp [a]
+  by_cases t : compareExact (fuel q (.atom "tuple")) q (.atom "tuple") = .eq
+  · simp [t, a, litN, Term.list, compareExact_tuple, List.compareLex_cons_cons, compareExact_cons, ee,
+      List.compareLex_nil_nil]
   · simp [t, a]
 
 theorem an_resp (ef : EF nd E V den tl K) (h : NodeOk nd E) {e e' : Term} {v : V} (he : DEN nd E e)

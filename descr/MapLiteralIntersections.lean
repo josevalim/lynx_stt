@@ -5697,11 +5697,11 @@ theorem mbdd_lh {x : Term} (wx : Bdd (MLit E) x) (nt : x ≠ .atom "bdd_top") (n
 theorem map_empty_step {d : Dispatcher} {x : Term} {S : List (Term × Term)}
     (fresh : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "map") x) e.1) (.cons (.atom "map") x) e.1 = .eq)) = Bool.false) :
     Elixir.Module.Types.Descr.«map_empty?/2» d x (.map S) =
-      Elixir.Module.Types.Descr.«bdd_lines_empty?/6» d (.atom "map") (.tuple #[.atom "open", .nil]) .nil x (.atom "bdd_top") (.map ((.cons (.atom "map") x, .atom "true") :: S)) := by
+      Elixir.Module.Types.Descr.«bdd_lines_empty?/6» d (.atom "map") (.tuple #[.atom "open", .nil]) .nil x (.atom "bdd_top") (.map (S ++ [(.cons (.atom "map") x, .atom "true")])) := by
   unfold Elixir.Module.Types.Descr.«map_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
       Elixir.Module.Types.Descr.«bdd_line_top/1»
   simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», fresh,
-    Term.false, Erlang.maps.«put/3»]
+    Term.false, Erlang.maps.«put/3», mapPut_fresh fresh]
 
 theorem mlit_ok {t : Term} (h : MLit E t) : MapOk E t := by
   obtain ⟨⟨k, tag, l, rfl, g, sl⟩, nt, -⟩ := h
@@ -5751,7 +5751,7 @@ theorem map_empty_exact (ef : EF nd E V den tl K) {x : Term} (fx : MField E x) (
   have pos : ∀ {F : Term → Prop}, MapPosV F (.tuple #[.atom "open", .nil]) :=
     ⟨.atom "open", [], rfl, Or.inl rfl, by simp [FieldsV]⟩
   -- the top literal and BDDs without literals answer directly
-  have direct : ∀ (c : Bool), Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D (K + 4)) (.atom "map") (.tuple #[.atom "open", .nil]) .nil x (.atom "bdd_top") (.map ((.cons (.atom "map") x, .atom "true") :: S)) = .ok (boolAtom c) →
+  have direct : ∀ (c : Bool), Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D (K + 4)) (.atom "map") (.tuple #[.atom "open", .nil]) .nil x (.atom "bdd_top") (.map (S ++ [(.cons (.atom "map") x, .atom "true")])) = .ok (boolAtom c) →
       (c = Bool.true ↔ ∀ w, denMF E den x w = Bool.false) → (b = Bool.true ↔ ∀ w, denMF E den x w = Bool.false) := by
     intro c hc sem
     rw [hc] at run

@@ -2307,8 +2307,8 @@ theorem args_domain_g (l : List Term) (hl : ∀ e ∈ l, GA e) : ∃ kU kL : Int
         (if l.any fun e => isNoneB (lower e) then
           .map [(.atom "dynamic", .map [(.atom "tuple", .tuple #[.integer kU, .atom "closed", Term.list (l.map upper)])])]
         else
-          .map [(.atom "dynamic", .map [(.atom "tuple", .tuple #[.integer kU, .atom "closed", Term.list (l.map upper)])]),
-            (.atom "tuple", .tuple #[.integer kL, .atom "closed", Term.list (l.map lower)])])
+          .map [(.atom "tuple", .tuple #[.integer kL, .atom "closed", Term.list (l.map lower)]),
+            (.atom "dynamic", .map [(.atom "tuple", .tuple #[.integer kU, .atom "closed", Term.list (l.map upper)])])])
       else .map [(.atom "tuple", .tuple #[.integer kU, .atom "closed", Term.list (l.map upper)])]) := by
   have run := descr_fields_g l hl [] [] Bool.false Bool.false
   obtain ⟨kU, leafU⟩ := leaf_closed (l.map upper)
@@ -2329,7 +2329,7 @@ theorem args_domain_g (l : List Term) (hl : ∀ e ∈ l, GA e) : ∃ kU kL : Int
     run', Lynx.Except.ok_bind, Elixir.Module.Types.Descr.«tuple_descr_static/2», revU, revL,
     Elixir.Module.Types.Descr.«tuple_new/2», leafU, leafL]
   cases hd : l.any isDynB <;> cases hn : l.any (fun e => isNoneB (lower e)) <;>
-    simp [boolAtom, Erlang.erlang.«/=/2», Lynx.Except.andAlso, Erlang.maps.«put/3»]
+    simp [boolAtom, Erlang.erlang.«/=/2», Lynx.Except.andAlso, Erlang.maps.«put/3», mapPut]
 
 /-! `fun_normalize/2` on types of the level of functions: the top type, maps of unions of arities, of negations of
 arities, or without functions. -/
@@ -3068,8 +3068,8 @@ theorem argsdom_sem {H : Nat} (one : 1 ≤ H) {args : List Term} (hargs : ∀ a 
     cases hn : args.any fun e => isNoneB (lower e)
     · -- Gradual arguments with non-empty lower bounds: both tuples.
       simp only [Bool.false_eq_true, ite_false]
-      let X : List (Term × Term) := [(.atom "dynamic", .map [(.atom "tuple", .tuple #[.integer kU, .atom "closed",
-        Term.list (args.map upper)])]), (.atom "tuple", .tuple #[.integer kL, .atom "closed", Term.list (args.map lower)])]
+      let X : List (Term × Term) := [(.atom "tuple", .tuple #[.integer kL, .atom "closed", Term.list (args.map lower)]),
+        (.atom "dynamic", .map [(.atom "tuple", .tuple #[.integer kU, .atom "closed", Term.list (args.map upper)])])]
       have rm : rmDyn X = [(.atom "tuple", .tuple #[.integer kL, .atom "closed", Term.list (args.map lower)])] := by
         simp [X, rmDyn]
       have lo : lower (.map X) = .map [(.atom "tuple", .tuple #[.integer kL, .atom "closed", Term.list (args.map lower)])] := by
