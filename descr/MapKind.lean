@@ -5649,13 +5649,13 @@ theorem funA_empty (ef : EF nd E V den tl K)
         have one : 1 ≤ lh e.2 := fbdd_pos (bR _ _ (mapLookup_of_mem_mapEntries me)) fun _ ht => funArity_shape ht
         have hS' : SafeN (lh e.2) (S ++ [(.cons e.1 e.2, .atom "true")]) := by
           intro s ms
-          rcases mem_put_seen ms with rfl | ms
+          rcases mem_put_seen.mp ms with rfl | ms
           · exact ⟨e.1, e.2, rfl, one, Nat.le_refl _⟩
           · obtain ⟨h', b', e₁, one', hb'⟩ := hS s ms
             exact ⟨h', b', e₁, one', by have := below e me; omega⟩
         have hT : SafeT (lh e.2 + 1) (S ++ [(.cons e.1 e.2, .atom "true")]) := by
           intro s ms
-          rcases mem_put_seen ms with rfl | ms
+          rcases mem_put_seen.mp ms with rfl | ms
           · exact ⟨e.1, e.2, rfl, one, Or.inr ⟨⟨n, hn⟩, Nat.le_refl _⟩⟩
           · obtain ⟨h', b', e₁, one', hb'⟩ := hS s ms
             exact ⟨h', b', e₁, one', Or.inl (by have := below e me; omega)⟩

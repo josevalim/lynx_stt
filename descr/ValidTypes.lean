@@ -18,21 +18,10 @@ open Lynx Lynx.Term
 @[simp] theorem mapPutAll_singleton (entries : List (Term × Term)) (pair : Term × Term) :
     mapPutAll entries [pair] = mapPut pair.1 pair.2 entries := rfl
 
-/-- Putting appended pairs puts the first ones, then the others. -/
-theorem mapPutAll_append (entries first second : List (Term × Term)) :
-    mapPutAll entries (first ++ second) = mapPutAll (mapPutAll entries first) second := by
-  simp [mapPutAll, List.foldl_append]
-
 /-- Putting the key of the first binding replaces it. -/
 @[simp] theorem mapPut_cons_self (key value old : Term) (rest : List (Term × Term)) :
     mapPut key value ((key, old) :: rest) = (key, value) :: rest := by
   simp [mapPut]
-
-/-- A binding of entries with a pair added after them is that pair or one of the entries. -/
-theorem mem_put_seen {e p : Term × Term} {S : List (Term × Term)} (h : e ∈ S ++ [p]) : e = p ∨ e ∈ S := by
-  rcases List.mem_append.mp h with h | h
-  · exact .inr h
-  · exact .inl (List.mem_singleton.mp h)
 
 /-- A binding after putting a key is the new binding, an old one, or an old key exactly equal to the
 put key, now bound to the new value. -/
@@ -56,10 +45,12 @@ theorem mem_mapPut_cases {e : Term × Term} {key value : Term} {entries : List (
         · exact .inr (.inl (List.mem_cons_of_mem _ h))
         · exact .inr (.inr ⟨⟨w, List.mem_cons_of_mem _ hw⟩, c, v⟩)
 
-theorem mem_put_seen_iff {e p : Term × Term} {S : List (Term × Term)} : e ∈ S ++ [p] ↔ e = p ∨ e ∈ S := by
+/-- A binding of entries with a pair added after them is that pair or one of the entries. -/
+theorem mem_put_seen {e p : Term × Term} {S : List (Term × Term)} : e ∈ S ++ [p] ↔ e = p ∨ e ∈ S := by
   simp [or_comm]
 
-/-- Putting a key the entries do not bind adds it after them. -/
+/-- Putting a key the entries do not bind adds it after them, with freshness as the `is_map_key/2` checks of
+seen sets give it. -/
 theorem mapPut_fresh {key value : Term} {entries : List (Term × Term)}
     (fresh : entries.any (fun e => decide (compareExact (fuel key e.1) key e.1 = .eq)) = Bool.false) :
     mapPut key value entries = entries ++ [(key, value)] := by
@@ -69,7 +60,7 @@ theorem mapPut_fresh {key value : Term} {entries : List (Term × Term)}
     simp only [List.any_cons, Bool.or_eq_false_iff] at fresh
     simp only [mapPut, equalExact_eq_decide, fresh.1, ih fresh.2, Bool.false_eq_true, ite_false, List.cons_append]
 
-/-- Putting a key the entries do not bind adds it after them. -/
+/-- `mapPut_fresh`, with freshness as a failed lookup. -/
 theorem mapPut_of_lookup_none {key value : Term} {entries : List (Term × Term)}
     (h : mapLookup entries key = none) : mapPut key value entries = entries ++ [(key, value)] := by
   apply mapPut_fresh

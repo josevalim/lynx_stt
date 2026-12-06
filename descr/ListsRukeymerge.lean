@@ -3539,7 +3539,7 @@ theorem fetch_step {M : Nat} (hM : (level t (n + 1)).K + 23 ≤ M) (lines : List
   obtain ⟨vt, hvt, ⟨o', rfl⟩, svt⟩ := fieldValue_den (den := (level t (n + 1)).den) hF
   have vals : ∀ x, (level t (n + 1)).den vt x ↔ ∃ L ∈ lines, LongM (level t (n + 1)).den L s (some x) :=
     fun x => (svt x).trans (sF _)
-  have hS' : SeenOk (S ++ [(.atom s, .nil)]) := fun e me => (mem_put_seen me).elim (fun h => ⟨s, h⟩) (hS e)
+  have hS' : SeenOk (S ++ [(.atom s, .nil)]) := fun e me => (mem_put_seen.mp me).elim (fun h => ⟨s, h⟩) (hS e)
   have sn : mapLookup S (.atom s) = none := by simpa using seen
   obtain ⟨eb, reb, seb⟩ := (level t (n + 1)).ef.empty_pub hvt
   cases eb
@@ -3556,7 +3556,7 @@ theorem fetch_step {M : Nat} (hM : (level t (n + 1)).K + 23 ≤ M) (lines : List
     · have pe : PairPt t (n + 1) (atomT s) vt p ↔ AtomPair t n lines s p := by
         simp only [PairPt, AtomPair, vals]
       rw [sc, ha.2, sP, pe]
-      simp only [mem_put_seen_iff, List.mem_cons, Prod.mk.injEq, Term.atom.injEq, and_true]
+      simp only [mem_put_seen, List.mem_cons, Prod.mk.injEq, Term.atom.injEq, and_true]
       constructor
       · rintro ((h | ⟨s', m', h⟩) | h)
         · exact Or.inl h
@@ -3573,7 +3573,7 @@ theorem fetch_step {M : Nat} (hM : (level t (n + 1)).K + 23 ≤ M) (lines : List
         mapPut_of_lookup_none sn]
     · rw [ha.2]
       have none : ¬AtomPair t n lines s p := fun ⟨_, _, _, x, _, _, h⟩ => seb.mp rfl x ((vals x).mpr h)
-      simp only [mem_put_seen_iff, List.mem_cons, Prod.mk.injEq, Term.atom.injEq, and_true]
+      simp only [mem_put_seen, List.mem_cons, Prod.mk.injEq, Term.atom.injEq, and_true]
       constructor
       · rintro (h | ⟨s', m', h⟩)
         · exact Or.inl h
@@ -5333,17 +5333,10 @@ theorem keyed_apart {v f g : Term} (hf : UKey v f) (hg : UKey v g) (ne : f ≠ g
   · exact new_absF_apart v
   · exact absurd rfl ne
 
-theorem lookup_same {f val : Term} {es : List (Term × Term)} : mapLookup ((f, val) :: es) f = some val := by
-  simp [mapLookup]
-
-theorem lookup_other {v f g val : Term} {es : List (Term × Term)} (hf : UKey v f) (hg : UKey v g) (ne : f ≠ g) :
-    mapLookup ((f, val) :: es) g = mapLookup es g := by
-  simp [mapLookup, keyed_apart hf hg ne]
-
-theorem lookup_same_put {f val : Term} {es : List (Term × Term)} : mapLookup (mapPut f val es) f = some val := by
+theorem lookup_same {f val : Term} {es : List (Term × Term)} : mapLookup (mapPut f val es) f = some val := by
   simp
 
-theorem lookup_other_put {v f g val : Term} {es : List (Term × Term)} (hf : UKey v f) (hg : UKey v g) (ne : f ≠ g) :
+theorem lookup_other {v f g val : Term} {es : List (Term × Term)} (hf : UKey v f) (hg : UKey v g) (ne : f ≠ g) :
     mapLookup (mapPut f val es) g = mapLookup es g := by
   simp [keyed_apart hf hg ne]
 
@@ -5410,13 +5403,13 @@ theorem group_fold {v : Term} (m : Nat) (pairs : List Term)
             · rw [hl₀] at hl
               have e₁ := congrArg Term.properList? (Option.some.inj hl)
               simp only [Term.properList?_list, Option.some.injEq] at e₁
-              exact ⟨b :: rs, lookup_same_put, List.mem_cons_of_mem _ (e₁ ▸ mb₀)⟩
+              exact ⟨b :: rs, lookup_same, List.mem_cons_of_mem _ (e₁ ▸ mb₀)⟩
             · rw [hl₀] at hl; cases hl
-          · exact ⟨rs₀, by rw [lookup_other_put kf kg e, hl₀], mb₀⟩
+          · exact ⟨rs₀, by rw [lookup_other kf kg e, hl₀], mb₀⟩
         · rw [List.mem_singleton] at mb
           simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at mb
           rw [mb.1, mb.2]
-          exact ⟨b :: rs, lookup_same_put, List.mem_cons_self⟩
+          exact ⟨b :: rs, lookup_same, List.mem_cons_self⟩
       · rcases hl with hl | ⟨hl, rfl⟩
         · have found : (entries.find? fun entry => decide (compareExact (fuel f entry.1) f entry.1 = .eq)).isSome := by
             simp only [mapLookup, Option.map_eq_some_iff, equalExact_eq_decide] at hl

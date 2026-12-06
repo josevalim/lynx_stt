@@ -1880,9 +1880,9 @@ theorem neg_keys_lits (ef : EF nd E V den tl K) (N : List (Term × Term)) (m : N
         ∀ w, denMF E den b (swapW s c w) = denMF E den b w := by
   obtain ⟨R, run, hR, swap⟩ := neg_keys (den := den) ef N m (Or.inr wb)
   obtain ⟨new, run', hn, hk⟩ := neg_reduce (E := E) N m wb []
-  have e : R = (mapEntries (mapPutAll [] new.reverse)).map Prod.fst := by
+  have e : R = (mapEntries (mapPutAll [] new)).map Prod.fst := by
     have r2 : Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (m + 1)) (.map N) b =
-        .ok (Term.list ((mapEntries (mapPutAll [] new.reverse)).map Prod.fst)) := by
+        .ok (Term.list ((mapEntries (mapPutAll [] new)).map Prod.fst)) := by
       simp [Elixir.Module.Types.Descr.«map_keys_from_negated_set/2», run', Erlang.maps.«keys/1»]
     exact list_inj (Except.ok.inj (run.symm.trans r2))
   refine ⟨R, run, hR, hk.mono fun t ⟨lt, nt⟩ => ⟨lt, fun k tag l et s ms => ?_⟩, swap⟩

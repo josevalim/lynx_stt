@@ -1297,7 +1297,7 @@ theorem negNamed_mono {N a b : List (Term × Term)} (h : ∀ e ∈ a, e ∈ b) {
 theorem neg_fold (N : List (Term × Term)) (m : Nat) : ∀ (l : List (Term × Term)), FieldsV E l → ∀ es,
     ∃ new, Erlang.orddict.«fold/3» (D m)
         (.function false "Elixir.Module.Types.Descr" "-map_keys_from_negated_set/2-fun-0-" 3 #[.map N]) (.map es)
-        (fieldsTerm l) = .ok (.map (mapPutAll es new.reverse)) ∧ NegNew N new ∧
+        (fieldsTerm l) = .ok (.map (mapPutAll es new)) ∧ NegNew N new ∧
       ∀ s ∈ keyStrs l, mapLookup N (.atom s) = none → (.atom s, .atom "true") ∈ new
   | [], _, es => ⟨[], by rw [Erlang.orddict.«fold/3».eq_def]; simp [fieldsTerm, Term.list,
       Erlang.erlang.«is_function/2»], by simp [NegNew], by simp [keyStrs]⟩
@@ -1313,18 +1313,17 @@ theorem neg_fold (N : List (Term × Term)) (m : Nat) : ∀ (l : List (Term × Te
       (if (mapLookup N (.atom b)).isSome then es else mapPut (.atom b) (.atom "true") es)
     cases h : (mapLookup N (.atom b)).isSome
     · simp only [h, Bool.false_eq_true, ↓reduceIte] at run
-      refine ⟨new ++ [(.atom b, .atom "true")], ?_, negNew_append hn fun e me => ?_, fun s ms ns => ?_⟩
-      · have shift : mapPutAll es (new ++ [(Term.atom b, Term.atom "true")]).reverse =
-            mapPutAll (mapPut (Term.atom b) (Term.atom "true") es) new.reverse := by
-          simp [mapPutAll, List.reverse_append]
-        rw [Erlang.orddict.«fold/3».eq_def, shift]
+      refine ⟨(.atom b, .atom "true") :: new, ?_, fun e me => ?_, fun s ms ns => ?_⟩
+      · rw [Erlang.orddict.«fold/3».eq_def]
         simp [fieldsTerm_cons, Erlang.program.«Elixir.Module.Types.Descr:-map_keys_from_negated_set/2-fun-0-/3».pure,
-          step, h, run]
-      · simp at me; subst me; exact ⟨b, rfl, by simpa using h⟩
+          step, h, run, mapPutAll]
+      · rcases List.mem_cons.mp me with rfl | me
+        · exact ⟨b, rfl, by simpa using h⟩
+        · exact hn e me
       · simp only [keyStrs, List.filterMap_cons, List.mem_cons] at ms
         rcases ms with rfl | ms
         · simp
-        · exact List.mem_append_left _ (hk s ms ns)
+        · exact List.mem_cons_of_mem _ (hk s ms ns)
     · simp only [h, ↓reduceIte] at run
       refine ⟨new, ?_, hn, fun s ms ns => ?_⟩
       · rw [Erlang.orddict.«fold/3».eq_def]
@@ -1338,7 +1337,7 @@ theorem neg_fold (N : List (Term × Term)) (m : Nat) : ∀ (l : List (Term × Te
 theorem neg_leaf (N : List (Term × Term)) (m : Nat) {t : Term} (ht : MapLitV E t) (es : List (Term × Term)) :
     ∃ new, Lynx.Dispatcher.pure (D (m + 1))
         (.function false "Elixir.Module.Types.Descr" "-map_keys_from_negated_set/2-fun-1-" 2 #[.map N]) #[t, .map es] =
-          .ok (.map (mapPutAll es new.reverse)) ∧ NegNew N new ∧ NegNamed N new t := by
+          .ok (.map (mapPutAll es new)) ∧ NegNew N new ∧ NegNamed N new t := by
   obtain ⟨k, tag, l, rfl, -, sl⟩ := ht
   obtain ⟨new, run, hn, hk⟩ := neg_fold N m l sl es
   refine ⟨new, ?_, hn, fun k' tag' l' e s ms ns => ?_⟩
@@ -1352,11 +1351,11 @@ theorem neg_leaf (N : List (Term × Term)) (m : Nat) {t : Term} (ht : MapLitV E 
 theorem neg_reduce (N : List (Term × Term)) (m : Nat) {b : Term} (wb : Bdd (MLit E) b) :
     ∀ es, ∃ new, Elixir.Module.Types.Descr.«bdd_reduce/3» (D (m + 1)) b (.map es)
         (.function false "Elixir.Module.Types.Descr" "-map_keys_from_negated_set/2-fun-1-" 2 #[.map N]) =
-          .ok (.map (mapPutAll es new.reverse)) ∧ NegNew N new ∧ Bdd (fun t => MLit E t ∧ NegNamed N new t) b := by
+          .ok (.map (mapPutAll es new)) ∧ NegNew N new ∧ Bdd (fun t => MLit E t ∧ NegNamed N new t) b := by
   refine Bdd.induction (P := fun ok b => (∀ t, ok t → MLit E t) → ∀ es, ∃ new,
       Elixir.Module.Types.Descr.«bdd_reduce/3» (D (m + 1)) b (.map es)
         (.function false "Elixir.Module.Types.Descr" "-map_keys_from_negated_set/2-fun-1-" 2 #[.map N]) =
-          .ok (.map (mapPutAll es new.reverse)) ∧ NegNew N new ∧ Bdd (fun t => ok t ∧ NegNamed N new t) b)
+          .ok (.map (mapPutAll es new)) ∧ NegNew N new ∧ Bdd (fun t => ok t ∧ NegNamed N new t) b)
     ?_ ?_ ?_ ?_ (MLit E) b wb (fun _ h => h)
   · intro ok _ es
     exact ⟨[], by rw [Elixir.Module.Types.Descr.«bdd_reduce/3».eq_def]; simp, by simp [NegNew], by simp [Bdd]⟩
@@ -1369,17 +1368,17 @@ theorem neg_reduce (N : List (Term × Term)) (m : Nat) {b : Term} (wb : Bdd (MLi
   · intro ok h lit c u d isLeaf okl _ _ _ ic iu id lits es
     have lits' : ∀ t, Above ok lit t → MLit E t := fun t ht => lits t ht.1
     obtain ⟨n₀, r₀, h₀, k₀⟩ := neg_leaf N m (lits _ okl).1 es
-    obtain ⟨n₁, r₁, h₁, k₁⟩ := ic lits' (mapPutAll es n₀.reverse)
-    obtain ⟨n₂, r₂, h₂, k₂⟩ := iu lits' (mapPutAll (mapPutAll es n₀.reverse) n₁.reverse)
-    obtain ⟨n₃, r₃, h₃, k₃⟩ := id lits' (mapPutAll (mapPutAll (mapPutAll es n₀.reverse) n₁.reverse) n₂.reverse)
-    refine ⟨n₃ ++ n₂ ++ n₁ ++ n₀, ?_, negNew_append (negNew_append (negNew_append h₃ h₂) h₁) h₀, ?_⟩
-    · have shift : mapPutAll es (n₃ ++ n₂ ++ n₁ ++ n₀).reverse =
-          mapPutAll (mapPutAll (mapPutAll (mapPutAll es n₀.reverse) n₁.reverse) n₂.reverse) n₃.reverse := by
-        simp only [mapPutAll, List.reverse_append, List.foldl_append]
+    obtain ⟨n₁, r₁, h₁, k₁⟩ := ic lits' (mapPutAll es n₀)
+    obtain ⟨n₂, r₂, h₂, k₂⟩ := iu lits' (mapPutAll (mapPutAll es n₀) n₁)
+    obtain ⟨n₃, r₃, h₃, k₃⟩ := id lits' (mapPutAll (mapPutAll (mapPutAll es n₀) n₁) n₂)
+    refine ⟨n₀ ++ n₁ ++ n₂ ++ n₃, ?_, negNew_append (negNew_append (negNew_append h₀ h₁) h₂) h₃, ?_⟩
+    · have shift : mapPutAll es (n₀ ++ n₁ ++ n₂ ++ n₃) =
+          mapPutAll (mapPutAll (mapPutAll (mapPutAll es n₀) n₁) n₂) n₃ := by
+        simp only [mapPutAll, List.foldl_append]
       rw [Elixir.Module.Types.Descr.«bdd_reduce/3».eq_def, shift]
       simp [r₀, r₁, r₂, r₃]
-    · have lift : ∀ (n' : List (Term × Term)), (∀ e ∈ n', e ∈ n₃ ++ n₂ ++ n₁ ++ n₀) →
-          ∀ t, (Above ok lit t ∧ NegNamed N n' t) → Above (fun t => ok t ∧ NegNamed N (n₃ ++ n₂ ++ n₁ ++ n₀) t) lit t :=
+    · have lift : ∀ (n' : List (Term × Term)), (∀ e ∈ n', e ∈ n₀ ++ n₁ ++ n₂ ++ n₃) →
+          ∀ t, (Above ok lit t ∧ NegNamed N n' t) → Above (fun t => ok t ∧ NegNamed N (n₀ ++ n₁ ++ n₂ ++ n₃) t) lit t :=
         fun n' sub t ⟨⟨o, lt⟩, nt⟩ => ⟨⟨o, negNamed_mono sub nt⟩, lt⟩
       exact Bdd.node_iff.mpr ⟨isLeaf, ⟨okl, negNamed_mono (fun e me => by simp [me]) k₀⟩,
         k₁.mono (lift n₁ (fun e me => by simp [me])), k₂.mono (lift n₂ (fun e me => by simp [me])), k₃.mono (lift n₃ (fun e me => by simp [me]))⟩
@@ -1590,20 +1589,20 @@ theorem lookup_entries_atom {es : List (Term × Term)} {s : String} {v : Term} (
 
 /-- The keys of the set built from atoms outside a negated set include each of them. -/
 theorem neg_entries_atom {new : List (Term × Term)} {s : String} {v : Term} (h : (Term.atom s, v) ∈ new) :
-    .atom s ∈ (mapEntries (mapPutAll [] new.reverse)).map Prod.fst := by
+    .atom s ∈ (mapEntries (mapPutAll [] new)).map Prod.fst := by
   apply lookup_entries_atom'
-  rw [mapLookup_mapPutAll, List.reverse_reverse]
-  simpa [mapLookup] using lookup_of_mem_atom h
+  rw [mapLookup_mapPutAll]
+  simpa [mapLookup] using lookup_of_mem_atom (List.mem_reverse.mpr h)
 
 /-- The keys of the set built from atoms outside a negated set are among them. -/
 theorem neg_entries_key {N new : List (Term × Term)} (hn : NegNew N new) {e : Term × Term}
-    (me : e ∈ mapEntries (mapPutAll [] new.reverse)) : ∃ s, e.1 = .atom s ∧ mapLookup N (.atom s) = none := by
+    (me : e ∈ mapEntries (mapPutAll [] new)) : ∃ s, e.1 = .atom s ∧ mapLookup N (.atom s) = none := by
   have hl := mapLookup_of_mem_mapEntries me
-  rw [mapLookup_mapPutAll, List.reverse_reverse] at hl
+  rw [mapLookup_mapPutAll] at hl
   simp only [mapLookup, equalExact_eq_decide, List.find?_nil, Option.map_none, Option.or_none,
     Option.map_eq_some_iff] at hl
   obtain ⟨x, hx, -⟩ := hl
-  obtain ⟨s, rfl, hs⟩ := hn x (List.mem_of_find?_eq_some hx)
+  obtain ⟨s, rfl, hs⟩ := hn x (List.mem_reverse.mp (List.mem_of_find?_eq_some hx))
   have := List.find?_some hx
   simp only [decide_eq_true_eq, compareExact_eq_atom] at this
   exact ⟨s, this, hs⟩
@@ -1622,7 +1621,7 @@ theorem neg_keys (ef : EF nd E V den tl K) (N : List (Term × Term)) (m : Nat) {
       Elixir.Module.Types.Descr.«-map_keys_from_negated_set/2-fun-1-/3», Erlang.orddict.«fold/3»,
       Erlang.erlang.«is_function/2», Erlang.maps.«keys/1»]
   obtain ⟨new, run, hn, hk⟩ := neg_reduce N m wb []
-  refine ⟨(mapEntries (mapPutAll [] new.reverse)).map Prod.fst, ?_, fun r mr => ?_, fun s c sN cN ns nc w => ?_⟩
+  refine ⟨(mapEntries (mapPutAll [] new)).map Prod.fst, ?_, fun r mr => ?_, fun s c sN cN ns nc w => ?_⟩
   · simp [Elixir.Module.Types.Descr.«map_keys_from_negated_set/2», run, Erlang.maps.«keys/1»]
   · obtain ⟨e, me, rfl⟩ := List.mem_map.mp mr
     obtain ⟨s, es, hs⟩ := neg_entries_key hn me
@@ -1630,7 +1629,7 @@ theorem neg_keys (ef : EF nd E V den tl K) (N : List (Term × Term)) (m : Nat) {
   · rw [denMF_bdd wb, denMF_bdd wb]
     refine eval_ext hk fun t ⟨lt, nt⟩ => ?_
     obtain ⟨k, tag, l, rfl, -, -⟩ := lt.1
-    have fresh : ∀ a, mapLookup N (.atom a) = none → .atom a ∉ (mapEntries (mapPutAll [] new.reverse)).map Prod.fst →
+    have fresh : ∀ a, mapLookup N (.atom a) = none → .atom a ∉ (mapEntries (mapPutAll [] new)).map Prod.fst →
         mapLookup l (.atom a) = none := fun a aN na =>
       lookup_fresh' fun ma => na (neg_entries_atom (nt k tag l rfl a ma aN))
     have lit : MapLitV E (.tuple #[.integer k, tag, fieldsTerm l]) := lt.1

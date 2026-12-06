@@ -1059,7 +1059,7 @@ theorem not_seen {N : Nat} {S : List (Term × Term)} (hS : SafeN N S) {x : Term}
 theorem safe_put {N : Nat} {S : List (Term × Term)} (hS : SafeN N S) {x : Term} (hx : lh x < N) (one : 1 ≤ lh x)
     (kind : String) : SafeN (lh x) (S ++ [(.cons (.atom kind) x, .atom "true")]) := by
   intro e me
-  rcases mem_put_seen me with rfl | me
+  rcases mem_put_seen.mp me with rfl | me
   · exact ⟨.atom kind, x, rfl, one, Nat.le_refl _⟩
   · obtain ⟨kind', b, e₁, one', hb⟩ := hS e me
     exact ⟨kind', b, e₁, one', by omega⟩
@@ -1078,7 +1078,7 @@ theorem not_seenT {N : Nat} {S : List (Term × Term)} (hS : SafeT N S) {x : Term
 theorem safe_putT {N : Nat} {S : List (Term × Term)} (hS : SafeT N S) {x : Term} (hx : lh x < N) (one : 1 ≤ lh x)
     (kind : String) : SafeN (lh x) (S ++ [(.cons (.atom kind) x, .atom "true")]) := by
   intro e me
-  rcases mem_put_seen me with rfl | me
+  rcases mem_put_seen.mp me with rfl | me
   · exact ⟨.atom kind, x, rfl, one, Nat.le_refl _⟩
   · obtain ⟨h, b, e₁, one', hb⟩ := hS e me
     exact ⟨h, b, e₁, one', by omega⟩
@@ -1393,7 +1393,7 @@ theorem tuple_empty_exact (ef : EF nd E V den tl K) {x : Term} (fx : TField E x)
   · have l1 : lh x = 1 := by omega
     have hS1 : Safe1 nd (S ++ [(.cons (.atom "tuple") x, .atom "true")]) := by
       refine ⟨by have := safe_putT hS hx one "tuple"; rwa [l1] at this, fun e me p fp hit => ?_⟩
-      rcases mem_put_seen me with rfl | me
+      rcases mem_put_seen.mp me with rfl | me
       · rw [compareExact_cons, Ordering.then_eq_eq] at hit
         exact pure (pure_of_exact ef fp wx hit.2)
       · obtain ⟨h', b', e₁, -, hb'⟩ := hS e me
@@ -1705,7 +1705,7 @@ theorem disj_safe_put {N : Nat} {S : List (Term × Term)} (hS : SafeN N S) {x y 
     (hy : lh y < N) (one : 1 ≤ max (lh x) (lh y)) (kind : String) :
     SafeN (max (lh x) (lh y)) (S ++ [(disjKey kind x y, .atom "true")]) := by
   intro e me
-  rcases mem_put_seen me with rfl | me
+  rcases mem_put_seen.mp me with rfl | me
   · exact ⟨_, .cons x y, rfl, by rw [lh_cons]; exact one, by rw [lh_cons]; exact Nat.le_refl _⟩
   · obtain ⟨k, b, e₁, one', hb⟩ := hS e me
     exact ⟨k, b, e₁, one', by omega⟩
@@ -1954,7 +1954,7 @@ theorem tuple_disj_exact (ef : EF nd E V den tl K) {x y : Term} (fx : TField E x
   · have l1 : max (lh x) (lh y) = 1 := by omega
     have hS1 : Safe1 nd (S ++ [(disjKey "tuple" x y, .atom "true")]) := by
       refine ⟨by rw [← l1]; exact hS', fun e me p fp hit => ?_⟩
-      rcases mem_put_seen me with rfl | me
+      rcases mem_put_seen.mp me with rfl | me
       · simp only [disjKey, compareExact_cons, Ordering.then_eq_eq] at hit
         have := (atom_exact hit.1 (s := "tuple")).mp rfl
         simp at this
@@ -2413,7 +2413,7 @@ theorem nl_fresh {N : Nat} {S : List (Term × Term)} (hS : SafeN N S) {r : Term}
 theorem nl_safe_put {N : Nat} {S : List (Term × Term)} (hS : SafeN N S) {r : Term} (hr : lh r < N) (one : 1 ≤ lh r)
     (kind : String) : SafeN (lh r) (S ++ [(.cons (.atom kind) r, .atom "true")]) := by
   intro e me
-  rcases mem_put_seen me with rfl | me
+  rcases mem_put_seen.mp me with rfl | me
   · exact ⟨.atom kind, r, rfl, one, Nat.le_refl _⟩
   · obtain ⟨k, b, e₁, one', hb⟩ := hS e me
     exact ⟨k, b, e₁, one', by omega⟩
@@ -2432,7 +2432,7 @@ theorem nl_safeF_put {N : Nat} {S : List (Term × Term)} (hS : SafeN N S) (r : T
   simp only [Term.map.injEq] at e
   subst e
   refine ⟨_, rfl, fun e me k hit => ?_⟩
-  rcases mem_put_seen me with rfl | me
+  rcases mem_put_seen.mp me with rfl | me
   · rw [compareExact_cons, Ordering.then_eq_eq] at hit
     exact nt hit.2
   · exact all e me k hit
