@@ -808,7 +808,7 @@ defmodule STTDescrProofsTest do
     termination_suffix(&:orddict.merge/3, ~LEAN"partial_fixpoint", recur: true)
     termination_suffix(&Descr.fields_merge_with_defaults/5, ~LEAN"partial_fixpoint", recur: true)
     termination_suffix(&:lists.duplicate/3, ~LEAN"partial_fixpoint", recur: true)
-    termination_suffix(&Descr.opt_map_union_strategy/5, ~LEAN"partial_fixpoint", recur: true)
+    termination_suffix(&Descr.opt_map_union_strategy/6, ~LEAN"partial_fixpoint", recur: true)
     termination_suffix(&Descr.opt_tuple_fuse_elements/4, ~LEAN"partial_fixpoint", recur: true)
     termination_suffix(&Descr.opt_tuple_union_leaf/2, ~LEAN"partial_fixpoint", recur: true)
     termination_suffix(&Descr.empty_difference_subtype?/3, ~LEAN"partial_fixpoint", recur: true)

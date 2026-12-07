@@ -799,35 +799,191 @@ theorem cons_ne_top3 (k a f t k₀ : Term) :
     subst e₃
     simp at e₀
 
+/-- `opt_map_union/3` falls back to `map_union/2` unless both arguments are leaves, or one is a leaf and the
+other a node. -/
 theorem opt_map_union_fallback (d : Dispatcher) (x w s : Term)
-    (h : (∀ k a b, x ≠ .tuple #[k, a, b]) ∨ (∀ k a b, w ≠ .tuple #[k, a, b])) :
+    (h₁ : (∀ a b c, x ≠ .tuple #[a, b, c]) ∨ (∀ a b c, w ≠ .tuple #[a, b, c]))
+    (h₂ : (∀ a b c, x ≠ .tuple #[a, b, c]) ∨ (∀ a b c e f, w ≠ .tuple #[a, b, c, e, f]))
+    (h₃ : (∀ a b c e f, x ≠ .tuple #[a, b, c, e, f]) ∨ (∀ a b c, w ≠ .tuple #[a, b, c])) :
     Elixir.Module.Types.Descr.«opt_map_union/3» d x w s = Elixir.Module.Types.Descr.«map_union/2» x w := by
   unfold Elixir.Module.Types.Descr.«opt_map_union/3»
   split
   · unfold Elixir.Module.Types.Descr.«map_union/2»; rfl
   · unfold Elixir.Module.Types.Descr.«map_union/2»
     split
-    · rename_i h₁ heq h₂; exact (h₂ _ rfl).elim
+    · rename_i _ _ hh; exact (hh _ rfl).elim
     · simp_all
-    · rename_i h₁ h₂; exact (h₂ _ rfl).elim
+    · rename_i _ hh; exact (hh _ rfl).elim
   · simp only [leaf_guard]
     split
     · rw [ite_eq_right]
-      · split
-        · rcases h with h | h
-          · exact (h _ _ _ rfl).elim
-          · exact (h _ _ _ rfl).elim
-        · rfl
+      · split <;> rcases h₁ with h | h <;> rcases h₂ with h' | h' <;> rcases h₃ with h'' | h'' <;>
+          first | rfl | exact (h _ _ _ rfl).elim | exact (h' _ _ _ rfl).elim | exact (h' _ _ _ _ _ rfl).elim |
+            exact (h'' _ _ _ rfl).elim | exact (h'' _ _ _ _ _ rfl).elim
       · intro e
         obtain ⟨a, b, c, rfl, -⟩ := exact_tuple3 e
-        rcases h with h | h
+        rcases h₁ with h | h
         · exact h _ _ _ rfl
         · exact h _ _ _ rfl
-    · split
-      · rcases h with h | h
-        · exact (h _ _ _ rfl).elim
-        · exact (h _ _ _ rfl).elim
+    · split <;> rcases h₁ with h | h <;> rcases h₂ with h' | h' <;> rcases h₃ with h'' | h'' <;>
+        first | rfl | exact (h _ _ _ rfl).elim | exact (h' _ _ _ rfl).elim | exact (h' _ _ _ _ _ rfl).elim |
+          exact (h'' _ _ _ rfl).elim | exact (h'' _ _ _ _ _ rfl).elim
+
+/-- `opt_map_union/3` unites a leaf other than the top one with a node by walking the node. -/
+theorem opt_map_union_leaf_node (d : Dispatcher) {k : Int} {tag f : Term}
+    (nt : ∀ k', Term.tuple #[.integer k, tag, f] ≠ .tuple #[k', .atom "open", .nil]) (h lit c u e s : Term) :
+    Elixir.Module.Types.Descr.«opt_map_union/3» d (.tuple #[.integer k, tag, f]) (.tuple #[h, lit, c, u, e]) s =
+      Elixir.Module.Types.Descr.«bdd_union_leaf/3» d (.tuple #[h, lit, c, u, e]) (.tuple #[.integer k, tag, f])
+        (.function false "Elixir.Module.Types.Descr" "opt_map_union_leaf" 2 #[]) := by
+  unfold Elixir.Module.Types.Descr.«opt_map_union/3»
+  split
+  · rename_i heq; exact (nt _ heq).elim
+  · exfalso; simp_all
+  · simp only [leaf_guard]
+    rw [ite_eq_right (fun e => absurd e (exact_ne3 (fun a b c h => by simp at h)))]
+    rfl
+
+/-- `opt_map_union/3` unites a node with a leaf other than the top one by walking the node. -/
+theorem opt_map_union_node_leaf (d : Dispatcher) {k : Int} {tag f : Term}
+    (nt : ∀ k', Term.tuple #[.integer k, tag, f] ≠ .tuple #[k', .atom "open", .nil]) (h lit c u e s : Term) :
+    Elixir.Module.Types.Descr.«opt_map_union/3» d (.tuple #[h, lit, c, u, e]) (.tuple #[.integer k, tag, f]) s =
+      Elixir.Module.Types.Descr.«bdd_union_leaf/3» d (.tuple #[h, lit, c, u, e]) (.tuple #[.integer k, tag, f])
+        (.function false "Elixir.Module.Types.Descr" "opt_map_union_leaf" 2 #[]) := by
+  unfold Elixir.Module.Types.Descr.«opt_map_union/3»
+  split
+  · exfalso; simp_all
+  · exfalso; simp_all
+  · rfl
+
+/-- `bdd_union_leaf/3` unites a leaf into a BDD, when the check it is given on two leaves answers `nil` or the
+one that holds the other. -/
+theorem union_leaf_spec {d : Dispatcher} {fn L : Term} {Q : Term → Prop} {R : (Term → Bool) → Prop}
+    (resp : ∀ ρ, R ρ → Resp ρ) (hL : IsLeaf L)
+    (hfn : ∀ a, Q a → IsLeaf a → ∃ r, d.pure fn #[a, L] = .ok r ∧
+      (r = .atom "nil" ∨ (r = a ∧ ∀ ρ, R ρ → ρ L = Bool.true → ρ a = Bool.true) ∨
+        (r = L ∧ ∀ ρ, R ρ → ρ a = Bool.true → ρ L = Bool.true))) :
+    ∀ (ok : Term → Prop) (b : Term), Bdd ok b → (∀ t, ok t → Q t) →
+      ∃ r, Elixir.Module.Types.Descr.«bdd_union_leaf/3» d b L fn = .ok r ∧
+        (∀ ok', Bdd ok' b → ok' L → Bdd ok' r) ∧ ∀ ρ, R ρ → eval ρ r = (eval ρ b || ρ L) := by
+  obtain ⟨kL, xL, yL, rfl⟩ := hL
+  have wL : Bdd (fun _ => True) (.tuple #[.integer kL, xL, yL]) := Bdd.leaf_iff.mpr trivial
+  -- Anything else unites the leaf.
+  have fallback : ∀ b, Bdd (fun _ => True) b →
+      Elixir.Module.Types.Descr.«bdd_union_leaf/3» d b (.tuple #[.integer kL, xL, yL]) fn =
+        Elixir.Module.Types.Descr.«bdd_union/2» b (.tuple #[.integer kL, xL, yL]) →
+      ∃ r, Elixir.Module.Types.Descr.«bdd_union_leaf/3» d b (.tuple #[.integer kL, xL, yL]) fn = .ok r ∧
+        (∀ ok', Bdd ok' b → ok' (.tuple #[.integer kL, xL, yL]) → Bdd ok' r) ∧
+        ∀ ρ, R ρ → eval ρ r = (eval ρ b || ρ (.tuple #[.integer kL, xL, yL])) := by
+    intro b wb run
+    obtain ⟨r, ru, keep, sem⟩ := union_ok wb wL
+    exact ⟨r, run.trans ru, fun ok' w o => keep ok' w (Bdd.leaf_iff.mpr o),
+      fun ρ hρ => by rw [sem ρ (resp ρ hρ), eval_leaf]⟩
+  refine Bdd.induction (P := fun ok b => (∀ t, ok t → Q t) →
+      ∃ r, Elixir.Module.Types.Descr.«bdd_union_leaf/3» d b (.tuple #[.integer kL, xL, yL]) fn = .ok r ∧
+        (∀ ok', Bdd ok' b → ok' (.tuple #[.integer kL, xL, yL]) → Bdd ok' r) ∧
+        ∀ ρ, R ρ → eval ρ r = (eval ρ b || ρ (.tuple #[.integer kL, xL, yL]))) ?_ ?_ ?_ ?_
+  · intro ok _
+    exact fallback _ Bdd.top (by unfold Elixir.Module.Types.Descr.«bdd_union_leaf/3»; rfl)
+  · intro ok _
+    exact fallback _ Bdd.bot (by unfold Elixir.Module.Types.Descr.«bdd_union_leaf/3»; rfl)
+  · intro ok k x y okl q
+    obtain ⟨r, run, h⟩ := hfn _ (q _ okl) ⟨k, x, y, rfl⟩
+    rcases h with rfl | ⟨rfl, sub⟩ | ⟨rfl, sub⟩
+    · refine fallback _ (Bdd.leaf_iff.mpr trivial) ?_
+      unfold Elixir.Module.Types.Descr.«bdd_union_leaf/3»
+      simp [run, Lynx.Term.isMember, Lynx.Except.guard, Term.true]
+    · refine ⟨_, ?_, fun ok' w _ => w, fun ρ hρ => ?_⟩
+      · unfold Elixir.Module.Types.Descr.«bdd_union_leaf/3»
+        simp [run, Lynx.Term.isMember, Lynx.Except.guard, Term.false]
+      · have := sub ρ hρ
+        simp only [eval_leaf]
+        cases h : ρ (.tuple #[.integer kL, xL, yL]) <;> simp_all
+    · refine ⟨_, ?_, fun ok' _ o => Bdd.leaf_iff.mpr o, fun ρ hρ => ?_⟩
+      · unfold Elixir.Module.Types.Descr.«bdd_union_leaf/3»
+        simp [run, Lynx.Term.isMember, Lynx.Except.guard, Term.false]
+      · have := sub ρ hρ
+        simp only [eval_leaf]
+        cases h : ρ (.tuple #[.integer k, x, y]) <;> simp_all
+  · intro ok h lit c u e isLeaf okLit hc hu he _ ihu _ q
+    have wb : Bdd ok (.tuple #[.integer h, lit, c, u, e]) := Bdd.node_iff.mpr ⟨isLeaf, okLit, hc, hu, he⟩
+    by_cases chain : ¬(c = .atom "bdd_top" ∧ e = .atom "bdd_bot")
+    · refine fallback _ (wb.mono fun _ _ => trivial) ?_
+      unfold Elixir.Module.Types.Descr.«bdd_union_leaf/3»
+      split
+      · rename_i heq; simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq] at heq
+        exact (chain ⟨heq.2.2.1, heq.2.2.2.2.1⟩).elim
+      · rename_i heq; simp at heq
       · rfl
+    obtain ⟨rfl, rfl⟩ := Classical.not_not.mp chain
+    obtain ⟨nu, runu, keepu, semu⟩ := ihu fun t ht => q t ht.1
+    have uT : Bdd (fun _ => True) u := hu.mono fun _ _ => trivial
+    have nuT : Bdd (fun _ => True) nu := keepu _ uT trivial
+    have lu : ∀ ok', Bdd ok' (.tuple #[.integer h, lit, .atom "bdd_top", u, .atom "bdd_bot"]) → Bdd ok' u :=
+      fun ok' w => (Bdd.node_iff.mp w).2.2.2.1.mono fun _ h => h.1
+    have litB : ∀ ok', ok' lit → Bdd ok' lit := by
+      obtain ⟨k, x, y, rfl⟩ := isLeaf; exact fun ok' o => Bdd.leaf_iff.mpr o
+    have evl : ∀ ρ, eval ρ lit = ρ lit := by
+      obtain ⟨k, x, y, rfl⟩ := isLeaf; exact fun ρ => eval_leaf ρ _ _ _
+    obtain ⟨r, run, hr⟩ := hfn lit (q _ okLit) isLeaf
+    rcases hr with rfl | ⟨hr, sub⟩ | ⟨rfl, sub⟩
+    rotate_left
+    · rw [hr] at run
+      refine ⟨_, ?_, fun ok' w _ => w, fun ρ hρ => ?_⟩
+      · unfold Elixir.Module.Types.Descr.«bdd_union_leaf/3»
+        obtain ⟨k, x, y, rfl⟩ := isLeaf
+        simp [run, Erlang.erlang.«=:=/2», Term.true, Term.false]
+      · have := sub ρ hρ
+        simp only [eval_node, eval_top, eval_bot]
+        cases h₁ : ρ (.tuple #[.integer kL, xL, yL]) <;> cases h₂ : ρ lit <;> simp_all
+    rotate_right
+    · by_cases same : compareExact (fuel nu u) nu u = .eq
+      · refine ⟨_, ?_, fun ok' w _ => w, fun ρ hρ => ?_⟩
+        · unfold Elixir.Module.Types.Descr.«bdd_union_leaf/3»
+          simp [run, runu, Erlang.erlang.«=:=/2», Term.true, Term.false, same]
+        · have s := semu ρ hρ
+          rw [eval_congr nuT (resp ρ hρ) same] at s
+          simp only [eval_node, eval_top, eval_bot] at s ⊢
+          revert s
+          generalize ρ lit = A
+          generalize eval ρ u = B
+          generalize ρ (.tuple #[.integer kL, xL, yL]) = C
+          revert A B C
+          decide
+      by_cases lt : Term.compare (Term.fuel lit (.tuple #[.integer kL, xL, yL])) lit (.tuple #[.integer kL, xL, yL]) = .lt
+      · obtain ⟨h', node⟩ := node_new (okc := fun _ => True) (okd := fun _ => True) lit (.atom "bdd_top") nu (.atom "bdd_bot") isLeaf
+          Bdd.top nuT Bdd.bot
+        refine ⟨.tuple #[.integer h', lit, .atom "bdd_top", nu, .atom "bdd_bot"], ?_, fun ok' w o => ?_, fun ρ hρ => ?_⟩
+        · unfold Elixir.Module.Types.Descr.«bdd_union_leaf/3»
+          simp [run, runu, Erlang.erlang.«=:=/2», Term.true, Term.false, same, Erlang.erlang.«</2», lt, node]
+        · obtain ⟨-, ol, -, wu, -⟩ := Bdd.node_iff.mp w
+          exact Bdd.node_iff.mpr ⟨isLeaf, ol, Bdd.top, keepu _ wu ⟨o, lt⟩, Bdd.bot⟩
+        · have s := semu ρ hρ
+          simp only [eval_node, eval_top, eval_bot] at s ⊢
+          rw [s]
+          cases ρ lit <;> simp [Bool.or_assoc]
+      · obtain ⟨r', ru', keep', sem'⟩ := union_ok (litB (fun _ => True) trivial) nuT
+        refine ⟨r', ?_, fun ok' w o => keep' ok' ?_ (keepu ok' (lu ok' w) o), fun ρ hρ => ?_⟩
+        · unfold Elixir.Module.Types.Descr.«bdd_union_leaf/3»
+          simp [run, runu, Erlang.erlang.«=:=/2», Term.true, Term.false, same, Erlang.erlang.«</2», lt, ru']
+        · exact litB ok' (Bdd.node_iff.mp w).2.1
+        · rw [sem' ρ (resp ρ hρ), semu ρ hρ, evl]
+          simp only [eval_node, eval_top, eval_bot]
+          cases ρ lit <;> simp [Bool.or_assoc]
+    · by_cases same : compareExact (fuel (.tuple #[.integer kL, xL, yL]) lit) (.tuple #[.integer kL, xL, yL]) lit = .eq
+      · refine ⟨_, ?_, fun ok' w _ => w, fun ρ hρ => ?_⟩
+        · unfold Elixir.Module.Types.Descr.«bdd_union_leaf/3»
+          simp [run, Erlang.erlang.«=:=/2», Term.true, Term.false, same]
+        · have l := resp ρ hρ _ _ (compare_eq_of_compareExact_eq _ _ same)
+          simp only [eval_node, eval_top, eval_bot]
+          rw [l]
+          cases ρ lit <;> simp
+      · refine ⟨nu, ?_, fun ok' w o => keepu ok' (lu ok' w) o, fun ρ hρ => ?_⟩
+        · unfold Elixir.Module.Types.Descr.«bdd_union_leaf/3»
+          simp [run, Erlang.erlang.«=:=/2», Term.true, Term.false, same, runu]
+        · have := sub ρ hρ
+          rw [semu ρ hρ]
+          simp only [eval_node, eval_top, eval_bot]
+          cases h₁ : ρ (.tuple #[.integer kL, xL, yL]) <;> cases h₂ : ρ lit <;> simp_all
 
 theorem inter_term_right (d : Dispatcher) (e : Term) :
     Elixir.Module.Types.Descr.«bare_intersection/2» d e (.atom "term") = .ok e := by

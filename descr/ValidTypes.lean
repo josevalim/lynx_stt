@@ -1602,9 +1602,66 @@ theorem remove_bdd_step (U : List Term) (a b : Term) (wa : Bdd (· ∈ U) a) (wb
   · refine ⟨_, ?_, fun ok oka _ => oka, fun ρ _ => rfl, fun na _ => na⟩
     unfold Elixir.Module.Types.Descr.«bdd_remove_bdd/2»
     simp [Erlang.erlang.«=:=/2», same]
-  · refine ⟨_, ?_, fun ok oka _ => oka, fun ρ _ => rfl, fun na _ => na⟩
-    unfold Elixir.Module.Types.Descr.«bdd_remove_bdd/2»
-    simp [Erlang.erlang.«=:=/2», same]
+  · -- A leaf: a node removes it when its union holds it, or when it is its always constrained literal.
+    rcases wb.shape with rfl | rfl | ⟨k', x', y', rfl⟩ | ⟨h₂, lb, c₂, u₂, d₂, rfl⟩
+    · refine ⟨_, ?_, fun ok oka _ => oka, fun ρ _ => rfl, fun na _ => na⟩
+      unfold Elixir.Module.Types.Descr.«bdd_remove_bdd/2»
+      simp [Erlang.erlang.«=:=/2», same]
+    · refine ⟨_, ?_, fun ok oka _ => oka, fun ρ _ => rfl, fun na _ => na⟩
+      unfold Elixir.Module.Types.Descr.«bdd_remove_bdd/2»
+      simp [Erlang.erlang.«=:=/2», same]
+    · refine ⟨_, ?_, fun ok oka _ => oka, fun ρ _ => rfl, fun na _ => na⟩
+      unfold Elixir.Module.Types.Descr.«bdd_remove_bdd/2»
+      simp [Erlang.erlang.«=:=/2», same]
+    have ha : head (.tuple #[.integer k, x, y]) = some (.tuple #[.integer k, x, y]) := by simp [head]
+    have hb : head (.tuple #[.integer h₂, lb, c₂, u₂, d₂]) = some lb := by simp [head]
+    have splitB : Split _ lb c₂ u₂ d₂ := Or.inl ⟨h₂, rfl⟩
+    have lbU : lb ∈ U := head_ok wb hb
+    obtain ⟨hc₂, hu₂, hd₂⟩ := splitB.children wb
+    obtain ⟨Hc₂, Hu₂, Hd₂⟩ := splitB.high wb
+    rcases order : Term.compare (Term.fuel (.tuple #[.integer k, x, y]) lb) (.tuple #[.integer k, x, y]) lb
+    · -- lt: the leaf is kept
+      refine ⟨_, ?_, fun ok oka _ => oka, fun ρ _ => rfl, fun na _ => na⟩
+      unfold Elixir.Module.Types.Descr.«bdd_remove_bdd/2»
+      simp [Erlang.erlang.«=:=/2», same, Erlang.erlang.«>/2», Erlang.erlang.«==/2», order, Lynx.Except.andAlso]
+    · -- eq: removed when the node always holds its literal
+      by_cases ct : c₂ = .atom "bdd_top"
+      · subst ct
+        refine ⟨.atom "bdd_bot", ?_, fun _ _ _ => Bdd.bot, fun ρ resp => ?_, fun na _ => (NoLeaf.leaf na).elim⟩
+        · unfold Elixir.Module.Types.Descr.«bdd_remove_bdd/2»
+          simp [Erlang.erlang.«=:=/2», same, Erlang.erlang.«>/2», Erlang.erlang.«==/2», order, Lynx.Except.andAlso]
+        · have l := resp _ _ order
+          simp only [eval_node, eval_leaf, eval_bot, eval_top] at l ⊢
+          rw [l]
+          cases ρ lb <;> simp
+      · refine ⟨_, ?_, fun ok oka _ => oka, fun ρ _ => rfl, fun na _ => na⟩
+        unfold Elixir.Module.Types.Descr.«bdd_remove_bdd/2»
+        simp [Erlang.erlang.«=:=/2», same, Erlang.erlang.«>/2», Erlang.erlang.«==/2», order, Lynx.Except.andAlso, ct]
+    · -- gt: what the union of the node removes
+      have order' : Term.compare (Term.fuel lb (.tuple #[.integer k, x, y])) lb (.tuple #[.integer k, x, y]) = .lt :=
+        Lynx.Term.compare_lt_of_gt order
+      have raiseA : ∀ {ok : Term → Prop}, Bdd ok (.tuple #[.integer k, x, y]) →
+          Bdd (Above ok lb) (.tuple #[.integer k, x, y]) :=
+        fun w => w.raise fun l hl => by rw [ha] at hl; cases hl; exact order'
+      have HA := (raiseA wa).mono fun _ h => h.2
+      obtain ⟨r, run, keep, sem, nl⟩ := (ih _ u₂ wa (hu₂.mono fun _ h => h.1)
+        (μ_lt (fun m ha' hb' => ⟨ha', (High.split splitB wb hb').2.1⟩) lbU
+          (fun hh => not_high_head wb hb hh.2) ⟨HA, Hu₂⟩)).2.1
+      refine ⟨r, ?_, fun ok oka okb => keep ok oka ((splitB.children okb).2.1.mono fun _ h => h.1),
+        fun ρ resp => ?_, fun na nb => nl na (NoLeaf.node.mp nb).2.1⟩
+      · unfold Elixir.Module.Types.Descr.«bdd_remove_bdd/2»
+        simp [Erlang.erlang.«=:=/2», same, Erlang.erlang.«>/2», order, run]
+      · have s := sem ρ resp
+        rw [eval_node]
+        revert s
+        generalize eval ρ (.tuple #[.integer k, x, y]) = A
+        generalize ρ lb = L
+        generalize eval ρ c₂ = C₂
+        generalize eval ρ u₂ = U₂
+        generalize eval ρ d₂ = D₂
+        generalize eval ρ r = R
+        revert A L C₂ U₂ D₂ R
+        decide
   rcases wb.shape with rfl | rfl | ⟨k, x, y, rfl⟩ | ⟨h₂, lb, c₂, u₂, d₂, rfl⟩
   · refine ⟨_, ?_, fun ok oka _ => oka, fun ρ _ => rfl, fun na _ => na⟩
     unfold Elixir.Module.Types.Descr.«bdd_remove_bdd/2»

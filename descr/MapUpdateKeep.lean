@@ -4347,7 +4347,7 @@ theorem named_tail (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) {v : T
       Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2», Lynx.Except.orElse, modeT]
 
 /-- The union of the maps of `map_update_static_dnf/6`. -/
-theorem union_Y (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) (B : List Term) (fB : ∀ b ∈ B, MField E b)
+theorem union_Y (ef : EF nd E V den tl K) {m : Nat} (hm : K + 2 ≤ m) (B : List Term) (fB : ∀ b ∈ B, MField E b)
     {S : MW V → Prop} (sB : ∀ w, (∃ b ∈ B, denMF E den b w = Bool.true) ↔ S w) :
     ∃ r, Elixir.Module.Types.Descr.«map_union_all/1» (D m) (Term.list B) = .ok r ∧
       ((r = .atom "bdd_bot" ∧ ∀ w, ¬S w) ∨ (r ≠ .atom "bdd_bot" ∧ MField E r ∧ ∀ w, denMF E den r w = Bool.true ↔ S w)) := by

@@ -1149,7 +1149,7 @@ theorem putAt_none (ef : EF nd E V den tl K) {a : String} {w : MW V} : ¬PutAt d
 
 /-- The end of the general clause of `map_update_named_key/5` deleting a key: the single group of rests gets the
 absent field. -/
-theorem del_tail (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) (a : String) (keep : Bool)
+theorem del_tail (ef : EF nd E V den tl K) {m : Nat} (hm : K + 2 ≤ m) (a : String) (keep : Bool)
     (pairs : List Term) (hp : UpdQ E a absF Bool.true pairs) :
     ∃ bdds, (∀ κ : Term → Except Exception Term, (do
         let p ← Elixir.Module.Types.Descr.«map_update_maybe_apply_callback/2» (D (m + 1)) (Term.list pairs)

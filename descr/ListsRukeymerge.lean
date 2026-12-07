@@ -4156,7 +4156,7 @@ theorem mergeOk_litA (a : String) : MergeOk E (LitA E a) := by
   rw [look a ne, la₁]
 
 /-- `map_union_pairs/1` unites map types two by two. -/
-theorem munion_list (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) {ok : Term → Prop} (mok : MergeOk E ok) :
+theorem munion_list (ef : EF nd E V den tl K) {m : Nat} (hm : K + 2 ≤ m) {ok : Term → Prop} (mok : MergeOk E ok) :
     ∀ Bs : List Term, (∀ b ∈ Bs, MField E b ∧ OField ok b) →
       ∃ Cs : List Term, Elixir.Module.Types.Descr.«map_union_pairs/1» (D m) (Term.list Bs) = .ok (Term.list Cs) ∧
         Cs.length ≤ Bs.length ∧ (2 ≤ Bs.length → Cs.length < Bs.length) ∧
@@ -4182,7 +4182,7 @@ theorem munion_list (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) {ok : Ter
       exact or_assoc
 
 /-- `map_union_all/1` unites map types. -/
-theorem munion_all (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) {ok : Term → Prop} (mok : MergeOk E ok) :
+theorem munion_all (ef : EF nd E V den tl K) {m : Nat} (hm : K + 2 ≤ m) {ok : Term → Prop} (mok : MergeOk E ok) :
     ∀ (n : Nat) (Bs : List Term), Bs.length ≤ n → (∀ b ∈ Bs, MField E b ∧ OField ok b) →
       ∃ r, Elixir.Module.Types.Descr.«map_union_all/1» (D m) (Term.list Bs) = .ok r ∧ MField E r ∧ OField ok r ∧
         ∀ w : MW V, denMF E den r w = Bool.true ↔ ∃ b ∈ Bs, denMF E den b w = Bool.true
@@ -5298,7 +5298,7 @@ theorem absF_new_apart (v : Term) :
 
 /-- Uniting rests without a key and putting a field there: the maps the field accepts whose other keys are those of
 one of the rests. -/
-theorem put_rests (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) (a : String) {v ov : Term} {P : MW V → Prop}
+theorem put_rests (ef : EF nd E V den tl K) {m : Nat} (hm : K + 2 ≤ m) (a : String) {v ov : Term} {P : MW V → Prop}
     (lp : LeafPut E den a v ov P) (rs : List Term) (hrs : ∀ b ∈ rs, MField E b ∧ OField (LitA E a) b) :
     ∃ r', (do
         let u ← Elixir.Module.Types.Descr.«map_union_all/1» (D m) (Term.list rs)
@@ -5424,7 +5424,7 @@ theorem group_fold {v : Term} (m : Nat) (pairs : List Term)
 
 /-- The puts of `map_update_named_key/5` over groups of rests: the new field into the rests of present keys, and the
 absent field into the rests of absent ones. -/
-theorem group_bdds (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) (a : String) {v : Term} (hv : E v)
+theorem group_bdds (ef : EF nd E V den tl K) {m : Nat} (hm : K + 2 ≤ m) (a : String) {v : Term} (hv : E v)
     {keep : Bool} (pairs : List Term) (hp : UpdQ E a (.tuple #[v, .atom "false"]) keep pairs)
     (entries : List (Term × Term)) (inv : GInv v pairs entries) :
     ∃ bdds, Erlang.lists.«map/2» (D (m + 1)) (.function false "Elixir.Module.Types.Descr" "-map_update_named_key/5-fun-2-" 1
@@ -5652,7 +5652,7 @@ theorem keep_fold (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) (a : St
 
 
 /-- The end of the general clause of `map_update_named_key/5`: grouping the pairs by field and putting each field. -/
-theorem keep_tail (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) (a : String) {v : Term} (hv : E v) (keep : Bool)
+theorem keep_tail (ef : EF nd E V den tl K) {m : Nat} (hm : K + 2 ≤ m) (a : String) {v : Term} (hv : E v) (keep : Bool)
     (pairs : List Term) (hp : UpdQ E a (.tuple #[v, .atom "false"]) keep pairs) :
     ∃ bdds, (∀ κ : Term → Except Exception Term, (do
         let p ← Elixir.Module.Types.Descr.«map_update_maybe_apply_callback/2» (D (m + 1)) (Term.list pairs)

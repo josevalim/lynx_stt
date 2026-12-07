@@ -2723,7 +2723,7 @@ theorem mapsD_nil {S : MW V → Prop} (h : ∀ w, ¬S w) : MapsD E den [] S :=
     fun w => by simp [mapLookup, h w]⟩
 
 /-- `opt_union/2` of types holding only maps unites their maps. -/
-theorem mapsD_union (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) {L R : List (Term × Term)}
+theorem mapsD_union (ef : EF nd E V den tl K) {m : Nat} (hm : K + 2 ≤ m) {L R : List (Term × Term)}
     {S₁ S₂ : MW V → Prop} (hL : MapsD E den L S₁) (hR : MapsD E den R S₂) :
     ∃ U, Elixir.Module.Types.Descr.«opt_union/2» (D (m + 1)) (.map L) (.map R) = .ok (.map U) ∧
       MapsD E den U (fun w => S₁ w ∨ S₂ w) := by
