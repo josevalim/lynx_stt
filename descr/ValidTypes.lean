@@ -3399,28 +3399,55 @@ theorem any_bdd_spec : ∀ (n : Nat) (b lower : Term), sizeOf b ≤ n → «any_
         (ih d _ (by simp at size; omega) hd).mono lift⟩
     · simp [Term.true] at h
 
-/-- Element types that `nested?/2` accepts at a depth. -/
-abbrev NestedOk (E : Term → Prop) (depth : Term) : Prop := ∀ e, «nested?/2» e depth = .ok Term.true → E e
+theorem canon_tuple {xs : Array Term} (c : Canonical (.tuple xs)) : ∀ x ∈ xs, Canonical x := by
+  cases c; assumption
 
-theorem elements_spec (hE : NestedOk E depth) : ∀ {xs : Term}, «elements?/2» xs depth = .ok Term.true → AllElem E xs
-  | .nil, _ => ⟨[], rfl, by simp⟩
-  | .cons x xs, h => by
+theorem canon_cons {a b : Term} (c : Canonical (.cons a b)) : Canonical a ∧ Canonical b := by
+  cases c; exact ⟨‹_›, ‹_›⟩
+
+theorem canon_map {X : List (Term × Term)} (c : Canonical (.map X)) : ∀ p ∈ X, Canonical p.1 ∧ Canonical p.2 := by
+  cases c with
+  | map _ _ hk hv => exact fun p hp => ⟨hk p.1 p.2 hp, hv p.1 p.2 hp⟩
+
+/-- Elements of canonical lists are canonical. -/
+theorem canon_list : ∀ {l : List Term}, Canonical (Term.list l) → ∀ a ∈ l, Canonical a
+  | [], _ => by simp
+  | x :: xs, c => by
+    intro a ma
+    rcases List.mem_cons.mp ma with rfl | m
+    · exact (canon_cons c).1
+    · exact canon_list (canon_cons c).2 a m
+
+theorem canon_lookup {X : List (Term × Term)} {q v : Term} (c : Canonical (.map X)) (h : mapLookup X q = some v) :
+    Canonical v := by
+  obtain ⟨e, me, -, rfl⟩ := lookup_found _ _ _ (by rw [mapLookup_mapEntries]; exact h)
+  exact (canon_map c e (mem_of_mem_mapEntries me)).2
+
+/-- Canonical element types that `nested?/2` accepts at a depth. Law inputs are canonical, and so is every term
+they hold. -/
+abbrev NestedOk (E : Term → Prop) (depth : Term) : Prop :=
+  ∀ e, Canonical e → «nested?/2» e depth = .ok Term.true → E e
+
+theorem elements_spec (hE : NestedOk E depth) :
+    ∀ {xs : Term}, Canonical xs → «elements?/2» xs depth = .ok Term.true → AllElem E xs
+  | .nil, _, _ => ⟨[], rfl, by simp⟩
+  | .cons x xs, c, h => by
     unfold «elements?/2» at h
     simp only [Term.true, Lynx.Except.andAlso_eq_true] at h
-    obtain ⟨l, rfl, hl⟩ := elements_spec hE h.2
+    obtain ⟨l, rfl, hl⟩ := elements_spec hE (canon_cons c).2 h.2
     exact ⟨x :: l, rfl, fun e me => by
       rcases List.mem_cons.mp me with rfl | me
-      · exact hE _ h.1
+      · exact hE _ (canon_cons c).1 h.1
       · exact hl e me⟩
-  | .atom _, h | .integer _, h | .float _, h | .reference _, h | .function _ _ _ _ _, h | .pid _, h
-  | .tuple _, h | .map _, h | .bitstring _ _ _, h => by unfold «elements?/2» at h; simp [Term.true] at h
+  | .atom _, _, h | .integer _, _, h | .float _, _, h | .reference _, _, h | .function _ _ _ _ _, _, h | .pid _, _, h
+  | .tuple _, _, h | .map _, _, h | .bitstring _ _ _, _, h => by unfold «elements?/2» at h; simp [Term.true] at h
 
 /-- The top tuple literal `{_, open, []}`, which tuple operations treat as the top type. -/
 def IsTop (t : Term) : Prop := ∃ k : Term, t = .tuple #[k, .atom "open", .nil]
 
 def TupleOk (E : Term → Prop) (t : Term) : Prop := TupleLit E t ∧ ¬IsTop t
 
-theorem tuple_literal_spec (hE : NestedOk E depth) {lit lower : Term}
+theorem tuple_literal_spec (hE : NestedOk E depth) {lit lower : Term} (cl : Canonical lit)
     (h : «tuple_literal?/3» lit lower depth = .ok Term.true) :
     IsLeaf lit ∧ Term.compare (Term.fuel lower lit) lower lit = .lt ∧ TupleOk E lit := by
   unfold «tuple_literal?/3» at h
@@ -3446,13 +3473,13 @@ theorem tuple_literal_spec (hE : NestedOk E depth) {lit lower : Term}
           · subst en
             simp [Erlang.erlang.«>/2», gt, Erlang.erlang.«==/2», Erlang.erlang.«/=/2»] at h
           · simp [Erlang.erlang.«>/2», gt, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», en] at h
-            obtain ⟨l, rfl, hl⟩ := elements_spec hE h
+            obtain ⟨l, rfl, hl⟩ := elements_spec hE (canon_tuple cl _ (by simp)) h
             refine ⟨⟨k, _, _, rfl⟩, lt, ⟨k, "open", l, rfl, Or.inl rfl, hl⟩, ?_⟩
             rintro ⟨_, e⟩
             simp at e
             exact en e.2
         · simp [Erlang.erlang.«>/2», gt, Erlang.erlang.«==/2»] at h
-          obtain ⟨l, rfl, hl⟩ := elements_spec hE h
+          obtain ⟨l, rfl, hl⟩ := elements_spec hE (canon_tuple cl _ (by simp)) h
           refine ⟨⟨k, _, _, rfl⟩, lt, ⟨k, "closed", l, rfl, Or.inr rfl, hl⟩, ?_⟩
           rintro ⟨_, e⟩
           simp at e
@@ -3460,25 +3487,25 @@ theorem tuple_literal_spec (hE : NestedOk E depth) {lit lower : Term}
     · simp [Term.true] at h
   · simp [Term.true] at h
 
-theorem ordered_tuple_spec (hE : NestedOk E depth) : ∀ (n : Nat) (b lower : Term), sizeOf b ≤ n →
+theorem ordered_tuple_spec (hE : NestedOk E depth) : ∀ (n : Nat) (b lower : Term), sizeOf b ≤ n → Canonical b →
     «ordered_tuple_bdd?/3» b lower depth = .ok Term.true → Bdd (fun t => Term.compare (Term.fuel lower t) lower t = .lt ∧ TupleOk E t) b := by
   intro n
   induction n with
-  | zero => intro b _ size; cases b <;> simp at size <;> omega
+  | zero => intro b _ size _; cases b <;> simp at size <;> omega
   | succ n ih =>
-    intro b lower size h
+    intro b lower size cb h
     unfold «ordered_tuple_bdd?/3» at h
     split at h
     · exact Bdd.top
     · exact Bdd.bot
-    · obtain ⟨⟨k, x, y, e⟩, lt, okl⟩ := tuple_literal_spec hE h
+    · obtain ⟨⟨k, x, y, e⟩, lt, okl⟩ := tuple_literal_spec hE cb h
       simp at e
       obtain ⟨rfl, rfl, rfl⟩ := e
       exact Bdd.leaf_iff.mpr ⟨lt, okl⟩
     · rename_i hash lit c u d
       simp only [Term.true, Lynx.Except.andAlso_eq_true] at h
       obtain ⟨⟨⟨⟨int, hl⟩, hc⟩, hu⟩, hd⟩ := h
-      obtain ⟨⟨k, x, y, rfl⟩, lt, okl⟩ := tuple_literal_spec hE hl
+      obtain ⟨⟨k, x, y, rfl⟩, lt, okl⟩ := tuple_literal_spec hE (canon_tuple cb _ (by simp)) hl
       cases hash <;> simp [Erlang.erlang.«is_integer/1», Term.true] at int
       rename_i h'
       obtain ⟨sc, su, sd⟩ := sizeOf_children (.integer h') (.tuple #[.integer k, x, y]) c u d
@@ -3486,22 +3513,22 @@ theorem ordered_tuple_spec (hE : NestedOk E depth) : ∀ (n : Nat) (b lower : Te
           Above (fun t => Term.compare (Term.fuel lower t) lower t = .lt ∧ TupleOk E t) (.tuple #[.integer k, x, y]) t :=
         fun t ht => ⟨⟨Lynx.Term.compare_lt_trans lt ht.1, ht.2⟩, ht.1⟩
       exact Bdd.node_iff.mpr ⟨⟨k, x, y, rfl⟩, ⟨lt, okl⟩,
-        (ih c _ (by simp at size; omega) hc).mono lift, (ih u _ (by simp at size; omega) hu).mono lift,
-        (ih d _ (by simp at size; omega) hd).mono lift⟩
+        (ih c _ (by simp at size; omega) (canon_tuple cb _ (by simp)) hc).mono lift, (ih u _ (by simp at size; omega) (canon_tuple cb _ (by simp)) hu).mono lift,
+        (ih d _ (by simp at size; omega) (canon_tuple cb _ (by simp)) hd).mono lift⟩
     · simp [Term.true] at h
 
 /-- Tuple types are the top tuple literal or ordered BDDs of other tuple literals. -/
 abbrev TupleField (E : Term → Prop) (w : Term) : Prop :=
   (∃ k : Int, w = .tuple #[.integer k, .atom "open", .nil]) ∨ Bdd (TupleOk E) w
 
-theorem tuple_bdd_spec (hE : NestedOk E depth) {w : Term} (h : «tuple_bdd?/2» w depth = .ok Term.true) :
+theorem tuple_bdd_spec (hE : NestedOk E depth) {w : Term} (cw : Canonical w) (h : «tuple_bdd?/2» w depth = .ok Term.true) :
     TupleField E w := by
   unfold «tuple_bdd?/2» at h
   split at h
   · rename_i key
     cases key <;> simp [Erlang.erlang.«is_integer/1», Term.true] at h
     exact Or.inl ⟨_, rfl⟩
-  · exact Or.inr ((ordered_tuple_spec hE _ w _ (Nat.le_refl _) h).mono fun _ h => h.2)
+  · exact Or.inr ((ordered_tuple_spec hE _ w _ (Nat.le_refl _) cw h).mono fun _ h => h.2)
 
 /-! Differences of two leaves. -/
 
@@ -4736,14 +4763,14 @@ theorem map_cancel (ops : ElemOk E K) (x : Term) (field : MapField E x) :
 
 /-! Reading the map specification. -/
 
-theorem map_fields_spec (hE : NestedOk E depth) (fs : Term) (h : «map_fields?/2» fs depth = .ok Term.true) :
+theorem map_fields_spec (hE : NestedOk E depth) (fs : Term) (cf : Canonical fs) (h : «map_fields?/2» fs depth = .ok Term.true) :
     ∃ l : List (Term × Term), fs = fieldsTerm l ∧ ∀ e ∈ l, FieldValue E e.2 := by
   unfold «map_fields?/2» at h
   split at h
   · rename_i k t o rest
     simp only [Term.true, Lynx.Except.andAlso_eq_true] at h
     obtain ⟨⟨hb, ht⟩, hr⟩ := h
-    obtain ⟨l, rfl, hl⟩ := map_fields_spec hE rest hr
+    obtain ⟨l, rfl, hl⟩ := map_fields_spec hE rest (canon_cons cf).2 hr
     have ob : ∃ b, o = boolAtom b := by
       cases o <;> simp [Erlang.erlang.«is_boolean/1»] at hb
       rename_i name
@@ -4755,31 +4782,32 @@ theorem map_fields_spec (hE : NestedOk E depth) (fs : Term) (h : «map_fields?/2
     obtain ⟨b, rfl⟩ := ob
     refine ⟨(k, .tuple #[t, boolAtom b]) :: l, rfl, fun e me => ?_⟩
     rcases List.mem_cons.mp me with rfl | me
-    · exact ⟨t, b, rfl, hE _ ht⟩
+    · exact ⟨t, b, rfl, hE _ (canon_tuple (canon_tuple (canon_cons cf).1 (.tuple #[t, boolAtom b]) (by simp))
+        t (by simp)) ht⟩
     · exact hl e me
   · exact ⟨[], rfl, by simp⟩
   · simp [Term.true] at h
 termination_by sizeOf fs
 decreasing_by all_goals (simp_wf; subst_vars; simp; omega)
 
-theorem map_domains_spec (hE : NestedOk E depth) (ds : Term) (h : «map_domains?/2» ds depth = .ok Term.true) :
+theorem map_domains_spec (hE : NestedOk E depth) (ds : Term) (cd : Canonical ds) (h : «map_domains?/2» ds depth = .ok Term.true) :
     ∃ dl : List (Term × Term), ds = fieldsTerm dl ∧ ∀ e ∈ dl, E e.2 := by
   unfold «map_domains?/2» at h
   split at h
   · rename_i k t rest
     simp only [Term.true, Lynx.Except.andAlso_eq_true] at h
     obtain ⟨ht, hr⟩ := h
-    obtain ⟨dl, rfl, hdl⟩ := map_domains_spec hE rest hr
+    obtain ⟨dl, rfl, hdl⟩ := map_domains_spec hE rest (canon_cons cd).2 hr
     refine ⟨(k, t) :: dl, rfl, fun e me => ?_⟩
     rcases List.mem_cons.mp me with rfl | me
-    · exact hE _ ht
+    · exact hE _ (canon_tuple (canon_cons cd).1 _ (by simp)) ht
     · exact hdl e me
   · exact ⟨[], rfl, by simp⟩
   · simp [Term.true] at h
 termination_by sizeOf ds
 decreasing_by all_goals (simp_wf; subst_vars; simp; omega)
 
-theorem map_tag_spec (hE : NestedOk E depth) (tag : Term) (h : «map_tag?/2» tag depth = .ok Term.true) :
+theorem map_tag_spec (hE : NestedOk E depth) (tag : Term) (ct : Canonical tag) (h : «map_tag?/2» tag depth = .ok Term.true) :
     MapTag E tag := by
   by_cases o : tag = .atom "open"
   · exact Or.inl o
@@ -4787,10 +4815,10 @@ theorem map_tag_spec (hE : NestedOk E depth) (tag : Term) (h : «map_tag?/2» ta
   · exact Or.inr (Or.inl c)
   unfold «map_tag?/2» at h
   simp [isMember, o, c] at h
-  obtain ⟨dl, rfl, hdl⟩ := map_domains_spec hE _ h
+  obtain ⟨dl, rfl, hdl⟩ := map_domains_spec hE _ ct h
   exact Or.inr (Or.inr ⟨dl, rfl, hdl⟩)
 
-theorem map_literal_spec (hE : NestedOk E depth) {lit lower : Term}
+theorem map_literal_spec (hE : NestedOk E depth) {lit lower : Term} (cl : Canonical lit)
     (h : «map_literal?/3» lit lower depth = .ok Term.true) :
     IsLeaf lit ∧ Term.compare (Term.fuel lower lit) lower lit = .lt ∧ MapOk E lit := by
   unfold «map_literal?/3» at h
@@ -4802,8 +4830,8 @@ theorem map_literal_spec (hE : NestedOk E depth) {lit lower : Term}
     rename_i k
     have lt : Term.compare (Term.fuel lower (.tuple #[.integer k, tag, fields])) lower (.tuple #[.integer k, tag, fields]) = .lt :=
       Lynx.Term.compare_lt_of_gt (by simpa [Erlang.erlang.«>/2», Ordering.isGT_iff_eq_gt, boolAtom] using hlt)
-    have g := map_tag_spec hE tag htag
-    obtain ⟨l, rfl, hl⟩ := map_fields_spec hE _ hfields
+    have g := map_tag_spec hE tag (canon_tuple cl _ (by simp)) htag
+    obtain ⟨l, rfl, hl⟩ := map_fields_spec hE _ (canon_tuple cl _ (by simp)) hfields
     refine ⟨⟨k, _, _, rfl⟩, lt, ⟨k, tag, l, rfl, g, hl⟩, ?_⟩
     rintro ⟨_, e⟩
     simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at e
@@ -4811,25 +4839,25 @@ theorem map_literal_spec (hE : NestedOk E depth) {lit lower : Term}
     simp [Erlang.erlang.«==/2», Erlang.erlang.«/=/2», hnil] at hopen
   · simp [Term.true] at h
 
-theorem ordered_map_spec (hE : NestedOk E depth) : ∀ (n : Nat) (b lower : Term), sizeOf b ≤ n →
+theorem ordered_map_spec (hE : NestedOk E depth) : ∀ (n : Nat) (b lower : Term), sizeOf b ≤ n → Canonical b →
     «ordered_map_bdd?/3» b lower depth = .ok Term.true → Bdd (fun t => Term.compare (Term.fuel lower t) lower t = .lt ∧ MapOk E t) b := by
   intro n
   induction n with
-  | zero => intro b _ size; cases b <;> simp at size <;> omega
+  | zero => intro b _ size _; cases b <;> simp at size <;> omega
   | succ n ih =>
-    intro b lower size h
+    intro b lower size cb h
     unfold «ordered_map_bdd?/3» at h
     split at h
     · exact Bdd.top
     · exact Bdd.bot
-    · obtain ⟨⟨k, x, y, e⟩, lt, okl⟩ := map_literal_spec hE h
+    · obtain ⟨⟨k, x, y, e⟩, lt, okl⟩ := map_literal_spec hE cb h
       simp at e
       obtain ⟨rfl, rfl, rfl⟩ := e
       exact Bdd.leaf_iff.mpr ⟨lt, okl⟩
     · rename_i hash lit c u d
       simp only [Term.true, Lynx.Except.andAlso_eq_true] at h
       obtain ⟨⟨⟨⟨int, hl⟩, hc⟩, hu⟩, hd⟩ := h
-      obtain ⟨⟨k, x, y, rfl⟩, lt, okl⟩ := map_literal_spec hE hl
+      obtain ⟨⟨k, x, y, rfl⟩, lt, okl⟩ := map_literal_spec hE (canon_tuple cb _ (by simp)) hl
       cases hash <;> simp [Erlang.erlang.«is_integer/1», Term.true] at int
       rename_i h'
       obtain ⟨sc, su, sd⟩ := sizeOf_children (.integer h') (.tuple #[.integer k, x, y]) c u d
@@ -4837,18 +4865,18 @@ theorem ordered_map_spec (hE : NestedOk E depth) : ∀ (n : Nat) (b lower : Term
           Above (fun t => Term.compare (Term.fuel lower t) lower t = .lt ∧ MapOk E t) (.tuple #[.integer k, x, y]) t :=
         fun t ht => ⟨⟨Lynx.Term.compare_lt_trans lt ht.1, ht.2⟩, ht.1⟩
       exact Bdd.node_iff.mpr ⟨⟨k, x, y, rfl⟩, ⟨lt, okl⟩,
-        (ih c _ (by simp at size; omega) hc).mono lift, (ih u _ (by simp at size; omega) hu).mono lift,
-        (ih d _ (by simp at size; omega) hd).mono lift⟩
+        (ih c _ (by simp at size; omega) (canon_tuple cb _ (by simp)) hc).mono lift, (ih u _ (by simp at size; omega) (canon_tuple cb _ (by simp)) hu).mono lift,
+        (ih d _ (by simp at size; omega) (canon_tuple cb _ (by simp)) hd).mono lift⟩
     · simp [Term.true] at h
 
-theorem map_bdd_spec (hE : NestedOk E depth) {w : Term} (h : «map_bdd?/2» w depth = .ok Term.true) :
+theorem map_bdd_spec (hE : NestedOk E depth) {w : Term} (cw : Canonical w) (h : «map_bdd?/2» w depth = .ok Term.true) :
     MapField E w := by
   unfold «map_bdd?/2» at h
   split at h
   · rename_i key
     cases key <;> simp [Erlang.erlang.«is_integer/1», Term.true] at h
     exact Or.inl ⟨_, rfl⟩
-  · exact Or.inr ((ordered_map_spec hE _ w _ (Nat.le_refl _) h).mono fun _ h => h.2)
+  · exact Or.inr ((ordered_map_spec hE _ w _ (Nat.le_refl _) cw h).mono fun _ h => h.2)
 
 end Elixir.STTDescrProofsTest
 
@@ -4875,7 +4903,7 @@ theorem bind_true {e : Except Exception Term} {f : Term → Except Exception Ter
   | error x => simp [bind, Except.bind] at h
   | ok v => exact ⟨v, rfl, by simpa [bind, Except.bind] using h⟩
 
-theorem list_literal_spec (hE : NestedOk E depth) {lit lower : Term}
+theorem list_literal_spec (hE : NestedOk E depth) {lit lower : Term} (cl : Canonical lit)
     (h : «list_literal?/3» lit lower depth = .ok Term.true) :
     IsLeaf lit ∧ Term.compare (Term.fuel lower lit) lower lit = .lt ∧ ListLit E lit := by
   unfold «list_literal?/3» at h
@@ -4895,32 +4923,32 @@ theorem list_literal_spec (hE : NestedOk E depth) {lit lower : Term}
     cases key <;> simp [Erlang.erlang.«is_integer/1»] at hint
     rename_i k
     simp [Erlang.erlang.«>/2»] at hgt
-    refine ⟨⟨k, list, last, rfl⟩, Lynx.Term.compare_lt_of_gt hgt, ?_, k, list, last, rfl, hE _ hm, hE _ hlast⟩
+    refine ⟨⟨k, list, last, rfl⟩, Lynx.Term.compare_lt_of_gt hgt, ?_, k, list, last, rfl, hE _ (canon_tuple cl _ (by simp)) hm, hE _ (canon_tuple cl _ (by simp)) hlast⟩
     rintro ⟨_, e⟩
     simp at e
     obtain ⟨-, rfl, rfl⟩ := e
     simp [Erlang.erlang.«==/2», Erlang.erlang.«/=/2»] at hnt
   · simp [Term.true] at h
 
-theorem ordered_spec (hE : NestedOk E depth) : ∀ (n : Nat) (b lower : Term), sizeOf b ≤ n →
+theorem ordered_spec (hE : NestedOk E depth) : ∀ (n : Nat) (b lower : Term), sizeOf b ≤ n → Canonical b →
     «ordered_bdd?/3» b lower depth = .ok Term.true → Bdd (fun t => Term.compare (Term.fuel lower t) lower t = .lt ∧ ListLit E t) b := by
   intro n
   induction n with
-  | zero => intro b _ size; cases b <;> simp at size <;> omega
+  | zero => intro b _ size _; cases b <;> simp at size <;> omega
   | succ n ih =>
-    intro b lower size h
+    intro b lower size cb h
     unfold «ordered_bdd?/3» at h
     split at h
     · exact Bdd.top
     · exact Bdd.bot
-    · obtain ⟨⟨k, x, y, e⟩, lt, okl⟩ := list_literal_spec hE h
+    · obtain ⟨⟨k, x, y, e⟩, lt, okl⟩ := list_literal_spec hE cb h
       simp at e
       obtain ⟨rfl, rfl, rfl⟩ := e
       exact Bdd.leaf_iff.mpr ⟨lt, okl⟩
     · rename_i hash lit c u d
       simp only [Term.true, Lynx.Except.andAlso_eq_true] at h
       obtain ⟨⟨⟨⟨int, hl⟩, hc⟩, hu⟩, hd⟩ := h
-      obtain ⟨⟨k, x, y, rfl⟩, lt, okl⟩ := list_literal_spec hE hl
+      obtain ⟨⟨k, x, y, rfl⟩, lt, okl⟩ := list_literal_spec hE (canon_tuple cb _ (by simp)) hl
       cases hash <;> simp [Erlang.erlang.«is_integer/1», Term.true] at int
       rename_i h'
       obtain ⟨sc, su, sd⟩ := sizeOf_children (.integer h') (.tuple #[.integer k, x, y]) c u d
@@ -4928,8 +4956,8 @@ theorem ordered_spec (hE : NestedOk E depth) : ∀ (n : Nat) (b lower : Term), s
           Above (fun t => Term.compare (Term.fuel lower t) lower t = .lt ∧ ListLit E t) (.tuple #[.integer k, x, y]) t :=
         fun t ht => ⟨⟨Lynx.Term.compare_lt_trans lt ht.1, ht.2⟩, ht.1⟩
       exact Bdd.node_iff.mpr ⟨⟨k, x, y, rfl⟩, ⟨lt, okl⟩,
-        (ih c _ (by simp at size; omega) hc).mono lift, (ih u _ (by simp at size; omega) hu).mono lift,
-        (ih d _ (by simp at size; omega) hd).mono lift⟩
+        (ih c _ (by simp at size; omega) (canon_tuple cb _ (by simp)) hc).mono lift, (ih u _ (by simp at size; omega) (canon_tuple cb _ (by simp)) hu).mono lift,
+        (ih d _ (by simp at size; omega) (canon_tuple cb _ (by simp)) hd).mono lift⟩
     · simp [Term.true] at h
 
 /-- List types are the top list literal or ordered BDDs of other list literals. -/
@@ -4945,14 +4973,14 @@ theorem LField.list {w : Term} (h : LField E w) : ListField w := by
   · exact Or.inl top
   · exact Or.inr (b.mono fun _ h => h.1)
 
-theorem list_bdd_spec (hE : NestedOk E depth) {w : Term} (h : «list_bdd?/2» w depth = .ok Term.true) :
+theorem list_bdd_spec (hE : NestedOk E depth) {w : Term} (cw : Canonical w) (h : «list_bdd?/2» w depth = .ok Term.true) :
     LField E w := by
   unfold «list_bdd?/2» at h
   split at h
   · rename_i key
     cases key <;> simp [Erlang.erlang.«is_integer/1», Term.true] at h
     exact Or.inl ⟨_, rfl⟩
-  · exact Or.inr ((ordered_spec hE _ w _ (Nat.le_refl _) h).mono fun _ h => h.2)
+  · exact Or.inr ((ordered_spec hE _ w _ (Nat.le_refl _) cw h).mono fun _ h => h.2)
 
 /-- Function types map arities to BDDs. -/
 def ArityBdds (w : Term) : Prop :=
@@ -4990,7 +5018,7 @@ def FField (E : Term → Prop) (w : Term) : Prop :=
   ∃ (pos : Bool) (R : List (Term × Term)), w = .tuple #[.atom (if pos then "union" else "negation"), .map R] ∧
     ∀ q v, mapLookup R q = some v → Bdd (FunArity E q) v
 
-theorem fun_literal_spec (hE : NestedOk E depth) {lit lower : Term} {n : Int}
+theorem fun_literal_spec (hE : NestedOk E depth) {lit lower : Term} {n : Int} (cl : Canonical lit)
     (h : «fun_literal?/4» lit (.integer n) lower depth = .ok Term.true) :
     IsLeaf lit ∧ Term.compare (Term.fuel lower lit) lower lit = .lt ∧ FunLit E n lit := by
   unfold «fun_literal?/4» at h
@@ -5002,32 +5030,32 @@ theorem fun_literal_spec (hE : NestedOk E depth) {lit lower : Term} {n : Int}
     obtain ⟨hint, hgt⟩ := (Lynx.Except.andAlso_eq_true _ _ _).mp h₃
     cases key <;> simp [Erlang.erlang.«is_integer/1», Term.true] at hint
     rename_i k
-    obtain ⟨l, rfl, hl⟩ := elements_spec hE hargs
+    obtain ⟨l, rfl, hl⟩ := elements_spec hE (canon_tuple cl _ (by simp)) hargs
     simp [Erlang.erlang.«>/2»] at hgt
     simp [length_list, Erlang.erlang.«==/2», Term.true] at hlen
-    exact ⟨⟨k, _, _, rfl⟩, Lynx.Term.compare_lt_of_gt hgt, k, l, ret, rfl, hlen, hl, hE _ hret⟩
+    exact ⟨⟨k, _, _, rfl⟩, Lynx.Term.compare_lt_of_gt hgt, k, l, ret, rfl, hlen, hl, hE _ (canon_tuple cl _ (by simp)) hret⟩
   · simp [Term.true] at h
 
-theorem ordered_fun_spec (hE : NestedOk E depth) (n : Int) : ∀ (s : Nat) (b lower : Term), sizeOf b ≤ s →
+theorem ordered_fun_spec (hE : NestedOk E depth) (n : Int) : ∀ (s : Nat) (b lower : Term), sizeOf b ≤ s → Canonical b →
     «fun_bdd?/4» b (.integer n) lower depth = .ok Term.true →
       Bdd (fun t => Term.compare (Term.fuel lower t) lower t = .lt ∧ FunLit E n t) b := by
   intro s
   induction s with
-  | zero => intro b _ size; cases b <;> simp at size <;> omega
+  | zero => intro b _ size _; cases b <;> simp at size <;> omega
   | succ s ih =>
-    intro b lower size h
+    intro b lower size cb h
     unfold «fun_bdd?/4» at h
     split at h
     · exact Bdd.top
     · exact Bdd.bot
-    · obtain ⟨⟨k, x, y, e⟩, lt, okl⟩ := fun_literal_spec hE h
+    · obtain ⟨⟨k, x, y, e⟩, lt, okl⟩ := fun_literal_spec hE cb h
       simp at e
       obtain ⟨rfl, rfl, rfl⟩ := e
       exact Bdd.leaf_iff.mpr ⟨lt, okl⟩
     · rename_i hash lit c u d
       simp only [Term.true, Lynx.Except.andAlso_eq_true] at h
       obtain ⟨⟨⟨⟨int, hl⟩, hc⟩, hu⟩, hd⟩ := h
-      obtain ⟨⟨k, x, y, rfl⟩, lt, okl⟩ := fun_literal_spec hE hl
+      obtain ⟨⟨k, x, y, rfl⟩, lt, okl⟩ := fun_literal_spec hE (canon_tuple cb _ (by simp)) hl
       cases hash <;> simp [Erlang.erlang.«is_integer/1», Term.true] at int
       rename_i h'
       obtain ⟨sc, su, sd⟩ := sizeOf_children (.integer h') (.tuple #[.integer k, x, y]) c u d
@@ -5035,11 +5063,11 @@ theorem ordered_fun_spec (hE : NestedOk E depth) (n : Int) : ∀ (s : Nat) (b lo
           Above (fun t => Term.compare (Term.fuel lower t) lower t = .lt ∧ FunLit E n t) (.tuple #[.integer k, x, y]) t :=
         fun t ht => ⟨⟨Lynx.Term.compare_lt_trans lt ht.1, ht.2⟩, ht.1⟩
       exact Bdd.node_iff.mpr ⟨⟨k, x, y, rfl⟩, ⟨lt, okl⟩,
-        (ih c _ (by simp at size; omega) hc).mono lift, (ih u _ (by simp at size; omega) hu).mono lift,
-        (ih d _ (by simp at size; omega) hd).mono lift⟩
+        (ih c _ (by simp at size; omega) (canon_tuple cb _ (by simp)) hc).mono lift, (ih u _ (by simp at size; omega) (canon_tuple cb _ (by simp)) hu).mono lift,
+        (ih d _ (by simp at size; omega) (canon_tuple cb _ (by simp)) hd).mono lift⟩
     · simp [Term.true] at h
 
-theorem fun_arities_spec (hE : NestedOk E depth) (es : List (Term × Term))
+theorem fun_arities_spec (hE : NestedOk E depth) (es : List (Term × Term)) (ces : ∀ p ∈ es, Canonical p.2)
     (valid : «fun_arities?/2» (Term.list (es.map fun e => .tuple #[e.1, e.2])) depth = .ok Term.true) :
     ∀ p ∈ es, Bdd (FunArity E p.1) p.2 := by
   induction es with
@@ -5054,15 +5082,16 @@ theorem fun_arities_spec (hE : NestedOk E depth) (es : List (Term × Term))
     · obtain ⟨q, v⟩ := p
       cases q <;> simp [Erlang.erlang.«is_integer/1»] at int
       rename_i n
-      exact (ordered_fun_spec hE n _ v _ (Nat.le_refl _) bdd).mono fun t h => ⟨n, rfl, h.2⟩
-    · exact ih tail p member
+      exact (ordered_fun_spec hE n _ v _ (Nat.le_refl _) (ces _ List.mem_cons_self) bdd).mono
+        fun t h => ⟨n, rfl, h.2⟩
+    · exact ih (fun q mq => ces q (List.mem_cons_of_mem _ mq)) tail p member
 
-theorem fun_arities_map (hE : NestedOk E depth) (R : List (Term × Term))
+theorem fun_arities_map (hE : NestedOk E depth) (R : List (Term × Term)) (cR : Canonical (.map R))
     (valid : «fun_arities?/2» (Term.list ((mapEntries R).map fun e => .tuple #[e.1, e.2])) depth = .ok Term.true) :
     ∀ q v, mapLookup R q = some v → Bdd (FunArity E q) v := by
   intro q v lookup
   obtain ⟨p, mp, qp, rfl⟩ := lookup_found _ q v (by rw [mapLookup_mapEntries]; exact lookup)
-  exact (fun_arities_spec hE _ valid p mp).mono fun t ⟨n, e, lit⟩ => ⟨n, by rw [e] at qp; exact (compareExact_eq_integer _ _).mp qp, lit⟩
+  exact (fun_arities_spec hE _ (fun q mq => (canon_map cR q (mem_of_mem_mapEntries mq)).2) valid p mp).mono fun t ⟨n, e, lit⟩ => ⟨n, by rw [e] at qp; exact (compareExact_eq_integer _ _).mp qp, lit⟩
 
 theorem FField.funField {w : Term} (h : FField E w) : FunField w ∧ ArityBdds w := by
   obtain ⟨pos, R, rfl, bdds⟩ := h
@@ -5107,49 +5136,71 @@ structure NestMap (E : Term → Prop) (X : List (Term × Term)) : Prop where
 
 def NestOf (E : Term → Prop) (t : Term) : Prop := t = .atom "term" ∨ ∃ X, t = .map X ∧ NestMap E X
 
-/-- The generator of the recursive node of the laws. -/
-def gen : Term := .function true "Elixir.STTDescrProofsTest" "tuple_list" 1 #[]
+/-- The type of nil, as the equation of the recursive node of the laws holds it. -/
+def nilT : Term := .map [(.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]])]
 
-/-- Recursive nodes of the reference `r`: their state maps `t` to the reference and the generator. -/
-def NodeAt (r : List Nat) (e : Term) : Prop :=
-  ∃ S, e = .tuple #[.reference r, .map S, gen] ∧ getMapKeys [.atom "t"] (.map S) = [.tuple #[.reference r, gen]]
+/-- The reference to the equation `t`. -/
+def varT : Term := .tuple #[.atom "var", .atom "t"]
 
-theorem recursive_node_shape {e : Term} (h : «recursive_node?/1» e = .ok Term.true) : ∃ r, NodeAt r e := by
+/-- The equation of the recursive node of the laws, t = nil or {term(), t}. -/
+def eqT : Term := .tuple #[.atom "or", nilT, .tuple #[.atom "tuple", Term.list [.atom "term", varT]]]
+
+/-- The equations of the recursive node of the laws. -/
+def envT : Term := .map [(.atom "t", eqT)]
+
+theorem tuple_list_run : «tuple_list/0» = .ok eqT := rfl
+
+theorem canonical_envT : Canonical envT := by
+  have nil : Canonical nilT :=
+    .map _ (by simp) (by simpa using Canonical.atom _) (by
+      simpa using Canonical.tuple _ (by
+        simpa using ⟨Canonical.atom _, Canonical.map _ (by simp) (by simpa using Canonical.atom _)
+          (by simpa using Canonical.nil)⟩))
+  have var : Canonical varT := .tuple _ (by simpa using ⟨Canonical.atom _, Canonical.atom _⟩)
+  have eq : Canonical eqT := .tuple _ (by
+    simpa using ⟨Canonical.atom _, nil, Canonical.tuple _ (by
+      simpa [Term.list] using ⟨Canonical.atom _, Canonical.cons _ _ (.atom _) (.cons _ _ var .nil)⟩)⟩)
+  exact .map _ (by simp) (by simpa using Canonical.atom _) (by simpa using eq)
+
+/-- The recursive node of the laws, with key `k`. -/
+def NodeAt (k : Int) (e : Term) : Prop := e = .tuple #[.integer k, varT, envT]
+
+theorem recursive_node_shape {e : Term} (h : «recursive_node?/1» e = .ok Term.true) :
+    ∃ k S, e = .tuple #[.integer k, varT, .map S] ∧ compareExact (fuel (.map S) envT) (.map S) envT = .eq := by
   unfold «recursive_node?/1» at h
-  simp only at h
   split at h
-  · rename_i _ r M g₄
-    split at h
-    · rename_i _ x g' hk
-      simp only [Lynx.Except.guard, Erlang.erlang.«=:=/2», equalExact_eq_decide] at h
-      by_cases h₁ : Term.compareExact (Term.fuel x (.reference r)) x (.reference r) = .eq <;> by_cases h₂ : Term.compareExact (Term.fuel g₄ g') g₄ g' = .eq <;>
-        simp [h₁, h₂, Erlang.erlang.«and/2», Term.true] at h
-      subst h
-      rw [compareExact_eq_closed_function] at h₂
-      rw [compareExact_eq_reference] at h₁
-      subst h₁ h₂
-      cases M with
-      | map S => exact ⟨r, S, rfl, hk⟩
-      | _ => simp [getMapKeys] at hk
-    · simp at h
-  · simp at h
+  · rename_i k env
+    simp only [tuple_list_run, Lynx.Except.ok_bind, pure, Except.pure, Erlang.erlang.«=:=/2», equalExact_eq_decide] at h
+    by_cases same : compareExact (fuel env envT) env envT = .eq
+    · cases env with
+      | map S => exact ⟨k, S, rfl, same⟩
+      | _ =>
+        rw [compareExact_step] at same
+        simp [envT, Compare.compareStep] at same
+    · simp [envT, eqT, nilT, varT, Term.true] at h same
+      exact absurd (of_decide_eq_true h) same
+  · simp [Term.true] at h
 
-/-- The reference of a node. -/
-def refOf : Term → List Nat
-  | .tuple ⟨[.reference r, _, _]⟩ => r
-  | _ => []
+/-- The key of a node. -/
+def nodeKey : Term → Int
+  | .tuple ⟨[.integer k, _, _]⟩ => k
+  | _ => 0
 
-/-- The recursive nodes the laws accept: those equal to their node `t`. -/
+/-- The recursive nodes the laws accept: canonical nodes equal to their node `t`. -/
 def IsT (t e : Term) : Prop :=
-  compareExact (fuel e t) e t = .eq ∧ «recursive_node?/1» e = .ok Term.true
+  compareExact (fuel e t) e t = .eq ∧ «recursive_node?/1» e = .ok Term.true ∧ Canonical e
 
 /-- Accepted nodes hash as `t` does in expansion literals. -/
 theorem IsT.hash {t e : Term} (h : IsT t e) :
     Erlang.erlang.«phash2/1» (Term.list [.atom "term", e]) = Erlang.erlang.«phash2/1» (Term.list [.atom "term", t]) :=
   Erlang.erlang.phash2_congr (by simp [Term.list, compareExact_cons, h.1])
 
-theorem IsT.node {t e : Term} (h : IsT t e) : NodeAt (refOf t) e := by
-  obtain ⟨r, S, rfl, hk⟩ := recursive_node_shape h.2
+theorem IsT.node {t e : Term} (h : IsT t e) : NodeAt (nodeKey t) e := by
+  obtain ⟨k, S, rfl, env⟩ := recursive_node_shape h.2.1
+  have canon : Canonical (.map S) := by
+    cases h.2.2 with
+    | tuple _ elems => exact elems _ (by simp)
+  have hS : Term.map S = envT := eq_of_canonical canon canonical_envT env
   have same := h.1
   rw [compareExact_step] at same
   cases t <;> simp [Compare.compareStep] at same
@@ -5160,20 +5211,32 @@ theorem IsT.node {t e : Term} (h : IsT t e) : NodeAt (refOf t) e := by
     simp [List.compareLex_cons_cons, Ordering.then_eq_eq] at same
     obtain ⟨ha, -⟩ := same
     subst ha
-    exact ⟨S, rfl, hk⟩
+    simp [NodeAt, nodeKey, hS]
   | [], same => simp [List.compareLex] at same
   | [_], same => simp [List.compareLex] at same
   | [_, _], same => simp [List.compareLex] at same
   | _ :: _ :: _ :: _ :: _, same => simp [List.compareLex] at same
+
+/-- The node the laws accept for `t`. -/
+def nodeOf (t : Term) : Term := .tuple #[.integer (nodeKey t), varT, envT]
+
+theorem IsT.eq {t e : Term} (h : IsT t e) : e = nodeOf t := h.node
 
 theorem isT_exact {t e e' : Term} (h₁ : IsT t e) (h₂ : IsT t e') : compareExact (fuel e e') e e' = .eq := by
   have b : compareExact (fuel t e') t e' = .eq := by
     rw [Lynx.Term.compareExact_swap, h₂.1]; rfl
   exact Lynx.Term.compareExact_eq_trans h₁.1 b
 
+/-- Accepted nodes are the same node. -/
+theorem isT_eq {t e e' : Term} (h₁ : IsT t e) (h₂ : IsT t e') : e = e' := by
+  have n₁ := h₁.node
+  have n₂ := h₂.node
+  simp only [NodeAt] at n₁ n₂
+  rw [n₁, n₂]
+
 /-- Optimized laws hold no recursive node. -/
-theorem not_isT_nil {e : Term} : ¬IsT (.atom "nil") e := fun ⟨same, h⟩ => by
-  obtain ⟨r, S, rfl, -⟩ := recursive_node_shape h
+theorem not_isT_nil {e : Term} : ¬IsT (.atom "nil") e := fun ⟨same, h, _⟩ => by
+  obtain ⟨k, S, rfl, -⟩ := recursive_node_shape h
   simp at same
 
 /-- Nested types of a depth: flat element types at depth 0, and the recursive node `t` at every depth. -/
@@ -5186,7 +5249,7 @@ theorem NestMap.negatable {X : List (Term × Term)} (v : NestMap E X) : Negatabl
     fun w h => (v.funs w h).funField.2, v.lists, v.tuples, v.maps⟩
 
 /-- Each field `nested_field?/2` accepts. -/
-theorem nested_field_spec (hE : NestedOk E depth) (k w : Term)
+theorem nested_field_spec (hE : NestedOk E depth) (k w : Term) (cw : Canonical w)
     (h : «nested_field?/2» (.tuple #[k, w]) depth = .ok Term.true) :
     (k = .atom "bitmap" ∧ ∃ b : Nat, w = .integer b ∧ 1 ≤ b ∧ b ≤ 255) ∨
       (k = .atom "atom" ∧ AtomField w ∧ ∀ S, w = .tuple #[.atom "union", .map S] → S ≠ []) ∨
@@ -5204,7 +5267,7 @@ theorem nested_field_spec (hE : NestedOk E depth) (k w : Term)
       refine Or.inr (Or.inr (Or.inl ⟨rfl, ?_⟩))
       cases arities <;> simp [Erlang.erlang.«is_map/1», Lynx.Except.andAlso] at h
       rename_i R
-      have bdds := fun_arities_map hE R (by simpa [Erlang.maps.«to_list/1»] using h)
+      have bdds := fun_arities_map hE R (canon_tuple cw _ (by simp)) (by simpa [Erlang.maps.«to_list/1»] using h)
       by_cases u : tag = .atom "union"
       · exact ⟨Bool.true, R, by simp [u], bdds⟩
       · by_cases n : tag = .atom "negation"
@@ -5221,20 +5284,20 @@ theorem nested_field_spec (hE : NestedOk E depth) (k w : Term)
   · rename_i bdd shape
     simp at shape
     obtain ⟨rfl, rfl⟩ := shape
-    exact Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, list_bdd_spec hE h⟩)))
+    exact Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, list_bdd_spec hE cw h⟩)))
   · rename_i bdd shape
     simp at shape
     obtain ⟨rfl, rfl⟩ := shape
-    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, tuple_bdd_spec hE h⟩))))
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, tuple_bdd_spec hE cw h⟩))))
   · rename_i bdd shape
     simp at shape
     obtain ⟨rfl, rfl⟩ := shape
-    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, map_bdd_spec hE h⟩))))
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, map_bdd_spec hE cw h⟩))))
   · rcases valid_fields [(k, w)] (by simpa [Term.list] using h) (k, w) (by simp) with h | h
     · exact Or.inl h
     · exact Or.inr (Or.inl h)
 
-theorem nested_fields_spec (hE : NestedOk E depth) (es : List (Term × Term))
+theorem nested_fields_spec (hE : NestedOk E depth) (es : List (Term × Term)) (ces : ∀ p ∈ es, Canonical p.2)
     (valid : «nested_fields?/2» (Term.list (es.map fun e => .tuple #[e.1, e.2])) depth = .ok Term.true) :
     ∀ p ∈ es, (p.1 = .atom "bitmap" ∧ ∃ b : Nat, p.2 = .integer b ∧ 1 ≤ b ∧ b ≤ 255) ∨
       (p.1 = .atom "atom" ∧ AtomField p.2 ∧ ∀ S, p.2 = .tuple #[.atom "union", .map S] → S ≠ []) ∨
@@ -5248,13 +5311,13 @@ theorem nested_fields_spec (hE : NestedOk E depth) (es : List (Term × Term))
     simp only [List.map_cons, Term.list, Term.true, Lynx.Except.andAlso_eq_true] at valid
     intro p member
     rcases List.mem_cons.mp member with rfl | member
-    · exact nested_field_spec hE k w valid.1
-    · exact ih valid.2 p member
+    · exact nested_field_spec hE k w (ces _ List.mem_cons_self) valid.1
+    · exact ih (fun q mq => ces q (List.mem_cons_of_mem _ mq)) valid.2 p member
 
-theorem nest_map (hE : NestedOk E depth) (X : List (Term × Term))
+theorem nest_map (hE : NestedOk E depth) (X : List (Term × Term)) (cX : Canonical (.map X))
     (valid : «nested_fields?/2» (Term.list ((mapEntries X).map fun e => .tuple #[e.1, e.2])) depth =
       .ok Term.true) : NestMap E X := by
-  have each := nested_fields_spec hE (mapEntries X) valid
+  have each := nested_fields_spec hE (mapEntries X) (fun q mq => (canon_map cX q (mem_of_mem_mapEntries mq)).2) valid
   have entry (q w : Term) (lookup : mapLookup X q = some w) :
       ∃ p ∈ mapEntries X, compareExact (fuel q p.1) q p.1 = .eq ∧ p.2 = w :=
     lookup_found _ q w (by rw [mapLookup_mapEntries]; exact lookup)
@@ -5275,14 +5338,14 @@ theorem nest_map (hE : NestedOk E depth) (X : List (Term × Term))
       first | exact f | exact f.1 | exact f.2 | (simp at qp)
 
 /-- The node clause of `nested?/2` accepts only the node of the depth. -/
-theorem nested_node {e t : Term} {d : Nat} (h : «nested?/2» e (.tuple #[.integer d, t]) = .ok Term.true)
+theorem nested_node {e t : Term} {d : Nat} (ce : Canonical e) (h : «nested?/2» e (.tuple #[.integer d, t]) = .ok Term.true)
     (shape : ∃ a b c, e = .tuple #[a, b, c]) : IsT t e := by
   obtain ⟨a, b, c, rfl⟩ := shape
   unfold «nested?/2» at h
   simp only [Lynx.Except.guard, Erlang.erlang.«=:=/2», equalExact_eq_decide] at h
   by_cases hc : Term.compareExact (Term.fuel (Term.tuple #[a, b, c]) t) (Term.tuple #[a, b, c]) t = .eq
   · simp only [hc] at h
-    exact ⟨hc, h⟩
+    exact ⟨hc, by simpa [Lynx.Except.tryWith] using h, ce⟩
   · simp [hc, Term.true, Term.false] at h
     split at h
     · simp [«valid?/1»] at h
@@ -5291,9 +5354,9 @@ theorem nested_node {e t : Term} {d : Nat} (h : «nested?/2» e (.tuple #[.integ
 
 /-- `nested?/2` accepts nested types of its depth. -/
 theorem nested_spec (t : Term) : ∀ (d : Nat), NestedOk (Nest t d) (.tuple #[.integer d, t])
-  | d, e, h => by
+  | d, e, ce, h => by
     by_cases shape : ∃ a b c, e = .tuple #[a, b, c]
-    · cases d <;> exact Or.inr (nested_node h shape)
+    · cases d <;> exact Or.inr (nested_node ce h shape)
     have notNode : ∀ a b c, e ≠ .tuple #[a, b, c] := fun a b c he => shape ⟨a, b, c, he⟩
     cases d with
     | zero =>
@@ -5339,14 +5402,14 @@ theorem nested_spec (t : Term) : ∀ (d : Nat), NestedOk (Nest t d) (.tuple #[.i
         have sub : Erlang.erlang.«-/2» (.integer ↑(d + 1)) (.integer 1) = .ok (.integer ↑d) := by
           rw [Erlang.erlang.«-/2_integers»]; congr 2; omega
         rw [sub, Lynx.Except.ok_bind] at h
-        exact Or.inl (Or.inr ⟨X, rfl, nest_map (nested_spec t d) X h⟩)
+        exact Or.inl (Or.inr ⟨X, rfl, nest_map (nested_spec t d) X ce h⟩)
       case tuple ts =>
         obtain ⟨l⟩ := ts
         exact absurd h (notMap (fun _ h => by cases h) notNode (fun h => by cases h))
       all_goals exact absurd h (notMap (fun _ h => by cases h) notNode (fun h => by cases h))
 
 /-- Each field `negatable_fields?/2` accepts. -/
-theorem negatable_fields_spec (hE : NestedOk E depth) (es : List (Term × Term))
+theorem negatable_fields_spec (hE : NestedOk E depth) (es : List (Term × Term)) (ces : ∀ p ∈ es, Canonical p.2)
     (valid : «negatable_fields?/2» (Term.list (es.map fun e => .tuple #[e.1, e.2])) depth = .ok Term.true) :
     ∀ p ∈ es, (p.1 = .atom "bitmap" ∧ ∃ b : Nat, p.2 = .integer b ∧ 1 ≤ b ∧ b ≤ 255) ∨
       (p.1 = .atom "atom" ∧ AtomField p.2 ∧ ∀ S, p.2 = .tuple #[.atom "union", .map S] → S ≠ []) ∨
@@ -5368,7 +5431,7 @@ theorem negatable_fields_spec (hE : NestedOk E depth) (es : List (Term × Term))
             (k = .atom "atom" ∧ AtomField w ∧ ∀ S, w = .tuple #[.atom "union", .map S] → S ≠ []) ∨
             (k = .atom "fun" ∧ FunField w ∧ ArityBdds w) ∨ (k = .atom "list" ∧ LField E w) ∨
             (k = .atom "tuple" ∧ TupleField E w) ∨ (k = .atom "map" ∧ MapField E w) := fun h => by
-        rcases nested_field_spec hE k w h with h | h | h | h | h | h
+        rcases nested_field_spec hE k w (ces _ List.mem_cons_self) h with h | h | h | h | h | h
         · exact Or.inl h
         · exact Or.inr (Or.inl h)
         · exact Or.inr (Or.inr (Or.inl ⟨h.1, h.2.funField⟩))
@@ -5402,9 +5465,9 @@ theorem negatable_fields_spec (hE : NestedOk E depth) (es : List (Term × Term))
     intro p member
     rcases List.mem_cons.mp member with rfl | member
     · exact head
-    · exact ih valid.2 p member
+    · exact ih (fun q mq => ces q (List.mem_cons_of_mem _ mq)) valid.2 p member
 
-theorem negatable_map (t : Term) (depth : Nat) (descr : Term)
+theorem negatable_map (t : Term) (depth : Nat) (descr : Term) (cd : Canonical descr)
     (valid : «negatable?/2» descr (.tuple #[.integer depth, t]) = .ok Term.true) :
     descr = .atom "term" ∨ ∃ X, descr = .map X ∧ Negatable (Nest t depth) X := by
   cases descr
@@ -5417,7 +5480,8 @@ theorem negatable_map (t : Term) (depth : Nat) (descr : Term)
   refine Or.inr ?_
   simp [«negatable?/2», Term.true] at valid
   simp only [Erlang.maps.«to_list/1», Lynx.Except.ok_bind] at valid
-  have each := negatable_fields_spec (nested_spec t depth) (mapEntries X) valid
+  have each := negatable_fields_spec (nested_spec t depth) (mapEntries X)
+    (fun q mq => (canon_map cd q (mem_of_mem_mapEntries mq)).2) valid
   have entry (q w : Term) (lookup : mapLookup X q = some w) :
       ∃ p ∈ mapEntries X, compareExact (fuel q p.1) q p.1 = .eq ∧ p.2 = w :=
     lookup_found _ q w (by rw [mapLookup_mapEntries]; exact lookup)

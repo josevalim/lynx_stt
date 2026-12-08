@@ -3260,7 +3260,7 @@ theorem one_field (_ef : EF nd E V den tl K) {H : Int} {a : String} {c : Term} {
 theorem EF.empty1 (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) {c : Term} (hc : E c) :
     ∃ b : Bool, Elixir.Module.Types.Descr.«empty?/1» (D m) c = .ok (boolAtom b) ∧ (b = Bool.true ↔ ∀ v, ¬den c v) := by
   obtain ⟨b, run, sem⟩ := ef.empty [] hc
-  rcases ef.static hc with rfl | ⟨C, rfl, -⟩ | ⟨r₀, st₀, g₀, rfl⟩
+  rcases ef.static hc with rfl | ⟨C, rfl, -⟩ | ⟨r₀, st₀, rfl⟩
   · refine ⟨Bool.false, by simp [Elixir.Module.Types.Descr.«empty?/1», boolAtom], ?_⟩
     obtain ⟨v⟩ := ef.inhabited
     simp only [Bool.false_eq_true, false_iff]
@@ -3268,7 +3268,7 @@ theorem EF.empty1 (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) {c : Term} 
   · exact ⟨b, by simpa [Elixir.Module.Types.Descr.«empty?/1»] using run m hm,
       sem (lh (.map C) + 1) (Nat.lt_succ_self _) (safeN_nil _)⟩
   · exact ⟨b, by simpa [Elixir.Module.Types.Descr.«empty?/1»] using run m hm,
-      sem (lh (.tuple #[.reference r₀, .map st₀, g₀]) + 1) (Nat.lt_succ_self _) (safeN_nil _)⟩
+      sem (lh (.tuple #[.integer r₀, varT, .map st₀]) + 1) (Nat.lt_succ_self _) (safeN_nil _)⟩
 
 theorem fieldSem_compl {t c : Term} {o : Bool} (sem : ∀ v, den c v ↔ ¬den t v) (x : Option V) :
     FieldSem den (.tuple #[c, boolAtom (!o)]) x ↔ ¬FieldSem den (.tuple #[t, boolAtom o]) x := by
@@ -5821,7 +5821,8 @@ theorem lh_litM {k : Int} {tag : Term} {l : List (Term × Term)} (_g : TagV E ta
     lh (.tuple #[.integer k, tag, fieldsTerm l]) = max (lh tag) (lh (fieldsTerm l)) + 1 :=
   lh_leaf _ _ _ (fun ⟨h₁, h₂⟩ => top ⟨h₁, fieldsTerm_eq_nil.mp h₂⟩)
     (fun ⟨_, _, h⟩ => fieldsTerm_ne_atom l "term" h)
-    (by rintro ⟨-, r, a, b, h⟩; cases l <;> simp [fieldsTerm, Term.list] at h) (by simp)
+    (by rintro ⟨-, r, a, h⟩; cases l <;> simp [fieldsTerm, Term.list] at h)
+    (by rintro ⟨r, a, -, -, h⟩; cases l <;> simp [fieldsTerm, Term.list] at h)
 
 /-- Map literals other than the top one are one higher than their parts. -/
 theorem mlit_litZ {k a b : Term} (h : MLit E (.tuple #[k, a, b])) : litZ a b = Bool.false := by

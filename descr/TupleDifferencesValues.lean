@@ -830,14 +830,14 @@ section
 variable {t : Term}
 
 theorem lh_isT {e : Term} (h : IsT t e) : lh e = 1 := by
-  obtain ⟨S, rfl, -⟩ := h.node
+  obtain rfl := h.eq
   exact lh_node_term
 
 theorem lh_litN {e : Term} (h : IsT t e) (k : Int) : lh (litN e k) = 1 := by
-  obtain ⟨S, rfl, -⟩ := h.node
-  simp only [litN, Term.list]
-  rw [show (#[.integer k, .atom "closed", .cons (.atom "term") (.cons (.tuple #[.reference (refOf t), .map S, gen]) .nil)] :
-      Array Term) = ⟨[.integer k, .atom "closed", .cons (.atom "term") (.cons (.tuple ⟨[.reference (refOf t), .map S, gen]⟩) .nil)]⟩
+  obtain rfl := h.eq
+  simp only [litN, Term.list, nodeOf, varT, envT]
+  rw [show (#[.integer k, .atom "closed", .cons (.atom "term") (.cons (.tuple #[.integer (nodeKey t), .tuple #[.atom "var", .atom "t"], .map [(.atom "t", eqT)]]) .nil)] :
+      Array Term) = ⟨[.integer k, .atom "closed", .cons (.atom "term") (.cons (.tuple ⟨[.integer (nodeKey t), .tuple ⟨[.atom "var", .atom "t"]⟩, .map [(.atom "t", eqT)]]⟩) .nil)]⟩
       from rfl, lh_nodeLit]
   exact lh_node_term
 
@@ -851,12 +851,12 @@ theorem pure_one {x : Term} (fx : OField (PureLit t) x) (nt : ∀ k, x ≠ .tupl
   · simp [lh]
   · simp [lh]
   · exact lh_litN he _
-  · obtain ⟨S, rfl, -⟩ := he.node
-    simp only [litN, Term.list]
+  · obtain rfl := he.eq
+    simp only [litN, Term.list, nodeOf, varT, envT]
     rw [show (#[.integer j, .tuple #[.integer (keyOf t), .atom "closed", .cons (.atom "term")
-        (.cons (.tuple #[.reference (refOf t), .map S, gen]) .nil)], bt c, bt u, bt d] : Array Term) =
+        (.cons (.tuple #[.integer (nodeKey t), .tuple #[.atom "var", .atom "t"], .map [(.atom "t", eqT)]]) .nil)], bt c, bt u, bt d] : Array Term) =
         ⟨[.integer j, .tuple ⟨[.integer (keyOf t), .atom "closed", .cons (.atom "term")
-        (.cons (.tuple ⟨[.reference (refOf t), .map S, gen]⟩) .nil)]⟩, bt c, bt u, bt d]⟩ from rfl,
+        (.cons (.tuple ⟨[.integer (nodeKey t), .tuple ⟨[.atom "var", .atom "t"]⟩, .map [(.atom "t", eqT)]]⟩) .nil)]⟩, bt c, bt u, bt d]⟩ from rfl,
       lh_node_z _ _ _ _ _ _ _ (by simp [litZ]), lh_nodeLit, lh_node_term]
     simp [lh_bt]
 
@@ -895,7 +895,7 @@ theorem pure_val {x : Term} (fx : OField (PureLit t) x) {ρ : Term → Bool} (_h
 /-- The emptiness of pure tuple fields, when neither the field nor the node was seen. -/
 theorem pure_empty_val {x : Term} (fx : OField (PureLit t) x) {S : List (Term × Term)}
     (fresh : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "tuple") x) e.1) (.cons (.atom "tuple") x) e.1 = .eq)) = Bool.false)
-    (noid : idIn (refOf t) S = Bool.false) {m : Nat} (hm : 2 ≤ m) :
+    (noid : idIn (nodeOf t) S = Bool.false) {m : Nat} (hm : 2 ≤ m) :
     Elixir.Module.Types.Descr.«tuple_empty?/2» (D m) x (.map S) =
       .ok (boolAtom (!denO x (fun _ => Bool.true) && !denO x (fun _ => Bool.false))) := by
   have walk : Elixir.Module.Types.Descr.«tuple_empty?/2» (D m) x (.map S) =
@@ -904,25 +904,30 @@ theorem pure_empty_val {x : Term} (fx : OField (PureLit t) x) {S : List (Term ×
       Elixir.Module.Types.Descr.«bdd_line_top/1»
     simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», fresh,
       Term.false, Erlang.maps.«put/3», mapPut_fresh fresh]
-  have noid' : idIn (refOf t) (S ++ [(.cons (.atom "tuple") x, .atom "true")]) = Bool.false := by
+  have noid' : idIn (nodeOf t) (S ++ [(.cons (.atom "tuple") x, .atom "true")]) = Bool.false := by
     simp [idIn] at noid ⊢
-    exact noid
+    refine ⟨noid, ?_⟩
+    simp only [nodeOf]
+    rw [compareExact_step]
+    simp [Compare.compareStep]
   obtain ⟨m', rfl⟩ : ∃ m', m = m' + 2 := ⟨m - 2, by omega⟩
   rw [walk]
   rcases pure_cases fx with ⟨k, rfl⟩ | rfl | rfl | ⟨e, he, rfl⟩ | ⟨j, e, c, u, d, he, rfl⟩
   · rw [tuple_walk_top_leaf]; simp [denO_top, boolAtom]
   · rw [tuple_walk_top]; simp [denO, isOpenTop, boolAtom]
   · rw [tuple_walk_bot]; simp [denO, isOpenTop, boolAtom]
-  · rw [walk_leaf_node he.node _ m', noid']; simp [denO, isOpenTop, litN, Term.list, boolAtom]
-  · rw [walk_node_node he.node _ _ m', noid']
+  · obtain rfl := he.eq
+    rw [walk_leaf_node (nk := nodeKey t) (e := nodeOf t) rfl _ m', noid']; simp [denO, isOpenTop, litN, Term.list, boolAtom]
+  · obtain rfl := he.eq
+    rw [walk_node_node (nk := nodeKey t) (e := nodeOf t) rfl _ _ m', noid']
     cases c <;> cases u <;> cases d <;> simp [denO, isOpenTop, eval, bt, litN, Term.list, boolAtom]
 
-theorem safeN_noid {N : Nat} {S : List (Term × Term)} (hS : SafeN N S) (r : List Nat) : idIn r S = Bool.false := by
+theorem safeN_noid {N : Nat} {S : List (Term × Term)} (hS : SafeN N S) (t : Term) : idIn (nodeOf t) S = Bool.false := by
   simp only [idIn, List.any_eq_false, decide_eq_true_eq]
   intro e me h
   obtain ⟨kind, b, e₁, -⟩ := hS e me
-  rw [e₁] at h
-  simp at h
+  rw [e₁, nodeOf, compareExact_step] at h
+  simp [Compare.compareStep] at h
 
 end
 
@@ -947,12 +952,12 @@ theorem lh_list_mem : ∀ {l : List Term} {e : Term}, e ∈ l → lh e ≤ lh (T
 
 /-- Expansion literals of recursive nodes, `{_, closed, [term(), node]}`. -/
 def ExpLit (t : Term) : Prop :=
-  ∃ (k : Int) (r : List Nat) (a : List (Term × Term)) (b : Term),
-    t = .tuple #[.integer k, .atom "closed", Term.list [.atom "term", .tuple #[.reference r, .map a, b]]]
+  ∃ (k : Int) (r : Int) (a : List (Term × Term)),
+    t = .tuple #[.integer k, .atom "closed", Term.list [.atom "term", .tuple #[.integer r, .tuple #[.atom "var", .atom "t"], .map a]]]
 
 /-- Whether the elements of a tuple literal are those of an expansion literal. -/
 def ExpEls (tag : String) (l : List Term) : Prop :=
-  tag = "closed" ∧ ∃ (r : List Nat) (a : List (Term × Term)) (b : Term), l = [.atom "term", .tuple #[.reference r, .map a, b]]
+  tag = "closed" ∧ ∃ (r : Int) (a : List (Term × Term)), l = [.atom "term", .tuple #[.integer r, .tuple #[.atom "var", .atom "t"], .map a]]
 
 theorem lh_lit {k : Int} {tag : String} {l : List Term} (g : tag = "open" ∨ tag = "closed")
     (top : ¬(tag = "open" ∧ l = [])) (ne : ¬ExpEls tag l) :
@@ -962,25 +967,26 @@ theorem lh_lit {k : Int} {tag : String} {l : List Term} (g : tag = "open" ∨ ta
       (fun ⟨_, _, h⟩ => by cases l <;> simp [Term.list] at h) ?_ (by simp),
     lh_atom (by rintro rfl; simp at g) (by rintro rfl; simp at g)]
   · omega
-  · rintro ⟨h, r, a, b, e⟩
+  · rintro ⟨h, r, a, e⟩
     simp only [Term.atom.injEq] at h
     match l, e with
     | [x, y], e =>
       simp only [Term.list, Term.cons.injEq] at e
       obtain ⟨rfl, rfl, -⟩ := e
-      exact ne ⟨h, r, a, b, rfl⟩
+      exact ne ⟨h, r, a, rfl⟩
 
 theorem lh_lit_exp {k : Int} {tag : String} {l : List Term} (ex : ExpEls tag l) :
     1 ≤ lh (.tuple #[.integer k, .atom tag, Term.list l]) ∧ ∀ e ∈ l, lh e ≤ lh (.tuple #[.integer k, .atom tag, Term.list l]) := by
-  obtain ⟨rfl, r, a, b, rfl⟩ := ex
-  have e : lh (.tuple #[.integer k, .atom "closed", Term.list [.atom "term", .tuple #[.reference r, .map a, b]]]) =
-      lh (.tuple ⟨[.reference r, .map a, b]⟩) := lh_nodeLit
+  obtain ⟨rfl, r, a, rfl⟩ := ex
+  have e : lh (.tuple #[.integer k, .atom "closed", Term.list [.atom "term", .tuple #[.integer r, .tuple #[.atom "var", .atom "t"], .map a]]]) =
+      lh (.tuple ⟨[.integer r, .tuple ⟨[.atom "var", .atom "t"]⟩, .map a]⟩) := lh_nodeLit
   rw [e, lh_node_term]
   refine ⟨by omega, fun x mx => ?_⟩
   simp only [List.mem_cons, List.mem_nil_iff, or_false] at mx
   rcases mx with rfl | rfl
   · simp [lh]
-  · rw [show (#[.reference r, .map a, b] : Array Term) = ⟨[.reference r, .map a, b]⟩ from rfl, lh_node_term]
+  · rw [show (#[.integer r, .tuple #[.atom "var", .atom "t"], .map a] : Array Term) = ⟨[.integer r, .tuple ⟨[.atom "var", .atom "t"]⟩, .map a]⟩ from rfl,
+      lh_node_term]
     exact Nat.le_refl _
 
 theorem tlit_lh {t : Term} (h : TLit E t) : 1 ≤ lh t ∧ ∀ (k : Int) (tag : String) (l : List Term),
@@ -994,8 +1000,8 @@ theorem tlit_lh {t : Term} (h : TLit E t) : 1 ≤ lh t ∧ ∀ (k : Int) (tag : 
     have := list_inj e₃
     subst this
     refine ⟨els x mx, Or.inr ?_⟩
-    obtain ⟨rfl, r, a, b, rfl⟩ := ex
-    exact ⟨k, r, a, b, rfl⟩
+    obtain ⟨rfl, r, a, rfl⟩ := ex
+    exact ⟨k, r, a, rfl⟩
   refine ⟨by rw [lh_lit g top ex]; omega, fun k' tag' l' e => ?_⟩
   obtain ⟨-, -, e₃⟩ := tuple3_inj e
   have := list_inj e₃
@@ -1200,10 +1206,10 @@ theorem walk_exact {C : Term → Prop} {Safe : List (Term × Term) → Prop} (ef
     cases b <;> simp_all [boolAtom]
 
 theorem lh_explit {t : Term} (ex : ExpLit t) : lh t = 1 := by
-  obtain ⟨k, r, a, b, rfl⟩ := ex
+  obtain ⟨k, r, a, rfl⟩ := ex
   simp only [Term.list]
-  rw [show (#[.integer k, .atom "closed", .cons (.atom "term") (.cons (.tuple #[.reference r, .map a, b]) .nil)] :
-      Array Term) = ⟨[.integer k, .atom "closed", .cons (.atom "term") (.cons (.tuple ⟨[.reference r, .map a, b]⟩) .nil)]⟩
+  rw [show (#[.integer k, .atom "closed", .cons (.atom "term") (.cons (.tuple #[.integer r, .tuple #[.atom "var", .atom "t"], .map a]) .nil)] :
+      Array Term) = ⟨[.integer k, .atom "closed", .cons (.atom "term") (.cons (.tuple ⟨[.integer r, .tuple ⟨[.atom "var", .atom "t"]⟩, .map a]⟩) .nil)]⟩
       from rfl, lh_nodeLit]
   exact lh_node_term
 
@@ -1220,21 +1226,21 @@ theorem tlit_els (ef : EF nd E V den tl K) {t : Term} (ht : TLit E t) {k : Int} 
   rcases ((tlit_lh ht).2 k tag l e x mx).2 with lt | ex
   · exact Or.inl lt
   · refine Or.inr ⟨lh_explit ex, ?_⟩
-    obtain ⟨k', r, a, b, rfl⟩ := ex
+    obtain ⟨k', r, a, rfl⟩ := ex
     obtain ⟨-, -, e₃⟩ := tuple3_inj e
     have := list_inj e₃
     subst this
     simp only [List.mem_cons, List.mem_nil_iff, or_false] at mx
     rcases mx with rfl | rfl
     · exact Or.inl rfl
-    · exact Or.inr (ef.node hx ⟨r, a, b, rfl⟩)
+    · exact Or.inr (ef.node hx ⟨r, a, rfl⟩)
 
 /-- Literals of element types exactly equal to an expansion literal of `nd` are expansion literals of `nd`. -/
 theorem lit_of_exact (ef : EF nd E V den tl K) {l l' : Term} (hl : PureLit nd l) (hl' : TLit E l')
     (ex : compareExact (fuel l l') l l' = .eq) : PureLit nd l' := by
   obtain ⟨e₀, h₀, rfl⟩ := hl
   obtain ⟨⟨⟨k, tag, l, rfl, -, el⟩, -⟩, -⟩ := hl'
-  obtain ⟨S, he₀, -⟩ := h₀.node
+  have he₀ := h₀.node
   simp only [litN, Term.list, compareExact_tuple, List.size_toArray, List.length_cons, List.length_nil,
     Std.ReflCmp.compare_self, Ordering.then_eq_eq, true_and, List.compareLex_cons_cons, List.compareLex_nil_nil,
     and_true] at ex
@@ -1256,10 +1262,10 @@ theorem lit_of_exact (ef : EF nd E V den tl K) {l l' : Term} (hl : PureLit nd l)
   obtain ⟨ys⟩ := ys
   match ys, ex with
   | [r', m', g'], ex =>
-    have rr := (reference_compareExact_eq _ _).mp ex.1
-    obtain ⟨S', rfl⟩ := map_exact ex.2.1
-    subst rr
-    exact ⟨_, ef.node (el _ (by simp)) ⟨_, _, _, rfl⟩, rfl⟩
+    rw [(int_exact ex.1).mp rfl, var_exact ex.2.1 (show varT = .tuple ⟨[.atom "var", .atom "t"]⟩ from rfl)] at el ⊢
+    obtain ⟨S', rfl⟩ := map_exact ex.2.2.1
+    exact ⟨_, ef.node (el _ (by simp [varT])) ⟨_, _, rfl⟩, rfl⟩
+  | [], ex | [_], ex | [_, _], ex | _ :: _ :: _ :: _ :: _, ex => simp [ExactL] at ex
 
 /-- Pure tuple fields are exactly equal only to pure tuple fields, among tuple fields of element types. -/
 theorem pure_of_exact (ef : EF nd E V den tl K) {p x : Term} (fp : OField (PureLit nd) p) (wx : Bdd (TLit E) x)
@@ -1339,13 +1345,14 @@ theorem tuple_empty_exact (ef : EF nd E V den tl K) {x : Term} (fx : TField E x)
     exact ⟨fun _ v => by rw [denTF_bdd wx]; rfl, fun _ => rfl⟩
   have one := tlit_bdd_lh wx top bot
   by_cases pure : Bdd (PureLit nd) x
-  · have noid := safeN_noid (safe_putT hS hx one "tuple") (refOf nd)
+  · have noid := safeN_noid (safe_putT hS hx one "tuple") nd
     obtain ⟨m', hm'⟩ : ∃ m', K + 1 = m' + 2 := ⟨K - 1, by have := ef.pos; omega⟩
     rw [hm'] at run
     rcases pure_shape pure with rfl | rfl | ⟨e, he, rfl⟩ | ⟨j, e, c, u, d, he, rfl⟩
     · exact absurd rfl top
     · exact absurd rfl bot
-    · rw [walk_leaf_node he.node _ m', noid] at run
+    · obtain rfl := he.eq
+      rw [walk_leaf_node (nk := nodeKey nd) (e := nodeOf nd) rfl _ m', noid] at run
       have : b = Bool.false := by
         simp only [boolAtom] at run
         cases b <;> simp at run ⊢
@@ -1353,18 +1360,19 @@ theorem tuple_empty_exact (ef : EF nd E V den tl K) {x : Term} (fx : TField E x)
       obtain ⟨⟨v, hv⟩, -⟩ := ef.litN_vals (litN_el (Bdd.leaf_iff.mp wx)) he (keyOf nd)
       refine ⟨fun h => absurd h (by decide), fun h => ?_⟩
       have := h v
-      rw [denTF_bdd wx, show eval (valT E den v) (litN e (keyOf nd)) = valT E den v (litN e (keyOf nd)) by
+      rw [denTF_bdd wx, show eval (valT E den v) (litN (nodeOf nd) (keyOf nd)) = valT E den v (litN (nodeOf nd) (keyOf nd)) by
         simp [litN, Term.list, eval_leaf], hv] at this
       cases this
-    · rw [walk_node_node he.node _ _ m', noid] at run
+    · obtain rfl := he.eq
+      rw [walk_node_node (nk := nodeKey nd) (e := nodeOf nd) rfl _ _ m', noid] at run
       have hb' : b = (!c && !u && !d) := by
         simp only [boolAtom] at run
         cases b <;> cases c <;> cases u <;> cases d <;> simp at run ⊢
       subst hb'
       obtain ⟨isLeaf, okl, -⟩ := Bdd.node_iff.mp wx
       obtain ⟨⟨v₁, h₁⟩, ⟨v₀, h₀⟩⟩ := ef.litN_vals (litN_el okl) he (keyOf nd)
-      have ev : ∀ v, denTF E den (.tuple #[.integer j, litN e (keyOf nd), bt c, bt u, bt d]) v =
-          (valT E den v (litN e (keyOf nd)) && c || u || (!valT E den v (litN e (keyOf nd)) && d)) := by
+      have ev : ∀ v, denTF E den (.tuple #[.integer j, litN (nodeOf nd) (keyOf nd), bt c, bt u, bt d]) v =
+          (valT E den v (litN (nodeOf nd) (keyOf nd)) && c || u || (!valT E den v (litN (nodeOf nd) (keyOf nd)) && d)) := by
         intro v
         rw [denTF_bdd wx]
         cases c <;> cases u <;> cases d <;> simp [eval, bt]
@@ -2346,17 +2354,19 @@ theorem EF.shape (ef : EF nd E V den tl K) {a : Term} (ha : E a) :
   · exact Or.inr (Or.inl ⟨X, rfl⟩)
   · exact Or.inr (Or.inr hn₀)
 
-theorem nl_lh_leaf {k : Int} {a b : Term} (hb : b = .atom "term" ∨ (∃ X, b = .map X) ∨ IsNode b)
+theorem nl_lh_leaf {k : Int} {a b : Term} (ha : a = .atom "term" ∨ (∃ X, a = .map X) ∨ IsNode a)
+    (hb : b = .atom "term" ∨ (∃ X, b = .map X) ∨ IsNode b)
     (nt : ¬(k = 46675407 ∧ a = .atom "term" ∧ b = .atom "term")) :
     lh (.tuple #[.integer k, a, b]) = max (lh a) (lh b) + 1 :=
-  lh_leaf _ _ _ (fun h => by rcases hb with rfl | ⟨X, rfl⟩ | ⟨r, st, g, rfl⟩ <;> simp at h)
+  lh_leaf _ _ _ (fun h => by rcases hb with rfl | ⟨X, rfl⟩ | ⟨r, st, rfl⟩ <;> simp at h)
     (fun ⟨e, ea, eb⟩ => nt ⟨by simpa using e, ea, eb⟩)
-    (by rintro ⟨-, r, x, y, rfl⟩; rcases hb with h | ⟨X, h⟩ | ⟨r', st, g, h⟩ <;> simp at h) (by simp)
+    (by rintro ⟨-, r, x, rfl⟩; rcases hb with h | ⟨X, h⟩ | ⟨r', st, h⟩ <;> simp at h)
+    (by rintro ⟨r, x, -, h, -⟩; rcases ha with h' | ⟨X, h'⟩ | ⟨r', st, h'⟩ <;> rw [h'] at h <;> simp [varT] at h)
 
 theorem nl_lh_node {h k : Int} {a b c u d : Term} (ha : a = .atom "term" ∨ (∃ X, a = .map X) ∨ IsNode a) :
     lh (.tuple #[.integer h, .tuple #[.integer k, a, b], c, u, d]) =
       max (max (lh a) (lh b) + 1) (max (lh c) (max (lh u) (lh d))) :=
-  lh_node _ _ _ _ _ _ _ (by rcases ha with rfl | ⟨X, rfl⟩ | ⟨r, st, g, rfl⟩ <;> simp [litZ])
+  lh_node _ _ _ _ _ _ _ (by rcases ha with rfl | ⟨X, rfl⟩ | ⟨r, st, rfl⟩ <;> simp [litZ])
 
 theorem nl_lh_node_le {h k : Int} {a b c u d : Term} :
     lh (.tuple #[.integer h, .tuple #[.integer k, a, b], c, u, d]) ≤
@@ -2385,7 +2395,7 @@ theorem nl_lits_bound (ef : EF nd E V den tl K) {ok : Term → Prop} {r : Term} 
     all_goals
       by_cases top : k = 46675407 ∧ x = .atom "term" ∧ y = .atom "term"
       · obtain ⟨-, e₁, e₂⟩ := top; subst e₁ e₂; simp [lh]; omega
-      · rw [nl_lh_leaf (ef.shape hb) top] at le; omega
+      · rw [nl_lh_leaf (ef.shape ha) (ef.shape hb) top] at le; omega
   · intro ok h lit c u d isLeaf okl _ _ _ ic iu id lits N one le
     obtain ⟨k', a, b, rfl, ha, hb⟩ := lits _ okl
     rw [nl_lh_node (ef.shape ha)] at le
@@ -2564,12 +2574,12 @@ theorem nl_list_empty (ef : EF nd E V den tl K) {x : Term} (wx : Bdd (LLit E) x)
       · exact Or.inl h
       · exact Or.inr h
       · exfalso
-        obtain ⟨k', a', c', e, -, hc⟩ := Bdd.leaf_iff.mp wx
+        obtain ⟨k', a', c', e, ha₀, hc⟩ := Bdd.leaf_iff.mp wx
         obtain ⟨-, e₂, e₃⟩ := tuple3_inj e
         subst e₂ e₃
         have nt : ¬(k = 46675407 ∧ a = .atom "term" ∧ c = .atom "term") := fun ⟨e, e₁, e₂⟩ => by
           subst e e₁ e₂; exact top rfl
-        rw [nl_lh_leaf (ef.shape hc) nt] at one
+        rw [nl_lh_leaf (ef.shape ha₀) (ef.shape hc) nt] at one
         omega
       · exfalso
         obtain ⟨-, okl, -⟩ := Bdd.node_iff.mp wx
@@ -2650,14 +2660,15 @@ theorem lh_le_litH (k x y : Term) : lh (.tuple #[k, x, y]) ≤ litH (.tuple #[k,
   by_cases ht : k = .integer 46675407 ∧ x = .atom "term" ∧ y = .atom "term"
   · obtain ⟨rfl, rfl, rfl⟩ := ht
     rw [show lh (.tuple #[.integer 46675407, .atom "term", .atom "term"]) = 0 from lh_leaf_list]; omega
-  by_cases hr : ∃ r a, k = .reference r ∧ x = .map a
-  · obtain ⟨r, a, rfl, rfl⟩ := hr
-    rw [show (#[.reference r, .map a, y] : Array Term) = ⟨[.reference r, .map a, y]⟩ from rfl, lh_node_term]
+  by_cases hr : ∃ r a, k = .integer r ∧ x = .tuple ⟨[.atom "var", .atom "t"]⟩ ∧ y = .map a
+  · obtain ⟨r, a, rfl, rfl, rfl⟩ := hr
+    rw [show (#[.integer r, .tuple ⟨[.atom "var", .atom "t"]⟩, .map a] : Array Term) = ⟨[.integer r, .tuple ⟨[.atom "var", .atom "t"]⟩, .map a]⟩ from rfl,
+      lh_node_term]
     omega
   by_cases hn : NodeLit k x y
-  · obtain ⟨rfl, r, a, b, rfl⟩ := hn
-    rw [show (#[k, .atom "closed", .cons (.atom "term") (.cons (.tuple ⟨[.reference r, .map a, b]⟩) .nil)] : Array Term) =
-      ⟨[k, .atom "closed", .cons (.atom "term") (.cons (.tuple ⟨[.reference r, .map a, b]⟩) .nil)]⟩ from rfl, lh_nodeLit]
+  · obtain ⟨rfl, r, a, rfl⟩ := hn
+    rw [show (#[k, .atom "closed", .cons (.atom "term") (.cons (.tuple ⟨[.integer r, .tuple ⟨[.atom "var", .atom "t"]⟩, .map a]⟩) .nil)] : Array Term) =
+      ⟨[k, .atom "closed", .cons (.atom "term") (.cons (.tuple ⟨[.integer r, .tuple ⟨[.atom "var", .atom "t"]⟩, .map a]⟩) .nil)]⟩ from rfl, lh_nodeLit]
     simp only [lh]; omega
   · rw [show lh (.tuple #[k, x, y]) = max (lh x) (lh y) + 1 from lh_leaf k x y ho ht hn hr]; exact Nat.le_refl _
 
@@ -2702,7 +2713,7 @@ theorem nl_lit_le (ef : EF nd E V den tl K) {ok : Term → Prop} {r : Term} (wr 
     · obtain ⟨rfl, rfl, rfl⟩ := t
       have := top rfl
       simp [lh]; omega
-    · rw [nl_lh_leaf (ef.shape hb) t] at le; exact le
+    · rw [nl_lh_leaf (ef.shape ha) (ef.shape hb) t] at le; exact le
   · intro ok h lit c u d isLeaf okl _ _ _ ic iu id lits M le _
     obtain ⟨k, a, b, rfl⟩ := isLeaf
     obtain ⟨k₀, a₀, b₀, e₀, ha₀, -⟩ := lits _ okl
@@ -2772,12 +2783,12 @@ theorem nl_lh_pos (ef : EF nd E V den tl K) {x : Term} (wx : LF E x) (nx : NoTop
   · subst h; simp [lh] at h0
   · subst h; simp [lh] at h0
   · exfalso
-    obtain ⟨k', a', c', e, -, hc⟩ := Bdd.leaf_iff.mp wx
+    obtain ⟨k', a', c', e, ha₀, hc⟩ := Bdd.leaf_iff.mp wx
     obtain ⟨-, e₂, e₃⟩ := tuple3_inj e
     subst e₂ e₃
     have nt : ¬(k = 46675407 ∧ a = .atom "term" ∧ c = .atom "term") := fun ⟨_, e₁, e₂⟩ => by
       subst e₁ e₂; exact nx _ rfl
-    rw [nl_lh_leaf (ef.shape hc) nt] at h0
+    rw [nl_lh_leaf (ef.shape ha₀) (ef.shape hc) nt] at h0
     omega
   · exfalso
     obtain ⟨-, okl, -⟩ := Bdd.node_iff.mp wx
@@ -3383,12 +3394,12 @@ theorem nl_lh_pos' (ef : EF nd E V den tl K) {x : Term} (wx : LF E x)
   rcases wx.shape with rfl | rfl | ⟨k, a, c, rfl⟩ | ⟨h, lit, c, u, d, rfl⟩
   · simp [lh]
   · simp [lh]
-  · obtain ⟨k', a', c', e, -, hc⟩ := Bdd.leaf_iff.mp wx
+  · obtain ⟨k', a', c', e, ha₀, hc⟩ := Bdd.leaf_iff.mp wx
     obtain ⟨-, e₂, e₃⟩ := tuple3_inj e
     subst e₂ e₃
     have ntop : ¬(k = 46675407 ∧ a = .atom "term" ∧ c = .atom "term") := fun ⟨e, e₁, e₂⟩ => by
       subst e e₁ e₂; exact nt rfl
-    rw [nl_lh_leaf (ef.shape hc) ntop]
+    rw [nl_lh_leaf (ef.shape ha₀) (ef.shape hc) ntop]
     omega
   · obtain ⟨-, okl, -⟩ := Bdd.node_iff.mp wx
     obtain ⟨k', a', c', rfl, ha', -⟩ := okl

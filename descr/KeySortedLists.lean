@@ -925,23 +925,31 @@ theorem pair_step {a rest N : Term} (h : Elixir.STTDescrProofsTest.«map_pairs?/
 section
 variable {t : Term} {d : Nat}
 
-/-- Pairs that `map_pairs?/2` accepts at a nesting are pairs of constructors one level up. -/
-theorem map_pairs_ok : ∀ (P : Term), Elixir.STTDescrProofsTest.«map_pairs?/2» P (.tuple #[.integer d, t]) =
-    .ok (.atom "true") → ∃ fs, P = Term.list fs ∧ ∀ p ∈ fs, CPair t (d + 1) p
-  | .cons a rest, h => by
+theorem map_pairs_canon : ∀ (P : Term), Canonical P → Elixir.STTDescrProofsTest.«map_pairs?/2» P
+    (.tuple #[.integer d, t]) = .ok (.atom "true") → ∃ fs, P = Term.list fs ∧ ∀ p ∈ fs, CPair t (d + 1) p
+  | .cons a rest, c, h => by
     obtain ⟨pa, hr⟩ := pair_step h
-    obtain ⟨fs, rfl, hfs⟩ := map_pairs_ok rest hr
+    obtain ⟨fs, rfl, hfs⟩ := map_pairs_canon rest (canon_cons c).2 hr
     refine ⟨a :: fs, rfl, fun p hp => ?_⟩
     rcases List.mem_cons.mp hp with rfl | hp
-    · rcases pa with ⟨s, v, b, rfl, hv⟩ | ⟨ks, v, rfl, hks, hv⟩
-      · exact Or.inl ⟨s, v, b, rfl, Or.inl (arrows_static_ok hv)⟩
-      · exact Or.inr ⟨ks, v, rfl, hks, Or.inl (arrows_static_ok hv)⟩
+    · have ca := (canon_cons c).1
+      rcases pa with ⟨s, v, b, rfl, hv⟩ | ⟨ks, v, rfl, hks, hv⟩
+      · have cv : Canonical v := canon_tuple (canon_tuple ca (.tuple #[v, boolAtom b]) (by simp)) v (by simp)
+        exact Or.inl ⟨s, v, b, rfl, Or.inl (arrows_static_ok hv cv)⟩
+      · have cv : Canonical v := canon_tuple ca v (by simp)
+        exact Or.inr ⟨ks, v, rfl, hks, Or.inl (arrows_static_ok hv cv)⟩
     · exact hfs p hp
-  | .nil, _ => ⟨[], rfl, by simp⟩
-  | .integer _, h | .float _, h | .atom _, h | .reference _, h | .function _ _ _ _ _, h | .pid _, h | .tuple _, h
-  | .map _, h | .bitstring _ _ _, h => by
+  | .nil, _, _ => ⟨[], rfl, by simp⟩
+  | .integer _, _, h | .float _, _, h | .atom _, _, h | .reference _, _, h | .function _ _ _ _ _, _, h | .pid _, _, h
+  | .tuple _, _, h | .map _, _, h | .bitstring _ _ _, _, h => by
     rw [Elixir.STTDescrProofsTest.«map_pairs?/2».eq_def] at h
     cases nil_of_eq h
+
+
+/-- Pairs that `map_pairs?/2` accepts at a nesting are pairs of constructors one level up. -/
+theorem map_pairs_ok (P : Term) (h : Elixir.STTDescrProofsTest.«map_pairs?/2» P (.tuple #[.integer d, t]) =
+    .ok (.atom "true")) (c : Canonical P := by assumption) : ∃ fs, P = Term.list fs ∧ ∀ p ∈ fs, CPair t (d + 1) p :=
+  map_pairs_canon P c h
 
 end
 

@@ -1023,13 +1023,14 @@ theorem depth_nat {depth : Term} (h : «depth?/1» depth = .ok Term.true) : ∃ 
   exact ⟨z.toNat, by simp only [Term.integer.injEq]; omega⟩
 
 theorem negatable_cases (t : Term) (n : Nat) (descr : Term)
-    (h : «negatable?/2» descr (.tuple #[.integer n, t]) = .ok Term.true) :
+    (h : «negatable?/2» descr (.tuple #[.integer n, t]) = .ok Term.true) (cd : Canonical descr := by assumption) :
     descr = .atom "term" ∨ ∃ X, descr = .map X ∧ Negatable (Nest t n) X :=
-  negatable_map t n descr h
+  negatable_map t n descr cd h
 
 /-- The types of `opt_negatable?/2` are top-level types over the element types of their depth. -/
 theorem opt_negatable_tc (t : Term) (n : Nat) (descr : Term)
-    (h : «opt_negatable?/2» descr (.tuple #[.integer n, t]) = .ok Term.true) : TCF (level t n) descr := by
+    (h : «opt_negatable?/2» descr (.tuple #[.integer n, t]) = .ok Term.true) (cd : Canonical descr) :
+    TCF (level t n) descr := by
   unfold «opt_negatable?/2» at h
   split at h
   · exact Or.inl rfl
@@ -1037,7 +1038,7 @@ theorem opt_negatable_tc (t : Term) (n : Nat) (descr : Term)
     obtain ⟨rfl, rfl⟩ : d = .integer n ∧ nn = t := by simp at heq; exact ⟨heq.1.symm, heq.2.symm⟩
     simp only [Term.true, Lynx.Except.andAlso_eq_true] at h
     obtain ⟨hn, hk⟩ := h
-    rcases negatable_cases _ n _ hn with rfl | ⟨X, rfl, v⟩
+    rcases negatable_cases _ n _ hn cd with rfl | ⟨X, rfl, v⟩
     · exact (notTerm rfl).elim
     · exact negatable_tc _ n v (keyedF_of (keyed_spec n) Bool.false X (by simpa [boolAtom] using hk))
   · simp at h
@@ -1052,6 +1053,13 @@ open Lynx Lynx.Term BddProofs
 /-- The bindings of a map other than its dynamic part, as `maps:remove/2` and `maps:take/2` leave them. -/
 def rmDyn (X : List (Term × Term)) : List (Term × Term) :=
   X.filter fun entry => !decide (compareExact (fuel (.atom "dynamic") entry.1) (.atom "dynamic") entry.1 = .eq)
+
+/-- Removing the dynamic part keeps a map canonical. -/
+theorem canon_rmDyn {X : List (Term × Term)} (c : Canonical (.map X)) : Canonical (.map (rmDyn X)) := by
+  cases c with
+  | map _ sorted keys values =>
+    exact .map _ (sorted.filter _) (fun k v m => keys k v ((List.mem_filter.mp m).1))
+      (fun k v m => values k v ((List.mem_filter.mp m).1))
 
 theorem lookup_rmDyn (X : List (Term × Term)) (q : Term) :
     mapLookup (rmDyn X) q = if compareExact (fuel q (.atom "dynamic")) q (.atom "dynamic") = .eq then none else mapLookup X q := by
@@ -2695,14 +2703,17 @@ end
 /-- Static types whose function types `arrows?/2` accepts, arrows between nested types, are element types of the
 next level. -/
 theorem arrows_de {t : Term} {n : Nat} {b : Term} (hb : TCF (level t n) b)
-    (h : «arrows?/2» b (.tuple #[.integer n, t]) = .ok (.atom "true")) : DE (level t n).E b := by
+    (h : «arrows?/2» b (.tuple #[.integer n, t]) = .ok (.atom "true")) (cb : Canonical b) : DE (level t n).E b := by
   refine de_of_tc hb fun X x e hx => ?_
   subst e
+  have cx : Canonical x := by
+    obtain ⟨e, me, -, rfl⟩ := lookup_found _ _ _ (by rw [mapLookup_mapEntries]; exact hx)
+    exact (canon_map cb e (mem_of_mem_mapEntries me)).2
   unfold «arrows?/2» at h
   simp only [getMapKeys_single, hx] at h
   obtain ⟨hn, hk⟩ := (Lynx.Except.andAlso_eq_true _ _ _).mp h
   have ff : FField (Nest t n) x := by
-    rcases nested_field_spec (nested_spec t n) _ _ hn with ⟨e, -⟩ | ⟨e, -⟩ | ⟨-, ff⟩ | ⟨e, -⟩ | ⟨e, -⟩ | ⟨e, -⟩
+    rcases nested_field_spec (nested_spec t n) _ _ cx hn with ⟨e, -⟩ | ⟨e, -⟩ | ⟨-, ff⟩ | ⟨e, -⟩ | ⟨e, -⟩ | ⟨e, -⟩
     all_goals first | exact ff | simp at e
   have fq := keyed_fields_spec (keyed_spec n) Bool.true [(.atom "fun", x)] (by simpa [Term.list, boolAtom] using hk)
     _ (List.mem_singleton_self _)
@@ -3429,18 +3440,19 @@ section
 variable {t : Term} {n : Nat}
 
 /-- The static types of the laws are element types of the next level. -/
-theorem arrows_static_ok {a : Term} (h : «arrows_static?/2» a (.tuple #[.integer n, t]) = .ok (.atom "true")) :
-    DE (level t n).E a := by
+theorem arrows_static_ok {a : Term} (h : «arrows_static?/2» a (.tuple #[.integer n, t]) = .ok (.atom "true"))
+    (ca : Canonical a := by assumption) : DE (level t n).E a := by
   unfold «arrows_static?/2» at h
   simp only [Lynx.Except.andAlso_eq_true] at h
-  exact arrows_de (opt_negatable_tc t n a (by simpa [Term.true] using h.1)) h.2
+  exact arrows_de (opt_negatable_tc t n a (by simpa [Term.true] using h.1) ca) h.2 ca
 
 /-- Gradual types whose parts' function types are arrows between nested types, the dynamic part including the
 static one. -/
 theorem arrows_gradual_gc {m : Nat} (hm : (level t n).K + 15 ≤ m) (descr : Term)
-    (h : «arrows_gradual?/2» (D m) descr (.tuple #[.integer n, t]) = .ok Term.true) : GC (level t n) descr := by
+    (h : «arrows_gradual?/2» (D m) descr (.tuple #[.integer n, t]) = .ok Term.true)
+    (cd : Canonical descr := by assumption) : GC (level t n) descr := by
   have static : «arrows_static?/2» descr (.tuple #[.integer n, t]) = .ok Term.true → GC (level t n) descr := fun h =>
-    GC.tc (arrows_static_ok (by simpa [Term.true] using h))
+    GC.tc (arrows_static_ok (by simpa [Term.true] using h) cd)
   unfold «arrows_gradual?/2» at h
   cases descr with
   | map X =>
@@ -3450,8 +3462,10 @@ theorem arrows_gradual_gc {m : Nat} (hm : (level t n).K + 15 ≤ m) (descr : Ter
       simp only [getMapKeys_single, hD, Option.toList, Erlang.maps.«remove/2», Lynx.Except.ok_bind, Term.true,
         Lynx.Except.andAlso_eq_true, equalExact_eq_decide] at h
       obtain ⟨⟨hS, hDy⟩, hI⟩ := h
-      have tS : TC (level t n) (.map (rmDyn X)) := arrows_static_ok hS
-      have tD : TC (level t n) Dy := arrows_static_ok hDy
+      have tS : TC (level t n) (.map (rmDyn X)) := arrows_static_ok hS (canon_rmDyn cd)
+      have tD : TC (level t n) Dy := arrows_static_ok hDy (by
+        obtain ⟨e, me, -, rfl⟩ := lookup_found _ _ _ (by rw [mapLookup_mapEntries]; exact hD)
+        exact (canon_map cd e (mem_of_mem_mapEntries me)).2)
       have sS : DC (level t n) (rmDyn X) := by
         rcases tS with e | ⟨S, e, sS⟩
         · cases e
@@ -3469,9 +3483,10 @@ theorem arrows_gradual_gc {m : Nat} (hm : (level t n).K + 15 ≤ m) (descr : Ter
 /-- Gradual types whose parts' function types are arrows between nested types: the parts are element types of
 the next level. -/
 theorem arrows_gradual_ok {m : Nat} (hm : (level t n).K + 15 ≤ m) {a : Term}
-    (h : «arrows_gradual?/2» (D m) a (.tuple #[.integer n, t]) = .ok (.atom "true")) :
+    (h : «arrows_gradual?/2» (D m) a (.tuple #[.integer n, t]) = .ok (.atom "true"))
+    (ca : Canonical a := by assumption) :
     GC (level t n) a ∧ DE (level t n).E (lower a) ∧ DE (level t n).E (upper a) :=
-  let ga := arrows_gradual_gc hm a h
+  let ga := arrows_gradual_gc hm a h ca
   ⟨ga, ga.low_tc, ga.up_tc⟩
 
 theorem denN_nil (v : PN t n) : ¬denD (.map []) v := by simp [denD_map, mapLookup, dn_none]

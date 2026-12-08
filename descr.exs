@@ -93,7 +93,7 @@
 # Set LYNX_PATH to verify against a local checkout of Lynx instead of the pinned commit.
 lynx =
   case System.get_env("LYNX_PATH") do
-    nil -> {:lynx, github: "josevalim/lynx", ref: "36666b6997fb33e249d68366fc61a505cfa06031"}
+    nil -> {:lynx, github: "josevalim/lynx", ref: "f47201015ca0cf311c55b693eb84752fe870026e"}
     path -> {:lynx, path: Path.expand(path)}
   end
 
@@ -144,12 +144,11 @@ defmodule STTDescrProofsTest do
   def depth?(depth), do: is_integer(depth) and depth >= 0
 
   # The recursive node of the laws: a recursive tuple, t = nil or {term(), t}, as
-  # Descr.recursive/1 builds it from the generator below.
-  def tuple_list(recur),
-    do: Descr.bare_union(Descr.atom([nil]), Descr.tuple([Descr.term(), recur.(:t)]))
+  # Descr.recursive/2 builds it from the equation below.
+  def tuple_list(), do: {:or, Descr.atom([nil]), {:tuple, [Descr.term(), {:var, :t}]}}
 
-  def recursive_node?({id, %{t: {id, generator}}, generator}) when is_reference(id),
-    do: generator === (&__MODULE__.tuple_list/1)
+  def recursive_node?({key, {:var, :t}, env}) when is_integer(key),
+    do: env === %{t: tuple_list()}
 
   def recursive_node?(_node), do: false
 
@@ -3066,15 +3065,15 @@ defmodule STTDescrProofsTest do
       have subK := Nest.next_sub dsk dlk (m := δ + 100) (by rw [Nest.level_K] at hm ⊢; omega)
       rw [subK, Except.ok.injEq] at hsubk
       have subK := Nest.bp_true.mp (Nest.boolAtom_inj (q := Bool.true) hsubk)
-      have splitOf : ∀ {k : Lynx.Term}, «arrows_static?/2» k (.tuple #[.integer (d : Int), node]) = .ok (.atom "true") →
+      have splitOf : ∀ {k : Lynx.Term}, Lynx.Term.Canonical k → «arrows_static?/2» k (.tuple #[.integer (d : Int), node]) = .ok (.atom "true") →
           ∃ rs neg ds, Elixir.Module.Types.Descr.«map_split_keys_and_domains/1» (Lynx.Dispatcher.ofTable Erlang.program.fun_table (δ + 100)) k =
             .ok (Nest.splitT rs neg ds) ∧ Nest.SplitOk rs neg ds ∧ (∀ N, neg = .map N → rs = []) ∧
             (∀ N, neg = .map N → ∀ e ∈ Lynx.Term.mapEntries N, ∃ s, e.1 = .atom s) ∧
-            ∀ κ, Nest.SplitKey rs neg ds κ ↔ Nest.KeyPt node d k κ := fun h =>
-        Nest.key_split_any (Nest.arrows_static_ok h) (fun Y e => by subst e; exact static_union_atoms h)
+            ∀ κ, Nest.SplitKey rs neg ds κ ↔ Nest.KeyPt node d k κ := fun ck h =>
+        Nest.key_split_any (Nest.arrows_static_ok h ck) (fun Y e => by subst e; exact static_union_atoms h)
           (fun Y e => by subst e; exact static_negation_atoms h) hmk
-      obtain ⟨rs₁, neg₁, ds₁, rk₁, ok₁, nr₁, na₁, sk₁⟩ := splitOf hsk
-      obtain ⟨rs₂, neg₂, ds₂, rk₂, ok₂, nr₂, na₂, sk₂⟩ := splitOf hlk
+      obtain ⟨rs₁, neg₁, ds₁, rk₁, ok₁, nr₁, na₁, sk₁⟩ := splitOf canonical_small_key hsk
+      obtain ⟨rs₂, neg₂, ds₂, rk₂, ok₂, nr₂, na₂, sk₂⟩ := splitOf canonical_large_key hlk
       have keys : ∀ κ, Nest.SplitKey rs₁ neg₁ ds₁ κ → Nest.SplitKey rs₂ neg₂ ds₂ κ := fun κ h =>
         (sk₂ κ).mpr (Nest.keyPt_mono subK ((sk₁ κ).mp h))
       -- Maps of the left type are maps of the right one.
@@ -4279,15 +4278,15 @@ defmodule STTDescrProofsTest do
       have subK := Nest.next_sub dsk dlk (m := δ + 100) (by rw [Nest.level_K] at hm ⊢; omega)
       rw [subK, Except.ok.injEq] at hsubk
       have subK := Nest.bp_true.mp (Nest.boolAtom_inj (q := Bool.true) hsubk)
-      have splitOf : ∀ {k : Lynx.Term}, «arrows_static?/2» k (.tuple #[.integer (d : Int), node]) = .ok (.atom "true") →
+      have splitOf : ∀ {k : Lynx.Term}, Lynx.Term.Canonical k → «arrows_static?/2» k (.tuple #[.integer (d : Int), node]) = .ok (.atom "true") →
           ∃ rs neg ds, Elixir.Module.Types.Descr.«map_split_keys_and_domains/1» (Lynx.Dispatcher.ofTable Erlang.program.fun_table (δ + 100)) k =
             .ok (Nest.splitT rs neg ds) ∧ Nest.SplitOk rs neg ds ∧ (∀ N, neg = .map N → rs = []) ∧
             (∀ N, neg = .map N → ∀ e ∈ Lynx.Term.mapEntries N, ∃ s, e.1 = .atom s) ∧
-            ∀ κ, Nest.SplitKey rs neg ds κ ↔ Nest.KeyPt node d k κ := fun h =>
-        Nest.key_split_any (Nest.arrows_static_ok h) (fun Y e => by subst e; exact static_union_atoms h)
+            ∀ κ, Nest.SplitKey rs neg ds κ ↔ Nest.KeyPt node d k κ := fun ck h =>
+        Nest.key_split_any (Nest.arrows_static_ok h ck) (fun Y e => by subst e; exact static_union_atoms h)
           (fun Y e => by subst e; exact static_negation_atoms h) hmk
-      obtain ⟨rs₁, neg₁, ds₁, rk₁, ok₁, nr₁, na₁, sk₁⟩ := splitOf hsk
-      obtain ⟨rs₂, neg₂, ds₂, rk₂, ok₂, nr₂, na₂, sk₂⟩ := splitOf hlk
+      obtain ⟨rs₁, neg₁, ds₁, rk₁, ok₁, nr₁, na₁, sk₁⟩ := splitOf canonical_small_key hsk
+      obtain ⟨rs₂, neg₂, ds₂, rk₂, ok₂, nr₂, na₂, sk₂⟩ := splitOf canonical_large_key hlk
       have keys : ∀ κ, Nest.SplitKey rs₁ neg₁ ds₁ κ → Nest.SplitKey rs₂ neg₂ ds₂ κ := fun κ h =>
         (sk₂ κ).mpr (Nest.keyPt_mono subK ((sk₁ κ).mp h))
       obtain ⟨rs₁', rfl⟩ := Nest.atoms_of ok₁.hrs
@@ -4533,15 +4532,15 @@ defmodule STTDescrProofsTest do
       have subK := Nest.next_sub dsk dlk (m := δ + 100) (by rw [Nest.level_K] at hm ⊢; omega)
       rw [subK, Except.ok.injEq] at hsubk
       have subK := Nest.bp_true.mp (Nest.boolAtom_inj (q := Bool.true) hsubk)
-      have splitOf : ∀ {k : Lynx.Term}, «arrows_static?/2» k (.tuple #[.integer (d : Int), node]) = .ok (.atom "true") →
+      have splitOf : ∀ {k : Lynx.Term}, Lynx.Term.Canonical k → «arrows_static?/2» k (.tuple #[.integer (d : Int), node]) = .ok (.atom "true") →
           ∃ rs neg ds, Elixir.Module.Types.Descr.«map_split_keys_and_domains/1» (Lynx.Dispatcher.ofTable Erlang.program.fun_table (δ + 100)) k =
             .ok (Nest.splitT rs neg ds) ∧ Nest.SplitOk rs neg ds ∧ (∀ N, neg = .map N → rs = []) ∧
             (∀ N, neg = .map N → ∀ e ∈ Lynx.Term.mapEntries N, ∃ s, e.1 = .atom s) ∧
-            ∀ κ, Nest.SplitKey rs neg ds κ ↔ Nest.KeyPt node d k κ := fun h =>
-        Nest.key_split_any (Nest.arrows_static_ok h) (fun Y e => by subst e; exact static_union_atoms h)
+            ∀ κ, Nest.SplitKey rs neg ds κ ↔ Nest.KeyPt node d k κ := fun ck h =>
+        Nest.key_split_any (Nest.arrows_static_ok h ck) (fun Y e => by subst e; exact static_union_atoms h)
           (fun Y e => by subst e; exact static_negation_atoms h) hmk
-      obtain ⟨rs₁, neg₁, ds₁, rk₁, ok₁, nr₁, na₁, sk₁⟩ := splitOf hsk
-      obtain ⟨rs₂, neg₂, ds₂, rk₂, ok₂, nr₂, na₂, sk₂⟩ := splitOf hlk
+      obtain ⟨rs₁, neg₁, ds₁, rk₁, ok₁, nr₁, na₁, sk₁⟩ := splitOf canonical_small_key hsk
+      obtain ⟨rs₂, neg₂, ds₂, rk₂, ok₂, nr₂, na₂, sk₂⟩ := splitOf canonical_large_key hlk
       have keys : ∀ κ, Nest.SplitKey rs₁ neg₁ ds₁ κ → Nest.SplitKey rs₂ neg₂ ds₂ κ := fun κ h =>
         (sk₂ κ).mpr (Nest.keyPt_mono subK ((sk₁ κ).mp h))
       obtain ⟨rs₁', rfl⟩ := Nest.atoms_of ok₁.hrs
@@ -10317,7 +10316,7 @@ defmodule STTDescrProofsTest do
           · exact ⟨_, rfl⟩
           · simp at hok
       obtain ⟨⟨F, rF, sub⟩, top⟩ := Nest.apply_ok_sub (Nest.arrows_static_ok hf)
-        (fun a ma => Nest.arrows_static_ok (hl a ma)) (m := depth) (by rw [Nest.level_K]; omega) run
+        (fun a ma => Nest.arrows_static_ok (hl a ma) (canon_list canonical_args a ma)) (m := depth) (by rw [Nest.level_K]; omega) run
       simp only [Lynx.apply_eq, «fun_apply_subtype:ensures/5»]
       simp [run, Erlang.erlang.«element/2», rF, sub, Lynx.Term.true]
       """
@@ -10361,7 +10360,7 @@ defmodule STTDescrProofsTest do
           · exact ⟨_, rfl⟩
           · simp at hok
       obtain ⟨⟨F, rF, sub⟩, top⟩ := Nest.apply_ok_sub (Nest.arrows_static_ok hf)
-        (fun a ma => Nest.arrows_static_ok (hl a ma)) (m := depth) (by rw [Nest.level_K]; omega) run
+        (fun a ma => Nest.arrows_static_ok (hl a ma) (canon_list canonical_args a ma)) (m := depth) (by rw [Nest.level_K]; omega) run
       simp only [Lynx.apply_eq, «fun_apply_arity:ensures/5»]
       simp [length_list, fun_arity_run, top, Lynx.Term.true]
       """
@@ -10397,7 +10396,7 @@ defmodule STTDescrProofsTest do
         simpa using hf
       obtain ⟨l, rfl, hl⟩ := Nest.arguments_ok ha
       obtain ⟨r, run⟩ := Nest.apply_domain_law (s := «static?») (Nest.arrows_static_ok hf)
-        (fun a ma => Nest.arrows_static_ok (hl a ma)) (m := depth) (by rw [Nest.level_K]; omega) inh ne sub
+        (fun a ma => Nest.arrows_static_ok (hl a ma) (canon_list canonical_args a ma)) (m := depth) (by rw [Nest.level_K]; omega) inh ne sub
       simp only [Lynx.apply_eq, «fun_apply_domain:ensures/5»]
       simp [run, Lynx.Term.true]
       """
@@ -10432,7 +10431,7 @@ defmodule STTDescrProofsTest do
         simpa using hf
       obtain ⟨l, rfl, hl⟩ := Nest.arguments_ok ha
       have run := Nest.apply_badfun_law (s := «static?») (Nest.arrows_static_ok hf)
-        (fun a ma => Nest.arrows_static_ok (hl a ma)) (m := depth) (by rw [Nest.level_K]; omega) inh bad
+        (fun a ma => Nest.arrows_static_ok (hl a ma) (canon_list canonical_args a ma)) (m := depth) (by rw [Nest.level_K]; omega) inh bad
       simp only [Lynx.apply_eq, «fun_apply_badfun:ensures/5»]
       simp [run, Erlang.erlang.«==/2», Lynx.Term.true]
       """
@@ -10479,7 +10478,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨l, rfl, hl⟩ := Nest.gradual_arguments_ok (t := node) (n := d) (m := depth)
         (by rw [Nest.level_K]; omega) ha
       obtain ⟨sl, rfl, hsl⟩ := Nest.arguments_ok hss
-      have hsl : ∀ a ∈ sl, Nest.DE (Nest.level node d).E a := fun a ma => Nest.arrows_static_ok (hsl a ma)
+      have hsl : ∀ a ∈ sl, Nest.DE (Nest.level node d).E a := fun a ma => Nest.arrows_static_ok (hsl a ma) (canon_list canonical_ss a ma)
       obtain ⟨gg, -, ug⟩ := Nest.de_gd hg
       have gsl : ∀ a ∈ sl, Nest.GD node d a := fun a ma => (Nest.de_gd (hsl a ma)).1
       have mg := Nest.materializes_ok (m := depth) (by rw [Nest.level_K]; omega) hg hf mg

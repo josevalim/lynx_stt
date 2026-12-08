@@ -12,19 +12,18 @@ open Lynx Lynx.Term BddProofs
 
 /-- The expansion literal of a node, with key `k`. -/
 def litN (e : Term) (k : Int) : Term := .tuple #[.integer k, .atom "closed", Term.list [.atom "term", e]]
-
 /-- The expansion of a node. -/
 def expN (e : Term) (k : Int) : Term :=
   .map [(.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]]), (.atom "tuple", litN e k)]
 
-theorem tuple_node_run {r : List Nat} {e : Term} (h : NodeAt r e) {k : Int}
+theorem tuple_node_run {nk : Int} {e : Term} (h : NodeAt nk e) {k : Int}
     (leaf : Elixir.Module.Types.Descr.«bdd_leaf_new/2» (.atom "closed") (Term.list [.atom "term", e]) =
       .ok (.tuple #[.integer k, .atom "closed", Term.list [.atom "term", e]])) :
     Elixir.Module.Types.Descr.«tuple/1» (Term.list [.atom "term", e]) = .ok (.map [(.atom "tuple", litN e k)]) := by
-  obtain ⟨S, rfl, -⟩ := h
+  subst h
   have c₁ : Term.compare (Term.fuel (Term.atom "term") (.map [])) (Term.atom "term") (.map []) ≠ .eq := by
     rw [Term.compare_step]; simp [Compare.compareStep]
-  have c₂ : Term.compare (Term.fuel (Term.tuple ⟨[.reference r, .map S, gen]⟩) (.map [])) (Term.tuple ⟨[.reference r, .map S, gen]⟩) (.map []) ≠ .eq := by
+  have c₂ : Term.compare (Term.fuel (Term.tuple #[.integer nk, varT, envT]) (.map [])) (Term.tuple #[.integer nk, varT, envT]) (.map []) ≠ .eq := by
     rw [Term.compare_step]; simp [Compare.compareStep]
   simp only [Term.list] at leaf ⊢
   simp [Erlang.erlang.«==/2», Lynx.Except.orElse, c₁, c₂, Elixir.Module.Types.Descr.«tuple/1»,
@@ -33,57 +32,60 @@ theorem tuple_node_run {r : List Nat} {e : Term} (h : NodeAt r e) {k : Int}
     Elixir.Module.Types.Descr.«tuple_descr_static/2», Elixir.Module.Types.Descr.«tuple_new/2», leaf,
     Erlang.lists.«reverse/1», Term.list, litN]
 
-/-- Nodes expand to nil or their expansion literal. -/
-theorem expand_node_of {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : Int}
+theorem expand_node_of {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (leaf : Elixir.Module.Types.Descr.«bdd_leaf_new/2» (.atom "closed") (Term.list [.atom "term", e]) =
       .ok (.tuple #[.integer k, .atom "closed", Term.list [.atom "term", e]])) :
     Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k) := by
   have tup := tuple_node_run h leaf
-  obtain ⟨S, rfl, hk⟩ := h
-  have recur : Elixir.Module.Types.Descr.«-expand_node/1-fun-0-/2» (.map S) (.atom "t") =
-      .ok (.tuple #[.reference r, .map S, gen]) := by
-    obtain ⟨q, hq⟩ : ∃ q, S.find? (fun entry => decide (Term.compareExact (Term.fuel (Term.atom "t") entry.fst) (Term.atom "t") entry.fst = .eq)) =
-        some (q, .tuple #[.reference r, gen]) := by
-      simp only [getMapKeys, List.mapM_cons, List.mapM_nil, equalExact_eq_decide] at hk
-      cases hf : S.find? (fun entry => decide (Term.compareExact (Term.fuel (Term.atom "t") entry.fst) (Term.atom "t") entry.fst = .eq)) with
-      | none => simp [hf] at hk
-      | some p => obtain ⟨q, v⟩ := p; simp [hf] at hk; exact ⟨q, by rw [hk]⟩
-    simp [Elixir.Module.Types.Descr.«-expand_node/1-fun-0-/2», Erlang.erlang.«map_get/2», hq,
-      Elixir.Module.Types.Descr.«make_node/3»]
-  have atomNil : Elixir.Module.Types.Descr.«atom/1» (Term.list [.atom "nil"]) =
-      .ok (.map [(.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]])]) := rfl
-  have run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) (.tuple #[.reference r, .map S, gen]) =
-      Elixir.Module.Types.Descr.«bare_union/2» (D m)
-        (.map [(.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]])])
-        (.map [(.atom "tuple", litN (.tuple #[.reference r, .map S, gen]) k)]) := by
-    unfold Elixir.Module.Types.Descr.«expand_node/1»
-    simp only [gen, D, Erlang.program.«Elixir.STTDescrProofsTest:tuple_list/1».pure, pure, Except.pure,
-      Lynx.Except.ok_bind]
-    simp only [Elixir.STTDescrProofsTest.«Elixir.STTDescrProofsTest:tuple_list/1», Elixir.STTDescrProofsTest.«tuple_list/1»,
-      atomNil, Lynx.Except.ok_bind, Erlang.program.«Elixir.Module.Types.Descr:-expand_node/1-fun-0-/1».pure, recur,
-      Elixir.Module.Types.Descr.«term/0»]
-    simp only [pure, Except.pure, Lynx.Except.ok_bind]
-    rw [tup]
-    simp only [Lynx.Except.ok_bind, gen]
-  rw [run]
+  subst h
+  unfold Elixir.Module.Types.Descr.«expand_node/1»
+  simp [Erlang.erlang.«is_integer/1», Erlang.erlang.«is_map/1», Lynx.Except.andAlso, envT, Lynx.Except.guard]
+  have ev : ∀ (x : Term), (∀ n, x ≠ .integer n) → Erlang.erlang.«is_integer/1» x = .ok (.atom "false") := by
+    intro x hx; cases x <;> simp_all [Erlang.erlang.«is_integer/1»]
+  unfold Elixir.Module.Types.Descr.«rec_eval/3»
+  simp [Lynx.Except.guard, Lynx.Except.orElse, Lynx.Except.andAlso, Erlang.erlang.«is_map/1», varT,
+    Erlang.erlang.«==/2», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Except.tryWith,
+    Erlang.erlang.«is_integer/1», Erlang.erlang.«map_get/2», mapLookup]
+  unfold Elixir.Module.Types.Descr.«rec_eval/3»
+  simp [Lynx.Except.guard, Lynx.Except.orElse, Lynx.Except.andAlso, Erlang.erlang.«is_map/1», eqT,
+    Erlang.erlang.«==/2», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Except.tryWith,
+    Erlang.erlang.«is_integer/1»]
+  have r₁ : Elixir.Module.Types.Descr.«rec_eval/3» (D (m + 1)) nilT (.integer nk) envT = .ok nilT := by
+    unfold Elixir.Module.Types.Descr.«rec_eval/3»
+    simp [Lynx.Except.guard, Lynx.Except.orElse, Erlang.erlang.«is_map/1», nilT]
+  have r₂ : Elixir.Module.Types.Descr.«rec_eval/3» (D (m + 1)) (.tuple #[.atom "tuple", Term.list [.atom "term", varT]])
+      (.integer nk) envT = .ok (.map [(.atom "tuple", litN (.tuple #[.integer nk, varT, envT]) k)]) := by
+    unfold Elixir.Module.Types.Descr.«rec_eval/3»
+    simp [Lynx.Except.guard, Lynx.Except.orElse, Lynx.Except.andAlso, Erlang.erlang.«is_map/1»,
+      Erlang.erlang.«==/2», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Except.tryWith,
+      Erlang.erlang.«is_integer/1»]
+    have rn : Elixir.Module.Types.Descr.«rec_node/3» varT (.integer nk) envT = .ok (.tuple #[.integer nk, varT, envT]) := by
+      simp [Elixir.Module.Types.Descr.«rec_node/3», varT, Lynx.Except.guard, Lynx.Except.orElse, Lynx.Except.andAlso,
+        Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Erlang.erlang.«tuple_size/1»]
+    have rt : Elixir.Module.Types.Descr.«rec_node/3» (.atom "term") (.integer nk) envT = .ok (.atom "term") := by
+      simp [Elixir.Module.Types.Descr.«rec_node/3», Lynx.Except.guard, Lynx.Except.orElse, Erlang.erlang.«==/2»]
+    simp [Erlang.lists.«map/2», Erlang.lists.«map_1/2», Erlang.erlang.«is_function/2», Term.list,
+      Erlang.program.«Elixir.Module.Types.Descr:-rec_eval/3-fun-0-/1».pure,
+      Elixir.Module.Types.Descr.«-rec_eval/3-fun-0-/3», rn, rt]
+    simpa [Term.list] using tup
+  simp only [envT, eqT] at r₁ r₂
+  simp only [r₁, r₂, Lynx.Except.ok_bind]
   unfold Elixir.Module.Types.Descr.«bare_union/2»
-  simp [expN, Erlang.erlang.«==/2», Lynx.Term.getMapKeys, Elixir.Module.Types.Descr.«symmetrical_merge/3»,
-    Erlang.maps.«merge_with/3», mapEntries_singleton, mapLookup, mapPutAll, mapPut]
+  simp [expN, nilT, unfold_map, Erlang.erlang.«==/2», Lynx.Term.getMapKeys, Elixir.Module.Types.Descr.«symmetrical_merge/3»,
+    Erlang.maps.«merge_with/3», mapEntries_singleton, mapLookup, mapPutAll, mapPut, envT, eqT, varT]
 
-
-
-theorem expand_node_run {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) : ∃ k : Int,
+theorem expand_node_run {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) : ∃ k : Int,
     Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k) := by
   obtain ⟨k, leaf⟩ := leaf_closed [.atom "term", e]
   exact ⟨k, expand_node_of h m leaf⟩
 
 /-! Plain operations compute on the expansion of a node. -/
 
-theorem inter_node_l {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : Int}
+theorem inter_node_l {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k)) (b : Term) (hb : b ≠ .atom "term") :
     Elixir.Module.Types.Descr.«bare_intersection/2» (D (m + 1)) e b =
       Elixir.Module.Types.Descr.«bare_intersection/2» (D (m + 1)) (expN e k) b := by
-  obtain ⟨S, rfl, -⟩ := h
+  subst h
   rw [Elixir.Module.Types.Descr.«bare_intersection/2».eq_def, Elixir.Module.Types.Descr.«bare_intersection/2».eq_def]
   cases b
   case atom name =>
@@ -93,11 +95,11 @@ theorem inter_node_l {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : I
   all_goals simp [run, unfold_map, expN]
 
 
-theorem inter_node_r {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : Int}
+theorem inter_node_r {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k)) (a : Term) (ha : a ≠ .atom "term") :
     Elixir.Module.Types.Descr.«bare_intersection/2» (D (m + 1)) a e =
       Elixir.Module.Types.Descr.«bare_intersection/2» (D (m + 1)) a (expN e k) := by
-  obtain ⟨S, rfl, -⟩ := h
+  subst h
   rw [Elixir.Module.Types.Descr.«bare_intersection/2».eq_def, Elixir.Module.Types.Descr.«bare_intersection/2».eq_def]
   cases a
   case atom name =>
@@ -106,25 +108,25 @@ theorem inter_node_r {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : I
     · simp [run, unfold_map, expN]
   all_goals simp [run, unfold_map, expN]
 
-theorem sub_node_l {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : Int}
+theorem sub_node_l {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k)) (b : Term) :
     Elixir.Module.Types.Descr.«subtype?/2» (D (m + 1)) e b =
       Elixir.Module.Types.Descr.«subtype?/2» (D (m + 1)) (expN e k) b := by
-  obtain ⟨S, rfl, -⟩ := h
+  subst h
   rw [Elixir.Module.Types.Descr.«subtype?/2».eq_def, Elixir.Module.Types.Descr.«subtype?/2».eq_def]
   simp [run, unfold_map, expN]
 
-theorem sub_node_r {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : Int}
+theorem sub_node_r {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k)) (a : Term) :
     Elixir.Module.Types.Descr.«subtype?/2» (D (m + 1)) a e =
       Elixir.Module.Types.Descr.«subtype?/2» (D (m + 1)) a (expN e k) := by
-  obtain ⟨S, rfl, -⟩ := h
+  subst h
   rw [Elixir.Module.Types.Descr.«subtype?/2».eq_def, Elixir.Module.Types.Descr.«subtype?/2».eq_def]
   simp [run, unfold_map, expN]
 
 
-theorem node_ne_none {r : List Nat} {e : Term} (h : NodeAt r e) : Term.compare (Term.fuel e (.map [])) e (.map []) ≠ .eq := by
-  obtain ⟨S, rfl, -⟩ := h
+theorem node_ne_none {nk : Int} {e : Term} (h : NodeAt nk e) : Term.compare (Term.fuel e (.map [])) e (.map []) ≠ .eq := by
+  subst h
   rw [Term.compare_step]; simp [Compare.compareStep]
 
 theorem map_ne_none {B : List (Term × Term)} (ne : B ≠ []) : Term.compare (Term.fuel (Term.map B) (.map [])) (Term.map B) (.map []) ≠ .eq := by
@@ -152,13 +154,13 @@ theorem map_ne_none {B : List (Term × Term)} (ne : B ≠ []) : Term.compare (Te
 theorem expN_ne_none (e : Term) (k : Int) : Term.compare (Term.fuel (expN e k) (.map [])) (expN e k) (.map []) ≠ .eq :=
   map_ne_none (by simp)
 
-theorem diff_node_r {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : Int}
+theorem diff_node_r {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k)) (a : Term) :
     Elixir.Module.Types.Descr.«bare_difference/2» (D (m + 1)) a e =
       Elixir.Module.Types.Descr.«bare_difference/2» (D (m + 1)) a (expN e k) := by
   have ne := node_ne_none h
   have ne' := expN_ne_none e k
-  obtain ⟨S, rfl, -⟩ := h
+  subst h
   rw [Elixir.Module.Types.Descr.«bare_difference/2».eq_def, Elixir.Module.Types.Descr.«bare_difference/2».eq_def]
   simp_all [Erlang.erlang.«==/2», unfold_map, expN]
 
@@ -175,24 +177,25 @@ theorem empty_expN (d : Dispatcher) (e : Term) (k : Int) (S : Term) :
     Term.false, Lynx.Except.andAlso]
 
 /-- A node is empty only when seen: its expansion holds nil. -/
-theorem empty_node {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) (S : List (Term × Term)) :
+theorem empty_node {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) (S : List (Term × Term)) :
     Elixir.Module.Types.Descr.«empty_seen?/2» (D (m + 1)) e (.map S) =
-      .ok (boolAtom (S.any fun p => decide (Term.compareExact (Term.fuel (.reference r) p.1) (.reference r) p.1 = .eq))) := by
+      .ok (boolAtom (S.any fun p => decide (Term.compareExact (Term.fuel e p.1) e p.1 = .eq))) := by
   obtain ⟨k, run⟩ := expand_node_run h m
-  obtain ⟨S₀, rfl, -⟩ := h
+  subst h
   rw [Elixir.Module.Types.Descr.«empty_seen?/2».eq_def]
-  cases hs : S.any fun p => decide (Term.compareExact (Term.fuel (.reference r) p.1) (.reference r) p.1 = .eq) <;>
+  cases hs : S.any fun p => decide (Term.compareExact (Term.fuel (.tuple #[.integer nk, varT, envT]) p.1)
+      (.tuple #[.integer nk, varT, envT]) p.1 = .eq) <;>
     simp [Erlang.erlang.«is_map_key/2», hs, Term.true, Term.false, Erlang.maps.«put/3», run, empty_expN, boolAtom]
 
 theorem getMapKeys_tuple (ks : List Term) (xs : Array Term) : getMapKeys ks (.tuple xs) = [] := rfl
 
-theorem disj_node_l {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : Int}
+theorem disj_node_l {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k)) (b : Term) (hb : b ≠ .atom "term")
     (sb : ∀ X, b = .map X → mapLookup X (.atom "dynamic") = none) :
     Elixir.Module.Types.Descr.«disjoint?/2» (D (m + 1)) e b =
       Elixir.Module.Types.Descr.«disjoint?/2» (D (m + 1)) (expN e k) b := by
-  obtain ⟨S, rfl, -⟩ := h
-  have ue := upper_expN (D (m + 1)) (.tuple #[.reference r, .map S, gen]) k
+  subst h
+  have ue := upper_expN (D (m + 1)) (.tuple #[.integer nk, varT, envT]) k
   simp only [expN] at ue
   rw [Elixir.Module.Types.Descr.«disjoint?/2».eq_def, Elixir.Module.Types.Descr.«disjoint?/2».eq_def]
   cases b
@@ -202,22 +205,22 @@ theorem disj_node_l {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : In
     · simp [run, unfold_map, expN, getMapKeys, ue]
   case map X =>
     have hE : mapLookup [(.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]]),
-        (.atom "tuple", litN (.tuple #[.reference r, .map S, gen]) k)] (.atom "dynamic") = none := by
+        (.atom "tuple", litN (.tuple #[.integer nk, varT, envT]) k)] (.atom "dynamic") = none := by
       simp [mapLookup]
     simp [run, unfold_map, expN, getMapKeys_single, getMapKeys_tuple, ue, sb X rfl, hE]
   all_goals simp [run, unfold_map, expN, getMapKeys, ue]
 
 
-theorem disj_node_r {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : Int}
+theorem disj_node_r {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k)) (a : Term) (ha : a ≠ .atom "term")
     (sa : ∀ X, a = .map X → mapLookup X (.atom "dynamic") = none) :
     Elixir.Module.Types.Descr.«disjoint?/2» (D (m + 1)) a e =
       Elixir.Module.Types.Descr.«disjoint?/2» (D (m + 1)) a (expN e k) := by
-  obtain ⟨S, rfl, -⟩ := h
-  have ue := upper_expN (D (m + 1)) (.tuple #[.reference r, .map S, gen]) k
+  subst h
+  have ue := upper_expN (D (m + 1)) (.tuple #[.integer nk, varT, envT]) k
   simp only [expN] at ue
   have hE : mapLookup [(.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]]),
-      (.atom "tuple", litN (.tuple #[.reference r, .map S, gen]) k)] (.atom "dynamic") = none := by
+      (.atom "tuple", litN (.tuple #[.integer nk, varT, envT]) k)] (.atom "dynamic") = none := by
     simp [mapLookup]
   rw [Elixir.Module.Types.Descr.«disjoint?/2».eq_def, Elixir.Module.Types.Descr.«disjoint?/2».eq_def]
   cases a
@@ -228,10 +231,10 @@ theorem disj_node_r {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : In
   case map X => simp [run, unfold_map, expN, getMapKeys_single, getMapKeys_tuple, ue, sa X rfl, hE]
   all_goals simp [run, unfold_map, expN, getMapKeys, ue]
 
-theorem tail_node {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : Int}
+theorem tail_node {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k)) :
     Elixir.Module.Types.Descr.«list_tail_unfold/1» (D (m + 1)) e = .ok (expN e k) := by
-  obtain ⟨S, rfl, -⟩ := h
+  subst h
   rw [Elixir.Module.Types.Descr.«list_tail_unfold/1».eq_def]
   simp [run, unfold_map, expN, Erlang.maps.«remove/2»]
 
@@ -239,12 +242,19 @@ theorem tail_node {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : Int}
 /-! The emptiness of BDDs of the expansion literal: their elements are nodes, which hold nil, so they are not
 empty unless seen. -/
 
-/-- Whether a seen set holds the id of the node `r`. -/
-def idIn (r : List Nat) (S : List (Term × Term)) : Bool := S.any fun p => decide (Term.compareExact (Term.fuel (.reference r) p.1) (.reference r) p.1 = .eq)
+/-- Whether a seen set holds the node `e`. -/
+def idIn (e : Term) (S : List (Term × Term)) : Bool := S.any fun p => decide (Term.compareExact (Term.fuel e p.1) e p.1 = .eq)
 
-theorem els_node {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) (S : List (Term × Term)) :
+
+/-- Accepted nodes are empty only when their node was seen. -/
+theorem empty_isT {t e : Term} (he : IsT t e) (m : Nat) (S : List (Term × Term)) :
+    Elixir.Module.Types.Descr.«empty_seen?/2» (D (m + 1)) e (.map S) = .ok (boolAtom (idIn (nodeOf t) S)) := by
+  obtain rfl := he.eq
+  exact empty_node (nk := nodeKey t) (e := nodeOf t) rfl m S
+
+theorem els_node {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) (S : List (Term × Term)) :
     Elixir.Module.Types.Descr.«tuple_line_elements_empty?/2» (D (m + 2)) (Term.list [.atom "term", e]) (.map S) =
-      .ok (boolAtom (idIn r S)) := by
+      .ok (boolAtom (idIn e S)) := by
   have e₁ : Elixir.Module.Types.Descr.«empty_seen?/2» (D (m + 1)) (.atom "term") (.map S) = .ok (.atom "false") := by
     unfold Elixir.Module.Types.Descr.«empty_seen?/2»; rfl
   have e₂ := empty_node h m S
@@ -256,15 +266,15 @@ theorem els_node {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) (S : List 
     Elixir.Module.Types.Descr.«-tuple_line_elements_empty?/2-fun-0-/2», e₂]
   rw [Erlang.lists.«any_1/2».eq_def]
   simp only [idIn]
-  cases hi : S.any (fun p => decide (Term.compareExact (Term.fuel (.reference r) p.1) (.reference r) p.1 = .eq)) <;> simp [boolAtom] <;> rfl
+  cases hi : S.any (fun p => decide (Term.compareExact (Term.fuel e p.1) e p.1 = .eq)) <;> simp [boolAtom] <;> rfl
 
 
-theorem walk_leaf_node {r : List Nat} {e : Term} (h : NodeAt r e) (k : Int) (m : Nat) (S : List (Term × Term)) :
+theorem walk_leaf_node {nk : Int} {e : Term} (h : NodeAt nk e) (k : Int) (m : Nat) (S : List (Term × Term)) :
     Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D (m + 2)) (.atom "tuple") (.tuple #[.atom "open", .nil]) .nil (litN e k) (.atom "bdd_top") (.map S) =
-      .ok (boolAtom (idIn r S)) := by
+      .ok (boolAtom (idIn e S)) := by
   have els := els_node h m S
   simp only [Term.list] at els
-  cases hb : idIn r S <;> rw [hb] at els <;>
+  cases hb : idIn e S <;> rw [hb] at els <;>
     simp [litN, Elixir.Module.Types.Descr.«bdd_lines_empty?/6», Elixir.Module.Types.Descr.«bdd_line_intersection/4»,
     Elixir.Module.Types.Descr.«bdd_line_empty?/4», Elixir.Module.Types.Descr.«tuple_line_intersection/3»,
       Erlang.erlang.«length/1», Elixir.Module.Types.Descr.«tuple_sizes_strategy/4»,
@@ -272,11 +282,11 @@ theorem walk_leaf_node {r : List Nat} {e : Term} (h : NodeAt r e) (k : Int) (m :
       Erlang.lists.«reverse/2», Elixir.Module.Types.Descr.«tuple_line_empty?/4», els,
       Term.list, boolAtom]
 
-theorem walk_pos_node {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) (S : List (Term × Term)) :
+theorem walk_pos_node {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) (S : List (Term × Term)) :
     Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D (m + 2)) (.atom "tuple") (.tuple #[.atom "closed", Term.list [.atom "term", e]]) .nil (.atom "bdd_top") (.atom "bdd_top") (.map S) =
-      .ok (boolAtom (idIn r S)) := by
+      .ok (boolAtom (idIn e S)) := by
   have els := els_node h m S
-  cases hb : idIn r S <;> rw [hb] at els <;>
+  cases hb : idIn e S <;> rw [hb] at els <;>
     simp [Elixir.Module.Types.Descr.«bdd_lines_empty?/6», Elixir.Module.Types.Descr.«bdd_line_empty?/4»,
       Elixir.Module.Types.Descr.«bdd_line_intersection/4», Elixir.Module.Types.Descr.«tuple_line_empty?/4», els,
       Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Except.andAlso, boolAtom]
@@ -305,31 +315,31 @@ theorem tuple_walk_bot (d : Dispatcher) (pos negs S : Term) :
 /-- The top or empty BDD. -/
 def bt (b : Bool) : Term := if b then .atom "bdd_top" else .atom "bdd_bot"
 
-theorem walk_node_node {r : List Nat} {e : Term} (h : NodeAt r e) (k j : Int) (m : Nat) (S : List (Term × Term))
+theorem walk_node_node {nk : Int} {e : Term} (h : NodeAt nk e) (k j : Int) (m : Nat) (S : List (Term × Term))
     (c u d : Bool) :
-    Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D (m + 2)) (.atom "tuple") (.tuple #[.atom "open", .nil]) .nil (.tuple #[.integer j, litN e k, bt c, bt u, bt d]) (.atom "bdd_top") (.map S) = .ok (boolAtom ((!c || idIn r S) && !u && !d)) := by
+    Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D (m + 2)) (.atom "tuple") (.tuple #[.atom "open", .nil]) .nil (.tuple #[.integer j, litN e k, bt c, bt u, bt d]) (.atom "bdd_top") (.map S) = .ok (boolAtom ((!c || idIn e S) && !u && !d)) := by
   have pt := walk_pos_node h m S
   have nt := walk_neg_node e k (D (m + 2)) (.map S)
   have tt := tuple_walk_top (D (m + 2)) (.map S)
   rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
   simp only [litN] at nt pt ⊢
-  cases hb : idIn r S <;> rw [hb] at pt <;> cases c <;> cases u <;> cases d <;>
+  cases hb : idIn e S <;> rw [hb] at pt <;> cases c <;> cases u <;> cases d <;>
     simp [bt, tuple_walk_bot, pt, nt, tt, Elixir.Module.Types.Descr.«tuple_line_intersection/3»,
       Elixir.Module.Types.Descr.«bdd_line_intersection/4»,
       Erlang.erlang.«length/1», Elixir.Module.Types.Descr.«tuple_sizes_strategy/4»,
       Erlang.erlang.«==/2», Lynx.Except.andAlso, Elixir.Module.Types.Descr.«zip_intersection/4»,
       Erlang.lists.«reverse/2», Term.list, boolAtom]
 
-theorem diff_node_l {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : Int}
+theorem diff_node_l {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k)) (b : Term) (hb : b ≠ .atom "term")
     (none : ¬Term.compare (Term.fuel b (.map [])) b (.map []) = .eq) :
     Elixir.Module.Types.Descr.«bare_difference/2» (D (m + 1)) e b =
       Elixir.Module.Types.Descr.«bare_difference/2» (D (m + 1)) (expN e k) b := by
   have ne := node_ne_none h
-  obtain ⟨S, rfl, -⟩ := h
-  have tne : Term.compare (Term.fuel (Term.tuple #[.reference r, .map S, gen]) (.atom "term")) (Term.tuple #[.reference r, .map S, gen]) (.atom "term") ≠ .eq := by
+  subst h
+  have tne : Term.compare (Term.fuel (Term.tuple #[.integer nk, varT, envT]) (.atom "term")) (Term.tuple #[.integer nk, varT, envT]) (.atom "term") ≠ .eq := by
     rw [Term.compare_step]; simp [Compare.compareStep]
-  have ene : Term.compare (Term.fuel (expN (.tuple #[.reference r, .map S, gen]) k) (.atom "term")) (expN (.tuple #[.reference r, .map S, gen]) k) (.atom "term") ≠ .eq := by
+  have ene : Term.compare (Term.fuel (expN (.tuple #[.integer nk, varT, envT]) k) (.atom "term")) (expN (.tuple #[.integer nk, varT, envT]) k) (.atom "term") ≠ .eq := by
     simp only [expN]; rw [Term.compare_step]; simp [Compare.compareStep]
   rw [Elixir.Module.Types.Descr.«bare_difference/2».eq_def, Elixir.Module.Types.Descr.«bare_difference/2».eq_def]
   cases b
@@ -339,14 +349,14 @@ theorem diff_node_l {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : In
     · simp_all [Erlang.erlang.«==/2», unfold_map, expN]
   all_goals simp_all [Erlang.erlang.«==/2», unfold_map, expN]
 
-theorem union_node_l {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : Int}
+theorem union_node_l {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k)) (b : Term) (hb : b ≠ .atom "term")
     (none : ¬Term.compare (Term.fuel b (.map [])) b (.map []) = .eq) :
     Elixir.Module.Types.Descr.«bare_union/2» (D (m + 1)) e b =
       Elixir.Module.Types.Descr.«bare_union/2» (D (m + 1)) (expN e k) b := by
   have ne := node_ne_none h
   have ne' := expN_ne_none e k
-  obtain ⟨S, rfl, -⟩ := h
+  subst h
   rw [Elixir.Module.Types.Descr.«bare_union/2».eq_def, Elixir.Module.Types.Descr.«bare_union/2».eq_def]
   cases b
   case atom name =>
@@ -355,14 +365,14 @@ theorem union_node_l {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : I
     · simp_all [Erlang.erlang.«==/2», unfold_map, expN]
   all_goals simp_all [Erlang.erlang.«==/2», unfold_map, expN]
 
-theorem union_node_r {r : List Nat} {e : Term} (h : NodeAt r e) (m : Nat) {k : Int}
+theorem union_node_r {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k)) (a : Term) (ha : a ≠ .atom "term")
     (none : ¬Term.compare (Term.fuel a (.map [])) a (.map []) = .eq) :
     Elixir.Module.Types.Descr.«bare_union/2» (D (m + 1)) a e =
       Elixir.Module.Types.Descr.«bare_union/2» (D (m + 1)) a (expN e k) := by
   have ne := node_ne_none h
   have ne' := expN_ne_none e k
-  obtain ⟨S, rfl, -⟩ := h
+  subst h
   rw [Elixir.Module.Types.Descr.«bare_union/2».eq_def, Elixir.Module.Types.Descr.«bare_union/2».eq_def]
   cases a
   case atom name =>
@@ -537,10 +547,12 @@ theorem pure_tuple_empty {t x : Term} (fx : OField (PureLit t) x) (S : List (Ter
   rcases pure_shape wx with rfl | rfl | ⟨e, he, rfl⟩ | ⟨j, e, c, u, d, he, rfl⟩
   · exact ⟨Bool.false, fun m _ => by rw [walk]; exact tuple_walk_top _ _⟩
   · exact ⟨Bool.true, fun m _ => by rw [walk]; exact tuple_walk_bot _ _ _ _⟩
-  · exact ⟨idIn (refOf t) S', fun m hm => by
-      obtain ⟨m', rfl⟩ := two m hm; rw [walk]; exact walk_leaf_node he.node _ m' S'⟩
-  · exact ⟨(!c || idIn (refOf t) S') && !u && !d, fun m hm => by
-      obtain ⟨m', rfl⟩ := two m hm; rw [walk]; exact walk_node_node he.node _ _ m' S' c u d⟩
+  · obtain rfl := he.eq
+    exact ⟨idIn (nodeOf t) S', fun m hm => by
+      obtain ⟨m', rfl⟩ := two m hm; rw [walk]; exact walk_leaf_node rfl _ m' S'⟩
+  · obtain rfl := he.eq
+    exact ⟨(!c || idIn (nodeOf t) S') && !u && !d, fun m hm => by
+      obtain ⟨m', rfl⟩ := two m hm; rw [walk]; exact walk_node_node rfl _ _ m' S' c u d⟩
 
 /-! Node expansions and their combinations with basic types: plain operations keep them, and their emptiness is
 decided. -/
@@ -1134,7 +1146,7 @@ theorem pureFun (t : Term) : ElemFun (Pure t) 10 := by
   refine ⟨fun {a} ha => ?_, fun {a b} ha hb => ?_, fun {a b} ha hb => ?_, fun {a b} ha hb => ?_⟩
   · rcases ha with rfl | ha | ⟨A, rfl, pA⟩
     · exact Or.inl rfl
-    · obtain ⟨S, rfl, -⟩ := ha.node; exact Or.inr (Or.inr ⟨_, _, _, rfl⟩)
+    · exact Or.inr (Or.inr ⟨_, _, ha.eq⟩)
     · exact Or.inr (Or.inl ⟨A, rfl, pA.static⟩)
   · -- Unions.
     rcases ha with rfl | ha' | ⟨A, rfl, pA⟩
@@ -1382,7 +1394,7 @@ theorem addFun (hC : ∀ {a}, C a → a = .atom "term" ∨ ∃ X, a = .map X ∧
   refine ⟨fun {a} ha => ?_, fun {a b} ha hb => ?_, fun {a b} ha hb => ?_, fun {a b} ha hb => ?_⟩
   · rcases ha with ha | ha
     · exact fops.static ha
-    · obtain ⟨S, rfl, -⟩ := ha.node; exact Or.inr (Or.inr ⟨_, _, _, rfl⟩)
+    · exact Or.inr (Or.inr ⟨_, _, ha.eq⟩)
   · -- Unions.
     by_cases at' : a = .atom "term"
     · subst at'; exact ⟨_, Or.inl ops.term, fun m _ => union_term_l _ _⟩
@@ -4207,14 +4219,14 @@ leaf and the empty BDD is the top BDD. The literal of the expansion of a recursi
 def lh : Term → Nat
   | .atom "bdd_top" => 1
   | .atom "bdd_bot" => 1
-  | .tuple ⟨[_, .atom "closed", .cons (.atom "term") (.cons (.tuple ⟨[.reference r, .map a, b]⟩) .nil)]⟩ =>
-    lh (.tuple ⟨[.reference r, .map a, b]⟩)
+  | .tuple ⟨[_, .atom "closed", .cons (.atom "term") (.cons (.tuple ⟨[.integer r, .tuple ⟨[.atom "var", .atom "t"]⟩, .map a]⟩) .nil)]⟩ =>
+    lh (.tuple ⟨[.integer r, .tuple ⟨[.atom "var", .atom "t"]⟩, .map a]⟩)
   | .tuple ⟨[_, .atom "open", .nil]⟩ => 0
   | .tuple ⟨[.integer 46675407, .atom "term", .atom "term"]⟩ => 0
-  | .tuple ⟨[.reference _, .map _, _]⟩ => 1
+  | .tuple ⟨[.integer _, .tuple ⟨[.atom "var", .atom "t"]⟩, .map _]⟩ => 1
   | .tuple ⟨[_, x, y]⟩ => max (lh x) (lh y) + 1
-  | .tuple ⟨[_, .tuple ⟨[_, .atom "closed", .cons (.atom "term") (.cons (.tuple ⟨[.reference r, .map a, b]⟩) .nil)]⟩,
-      c, u, d]⟩ => max (lh (.tuple ⟨[.reference r, .map a, b]⟩)) (max (lh c) (max (lh u) (lh d)))
+  | .tuple ⟨[_, .tuple ⟨[_, .atom "closed", .cons (.atom "term") (.cons (.tuple ⟨[.integer r, .tuple ⟨[.atom "var", .atom "t"]⟩, .map a]⟩) .nil)]⟩,
+      c, u, d]⟩ => max (lh (.tuple ⟨[.integer r, .tuple ⟨[.atom "var", .atom "t"]⟩, .map a]⟩)) (max (lh c) (max (lh u) (lh d)))
   | .tuple ⟨[_, .tuple ⟨[_, x, y]⟩, c, u, d]⟩ => max (max (lh x) (lh y) + 1) (max (lh c) (max (lh u) (lh d)))
   | .tuple ⟨[a, b, c, d, e]⟩ => max (lh a) (max (lh b) (max (lh c) (max (lh d) (lh e))))
   | .tuple ⟨[a, b]⟩ => max (lh a) (lh b)
@@ -4294,39 +4306,39 @@ theorem lh_leaf_top (k : Term) : lh (.tuple ⟨[k, .atom "open", .nil]⟩) = 0 :
 
 theorem lh_leaf_list : lh (.tuple ⟨[.integer 46675407, .atom "term", .atom "term"]⟩) = 0 := by simp [lh]
 
-/-- The literal of the expansion of a recursive node `{ref, state, generator}`, `{_, closed, [term(), node]}`. -/
+/-- The literal of the expansion of a recursive node `{key, {:var, :t}, equations}`, `{_, closed, [term(), node]}`. -/
 def NodeLit (_k x y : Term) : Prop :=
-  x = .atom "closed" ∧ ∃ r a b, y = .cons (.atom "term") (.cons (.tuple ⟨[.reference r, .map a, b]⟩) .nil)
+  x = .atom "closed" ∧ ∃ r a, y = .cons (.atom "term") (.cons (.tuple ⟨[.integer r, .tuple ⟨[.atom "var", .atom "t"]⟩, .map a]⟩) .nil)
 
-theorem lh_nodeLit {k : Term} {r : List Nat} {a : List (Term × Term)} {b : Term} :
-    lh (.tuple ⟨[k, .atom "closed", .cons (.atom "term") (.cons (.tuple ⟨[.reference r, .map a, b]⟩) .nil)]⟩) =
-      lh (.tuple ⟨[.reference r, .map a, b]⟩) := by
+theorem lh_nodeLit {k : Term} {r : Int} {a : List (Term × Term)} :
+    lh (.tuple ⟨[k, .atom "closed", .cons (.atom "term") (.cons (.tuple ⟨[.integer r, .tuple ⟨[.atom "var", .atom "t"]⟩, .map a]⟩) .nil)]⟩) =
+      lh (.tuple ⟨[.integer r, .tuple ⟨[.atom "var", .atom "t"]⟩, .map a]⟩) := by
   rw [lh]
 
-theorem lh_node_term {r : List Nat} {a : List (Term × Term)} {b : Term} :
-    lh (.tuple ⟨[.reference r, .map a, b]⟩) = 1 := by
+theorem lh_node_term {r : Int} {a : List (Term × Term)} :
+    lh (.tuple ⟨[.integer r, .tuple ⟨[.atom "var", .atom "t"]⟩, .map a]⟩) = 1 := by
   rw [lh]
 
 theorem lh_leaf (k x y : Term) (ho : ¬(x = .atom "open" ∧ y = .nil))
     (ht : ¬(k = .integer 46675407 ∧ x = .atom "term" ∧ y = .atom "term")) (hn : ¬NodeLit k x y)
-    (hr : ¬∃ r a, k = .reference r ∧ x = .map a) :
+    (hr : ¬∃ r a, k = .integer r ∧ x = .tuple ⟨[.atom "var", .atom "t"]⟩ ∧ y = .map a) :
     lh (.tuple ⟨[k, x, y]⟩) = max (lh x) (lh y) + 1 := by
   rw [lh]
   all_goals first
-    | (intro r a h₁ h₂; exact hr ⟨r, a, h₁, h₂⟩)
-    | (intro r a b h₁ h₂; subst h₁ h₂; exact hn ⟨rfl, r, a, b, rfl⟩)
+    | (intro r a h₁ h₂ h₃; exact hr ⟨r, a, h₁, h₂, h₃⟩)
+    | (intro r a h₁ h₂; subst h₁ h₂; exact hn ⟨rfl, r, a, rfl⟩)
     | (intro h₁ h₂; exact ho ⟨h₁, h₂⟩)
     | (rintro rfl rfl rfl; exact ht ⟨rfl, rfl, rfl⟩)
 
 /-- Expansion literals of recursive nodes, which count as high as the node in BDD nodes. -/
 def litZ : Term → Term → Bool
-  | .atom "closed", .cons (.atom "term") (.cons (.tuple ⟨[.reference _, .map _, _]⟩) .nil) => Bool.true
+  | .atom "closed", .cons (.atom "term") (.cons (.tuple ⟨[.integer _, .tuple ⟨[.atom "var", .atom "t"]⟩, .map _]⟩) .nil) => Bool.true
   | _, _ => Bool.false
 
 theorem lh_node (h a x y c u d : Term) (hz : litZ x y = Bool.false) :
     lh (.tuple ⟨[h, .tuple ⟨[a, x, y]⟩, c, u, d]⟩) = max (max (lh x) (lh y) + 1) (max (lh c) (max (lh u) (lh d))) := by
   rw [lh]
-  rintro r a b rfl rfl; simp [litZ] at hz
+  rintro r a rfl rfl; simp [litZ] at hz
 
 theorem lh_node_z (h a x y c u d : Term) (hz : litZ x y = Bool.true) :
     lh (.tuple ⟨[h, .tuple ⟨[a, x, y]⟩, c, u, d]⟩) = max (lh (.tuple ⟨[a, x, y]⟩)) (max (lh c) (max (lh u) (lh d))) := by
@@ -4338,11 +4350,11 @@ theorem lh_node_z (h a x y c u d : Term) (hz : litZ x y = Bool.true) :
 
 /-- BDD nodes of literals other than top leaves are as high as their literal and their branches. -/
 theorem lh_node_lit (h k x y c u d : Term) (ho : ¬(x = .atom "open" ∧ y = .nil))
-    (hl : ¬(k = .integer 46675407 ∧ x = .atom "term" ∧ y = .atom "term")) (hr : ¬∃ r a, k = .reference r ∧ x = .map a) :
+    (hl : ¬(k = .integer 46675407 ∧ x = .atom "term" ∧ y = .atom "term")) (hr : ¬∃ r a, k = .integer r ∧ x = .tuple ⟨[.atom "var", .atom "t"]⟩ ∧ y = .map a) :
     lh (.tuple ⟨[h, .tuple ⟨[k, x, y]⟩, c, u, d]⟩) = max (lh (.tuple ⟨[k, x, y]⟩)) (max (lh c) (max (lh u) (lh d))) := by
   cases hz : litZ x y
   · rw [lh_node _ _ _ _ _ _ _ hz, lh_leaf _ _ _ ho hl ?_ hr]
-    rintro ⟨rfl, r, a, b, rfl⟩; simp [litZ] at hz
+    rintro ⟨rfl, r, a, rfl⟩; simp [litZ] at hz
   · rw [lh_node_z _ _ _ _ _ _ _ hz]
 
 theorem lh_five (a b c d e : Term) (hb : ∀ k x y, b ≠ .tuple ⟨[k, x, y]⟩) :
@@ -4368,9 +4380,20 @@ theorem int_exact {y y' : Term} {n : Int} (h : compareExact (fuel y y') y y' = .
   · rintro rfl; exact (integer_compareExact_eq _ _).mp h
   · rintro rfl; exact (compareExact_eq_integer _ _).mp h
 
+/-- The reference of a node to its equation is exactly equal only to itself. -/
+theorem var_exact {y y' : Term} (h : compareExact (fuel y y') y y' = .eq) (hy : y = .tuple ⟨[.atom "var", .atom "t"]⟩) :
+    y' = .tuple ⟨[.atom "var", .atom "t"]⟩ := by
+  subst hy
+  obtain ⟨ys, rfl, ex⟩ := tuple_exact h
+  obtain ⟨l⟩ := ys
+  match l, ex with
+  | [a, b], ex =>
+    rw [(atom_compareExact_eq _ _).mp ex.1, (atom_compareExact_eq _ _).mp ex.2.1]
+  | [], ex | [_], ex | _ :: _ :: _ :: _, ex => simp [ExactL] at ex
+
 theorem nodeLit_exact {k x y k' x' y' : Term} (_e₁ : compareExact (fuel k k') k k' = .eq) (e₂ : compareExact (fuel x x') x x' = .eq)
     (e₃ : compareExact (fuel y y') y y' = .eq) (h : NodeLit k x y) : NodeLit k' x' y' := by
-  obtain ⟨rfl, r, a, b, rfl⟩ := h
+  obtain ⟨rfl, r, a, rfl⟩ := h
   · refine ⟨(atom_compareExact_eq _ _).mp e₂ |>.symm ▸ rfl, ?_⟩
     obtain ⟨t, rest, rfl, et, er⟩ := cons_exact e₃
     obtain ⟨n, _, rfl, en, enil⟩ := cons_exact er
@@ -4378,9 +4401,10 @@ theorem nodeLit_exact {k x y k' x' y' : Term} (_e₁ : compareExact (fuel k k') 
     obtain ⟨l⟩ := ys
     match l, ex with
     | [r', a', b'], ex =>
-      obtain ⟨A', rfl⟩ := map_exact ex.2.1
-      refine ⟨r, A', b', ?_⟩
-      rw [(atom_compareExact_eq _ _).mp et, (nil_exact enil).mp rfl, (reference_compareExact_eq _ _).mp ex.1]
+      obtain ⟨A', rfl⟩ := map_exact ex.2.2.1
+      refine ⟨r, A', ?_⟩
+      rw [(atom_compareExact_eq _ _).mp et, (nil_exact enil).mp rfl, (int_exact ex.1).mp rfl, var_exact ex.2.1 rfl]
+    | [], ex | [_], ex | [_, _], ex | _ :: _ :: _ :: _ :: _, ex => simp [ExactL] at ex
 
 theorem litZ_exact {x y x' y' : Term} (e₂ : compareExact (fuel x x') x x' = .eq) (e₃ : compareExact (fuel y y') y y' = .eq) :
     litZ x y = litZ x' y' := by
@@ -4389,7 +4413,7 @@ theorem litZ_exact {x y x' y' : Term} (e₂ : compareExact (fuel x x') x x' = .e
     intro x y x' y' e₂ e₃ h
     unfold litZ at h
     split at h
-    · rename_i r a b
+    · rename_i r a
       rw [(atom_compareExact_eq _ _).mp e₂]
       obtain ⟨t, rest, rfl, et, er⟩ := cons_exact e₃
       obtain ⟨n, _, rfl, en, enil⟩ := cons_exact er
@@ -4397,9 +4421,10 @@ theorem litZ_exact {x y x' y' : Term} (e₂ : compareExact (fuel x x') x x' = .e
       obtain ⟨l⟩ := ys
       match l, ex with
       | [r', a', b'], ex =>
-        obtain ⟨A', rfl⟩ := map_exact ex.2.1
-        rw [(atom_compareExact_eq _ _).mp et, (nil_exact enil).mp rfl, (reference_compareExact_eq _ _).mp ex.1]
+        obtain ⟨A', rfl⟩ := map_exact ex.2.2.1
+        rw [(atom_compareExact_eq _ _).mp et, (nil_exact enil).mp rfl, (int_exact ex.1).mp rfl, var_exact ex.2.1 rfl]
         rfl
+      | [], ex | [_], ex | [_, _], ex | _ :: _ :: _ :: _ :: _, ex => simp [ExactL] at ex
     · cases h
   cases h : litZ x y
   · cases h' : litZ x' y'
@@ -4438,19 +4463,17 @@ theorem lh_exact : ∀ (n : Nat) (a b : Term), sizeOf a < n → compareExact (fu
           rw [(int_exact ex.1).mp rfl, (atom_exact ex.2.1).mp rfl, (atom_exact ex.2.2.1).mp rfl]
         have lt' : ¬(b₁ = .integer 46675407 ∧ b₂ = .atom "term" ∧ b₃ = .atom "term") := fun ⟨h₁, h₂, h₃⟩ =>
           lt ⟨(int_exact ex.1).mpr h₁, (atom_exact ex.2.1).mpr h₂, (atom_exact ex.2.2.1).mpr h₃⟩
-        by_cases nd : ∃ r p, a₁ = .reference r ∧ a₂ = .map p
-        · obtain ⟨r, p, rfl, rfl⟩ := nd
-          have rr := (reference_compareExact_eq _ _).mp ex.1
-          obtain ⟨Q, rfl⟩ := map_exact ex.2.1
-          subst rr
+        by_cases nd : ∃ r p, a₁ = .integer r ∧ a₂ = .tuple ⟨[.atom "var", .atom "t"]⟩ ∧ a₃ = .map p
+        · obtain ⟨r, p, rfl, rfl, rfl⟩ := nd
+          rw [(int_exact ex.1).mp rfl, var_exact ex.2.1 rfl]
+          obtain ⟨Q, rfl⟩ := map_exact ex.2.2.1
           rw [lh_node_term, lh_node_term]
-        have nd' : ¬∃ r p, b₁ = .reference r ∧ b₂ = .map p := by
-          rintro ⟨r, p, rfl, rfl⟩
-          have rr := (reference_compareExact_eq _ _).mp (Lynx.Term.compareExact_eq_symm ex.1)
-          obtain ⟨Q, rfl⟩ := map_exact (Lynx.Term.compareExact_eq_symm ex.2.1)
-          exact nd ⟨r, Q, rr, rfl⟩
+        have nd' : ¬∃ r p, b₁ = .integer r ∧ b₂ = .tuple ⟨[.atom "var", .atom "t"]⟩ ∧ b₃ = .map p := by
+          rintro ⟨r, p, rfl, rfl, rfl⟩
+          obtain ⟨Q, rfl⟩ := map_exact (Lynx.Term.compareExact_eq_symm ex.2.2.1)
+          exact nd ⟨r, Q, (int_exact ex.1).mpr rfl, (var_exact (Lynx.Term.compareExact_eq_symm ex.2.1) rfl), rfl⟩
         by_cases nl : NodeLit a₁ a₂ a₃
-        · obtain ⟨rfl, r, p, q, rfl⟩ := nl
+        · obtain ⟨rfl, r, p, rfl⟩ := nl
           obtain ⟨t, rest, e₃, et, er⟩ := cons_exact ex.2.2.1
           obtain ⟨n, _, rfl, en, enil⟩ := cons_exact er
           obtain ⟨ys, rfl, exn⟩ := tuple_exact en
@@ -4460,11 +4483,12 @@ theorem lh_exact : ∀ (n : Nat) (a b : Term), sizeOf a < n → compareExact (fu
             have rb := (atom_exact ex.2.1).mp rfl
             have rt := (atom_compareExact_eq _ _).mp et
             have rn := (nil_exact enil).mp rfl
-            have rr := (reference_compareExact_eq _ _).mp exn.1
-            obtain ⟨Q, rfl⟩ := map_exact exn.2.1
-            subst rb rt rn rr e₃
-            rw [lh_nodeLit, lh_nodeLit]
-            exact ih _ _ (by simp at size ⊢; omega) en
+            have rr := (int_exact exn.1).mp rfl
+            have rv := var_exact exn.2.1 rfl
+            obtain ⟨Q, rfl⟩ := map_exact exn.2.2.1
+            subst rb rt rn rr rv e₃
+            rw [lh_nodeLit, lh_nodeLit, lh_node_term, lh_node_term]
+          | [], exn | [_], exn | [_, _], exn | _ :: _ :: _ :: _ :: _, exn => simp [ExactL] at exn
         have nl' : ¬NodeLit b₁ b₂ b₃ := fun h => nl (nodeLit_exact (Lynx.Term.compareExact_eq_symm ex.1)
           (Lynx.Term.compareExact_eq_symm ex.2.1) (Lynx.Term.compareExact_eq_symm ex.2.2.1) h)
         rw [lh_leaf _ _ _ top lt nl nd, lh_leaf _ _ _ top' lt' nl' nd', ih a₂ b₂ (by omega) ex.2.1,

@@ -1266,7 +1266,8 @@ theorem dput_g {X : List (Term × Term)} (hX : DE (level t n).E (.map X)) {key s
 /-- `map_split_keys_and_domains/1` on a gradual key type of the laws: splits whose puts give the puts of the split,
 and whose keys are those of the split of its upper bound. -/
 theorem key_gsplit {k : Term} {m : Nat} (hm : (level t n).K + 23 ≤ m)
-    (h : «arrows_gradual?/2» (D (m + 1)) k (.tuple #[.integer n, t]) = .ok (.atom "true")) :
+    (h : «arrows_gradual?/2» (D (m + 1)) k (.tuple #[.integer n, t]) = .ok (.atom "true"))
+    (ck : Canonical k := by assumption) :
     ∃ s neg Ss, Elixir.Module.Types.Descr.«map_split_keys_and_domains/1» (D (m + 1)) k = .ok s ∧
       (∀ N, neg = .map N → ∀ e ∈ mapEntries N, ∃ s, e.1 = .atom s) ∧ DnfPuts s neg (PutAny Ss) ∧
       (∀ sp ∈ Ss, SplitOk sp.1 sp.2.1 sp.2.2 ∧ ∀ N, sp.2.1 = .map N → sp.1 = []) ∧
@@ -1314,7 +1315,7 @@ theorem key_gsplit {k : Term} {m : Nat} (hm : (level t n).K + 23 ≤ m)
       obtain ⟨s, neg, Ss, rk, na, hP, ok, sk⟩ := gsplit gk hD
         (fun tag S e ht => static_atom_set hS tag S (lX.trans e) ht)
         (fun Y e tag S e' ht => by subst e; exact static_atom_set hDy tag S e' ht) hm
-      have dDy := arrows_static_ok hDy
+      have dDy := arrows_static_ok hDy (canon_lookup ck hD)
       obtain ⟨rs, neg', ds, rk', ok', nr', na', sk'⟩ :=
         key_split_any dDy (fun Y e => by subst e; exact static_union_atoms hDy)
           (fun Y e => by subst e; exact static_negation_atoms hDy) hm

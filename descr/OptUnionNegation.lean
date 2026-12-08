@@ -6244,8 +6244,8 @@ theorem replace_list (l : List Term) (i : Nat) (v : Term) (h : i < l.length) :
     have nlt : compare (i : Int) 0 ≠ .lt := fun e => by have := Int.compare_eq_lt.mp e; omega
     simp [nlt]
 
-/-- Recursive nodes: a reference, the state map of the equations, and the generator. -/
-def IsNode (e : Term) : Prop := ∃ (r : List Nat) (st : List (Term × Term)) (g : Term), e = .tuple #[.reference r, .map st, g]
+/-- Terms of the shape of recursive nodes, `{key, {:var, :t}, equations}`. -/
+def IsNode (e : Term) : Prop := ∃ (k : Int) (S : List (Term × Term)), e = .tuple #[.integer k, varT, .map S]
 
 /-- Static types: the top type, maps without a dynamic part, or recursive nodes. -/
 def Static (e : Term) : Prop :=

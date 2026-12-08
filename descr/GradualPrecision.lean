@@ -185,14 +185,14 @@ theorem vals_grad_run {X : List (Term × Term)} (gX : GC (level t (d + 1)) (.map
       · rcases de with rfl | ⟨Z, rfl, sZ⟩
         · simp [boolAtom, rr₁, getMapKeys, get₂', rr₂, rR]
         · simp [boolAtom, rr₁, getMapKeys_single, sZ.static, get₂', rr₂, rR]
-      · obtain ⟨q, SS, rfl⟩ := node_tuple hn
+      · obtain ⟨q, rfl⟩ := node_tuple hn
         have ex := expand_isT hn (k + 2)
-        obtain ⟨Y, eY, sY⟩ := expN_map (.tuple #[.reference q, .map SS, gen]) (keyOf (level t d).nd)
+        obtain ⟨Y, eY, sY⟩ := expN_map (.tuple #[.integer q, varT, envT]) (keyOf (level t d).nd)
         rw [eY] at ex rR
         have dY : Elixir.Module.Types.Descr.«dynamic/1» (D (k + 3)) (.map Y) =
             .ok (.map [(.atom "dynamic", .map Y)]) := by
           unfold Elixir.Module.Types.Descr.«dynamic/1»; simp [getMapKeys_single, sY]
-        have gt : getMapKeys [Term.atom "dynamic"] (.tuple #[.reference q, .map SS, gen]) = [] := by simp [getMapKeys]
+        have gt : getMapKeys [Term.atom "dynamic"] (.tuple #[.integer q, varT, envT]) = [] := by simp [getMapKeys]
         simp [boolAtom, rr₁, gt, ex, unfold_map, dY, get₂', rr₂, rR]
     · have nR : R ≠ .atom "badtuple" := by rcases gR.shape with h | ⟨_, h⟩ <;> rw [h] <;> simp
       refine ⟨fun _ => ⟨fun a b c e h => to ⟨(a, b, c, e), h⟩, ?_⟩, fun _ => nR⟩
@@ -230,7 +230,7 @@ theorem vals_sem {X : List (Term × Term)} (gX : GC (level t (d + 1)) (.map X)) 
       · simp at h
       · cases h
       · rw [level_nd] at hn
-        obtain ⟨_, _, h⟩ := node_tuple (t := t) (d := d) (by rw [level_nd]; exact hn)
+        obtain ⟨_, h⟩ := node_tuple (t := t) (d := d) (by rw [level_nd]; exact hn)
         cases h
     obtain ⟨-, sres⟩ := vals_static dX (m := m) (by omega) run nb
     obtain ⟨c, hc, sc, ub, lb, -, -⟩ := el_ops eres (m - 1)
@@ -988,14 +988,14 @@ theorem fetch_grad_ok {X : List (Term × Term)} (gX : GC (level t (d + 1)) (.map
     · cases sO <;> cases dO <;> simp [boolAtom, Lynx.Except.orElse, getMapKeys, rR]
     · cases sO <;> cases dO <;>
         simp [boolAtom, Lynx.Except.orElse, getMapKeys_single, sZ.static, rR]
-  · obtain ⟨q, SS, rfl⟩ := node_tuple hn
+  · obtain ⟨q, rfl⟩ := node_tuple hn
     have ex := expand_isT hn (k + 2)
-    obtain ⟨Y, eY, sY⟩ := expN_map (.tuple #[.reference q, .map SS, gen]) (keyOf (level t d).nd)
+    obtain ⟨Y, eY, sY⟩ := expN_map (.tuple #[.integer q, varT, envT]) (keyOf (level t d).nd)
     rw [eY] at ex rR
     have dY : Elixir.Module.Types.Descr.«dynamic/1» (D (k + 3)) (.map Y) =
         .ok (.map [(.atom "dynamic", .map Y)]) := by
       unfold Elixir.Module.Types.Descr.«dynamic/1»; simp [getMapKeys_single, sY]
-    have gt : getMapKeys [Term.atom "dynamic"] (.tuple #[.reference q, .map SS, gen]) = [] := by simp [getMapKeys]
+    have gt : getMapKeys [Term.atom "dynamic"] (.tuple #[.integer q, varT, envT]) = [] := by simp [getMapKeys]
     cases sO <;> cases dO <;>
       simp [boolAtom, Lynx.Except.orElse, gt, ex, unfold_map, dY, rR]
 
@@ -1262,9 +1262,9 @@ theorem el_dyn_union {c₁ : Term} (hc₁ : DE (level t d).E c₁) {e : Term} (h
     refine ⟨R, run, gR, fun v => ?_, fun v => ?_⟩
     · rw [s₁, sem]; exact ⟨fun h => h.resolve_right (noA v), Or.inl⟩
     · rw [s₂, upA, sem, upper_tc de]
-  · obtain ⟨r, S, rfl⟩ := node_tuple hn
+  · obtain ⟨r, rfl⟩ := node_tuple hn
     have ex := expand_isT hn (k + 1)
-    obtain ⟨Y, eY, sY⟩ := expN_map (.tuple #[.reference r, .map S, gen]) (keyOf (level t d).nd)
+    obtain ⟨Y, eY, sY⟩ := expN_map (.tuple #[.integer r, varT, envT]) (keyOf (level t d).nd)
     rw [eY] at ex sem hc
     have hY : GC (level t d) (.map Y) := GC.tc hc
     obtain ⟨R, gR, run, lo, up, -⟩ := merge_aligned (opt_union_op (n := k + 1) (by omega) [])
@@ -1273,8 +1273,8 @@ theorem el_dyn_union {c₁ : Term} (hc₁ : DE (level t d).E c₁) {e : Term} (h
     · rw [← run]
       unfold Elixir.Module.Types.Descr.«opt_union/2» Elixir.Module.Types.Descr.«opt_union/3»
       have hA : mapLookup [(Term.atom "dynamic", c₁)] (.atom "dynamic") = some c₁ := by simp [mapLookup]
-      have gN : getMapKeys [Term.atom "dynamic"] (.tuple #[.reference r, .map S, gen]) = [] := by simp [getMapKeys]
-      have cm : Term.compare (Term.fuel (.tuple #[.reference r, .map S, gen]) (.map [])) (.tuple #[.reference r, .map S, gen])
+      have gN : getMapKeys [Term.atom "dynamic"] (.tuple #[.integer r, varT, envT]) = [] := by simp [getMapKeys]
+      have cm : Term.compare (Term.fuel (.tuple #[.integer r, varT, envT]) (.map [])) (.tuple #[.integer r, varT, envT])
           (.map []) ≠ .eq := by
         rw [Term.compare_step]; simp [Compare.compareStep]
       simp [getMapKeys_single, Erlang.erlang.«==/2», sY, hA, ex, unfold_map, Erlang.maps.«put/3», alignT, cm,
@@ -1482,14 +1482,14 @@ theorem gdel {X : List (Term × Term)} (gX : GC (level t (d + 1)) (.map X)) {Dy 
           simp [rrS, boolAtom, Lynx.Term.isMember, getMapKeys, fY, rRT, rc, append_list, app_nil_l]
       · rcases eS' with ⟨rfl, rfl, rfl, rfl⟩ | ⟨fs, rfl⟩ <;>
           simp [rrS, boolAtom, Lynx.Term.isMember, getMapKeys_single, sZ.static, sYd, rRT, rc, append_list, app_nil_l]
-    · obtain ⟨q, SS, rfl⟩ := node_tuple hn
+    · obtain ⟨q, rfl⟩ := node_tuple hn
       have ex := expand_isT hn (k + 7)
-      obtain ⟨Y, eY, sY⟩ := expN_map (.tuple #[.reference q, .map SS, gen]) (keyOf (level t d).nd)
+      obtain ⟨Y, eY, sY⟩ := expN_map (.tuple #[.integer q, varT, envT]) (keyOf (level t d).nd)
       rw [eY] at ex rRT
       have dY : Elixir.Module.Types.Descr.«dynamic/1» (D (k + 8)) (.map Y) =
           .ok (.map [(.atom "dynamic", .map Y)]) := by
         unfold Elixir.Module.Types.Descr.«dynamic/1»; simp [getMapKeys_single, sY]
-      have gt : getMapKeys [Term.atom "dynamic"] (.tuple #[.reference q, .map SS, gen]) = [] := by simp [getMapKeys]
+      have gt : getMapKeys [Term.atom "dynamic"] (.tuple #[.integer q, varT, envT]) = [] := by simp [getMapKeys]
       rcases eS' with ⟨rfl, rfl, rfl, rfl⟩ | ⟨fs, rfl⟩ <;>
         simp [rrS, boolAtom, Lynx.Term.isMember, gt, ex, unfold_map, dY, getMapKeys_single, sYd, rRT, rc, append_list,
           app_nil_l]
@@ -2670,14 +2670,14 @@ theorem gget_sem {X : List (Term × Term)} (gX : GC (level t (d + 1)) (.map X)) 
             simp [rrs, reb', Lynx.Term.isMember, boolAtom, getMapKeys, rR]
         · rcases ers with ⟨rfl, rfl⟩ | rfl <;>
             simp [rrs, reb', Lynx.Term.isMember, boolAtom, getMapKeys_single, sZ.static, rR]
-      · obtain ⟨q, SS, rfl⟩ := node_tuple hn
+      · obtain ⟨q, rfl⟩ := node_tuple hn
         have ex := expand_isT hn (k + 7)
-        obtain ⟨Y, eY, sY⟩ := expN_map (.tuple #[.reference q, .map SS, gen]) (keyOf (level t d).nd)
+        obtain ⟨Y, eY, sY⟩ := expN_map (.tuple #[.integer q, varT, envT]) (keyOf (level t d).nd)
         rw [eY] at ex rR
         have dY : Elixir.Module.Types.Descr.«dynamic/1» (D (k + 8)) (.map Y) =
             .ok (.map [(.atom "dynamic", .map Y)]) := by
           unfold Elixir.Module.Types.Descr.«dynamic/1»; simp [getMapKeys_single, sY]
-        have gt : getMapKeys [Term.atom "dynamic"] (.tuple #[.reference q, .map SS, gen]) = [] := by simp [getMapKeys]
+        have gt : getMapKeys [Term.atom "dynamic"] (.tuple #[.integer q, varT, envT]) = [] := by simp [getMapKeys]
         rcases ers with ⟨rfl, rfl⟩ | rfl <;>
           simp [rrs, reb', Lynx.Term.isMember, boolAtom, gt, ex, unfold_map, dY, rR]
     simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true, true_and] at e
@@ -6191,14 +6191,14 @@ theorem gupd_gen {X : List (Term × Term)} (gX : GC (level t (d + 1)) (.map X)) 
           simp [rrS, boolAtom, Lynx.Term.isMember, getMapKeys, fY, rRT, rc, append_list, app_nil_l]
       · rcases eS' with ⟨rfl, rfl, rfl, rfl⟩ | ⟨fs, rfl⟩ <;>
           simp [rrS, boolAtom, Lynx.Term.isMember, getMapKeys_single, sZ.static, sYd, rRT, rc, append_list, app_nil_l]
-    · obtain ⟨q, SS, rfl⟩ := node_tuple hn
+    · obtain ⟨q, rfl⟩ := node_tuple hn
       have ex := expand_isT hn (k + 7)
-      obtain ⟨Y, eY, sY⟩ := expN_map (.tuple #[.reference q, .map SS, gen]) (keyOf (level t d).nd)
+      obtain ⟨Y, eY, sY⟩ := expN_map (.tuple #[.integer q, varT, envT]) (keyOf (level t d).nd)
       rw [eY] at ex rRT
       have dY : Elixir.Module.Types.Descr.«dynamic/1» (D (k + 8)) (.map Y) =
           .ok (.map [(.atom "dynamic", .map Y)]) := by
         unfold Elixir.Module.Types.Descr.«dynamic/1»; simp [getMapKeys_single, sY]
-      have gt : getMapKeys [Term.atom "dynamic"] (.tuple #[.reference q, .map SS, gen]) = [] := by simp [getMapKeys]
+      have gt : getMapKeys [Term.atom "dynamic"] (.tuple #[.integer q, varT, envT]) = [] := by simp [getMapKeys]
       rcases eS' with ⟨rfl, rfl, rfl, rfl⟩ | ⟨fs, rfl⟩ <;>
         simp [rrS, boolAtom, Lynx.Term.isMember, gt, ex, unfold_map, dY, getMapKeys_single, sYd, rRT, rc, append_list,
           app_nil_l]
@@ -6989,7 +6989,8 @@ theorem upd_prec_key {X : List (Term × Term)} {a₂ v v₂ : Term} (gX : GC (le
     (kd : mapLookup X (.atom "dynamic") ≠ none → ∃ X₂, a₂ = .map X₂ ∧ mapLookup X₂ (.atom "dynamic") ≠ none)
     (kdv : upper v₂ = v₂ → upper v = v) {T R er : Term}
     (run : Elixir.Module.Types.Descr.«map_update/5» (D (m + 1)) (.map X) key v (.atom md) (.atom "true") =
-      .ok (.tuple #[T, R, er])) :
+      .ok (.tuple #[T, R, er]))
+    (ck : Canonical key := by assumption) :
     ∃ T₂ R₂ er₂, Elixir.Module.Types.Descr.«map_update/5» (D (m + 1)) a₂ key v₂ (.atom md) (.atom "true") =
         .ok (.tuple #[T₂, R₂, er₂]) ∧ «precise?/2» (D (m + 1)) T T₂ = .ok (.atom "true") ∧
       «precise?/2» (D (m + 1)) R R₂ = .ok (.atom "true") := by
@@ -7722,7 +7723,8 @@ theorem upd_key_inst {X : List (Term × Term)} {v : Term} (gX : GC (level t (d +
     (hk' : «arrows_gradual?/2» (D (m + 1)) key (.tuple #[.integer d, t]) = .ok (.atom "true")) (hmd : Mode md)
     (hm : (level t (d + 1)).K + 30 ≤ m + 1) {T R er : Term}
     (run : Elixir.Module.Types.Descr.«map_update/5» (D (m + 1)) (.map X) key v (.atom md) (.atom "true") =
-      .ok (.tuple #[T, R, er])) :
+      .ok (.tuple #[T, R, er]))
+    (ck : Canonical key := by assumption) :
     ∃ T₂ R₂ er₂, Elixir.Module.Types.Descr.«map_update/5» (D (m + 1)) (.map X) (upper key) v (.atom md) (.atom "true") =
         .ok (.tuple #[T₂, R₂, er₂]) ∧ Elixir.Module.Types.Descr.«subtype?/2» (D (m + 1)) T T₂ = .ok (.atom "true") ∧
       Elixir.Module.Types.Descr.«subtype?/2» (D (m + 1)) R R₂ = .ok (.atom "true") := by
@@ -7811,7 +7813,8 @@ theorem del_key_inst {X : List (Term × Term)} (gX : GC (level t (d + 1)) (.map 
     (hk' : «arrows_gradual?/2» (D (m + 1)) key (.tuple #[.integer d, t]) = .ok (.atom "true")) (hmd : Mode md)
     (hm : (level t (d + 1)).K + 30 ≤ m + 1) {T R er : Term}
     (run : Elixir.Module.Types.Descr.«map_update/5» (D (m + 1)) (.map X) key (.atom "delete") (.atom md) (.atom "true") =
-      .ok (.tuple #[T, R, er])) :
+      .ok (.tuple #[T, R, er]))
+    (ck : Canonical key := by assumption) :
     ∃ T₂ R₂ er₂, Elixir.Module.Types.Descr.«map_update/5» (D (m + 1)) (.map X) (upper key) (.atom "delete") (.atom md)
         (.atom "true") = .ok (.tuple #[T₂, R₂, er₂]) ∧
       Elixir.Module.Types.Descr.«subtype?/2» (D (m + 1)) T T₂ = .ok (.atom "true") ∧
@@ -7926,7 +7929,8 @@ theorem del_prec_key {X : List (Term × Term)} {a₂ : Term} (gX : GC (level t (
     (kd : mapLookup X (.atom "dynamic") ≠ none → ∃ X₂, a₂ = .map X₂ ∧ mapLookup X₂ (.atom "dynamic") ≠ none)
     {T R er : Term}
     (run : Elixir.Module.Types.Descr.«map_update/5» (D (m + 1)) (.map X) key (.atom "delete") (.atom md) (.atom "true") =
-      .ok (.tuple #[T, R, er])) :
+      .ok (.tuple #[T, R, er]))
+    (ck : Canonical key := by assumption) :
     ∃ T₂ R₂ er₂, Elixir.Module.Types.Descr.«map_update/5» (D (m + 1)) a₂ key (.atom "delete") (.atom md) (.atom "true") =
         .ok (.tuple #[T₂, R₂, er₂]) ∧ «precise?/2» (D (m + 1)) T T₂ = .ok (.atom "true") ∧
       «precise?/2» (D (m + 1)) R R₂ = .ok (.atom "true") := by
