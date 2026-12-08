@@ -1046,8 +1046,8 @@ theorem bdd_lh_le {ok : Term → Prop} {x : Term} (wx : Bdd ok x) (lits : ∀ t,
 
 theorem EF.opsU (ef : EF nd E V den tl K) : ElemOk E K :=
   ⟨ef.term, fun ha hb => let ⟨c, hc, run, _⟩ := ef.inter ha hb; ⟨c, hc, run⟩,
-    fun ha S => let ⟨b, run, _⟩ := ef.empty S ha; ⟨b, run⟩, ef.none, ef.pos,
-    fun ha hb S => let ⟨s, run, _⟩ := ef.esub S ha hb; ⟨s, run⟩, fun ha hb S => let ⟨s, run, _⟩ := ef.gsub S ha hb; ⟨s, run⟩⟩
+    fun ha S _ => let ⟨b, run, _⟩ := ef.empty S ha; ⟨b, run⟩, ef.none, ef.pos,
+    fun ha hb S _ => let ⟨s, run, _⟩ := ef.esub S ha hb; ⟨s, run⟩, fun ha hb S _ => let ⟨s, run, _⟩ := ef.gsub S ha hb; ⟨s, run⟩⟩
 
 theorem EF.dopsU (ef : EF nd E V den tl K) : ElemDiff E K :=
   ⟨fun ha hb => let ⟨c, hc, run, _⟩ := ef.diff ha hb; ⟨c, hc, run⟩⟩
@@ -1124,8 +1124,8 @@ theorem combo_none (nd : Term) : Combo nd (.map []) :=
   Or.inr (Or.inr ⟨[], rfl, fun w h => by simp [mapLookup] at h, fun _ w _ h => by simp [mapLookup] at h⟩)
 
 theorem EF.ops1 (ef : EF nd E V den tl K) : ElemOk (EC nd E) K := by
-  refine ⟨⟨ef.term, combo_term nd⟩, fun ha hb => ?_, fun ha S => ?_, ⟨ef.none, combo_none nd⟩, ef.pos,
-    fun ha hb S => let ⟨s, run, _⟩ := ef.esub S ha.1 hb.1; ⟨s, run⟩, fun ha hb S => let ⟨s, run, _⟩ := ef.gsub S ha.1 hb.1; ⟨s, run⟩⟩
+  refine ⟨⟨ef.term, combo_term nd⟩, fun ha hb => ?_, fun ha S _ => ?_, ⟨ef.none, combo_none nd⟩, ef.pos,
+    fun ha hb S _ => let ⟨s, run, _⟩ := ef.esub S ha.1 hb.1; ⟨s, run⟩, fun ha hb S _ => let ⟨s, run, _⟩ := ef.gsub S ha.1 hb.1; ⟨s, run⟩⟩
   · obtain ⟨c, hc, run, -, -⟩ := ef.inter ha.1 hb.1
     exact ⟨c, ⟨hc, ef.cinter ha.1 hb.1 ha.2 hb.2 (Nat.le_refl _) (run K (Nat.le_refl _))⟩, run⟩
   · obtain ⟨b, run, -⟩ := ef.empty S ha.1
@@ -2337,8 +2337,8 @@ def ListVal (tl : V → Prop) (v : LV V) : Prop := v.xs ≠ [] ∧ ¬tl v.last
 /-- Element types of the whole class, with operations at every call depth from `K`. -/
 theorem EF.opsE (ef : EF nd E V den tl K) : ElemOk E K :=
   ⟨ef.term, fun ha hb => let ⟨c, hc, run, _⟩ := ef.inter ha hb; ⟨c, hc, run⟩,
-    fun ha S => let ⟨b, run, _⟩ := ef.empty S ha; ⟨b, run⟩, ef.none, ef.pos,
-    fun ha hb S => let ⟨s, run, _⟩ := ef.esub S ha hb; ⟨s, run⟩, fun ha hb S => let ⟨s, run, _⟩ := ef.gsub S ha hb; ⟨s, run⟩⟩
+    fun ha S _ => let ⟨b, run, _⟩ := ef.empty S ha; ⟨b, run⟩, ef.none, ef.pos,
+    fun ha hb S _ => let ⟨s, run, _⟩ := ef.esub S ha hb; ⟨s, run⟩, fun ha hb S _ => let ⟨s, run, _⟩ := ef.gsub S ha hb; ⟨s, run⟩⟩
 
 theorem EF.dopsE (ef : EF nd E V den tl K) : ElemDiff E K :=
   ⟨fun ha hb => let ⟨c, hc, run, _⟩ := ef.diff ha hb; ⟨c, hc, run⟩⟩

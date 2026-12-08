@@ -7328,8 +7328,8 @@ theorem lelemOk : ElemOk LElem 2 := by
     rcases ha with rfl | ⟨A, rfl, bA⟩
     · exact ⟨T, Or.inl ⟨rfl, term⟩, bT⟩
     · exact ⟨A, Or.inr rfl, bA⟩
-  refine ⟨Or.inl rfl, fun {a b} ha hb => ?_, fun {a} ha S => ?_, Or.inr ⟨[], rfl, basic_nil⟩, by decide,
-    fun ha hb S => sub ha hb S, fun {a b} ha hb S => ?_⟩
+  refine ⟨Or.inl rfl, fun {a b} ha hb => ?_, fun {a} ha S _ => ?_, Or.inr ⟨[], rfl, basic_nil⟩, by decide,
+    fun ha hb S _ => sub ha hb S, fun {a b} ha hb S _ => ?_⟩
   rotate_right
   · obtain ⟨A, ea, bA⟩ := unf ha
     obtain ⟨B, eb, bB⟩ := unf hb
@@ -8606,9 +8606,9 @@ theorem nestOk (ops : ElemOk E K) (dops : ElemDiff E K) (jops : ElemDisj E K) (f
     rcases ha with rfl | ⟨A, rfl, nA⟩
     · exact ⟨T, Or.inl ⟨rfl, term⟩, nT⟩
     · exact ⟨A, Or.inr rfl, nA⟩
-  refine ⟨Or.inl rfl, fun {a b} ha hb => ?_, fun {a} ha S => ?_,
+  refine ⟨Or.inl rfl, fun {a b} ha hb => ?_, fun {a} ha S _ => ?_,
     Or.inr ⟨[], rfl, ⟨fun q h => by simp [mapLookup] at h, fun name w h => by simp [mapLookup] at h⟩⟩, by omega,
-    fun ha hb S => sub ha hb S, fun {a b} ha hb S => ?_⟩
+    fun ha hb S _ => sub ha hb S, fun {a b} ha hb S _ => ?_⟩
   rotate_right
   · obtain ⟨A, ea, nA⟩ := unf ha
     obtain ⟨B, eb, nB⟩ := unf hb

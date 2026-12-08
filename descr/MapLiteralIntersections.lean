@@ -2262,8 +2262,8 @@ theorem denMF_exact {x y : Term} (fx : MField E x) (fy : MField E y) (e : compar
 
 theorem EF.mopsE (ef : EF nd E V den tl K) : ElemOk E K :=
   ⟨ef.term, fun ha hb => let ⟨c, hc, run, _, _⟩ := ef.inter ha hb; ⟨c, hc, run⟩,
-    fun ha S => let ⟨b, run, _⟩ := ef.empty S ha; ⟨b, run⟩, ef.none, ef.pos,
-    fun ha hb S => let ⟨s, run, _⟩ := ef.esub S ha hb; ⟨s, run⟩, fun ha hb S => let ⟨s, run, _⟩ := ef.gsub S ha hb; ⟨s, run⟩⟩
+    fun ha S _ => let ⟨b, run, _⟩ := ef.empty S ha; ⟨b, run⟩, ef.none, ef.pos,
+    fun ha hb S _ => let ⟨s, run, _⟩ := ef.esub S ha hb; ⟨s, run⟩, fun ha hb S _ => let ⟨s, run, _⟩ := ef.gsub S ha hb; ⟨s, run⟩⟩
 
 theorem EF.mdopsE (ef : EF nd E V den tl K) : ElemDiff E K :=
   ⟨fun ha hb => let ⟨c, hc, run, _, _⟩ := ef.diff ha hb; ⟨c, hc, run⟩⟩

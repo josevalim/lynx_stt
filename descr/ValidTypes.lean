@@ -2992,17 +2992,17 @@ theorem filter_eq (d : Dispatcher) (module name : String) (captures : Array Term
 
 /-- Element types `E` hold the top type, intersect into element types, and have their emptiness decided,
 with the same results at every call depth from `K`. -/
-structure ElemOk (E : Term → Prop) (K : Nat) : Prop where
+structure ElemOk (E : Term → Prop) (K : Nat) (P : List (Term × Term) → Prop := fun _ => True) : Prop where
   term : E (.atom "term")
   inter : ∀ {a b}, E a → E b → ∃ c, E c ∧ ∀ m, K ≤ m →
     Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c
-  empty : ∀ {a}, E a → ∀ S : List (Term × Term), ∃ b : Bool, ∀ m, K ≤ m →
+  empty : ∀ {a}, E a → ∀ (S : List (Term × Term)) (_ : P S := by trivial), ∃ b : Bool, ∀ m, K ≤ m →
     Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (boolAtom b)
   none : E (.map [])
   pos : 1 ≤ K
-  sub : ∀ {a b}, E a → E b → ∀ S : List (Term × Term), ∃ s : Bool, ∀ m, K ≤ m →
+  sub : ∀ {a b}, E a → E b → ∀ (S : List (Term × Term)) (_ : P S := by trivial), ∃ s : Bool, ∀ m, K ≤ m →
     Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)
-  gsub : ∀ {a b}, E a → E b → ∀ S : List (Term × Term), ∃ s : Bool, ∀ m, K ≤ m →
+  gsub : ∀ {a b}, E a → E b → ∀ (S : List (Term × Term)) (_ : P S := by trivial), ∃ s : Bool, ∀ m, K ≤ m →
     Elixir.Module.Types.Descr.«subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)
 
 /-- Element types that also subtract into element types. -/
@@ -3010,13 +3010,14 @@ structure ElemDiff (E : Term → Prop) (K : Nat) : Prop where
   diff : ∀ {a b}, E a → E b → ∃ c, E c ∧ ∀ m, K ≤ m →
     Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c
 
-theorem ElemOk.mono {E : Term → Prop} {K K' : Nat} (ops : ElemOk E K) (le : K ≤ K') : ElemOk E K' := by
-  refine ⟨ops.term, fun ha hb => ?_, fun ha S => ?_, ops.none, by have := ops.pos; omega,
-    fun ha hb S => let ⟨s, h⟩ := ops.sub ha hb S; ⟨s, fun m hm => h m (by omega)⟩,
-    fun ha hb S => let ⟨s, h⟩ := ops.gsub ha hb S; ⟨s, fun m hm => h m (by omega)⟩⟩
+theorem ElemOk.mono {E : Term → Prop} {K K' : Nat} {P : List (Term × Term) → Prop} (ops : ElemOk E K P) (le : K ≤ K') :
+    ElemOk E K' P := by
+  refine ⟨ops.term, fun ha hb => ?_, fun ha S hS => ?_, ops.none, by have := ops.pos; omega,
+    fun ha hb S hS => let ⟨s, h⟩ := ops.sub ha hb S hS; ⟨s, fun m hm => h m (by omega)⟩,
+    fun ha hb S hS => let ⟨s, h⟩ := ops.gsub ha hb S hS; ⟨s, fun m hm => h m (by omega)⟩⟩
   · obtain ⟨c, hc, run⟩ := ops.inter ha hb
     exact ⟨c, hc, fun m hm => run m (by omega)⟩
-  · obtain ⟨b, run⟩ := ops.empty ha S
+  · obtain ⟨b, run⟩ := ops.empty ha S hS
     exact ⟨b, fun m hm => run m (by omega)⟩
 
 theorem ElemDiff.mono {E : Term → Prop} {K K' : Nat} (dops : ElemDiff E K) (le : K ≤ K') : ElemDiff E K' := by

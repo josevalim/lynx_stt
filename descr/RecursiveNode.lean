@@ -1152,8 +1152,8 @@ theorem pureOk (t : Term) : ElemOk (Pure t) 2 := by
     rcases ha with rfl | ⟨A, rfl, pA⟩
     · exact ⟨T, Or.inl ⟨rfl, term⟩, pT⟩
     · exact ⟨A, Or.inr rfl, pA⟩
-  refine ⟨Or.inl rfl, fun {a b} ha hb => ?_, fun {a} ha S => ?_, pure_none t, by decide, fun {a b} ha hb S => ?_,
-    fun {a b} ha hb S => ?_⟩
+  refine ⟨Or.inl rfl, fun {a b} ha hb => ?_, fun {a} ha S _ => ?_, pure_none t, by decide, fun {a b} ha hb S _ => ?_,
+    fun {a b} ha hb S _ => ?_⟩
   rotate_left 2
   · obtain ⟨a', ha', ea, -⟩ := normL ha
     obtain ⟨b', hb', eb, -⟩ := normR hb
@@ -1426,8 +1426,8 @@ theorem addOk (_hC : ∀ {a}, C a → a = .atom "term" ∨ ∃ X, a = .map X)
         fun m b Sm => edsub_node_r ha.node m (expand_isT ha m) b Sm,
         fun m b Sm => sub3_node_l ha.node m (expand_isT ha m) b Sm,
         fun m b Sm => sub3_node_r ha.node m (expand_isT ha m) b Sm⟩
-  refine ⟨Or.inl ops.term, fun {a b} ha hb => ?_, fun {a} ha S => ?_, Or.inl ops.none, by omega,
-    fun {a b} ha hb S => ?_, fun {a b} ha hb S => ?_⟩
+  refine ⟨Or.inl ops.term, fun {a b} ha hb => ?_, fun {a} ha S _ => ?_, Or.inl ops.none, by omega,
+    fun {a b} ha hb S _ => ?_, fun {a b} ha hb S _ => ?_⟩
   rotate_left 2
   · obtain ⟨a', ca, ea, -, -, -⟩ := norm ha
     obtain ⟨b', cb, -, eb, -, -⟩ := norm hb
@@ -5066,9 +5066,9 @@ theorem lh_nil_map : lh (.map []) = 0 := by
 theorem EF.ops (ef : EF nd E V den tl K) (N : Nat) (hN : 0 < N) : ElemOk (EB E N) K :=
   ⟨⟨ef.term, by simpa [lh] using hN⟩,
     fun ha hb => let ⟨c, hc, run, _, h⟩ := ef.inter ha.1 hb.1; ⟨c, ⟨hc, h N ha.2 hb.2⟩, run⟩,
-    fun ha S => let ⟨b, run, _⟩ := ef.empty S ha.1; ⟨b, run⟩, ⟨ef.none, by rw [lh_nil_map]; exact hN⟩, ef.pos,
-    fun ha hb S => let ⟨s, run, _⟩ := ef.esub S ha.1 hb.1; ⟨s, run⟩,
-    fun ha hb S => let ⟨s, run, _⟩ := ef.gsub S ha.1 hb.1; ⟨s, run⟩⟩
+    fun ha S _ => let ⟨b, run, _⟩ := ef.empty S ha.1; ⟨b, run⟩, ⟨ef.none, by rw [lh_nil_map]; exact hN⟩, ef.pos,
+    fun ha hb S _ => let ⟨s, run, _⟩ := ef.esub S ha.1 hb.1; ⟨s, run⟩,
+    fun ha hb S _ => let ⟨s, run, _⟩ := ef.gsub S ha.1 hb.1; ⟨s, run⟩⟩
 
 theorem EF.dops (ef : EF nd E V den tl K) (N : Nat) : ElemDiff (EB E N) K :=
   ⟨fun ha hb => let ⟨c, hc, run, _, h⟩ := ef.diff ha.1 hb.1; ⟨c, ⟨hc, h N ha.2 hb.2⟩, run⟩⟩
