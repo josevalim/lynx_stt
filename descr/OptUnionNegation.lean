@@ -2584,8 +2584,9 @@ theorem tuple_bdd_total (ops : ElemOk E K P) (dops : ElemDiff E K) (S : List (Te
 /-- Tuple types of element types decide their emptiness at every call depth from `K + 1`. -/
 theorem tuple_total (ops : ElemOk E K P) (dops : ElemDiff E K) (S : List (Term × Term)) {w : Term}
     (field : TupleField E w)
-    (hP : ∀ S', Erlang.maps.«put/3» (.cons (.atom "tuple") w) (.atom "true") (.map S) = .ok (.map S') → SeenP P S' := by
-      intros; exact inferInstance) :
+    (hP : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "tuple") w) e.1)
+      (.cons (.atom "tuple") w) e.1 = .eq)) = Bool.false → ∀ S', Erlang.maps.«put/3» (.cons (.atom "tuple") w)
+      (.atom "true") (.map S) = .ok (.map S') → SeenP P S' := by intros; exact inferInstance) :
     BoolAt (K + 1) (fun m => Elixir.Module.Types.Descr.«tuple_empty?/2» (D m) w (.map S)) := by
   have wl : Bdd (TupleLit E) w := by
     rcases field with ⟨k, rfl⟩ | wx
@@ -2602,7 +2603,7 @@ theorem tuple_total (ops : ElemOk E K P) (dops : ElemDiff E K) (S : List (Term �
     obtain ⟨S', put⟩ : ∃ S', Erlang.maps.«put/3» (.cons (.atom "tuple") w) (.atom "true") (.map S) =
         .ok (.map S') := by
       simp [Erlang.maps.«put/3»]
-    haveI := hP S' put
+    haveI := hP fresh S' put
     obtain ⟨b, hb⟩ := tuple_bdd_total ops dops S' wl (fun _ h => h) (.tuple #[.atom "open", .nil]) []
       ⟨"open", [], rfl, Or.inl rfl, by simp⟩ (by simp)
     refine ⟨b, fun m hm => ?_⟩
@@ -3457,8 +3458,9 @@ theorem map_bdd_total (ops : ElemOk E K P) (dops : ElemDiff E K) (jops : ElemDis
 /-- Map types of element types decide their emptiness at every call depth from `K + 4`. -/
 theorem map_total (ops : ElemOk E K P) (dops : ElemDiff E K) (jops : ElemDisj E K) (S : List (Term × Term))
     {w : Term} (field : MapField E w)
-    (hP : ∀ S', Erlang.maps.«put/3» (.cons (.atom "map") w) (.atom "true") (.map S) = .ok (.map S') → SeenP P S' := by
-      intros; exact inferInstance) :
+    (hP : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "map") w) e.1)
+      (.cons (.atom "map") w) e.1 = .eq)) = Bool.false → ∀ S', Erlang.maps.«put/3» (.cons (.atom "map") w)
+      (.atom "true") (.map S) = .ok (.map S') → SeenP P S' := by intros; exact inferInstance) :
     BoolAt (K + 4) (fun m => Elixir.Module.Types.Descr.«map_empty?/2» (D m) w (.map S)) := by
   have wl : Bdd (MapLit E) w := by
     rcases field with ⟨k, rfl⟩ | wx
@@ -3475,7 +3477,7 @@ theorem map_total (ops : ElemOk E K P) (dops : ElemDiff E K) (jops : ElemDisj E 
     obtain ⟨S', put⟩ : ∃ S', Erlang.maps.«put/3» (.cons (.atom "map") w) (.atom "true") (.map S) =
         .ok (.map S') := by
       simp [Erlang.maps.«put/3»]
-    haveI := hP S' put
+    haveI := hP fresh S' put
     obtain ⟨b, hb⟩ := map_bdd_total ops dops jops S' wl (fun _ h => h) (.tuple #[.atom "open", .nil]) []
       ⟨.atom "open", [], rfl, MapTag.atom_open, by simp⟩ (by simp)
     refine ⟨b, fun m hm => ?_⟩
@@ -6072,8 +6074,9 @@ theorem bdd_disjoint_total (kind top0 : Term) (Kb : Nat) (Inv L : Term → Prop)
 /-- List types of element types decide their emptiness at every call depth from `K + 2`. -/
 theorem list_total (ops : ElemOk E K P) (dops : ElemDiff E K) (tail : TailOk E) (S : List (Term × Term)) {w : Term}
     (wl : Bdd (LLit E) w)
-    (hP : ∀ S', Erlang.maps.«put/3» (.cons (.atom "list") w) (.atom "true") (.map S) = .ok (.map S') → SeenP P S' := by
-      intros; exact inferInstance) :
+    (hP : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "list") w) e.1)
+      (.cons (.atom "list") w) e.1 = .eq)) = Bool.false → ∀ S', Erlang.maps.«put/3» (.cons (.atom "list") w)
+      (.atom "true") (.map S) = .ok (.map S') → SeenP P S' := by intros; exact inferInstance) :
     BoolAt (K + 2) (fun m => Elixir.Module.Types.Descr.«list_empty?/2» (D m) w (.map S)) := by
   by_cases top : w = .tuple #[.integer 46675407, .atom "term", .atom "term"]
   · subst top
@@ -6092,7 +6095,7 @@ theorem list_total (ops : ElemOk E K P) (dops : ElemDiff E K) (tail : TailOk E) 
   obtain ⟨S', put⟩ : ∃ S', Erlang.maps.«put/3» (.cons (.atom "list") w) (.atom "true") (.map S) =
       .ok (.map S') := by
     simp [Erlang.maps.«put/3»]
-  haveI := hP S' put
+  haveI := hP fresh S' put
   obtain ⟨b, hb⟩ := lines_total (.atom "list") (K + 2) S' (ListPos E) (LLit E)
     (fun p t hp ht => by
       simp only [line_inter_list]
@@ -7023,7 +7026,8 @@ theorem fun_line_total {J : Nat} (ops : ElemOk E K P) (dops : ElemDiff E K) (fop
 theorem fun_total {J : Nat} (ops : ElemOk E K P) (dops : ElemDiff E K) (fops : ElemFun E K) (jops : ElemDisj E J)
     (hJ : J + 3 ≤ K) (dm : DomOk Dm E K)
     (hnone : E (.map [])) {w : Term} (fw : FField E w) (S : List (Term × Term))
-    (hP : ∀ k b, SeenP P (mapPut (.cons k b) (.atom "true") S) := by intros; exact inferInstance) :
+    (hP : ∀ k b, S.any (fun s => decide (Term.compareExact (Term.fuel (.cons k b) s.1) (.cons k b) s.1 = .eq)) =
+      Bool.false → SeenP P (mapPut (.cons k b) (.atom "true") S) := by intros; exact inferInstance) :
     BoolAt (K + 5) (fun m => Elixir.Module.Types.Descr.«fun_empty?/2» (D m) w (.map S)) := by
   obtain ⟨p, R, rfl, bR⟩ := fw
   cases p
@@ -7049,7 +7053,7 @@ theorem fun_total {J : Nat} (ops : ElemOk E K P) (dops : ElemDiff E K) (fops : E
       obtain ⟨lb, hlb⟩ := all_uni (K + 4) "Elixir.Module.Types.Descr" "-fun_empty?/2-fun-0-"
         #[.map (mapPut (.cons e.1 e.2) (.atom "true") S)] lines (fun l ml => by
           obtain ⟨pos, negs, rfl, hp, hn⟩ := hlines l ml
-          haveI := hP e.1 e.2
+          haveI := hP e.1 e.2 fresh
           obtain ⟨b, hb⟩ := fun_line_total ops dops fops jops hJ dm hnone n (mapPut (.cons e.1 e.2) (.atom "true") S) pos negs hp hn
           refine ⟨b, fun m hm => ?_⟩
           obtain ⟨m', rfl, hm'⟩ := succ_of_le hm
