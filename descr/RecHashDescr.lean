@@ -341,6 +341,17 @@ theorem RetD.bare_difference_zero {N : Nat} {ext : Bool} {a b c : Term} :
     RetD N ((D 0).pure (.function ext "Elixir.Module.Types.Descr" "bare_difference" 3 #[]) #[a, b, c]) := by
   rw [Lynx.Dispatcher.pure_apply_zero entry_bare_difference rfl]; exact RetD.error
 
+theorem entry_dyndiff :
+    Lynx.Dispatcher.find Erlang.program.fun_table "Elixir.Module.Types.Descr" "-dynamic_difference/3-fun-0-" 3 =
+      some
+        (Lynx.Term.FunEntry.apply fun lynxDispatch => fun captures args =>
+          match (captures).toList, (args).toList with
+          | [vcap1], [varg1, varg2, varg3] =>
+            Elixir.Module.Types.Descr.«-dynamic_difference/3-fun-0-/4» lynxDispatch vcap1 varg1
+              varg2 varg3
+          | _, _ => Except.error (Lynx.Exception.error (Lynx.Term.atom "badarg"))) :=
+  Lynx.Dispatcher.find_of_sorted (index := 147) table_sorted rfl
+
 theorem RetD.bind_pure {N : Nat} {v : Term} {f : Term → Except Exception Term} (h : RetD N (f v)) :
     RetD N (Pure.pure v >>= f) := by simpa using h
 
@@ -371,7 +382,7 @@ macro "retd2" : tactic => `(tactic| repeat' (first
   | (apply HashD.cons)
   | (exact hashD_isMember _)
   | (exact HashD.function _ _ _ _ _ (by simp))
-  | (refine hashD_of_getMapKeys_eq ‹Term.getMapKeys _ _ = _› ?_ (by simp); assumption)
+  | (refine hashD_of_getMapKeys_eq ‹Term.getMapKeys _ _ = _› ?_ (List.mem_singleton.mpr rfl); assumption)
   | (rw [hashD_tuple3]; refine ⟨?_, ?_, ?_⟩)
   | (rw [hashD_tuple2]; refine ⟨?_, ?_⟩)
   | (rw [hashD_tuple5]; refine ⟨by omega, ?_, ?_, ?_, ?_⟩)
@@ -544,6 +555,79 @@ theorem kind3_hashD : ∀ k,
     refine kind3_step hN (k + 1) (fun a b c ha hb hc => ?_) (fun a b c ha hb hc => ?_)
     · rw [Erlang.program.«Elixir.Module.Types.Descr:bare_union/3».pure]; exact RetD.post3 ih.1 ha hb hc
     · rw [Erlang.program.«Elixir.Module.Types.Descr:bare_intersection/3».pure]; exact RetD.post3 ih.2.1 ha hb hc
+
+theorem cb_union (n : Nat) : ∀ a b c, HashD N a → HashD N b → HashD N c → RetD N ((D n).pure
+    (.function false "Elixir.Module.Types.Descr" "bare_union" 3 #[]) #[a, b, c]) := by
+  intro a b c ha hb hc
+  cases n with
+  | zero => exact RetD.bare_union_zero
+  | succ k =>
+    rw [Erlang.program.«Elixir.Module.Types.Descr:bare_union/3».pure]
+    exact RetD.post3 (kind3_hashD hN k).1 ha hb hc
+
+theorem cb_intersection (n : Nat) : ∀ a b c, HashD N a → HashD N b → HashD N c → RetD N ((D n).pure
+    (.function false "Elixir.Module.Types.Descr" "bare_intersection" 3 #[]) #[a, b, c]) := by
+  intro a b c ha hb hc
+  cases n with
+  | zero => exact RetD.bare_intersection_zero
+  | succ k =>
+    rw [Erlang.program.«Elixir.Module.Types.Descr:bare_intersection/3».pure]
+    exact RetD.post3 (kind3_hashD hN k).2.1 ha hb hc
+
+theorem cb_difference (n : Nat) : ∀ a b c, HashD N a → HashD N b → HashD N c → RetD N ((D n).pure
+    (.function false "Elixir.Module.Types.Descr" "bare_difference" 3 #[]) #[a, b, c]) := by
+  intro a b c ha hb hc
+  cases n with
+  | zero => exact RetD.bare_difference_zero
+  | succ k =>
+    rw [Erlang.program.«Elixir.Module.Types.Descr:bare_difference/3».pure]
+    exact RetD.post3 (kind3_hashD hN k).2.2 ha hb hc
+
+theorem cb_dyndiff (n : Nat) : ∀ a b c, HashD N a → HashD N b → HashD N c → RetD N ((D n).pure
+    (.function false "Elixir.Module.Types.Descr" "-dynamic_difference/3-fun-0-" 3
+      #[.function false "Elixir.Module.Types.Descr" "bare_difference" 3 #[]]) #[a, b, c]) := by
+  intro a b c ha hb hc
+  cases n with
+  | zero => rw [Lynx.Dispatcher.pure_apply_zero entry_dyndiff rfl]; exact RetD.error
+  | succ k =>
+    rw [Erlang.program.«Elixir.Module.Types.Descr:-dynamic_difference/3-fun-0-/3».pure]
+    have cbD := cb_difference hN k
+    unfold Elixir.Module.Types.Descr.«-dynamic_difference/3-fun-0-/4»
+    retd2
+    all_goals
+      apply cbD <;> first | assumption | (refine hashD_of_getMapKeys_eq ‹Term.getMapKeys _ _ = _› ?_ (List.mem_singleton.mpr rfl); assumption)
+
+
+set_option maxHeartbeats 4000000 in
+theorem bare_maps_hashD (n : Nat) {L R : List (Term × Term)} (hL : HashD N (.map L)) (hR : HashD N (.map R)) :
+    RetD N (Elixir.Module.Types.Descr.«bare_union/2» (D n) (.map L) (.map R)) ∧
+    RetD N (Elixir.Module.Types.Descr.«bare_intersection/2» (D n) (.map L) (.map R)) ∧
+    RetD N (Elixir.Module.Types.Descr.«dynamic_difference/3» (D n) (.map L) (.map R)
+      (.function false "Elixir.Module.Types.Descr" "bare_difference" 3 #[])) := by
+  have cbU := cb_union hN n
+  have cbI := cb_intersection hN n
+  have cbDD := cb_dyndiff hN n
+  refine ⟨?_, ?_, ?_⟩
+  · unfold Elixir.Module.Types.Descr.«bare_union/2» Elixir.Module.Types.Descr.«symmetrical_merge/3»
+    retd2
+  · unfold Elixir.Module.Types.Descr.«bare_intersection/2» Elixir.Module.Types.Descr.«symmetrical_intersection/3»
+    retd2
+  · unfold Elixir.Module.Types.Descr.«dynamic_difference/3»
+    retd2
+    all_goals exact RetD.mfold cbDD hL hR
+
+theorem bare_diff_maps_hashD (n : Nat) {L R : List (Term × Term)} (sL : mapLookup L (.atom "dynamic") = Option.none)
+    (sR : mapLookup R (.atom "dynamic") = Option.none) (hL : HashD N (.map L)) (hR : HashD N (.map R)) :
+    RetD N (Elixir.Module.Types.Descr.«bare_difference/2» (D n) (.map L) (.map R)) := by
+  by_cases emptyR : R = []
+  · subst emptyR
+    unfold Elixir.Module.Types.Descr.«bare_difference/2»
+    simp [Erlang.erlang.«==/2»]
+    exact RetD.pure hL
+  · unfold Elixir.Module.Types.Descr.«bare_difference/2»
+    simp [Erlang.erlang.«==/2», unfold_map, static_map sL, static_map sR, emptyR]
+    exact (bare_maps_hashD hN n hL hR).2.2
+
 end
 
 end Elixir.STTDescrProofsTest.Nest
