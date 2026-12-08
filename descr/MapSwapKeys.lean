@@ -266,13 +266,13 @@ section
 variable {E : Term → Prop} {K : Nat} {V : Type} {den : Term → V → Prop} {Safe : List (Term × Term) → Prop}
 
 /-- `map_bdd_to_dnf_remove_empty/1` lists the non-empty lines of a map BDD of any literals. -/
-theorem dnf_lit_map (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E K V den Safe) (jops : ElemDisj E K)
+theorem dnf_lit_map (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E K V den Safe) (jops : ElemDisj E K)
     (jsem : ElemDisjSem E K V den Safe) (hS : Safe []) {m : Nat}
     (hm : K + 4 ≤ m) {r : Term} (wr : Bdd (MapLitV E) r) :
     ∃ lines : List Term, Elixir.Module.Types.Descr.«map_bdd_to_dnf_remove_empty/1» (D m) r =
         .ok (Term.list lines) ∧ (∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w) ∧
       ∀ w, eval (valM E den w) r = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := by
-  obtain ⟨all, run, tl, sl⟩ := dnf_map (den := den) ops dops sem (m := m) (by omega) hS wr (fun t h => h) []
+  obtain ⟨all, run, tl, sl⟩ := dnf_map (den := den) ops dops sem.toElemSem (m := m) (by omega) hS wr (fun t h => h) []
     (.tuple #[.atom "open", .nil]) [] ⟨.atom "open", [], rfl, Or.inl rfl, by simp [FieldsV]⟩ (by simp)
   have keeps : ∀ L ∈ all, ∃ keep : Bool, (∀ m acc, K + 4 ≤ m →
       (D m).pure (.function false "Elixir.Module.Types.Descr" "-map_bdd_to_dnf_remove_empty/1-fun-0-" 2 #[]) #[L, acc] =
@@ -470,7 +470,7 @@ theorem tolist_map {X : List (Term × Term)} (hX : DE (level t (n + 1)).E (.map 
         rcases fb with ⟨k, rfl⟩ | wb
         · exact Bdd.leaf_iff.mpr ⟨k, .atom "open", [], rfl, Or.inl rfl, ⟨by simp, by simp⟩⟩
         · exact wb.mono fun _ h => h.1
-      obtain ⟨lines, rl, hl, sl⟩ := dnf_lit_map (den := (level t (n + 1)).den) ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ rfl
+      obtain ⟨lines, rl, hl, sl⟩ := dnf_lit_map (den := (level t (n + 1)).den) ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ rfl
         (m := M + 5) (by omega) wb
       have inB : ∀ w, denMF (level t (n + 1)).E (level t (n + 1)).den b w = Bool.true ↔
           ∃ L ∈ lines, InMLine (level t (n + 1)).den L w := by

@@ -3000,6 +3000,10 @@ structure ElemOk (E : Term → Prop) (K : Nat) : Prop where
     Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (boolAtom b)
   none : E (.map [])
   pos : 1 ≤ K
+  sub : ∀ {a b}, E a → E b → ∀ S : List (Term × Term), ∃ s : Bool, ∀ m, K ≤ m →
+    Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)
+  gsub : ∀ {a b}, E a → E b → ∀ S : List (Term × Term), ∃ s : Bool, ∀ m, K ≤ m →
+    Elixir.Module.Types.Descr.«subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)
 
 /-- Element types that also subtract into element types. -/
 structure ElemDiff (E : Term → Prop) (K : Nat) : Prop where
@@ -3007,7 +3011,9 @@ structure ElemDiff (E : Term → Prop) (K : Nat) : Prop where
     Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c
 
 theorem ElemOk.mono {E : Term → Prop} {K K' : Nat} (ops : ElemOk E K) (le : K ≤ K') : ElemOk E K' := by
-  refine ⟨ops.term, fun ha hb => ?_, fun ha S => ?_, ops.none, by have := ops.pos; omega⟩
+  refine ⟨ops.term, fun ha hb => ?_, fun ha S => ?_, ops.none, by have := ops.pos; omega,
+    fun ha hb S => let ⟨s, h⟩ := ops.sub ha hb S; ⟨s, fun m hm => h m (by omega)⟩,
+    fun ha hb S => let ⟨s, h⟩ := ops.gsub ha hb S; ⟨s, fun m hm => h m (by omega)⟩⟩
   · obtain ⟨c, hc, run⟩ := ops.inter ha hb
     exact ⟨c, hc, fun m hm => run m (by omega)⟩
   · obtain ⟨b, run⟩ := ops.empty ha S
@@ -6048,13 +6054,14 @@ theorem subtype_term (d : Dispatcher) (T U : List (Term × Term))
     simp only [Elixir.Module.Types.Descr.«unfolded_term/0»] at this
     cases this
     simp [mapLookup]
-  unfold Elixir.Module.Types.Descr.«subtype?/2»
+  unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3»
   simp [term, unfold_map, Erlang.erlang.«is_map_key/2», static, staticT, any_key, Lynx.Except.andAlso,
     Erlang.erlang.«/=/2»]
-  unfold Elixir.Module.Types.Descr.«subtype_static?/2»
+  try unfold Elixir.Module.Types.Descr.«subtype_static?/2»
+  rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def]
   by_cases same : compareExact (fuel (.map U) (.map T)) (.map U) (.map T) = .eq
   · simp [Erlang.erlang.«=:=/2», same]
-  · simp [Erlang.erlang.«=:=/2», same, Elixir.Module.Types.Descr.«empty_difference_subtype?/2»]
+  · simp [Erlang.erlang.«=:=/2», same]
     rw [Elixir.Module.Types.Descr.«empty_difference_subtype?/3».eq_def]
     simp [getMapKeys_single, staticT, Erlang.maps.«iterator/1»]
     exact walk

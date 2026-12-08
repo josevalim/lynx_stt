@@ -728,7 +728,7 @@ theorem keep_old_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) {
         .ok (boolAtom e) := ri (n + 6) (by omega)
     cases e
     · have ne : ∃ w, MSem den tag l w := Classical.byContradiction fun none => by
-        have := ri.symm.trans (init_val ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ (m := n + 6) (by omega) rfl g sl
+        have := ri.symm.trans (init_val ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ (m := n + 6) (by omega) rfl g sl
           (negs := []) (by simp) fun w hw => absurd ⟨w, hw⟩ none)
         simp [boolAtom] at this
       obtain ⟨w₀, h₀⟩ := ne
@@ -761,7 +761,7 @@ theorem keep_old_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) {
       rcases fb with ⟨k, rfl⟩ | wb
       · exact absurd ⟨_, _, _, rfl⟩ three
       · exact wb
-    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ rfl
+    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ rfl
       (m := n + 6) (by omega) wb
     have inB : ∀ w, denMF E den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := fun w => by
       rw [denMF_bdd wb]; exact sl w
@@ -978,7 +978,7 @@ theorem keep_atoms_static {X : List (Term × Term)} {b : Term} (hb : mapLookup X
         .ok (boolAtom e) := ri (k + 6) (by omega)
     cases e
     · have ne : ∃ w, MSem (level t n).den tag l w := Classical.byContradiction fun none => by
-        have := ri.symm.trans (init_val ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ (m := k + 6) (by omega) rfl g sl
+        have := ri.symm.trans (init_val ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ (m := k + 6) (by omega) rfl g sl
           (negs := []) (by simp) fun w hw => absurd ⟨w, hw⟩ none)
         simp [boolAtom] at this
       obtain ⟨w₀, h₀⟩ := ne
@@ -1002,14 +1002,14 @@ theorem keep_atoms_static {X : List (Term × Term)} {b : Term} (hb : mapLookup X
       · unfold Elixir.Module.Types.Descr.«map_update_static/5»
         simp [getMapKeys_single, hb, Elixir.Module.Types.Descr.«map_leaf_empty?/1»,
           Elixir.Module.Types.Descr.«map_line_empty?/3», ri, Lynx.Term.isMember, boolAtom]
-      · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZ ef.jopsU (m := k + 6) (by omega) rfl g sl
+      · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS ef.jopsU (m := k + 6) (by omega) rfl g sl
           (negs := []) (by simp) ri w ((sem w).mp ((mt w).mp hw))
         simp at mN
   · have wb : Bdd (MLit (level t n).E) b := by
       rcases fb with ⟨k, rfl⟩ | wb
       · exact absurd ⟨_, _, _, rfl⟩ three
       · exact wb
-    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := (level t n).den) ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ rfl
+    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := (level t n).den) ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ rfl
       (m := k + 6) (by omega) wb
     have inB : ∀ w, denMF (level t n).E (level t n).den b w = Bool.true ↔ ∃ L ∈ lines, InMLine (level t n).den L w :=
       fun w => by rw [denMF_bdd wb]; exact sl w

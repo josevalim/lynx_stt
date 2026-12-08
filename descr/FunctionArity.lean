@@ -75,18 +75,11 @@ theorem fun_leaf_diff (n : Nat) (L : Term) (leaf : IsLeaf L) (m : Nat) :
 
 /-- A tuple domain is a subtype of itself. -/
 theorem domain_sub_self (k : Int) (A : Term) (m : Nat) (S : Term) :
-    Elixir.Module.Types.Descr.«subtype_seen?/3» (D (m + 2)) (.map [(.atom "tuple", .tuple #[.integer k, .atom "closed", A])])
+    Elixir.Module.Types.Descr.«subtype_static?/3» (D (m + 2)) (.map [(.atom "tuple", .tuple #[.integer k, .atom "closed", A])])
       (.map [(.atom "tuple", .tuple #[.integer k, .atom "closed", A])]) S =
       .ok (.atom "true") := by
-  simp [Elixir.Module.Types.Descr.«subtype_seen?/3»]
-  unfold Elixir.Module.Types.Descr.«bare_difference/2»
-  simp [Erlang.erlang.«==/2», unfold_map, Erlang.erlang.«is_map_key/2»]
-  unfold Elixir.Module.Types.Descr.«dynamic_difference/3»
-  simp [Erlang.erlang.«==/2», Erlang.maps.«fold/3»,
-    Erlang.program.«Elixir.Module.Types.Descr:-dynamic_difference/3-fun-0-/3».pure,
-    Elixir.Module.Types.Descr.«-dynamic_difference/3-fun-0-/4», getMapKeys_single, mapLookup,
-    Erlang.program.«Elixir.Module.Types.Descr:bare_difference/3».pure, Elixir.Module.Types.Descr.«bare_difference/3»,
-    Elixir.Module.Types.Descr.«tuple_difference/2», bdd_difference_self, Erlang.maps.«remove/2», empty_none_seen]
+  rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def]
+  simp [Erlang.erlang.«=:=/2»]
 
 theorem diff_none_none (d : Dispatcher) :
     Elixir.Module.Types.Descr.«bare_difference/2» d (.map []) (.map []) = .ok (.map []) := by
@@ -133,9 +126,9 @@ theorem sub_none_term (d : Dispatcher) :
   exact subtype_keys d [] T rfl staticT (by simp)
 
 /-- With no arguments, the top arrow applies to the empty tuple and returns a subtype of `term()`. -/
-theorem phi_starter_zero (k : Int) (S : Term) (m : Nat) (hm : 12 ≤ m) :
+theorem phi_starter_zero (k : Int) (S : List (Term × Term)) (m : Nat) (hm : 12 ≤ m) :
     Elixir.Module.Types.Descr.«phi_starter/4» (D m) .nil (.atom "term") (Term.list [.tuple #[.integer k, .nil, .atom "term"]])
-      S = .ok (.atom "true") := by
+      (.map S) = .ok (.atom "true") := by
   obtain ⟨ops, dops, fops, hnone, tail⟩ : ElemOk LElem 8 ∧ ElemDiff LElem 8 ∧ ElemFun LElem 8 ∧ LElem (.map []) ∧
       TailOk LElem :=
     ⟨lelemOk.mono (by omega), lelemDiff.mono (by omega), lelemFun, Or.inr ⟨[], rfl, basic_nil⟩, tail_lelem⟩
@@ -143,36 +136,38 @@ theorem phi_starter_zero (k : Int) (S : Term) (m : Nat) (hm : 12 ≤ m) :
   obtain ⟨dom, hdom, rdom⟩ := dm.dom [] (by simp)
   obtain ⟨i, hi, ri⟩ := dm.inter hdom hdom
   obtain ⟨X, rfl⟩ := dm.isMap hi
-  obtain ⟨e, he⟩ := dm.empty hi []
+  obtain ⟨e, he⟩ := dm.empty hi S
   obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
   have apply : ∃ r, (r = .map [] ∨ r = .atom "term") ∧
-      Elixir.Module.Types.Descr.«apply_disjoint/2» (D (m' + 1)) .nil (Term.list [.tuple #[.integer k, .nil, .atom "term"]]) =
-        .ok r := by
+      Elixir.Module.Types.Descr.«apply_disjoint/3» (D (m' + 1)) .nil (Term.list [.tuple #[.integer k, .nil, .atom "term"]])
+        (.map S) = .ok r := by
     simp only [Term.list] at rdom
-    unfold Elixir.Module.Types.Descr.«apply_disjoint/2»
+    unfold Elixir.Module.Types.Descr.«apply_disjoint/3»
     cases e
     · refine ⟨.atom "term", Or.inr rfl, ?_⟩
       simp [rdom, Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2»,
-        Erlang.lists.«foldl_1/3», Erlang.program.«Elixir.Module.Types.Descr:-apply_disjoint/2-fun-0-/2».pure,
-        Elixir.Module.Types.Descr.«-apply_disjoint/2-fun-0-/3», ri m' (by omega), Elixir.Module.Types.Descr.«empty?/1»,
-        he m' (by omega), isMember]
+        Erlang.lists.«foldl_1/3», Erlang.program.«Elixir.Module.Types.Descr:-apply_disjoint/3-fun-0-/2».pure,
+        Elixir.Module.Types.Descr.«-apply_disjoint/3-fun-0-/4», ri m' (by omega), he m' (by omega), isMember]
       unfold Elixir.Module.Types.Descr.«bare_union/2»
       rfl
     · refine ⟨.map [], Or.inl rfl, ?_⟩
       simp [rdom, Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2»,
-        Erlang.lists.«foldl_1/3», Erlang.program.«Elixir.Module.Types.Descr:-apply_disjoint/2-fun-0-/2».pure,
-        Elixir.Module.Types.Descr.«-apply_disjoint/2-fun-0-/3», ri m' (by omega), Elixir.Module.Types.Descr.«empty?/1»,
-        he m' (by omega), isMember]
+        Erlang.lists.«foldl_1/3», Erlang.program.«Elixir.Module.Types.Descr:-apply_disjoint/3-fun-0-/2».pure,
+        Elixir.Module.Types.Descr.«-apply_disjoint/3-fun-0-/4», ri m' (by omega), he m' (by omega), isMember]
   obtain ⟨r, hr, run⟩ := apply
-  have sub : Elixir.Module.Types.Descr.«subtype_seen?/3» (D (m' + 1)) r (.atom "term") S = .ok (.atom "true") := by
-    unfold Elixir.Module.Types.Descr.«subtype_seen?/3»
-    rw [diff_term_right, Lynx.Except.ok_bind, empty_none_seen]
+  have sub : Elixir.Module.Types.Descr.«subtype_static?/3» (D (m' + 1)) r (.atom "term") (.map S) =
+      .ok (.atom "true") := by
+    rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def]
+    rcases hr with rfl | rfl
+    · have e := edsub_term_right (D (m' + 1)) (a := .map []) (.map S) (Or.inr ⟨[], rfl, rfl⟩)
+      simp [Erlang.erlang.«=:=/2», e]
+    · simp [Erlang.erlang.«=:=/2»]
   unfold Elixir.Module.Types.Descr.«phi_starter/4» Elixir.Module.Types.Descr.«disjoint_non_empty_domains?/3»
   simp [Term.list, Erlang.lists.«all/2», Erlang.erlang.«is_function/2»,
     Elixir.Module.Types.Descr.«all_non_empty_arguments?/2»,
     Erlang.program.«Elixir.Module.Types.Descr:-all_non_empty_arguments?/2-fun-1-/1».pure,
     Elixir.Module.Types.Descr.«-all_non_empty_arguments?/2-fun-1-/2», Erlang.lists.«all_1/2»,
-    Elixir.Module.Types.Descr.«all_disjoint_arguments?/1», Lynx.Except.andAlso, Erlang.erlang.«/=/2», run, sub]
+    Elixir.Module.Types.Descr.«all_disjoint_arguments?/2», Lynx.Except.andAlso, Erlang.erlang.«/=/2», run, sub]
 
 /-- With arguments of `none()`, `phi/5` decides that the top arrow is covered. -/
 theorem phi_starter_succ (n : Nat) (k : Int) (S : Term) (m : Nat) :
@@ -195,21 +190,21 @@ theorem phi_starter_succ (n : Nat) (k : Int) (S : Term) (m : Nat) :
   unfold Elixir.Module.Types.Descr.«phi_starter/4» Elixir.Module.Types.Descr.«disjoint_non_empty_domains?/3»
   simp [noneArgs, all, boolAtom, Lynx.Except.andAlso, args, neg, phi]
 
-theorem phi_starter_none (n : Nat) (k : Int) (S : Term) (m : Nat) (hm : 12 ≤ m) :
+theorem phi_starter_none (n : Nat) (k : Int) (S : List (Term × Term)) (m : Nat) (hm : 12 ≤ m) :
     Elixir.Module.Types.Descr.«phi_starter/4» (D m) (noneArgs n) (.atom "term")
-      (Term.list [.tuple #[.integer k, noneArgs n, .atom "term"]]) S = .ok (.atom "true") := by
+      (Term.list [.tuple #[.integer k, noneArgs n, .atom "term"]]) (.map S) = .ok (.atom "true") := by
   cases n with
   | zero => exact phi_starter_zero k S m hm
   | succ n =>
     obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
-    exact phi_starter_succ n k S m'
+    exact phi_starter_succ n k (.map S) m'
 
 /-- The line of the top function of arity `n` without its arrow leaf is empty. -/
-theorem fun_line_top (n : Nat) (k : Int) (S : Term) (m : Nat) (hm : 14 ≤ m)
+theorem fun_line_top (n : Nat) (k : Int) (S : List (Term × Term)) (m : Nat) (hm : 14 ≤ m)
     (leaf : Elixir.Module.Types.Descr.«bdd_leaf_new/2» (noneArgs n) (.atom "term") =
       .ok (.tuple #[.integer k, noneArgs n, .atom "term"])) :
-    Elixir.Module.Types.Descr.«fun_line_empty?/3» (D m) .nil (Term.list [.tuple #[.integer k, noneArgs n, .atom "term"]]) S =
-      .ok (.atom "true") := by
+    Elixir.Module.Types.Descr.«fun_line_empty?/3» (D m) .nil (Term.list [.tuple #[.integer k, noneArgs n, .atom "term"]])
+      (.map S) = .ok (.atom "true") := by
   obtain ⟨kd, dom⟩ := args_domain (List.replicate n (.map [])) (fun e me => by
     rw [List.eq_of_mem_replicate me]; exact Or.inr (Or.inl ⟨[], rfl, rfl⟩))
   obtain ⟨m', rfl⟩ : ∃ m', m = m' + 3 := ⟨m - 3, by omega⟩
@@ -266,7 +261,7 @@ theorem fun_empty_top (n : Nat) (k h : Int) (m : Nat) (hm : 18 ≤ m)
     · simp [mapLookup, c] at hv; exact hv.symm
     · simp [mapLookup, c] at hv
   rw [he]
-  have line := fun_line_top n k (.map [(.cons e.1 (.tuple #[.integer h, .tuple #[.integer k, noneArgs n, .atom "term"],
+  have line := fun_line_top n k ([(.cons e.1 (.tuple #[.integer h, .tuple #[.integer k, noneArgs n, .atom "term"],
     .atom "bdd_bot", .atom "bdd_bot", .atom "bdd_top"]), .atom "true")]) m' (by omega) leaf
   rw [Erlang.program.«Elixir.Module.Types.Descr:-fun_empty?/2-fun-1-/1».pure]
   simp [Elixir.Module.Types.Descr.«-fun_empty?/2-fun-1-/2», Elixir.Module.Types.Descr.«empty_bdd_seen_key/2»,

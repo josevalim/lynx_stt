@@ -1417,28 +1417,20 @@ theorem all_sem {K' : Nat} (mo nm : String) (caps : Array Term) (l : List Term) 
       rw [hres x mx]
       exact (Classical.choose_spec (each x mx)).2.mpr (h x mx)
 
-/-- `subtype_seen?/3` decides inclusion on element types. -/
-theorem sub_sem (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V den Safe) {m : Nat} (hm : K ≤ m)
+/-- `subtype_static?/3` decides inclusion on element types. -/
+theorem sub_sem (ops : ElemOk E K) (_dops : ElemDiff E K) (esem : ElemSemS E K V den Safe) {m : Nat} (hm : K ≤ m)
     {S : List (Term × Term)} (hS : Safe S) {a b : Term} (ha : E a) (hb : E b) :
-    ∃ s : Bool, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«subtype_seen?/3» (D m) a b (.map S) = .ok (boolAtom s)) ∧
+    ∃ s : Bool, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«subtype_static?/3» (D m) a b (.map S) = .ok (boolAtom s)) ∧
       (s = Bool.true ↔ ∀ v, den a v → den b v) := by
-  obtain ⟨c, hc, run⟩ := dops.diff ha hb
-  obtain ⟨s, hs⟩ := ops.empty hc S
-  refine ⟨s, fun m' hm' => by simp [Elixir.Module.Types.Descr.«subtype_seen?/3», run m' hm', hs m' hm'], ?_⟩
-  rw [esem.empty hc hS hm (hs m hm)]
-  constructor
-  · intro h v hv
-    exact Classical.byContradiction fun nb => h v ((esem.diff ha hb hm (run m hm) v).mpr ⟨hv, nb⟩)
-  · intro h v hv
-    have := (esem.diff ha hb hm (run m hm) v).mp hv
-    exact this.2 (h v this.1)
+  obtain ⟨s, hs⟩ := static_of_edsub (ops.sub ha hb S)
+  exact ⟨s, hs, esem.static_sub ha hb hS hm (hs m hm)⟩
 
 theorem tagSem_closed {kind : String} {o : Option V} : TagSem den (.atom "closed") kind o ↔ o = Option.none := by
   simp [TagSem]
 
 /-- `map_check_domain_keys?/3` decides whether the domains of a literal fit within those of a negated one, except
 for open literals and closed negations, which `map_line_empty?/4` skips before. -/
-theorem check_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V den Safe) {m : Nat} (hm : K + 1 ≤ m)
+theorem check_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSemS E K V den Safe) {m : Nat} (hm : K + 1 ≤ m)
     {S : List (Term × Term)} (hS : Safe S) {tag ntag : Term} (gt : TagV E tag) (gn : TagV E ntag)
     (skip : ¬(tag = .atom "open" ∧ ntag = .atom "closed")) :
     ∃ b : Bool, Elixir.Module.Types.Descr.«map_check_domain_keys?/3» (D m) tag ntag (.map S) = .ok (boolAtom b) ∧
@@ -1459,7 +1451,7 @@ theorem check_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V
     simp only [true_iff]
     intro s _ o _
     exact Or.inl rfl
-  have hnone := (sem_none ops dops esem).2
+  have hnone := (sem_none ops dops esem.toElemSem).2
   -- subtype answers on domain types, run by the closures of `map_check_domain_keys?/3`
   rcases gt with rfl | rfl | ⟨dl, rfl, dv⟩
   · rcases gn with rfl | rfl | ⟨nl, rfl, nv⟩
@@ -2134,7 +2126,7 @@ theorem line_general {m : Nat} {S : List (Term × Term)} {tag ntag : Term} {k : 
         simp [runc, isMember, boolAtom, hr, run]
 
 /-- Map lines of inhabited fields are empty when their negations cover their maps. -/
-theorem line_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V den Safe) (jops : ElemDisj E K)
+theorem line_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSemS E K V den Safe) (jops : ElemDisj E K)
     (jsem : ElemDisjSem E K V den Safe) {m : Nat} (hm : K + 3 ≤ m) {S : List (Term × Term)} (hS : Safe S) :
     ∀ negs : List Term, (∀ t ∈ negs, MapLitV E t) → ∀ tag : Term, TagV E tag →
       ∀ l, FieldsV E l → Inhabited den l → (∀ w, MSem den tag l w → CovM den negs w) →
@@ -2158,7 +2150,7 @@ theorem line_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V 
     by_cases skip : tag = .atom "open" ∧ ntag = .atom "closed"
     · obtain ⟨rfl, rfl⟩ := skip
       rw [list_cons, Elixir.Module.Types.Descr.«map_line_negs_empty?/4».eq_def]
-      simpa using ih lits' _ gt l sl inh (skip_fresh (escape_incl (open_not_closed esem)) cover)
+      simpa using ih lits' _ gt l sl inh (skip_fresh (escape_incl (open_not_closed esem.toElemSem)) cover)
     have rest_of : ∀ w, MSem den tag l w → ¬MSem den ntag nl w → CovM den rest w := fun w hw hn => by
       obtain ⟨N, mN, hN⟩ := cover w hw
       rcases List.mem_cons.mp mN with rfl | mN
@@ -2179,14 +2171,14 @@ theorem line_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V 
     · subst e
       exact (restTrue (skip_fresh (escape_incl fun h => by simpa using semc.mpr h) cover)).symm
     · subst e
-      rcases align_val ops dops esem jops jsem hm hS tag ntag gt gn rest line l nl sl snl _ l nl (Nat.le_refl _)
+      rcases align_val ops dops esem.toElemSem jops jsem hm hS tag ntag gt gn rest line l nl sl snl _ l nl (Nat.le_refl _)
           [] [] [] rfl rfl (by simp) with ⟨r, disj⟩ | ⟨es, r, ok⟩
       · exact ⟨_, by simpa [entriesTerm] using r, Or.inl ⟨rfl, (restTrue fun w hw => rest_of w hw (disj w hw)).symm⟩⟩
       · refine ⟨entriesTerm es, by simpa [entriesTerm] using r, Or.inr ⟨es, rfl, ?_⟩⟩
         have := ok [] (by simpa using sl) (by simpa using inh) (by simp) (by simpa using rest_of)
         simpa [fieldsTerm, Term.list, boolAtom] using this
     · subst e
-      rcases fields_val ops dops esem (by omega) hS gt gn rest line sl snl inh rest_of _ l nl (Nat.le_refl _) [] []
+      rcases fields_val ops dops esem.toElemSem (by omega) hS gt gn rest line sl snl inh rest_of _ l nl (Nat.le_refl _) [] []
           rfl rfl (by simp) with r | ⟨disj, r⟩
       · exact Or.inl (by simpa [boolAtom] using r)
       · exact Or.inr ⟨by simpa using r, (restTrue fun w hw => rest_of w hw (disj w hw)).symm⟩
@@ -2430,7 +2422,7 @@ noncomputable def reqEmpty (den : Term → V → Prop) (x : Term) : Bool :=
   | _ => Bool.false
 
 /-- `init_map_line_empty?/4` is complete: lines whose negations cover their maps are empty. -/
-theorem init_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V den Safe) (jops : ElemDisj E K)
+theorem init_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSemS E K V den Safe) (jops : ElemDisj E K)
     (jsem : ElemDisjSem E K V den Safe) {m : Nat} (hm : K + 4 ≤ m) {S : List (Term × Term)} (hS : Safe S) {tag : Term}
     (gt : TagV E tag) {l : List (Term × Term)} (sl : FieldsV E l) {negs : List Term}
     (lits : ∀ t ∈ negs, MapLitV E t) (cover : ∀ w, MSem den tag l w → CovM den negs w) :

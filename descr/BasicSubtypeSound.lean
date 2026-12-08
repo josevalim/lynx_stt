@@ -11,12 +11,12 @@ open Lynx Lynx.Term BddProofs
 /-! `subtype?/2` is sound on basic types: a `true` answer means inclusion. -/
 
 /-- A walk over the fields of a type that answers `true` checked each field. -/
-theorem iterator_sound (d : Dispatcher) (B : List (Term × Term)) :
+theorem iterator_soundS (d : Dispatcher) (B : List (Term × Term)) (S : Term) :
     ∀ es : List (Term × Term),
       (do
         let it ← Erlang.maps.«next/1» (Term.list (es.map fun (e : Term × Term) => .tuple #[e.1, e.2]))
-        Elixir.Module.Types.Descr.«iterator_empty_difference_subtype?/3» d it (.map B) (.map [])) =
-        .ok (.atom "true") → ∀ e ∈ es, KeySub d B e.1 e.2 := by
+        Elixir.Module.Types.Descr.«iterator_empty_difference_subtype?/3» d it (.map B) S) =
+        .ok (.atom "true") → ∀ e ∈ es, KeySub d B e.1 e.2 S := by
   intro es
   induction es with
   | nil => intro _ e m; simp at m
@@ -46,6 +46,13 @@ theorem iterator_sound (d : Dispatcher) (B : List (Term × Term)) :
               · simp [isMember, h₀, h₁] at h
           · exact Or.inr (Or.inr h)
     · exact ih tail e' m
+
+theorem iterator_sound (d : Dispatcher) (B : List (Term × Term)) :
+    ∀ es : List (Term × Term),
+      (do
+        let it ← Erlang.maps.«next/1» (Term.list (es.map fun (e : Term × Term) => .tuple #[e.1, e.2]))
+        Elixir.Module.Types.Descr.«iterator_empty_difference_subtype?/3» d it (.map B) (.map [])) =
+        .ok (.atom "true") → ∀ e ∈ es, KeySub d B e.1 e.2 := iterator_soundS d B (.map [])
 
 theorem lookup_entry {A : List (Term × Term)} {q x : Term} (h : mapLookup A q = some x) :
     ∃ e ∈ mapEntries A, compareExact (fuel q e.1) q e.1 = .eq ∧ e.2 = x := by

@@ -925,7 +925,7 @@ section
 variable {V : Type} {E : Term → Prop} {den : Term → V → Prop} {K : Nat} {seen : Term}
 
 /-- `fun_apply_static/2` applies each line of positive arrows to nonempty arguments, and unites the results. -/
-theorem apply_static_lines (fe : FunElem E den K seen) (n : Nat) (args : List Term) (hargs : ∀ a ∈ args, E a)
+theorem apply_static_lines (fe : FunElem E den K (.map [])) (n : Nat) (args : List Term) (hargs : ∀ a ∈ args, E a)
     (ne : ∀ a ∈ args, ∃ v, den a v) (len : args.length = n) (Q : List (List (Term × List Term × Term)))
     (hQ : ∀ q ∈ Q, PosOk E n q) :
     ∃ r, E r ∧ (∀ m, K + 1 ≤ m →
@@ -934,8 +934,8 @@ theorem apply_static_lines (fe : FunElem E den K seen) (n : Nat) (args : List Te
   let G : Term → V → Prop := fun t v => ∃ q ∈ Q, t = encP q ∧
     FunSem.App (FunSem.InDomR (args.map den)) (fun _ => True) (semP den q) v
   have prod : ∀ x, ProdSem den [args] x ↔ FunSem.InDomR (args.map den) x := fun x => by simp [ProdSem]
-  obtain ⟨r, hr, run, s⟩ := foldl_or (K + 1) "Elixir.Module.Types.Descr" "-fun_apply_static/2-fun-0-"
-    #[Term.list args] E den G (Q.map encP) (by
+  obtain ⟨r, hr, run, s⟩ := foldl_or (K + 1) "Elixir.Module.Types.Descr" "-fun_apply_static/3-fun-0-"
+    #[Term.list args, .map []] E den G (Q.map encP) (by
       intro t mt a ha
       obtain ⟨q, mq, rfl⟩ := List.mem_map.mp mt
       obtain ⟨r, hr, run, s⟩ := aux_apply_sem fe n q (hQ q mq) a (.atom "term") [args] ha fe.term.1
@@ -944,12 +944,14 @@ theorem apply_static_lines (fe : FunElem E den K seen) (n : Nat) (args : List Te
           exact ⟨len, fun e me => ⟨hargs e me, ne e me⟩⟩) (by simp)
       refine ⟨r, hr, fun m hm => ?_, fun v => ?_⟩
       · obtain ⟨m', rfl, hm'⟩ := succ_of_le hm
-        rw [Erlang.program.«Elixir.Module.Types.Descr:-fun_apply_static/2-fun-0-/2».pure]
-        simpa [Elixir.Module.Types.Descr.«-fun_apply_static/2-fun-0-/3»] using run m' hm'
+        rw [Erlang.program.«Elixir.Module.Types.Descr:-fun_apply_static/3-fun-0-/2».pure]
+        simpa [Elixir.Module.Types.Descr.«-fun_apply_static/3-fun-0-/4»] using run m' hm'
       · rw [s, app_congr_I prod, app_congr_r _ (fun v => iff_true_intro (fe.term.2 v))]
         refine or_congr Iff.rfl ⟨fun h => ⟨q, mq, rfl, h⟩, fun ⟨q', mq', e, h⟩ => ?_⟩
         rw [encP_inj e]; exact h) (.map []) fe.none.1
-  refine ⟨r, hr, fun m hm => by unfold Elixir.Module.Types.Descr.«fun_apply_static/2»; simpa using run m hm,
+  refine ⟨r, hr, fun m hm => by
+      unfold Elixir.Module.Types.Descr.«fun_apply_static/2» Elixir.Module.Types.Descr.«fun_apply_static/3»
+      simpa using run m hm,
     fun v => ?_⟩
   rw [s]
   simp only [fe.none.2, false_or, List.mem_map, G]
@@ -2191,7 +2193,7 @@ theorem sub_node {e : Term} (hn : IsT (level t d).nd e) (b : Term) (m : Nat) :
   have ex := expand_isT hn m
   obtain ⟨X, eX, -⟩ := expN_map (.tuple #[.integer r, varT, envT]) (keyOf (level t d).nd)
   rw [eX] at ex ⊢
-  rw [Elixir.Module.Types.Descr.«subtype?/2».eq_def, Elixir.Module.Types.Descr.«subtype?/2».eq_def]
+  rw [Elixir.Module.Types.Descr.«subtype?/2».eq_def, Elixir.Module.Types.Descr.«subtype?/3».eq_def, Elixir.Module.Types.Descr.«subtype?/2».eq_def, Elixir.Module.Types.Descr.«subtype?/3».eq_def]
   simp [ex, unfold_map]
 
 /-- The bounds and the dynamic type of an element type of the level above `d`. -/

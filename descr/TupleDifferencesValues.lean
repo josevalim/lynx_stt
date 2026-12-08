@@ -1046,7 +1046,8 @@ theorem bdd_lh_le {ok : Term → Prop} {x : Term} (wx : Bdd ok x) (lits : ∀ t,
 
 theorem EF.opsU (ef : EF nd E V den tl K) : ElemOk E K :=
   ⟨ef.term, fun ha hb => let ⟨c, hc, run, _⟩ := ef.inter ha hb; ⟨c, hc, run⟩,
-    fun ha S => let ⟨b, run, _⟩ := ef.empty S ha; ⟨b, run⟩, ef.none, ef.pos⟩
+    fun ha S => let ⟨b, run, _⟩ := ef.empty S ha; ⟨b, run⟩, ef.none, ef.pos,
+    fun ha hb S => let ⟨s, run, _⟩ := ef.esub S ha hb; ⟨s, run⟩, fun ha hb S => let ⟨s, run, _⟩ := ef.gsub S ha hb; ⟨s, run⟩⟩
 
 theorem EF.dopsU (ef : EF nd E V den tl K) : ElemDiff E K :=
   ⟨fun ha hb => let ⟨c, hc, run, _⟩ := ef.diff ha hb; ⟨c, hc, run⟩⟩
@@ -1123,7 +1124,8 @@ theorem combo_none (nd : Term) : Combo nd (.map []) :=
   Or.inr (Or.inr ⟨[], rfl, fun w h => by simp [mapLookup] at h, fun _ w _ h => by simp [mapLookup] at h⟩)
 
 theorem EF.ops1 (ef : EF nd E V den tl K) : ElemOk (EC nd E) K := by
-  refine ⟨⟨ef.term, combo_term nd⟩, fun ha hb => ?_, fun ha S => ?_, ⟨ef.none, combo_none nd⟩, ef.pos⟩
+  refine ⟨⟨ef.term, combo_term nd⟩, fun ha hb => ?_, fun ha S => ?_, ⟨ef.none, combo_none nd⟩, ef.pos,
+    fun ha hb S => let ⟨s, run, _⟩ := ef.esub S ha.1 hb.1; ⟨s, run⟩, fun ha hb S => let ⟨s, run, _⟩ := ef.gsub S ha.1 hb.1; ⟨s, run⟩⟩
   · obtain ⟨c, hc, run, -, -⟩ := ef.inter ha.1 hb.1
     exact ⟨c, ⟨hc, ef.cinter ha.1 hb.1 ha.2 hb.2 (Nat.le_refl _) (run K (Nat.le_refl _))⟩, run⟩
   · obtain ⟨b, run, -⟩ := ef.empty S ha.1
@@ -2108,7 +2110,7 @@ section
 variable {E : Term → Prop} {K : Nat} {V : Type} {den : Term → V → Prop} {Safe : List (Term × Term) → Prop}
 
 /-- `list_line_negs_empty?/4` answers `true` only when its negations cover the lists of the line. -/
-theorem nl_negs_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E K V den Safe) {tl : V → Prop}
+theorem nl_negs_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E K V den Safe) {tl : V → Prop}
     (tsem : TailSem E den tl) (S : List (Term × Term)) (hS : Safe S) {a : Term} (ha : E a) :
     ∀ negs : List Term, (∀ t ∈ negs, LLit E t) → ∀ t, E t → ∀ m, K ≤ m →
       Elixir.Module.Types.Descr.«list_line_negs_empty?/4» (D m) (Term.list negs) a t (.map S) = .ok (.atom "true") →
@@ -2123,20 +2125,17 @@ theorem nl_negs_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E 
     intro lits t ht m hm run xs hxs y hy
     obtain ⟨k, nt, nl, rfl, hnt, hnl⟩ := lits _ List.mem_cons_self
     have lits' : ∀ t ∈ rest, LLit E t := fun t m => lits t (List.mem_cons_of_mem _ m)
-    obtain ⟨sd, hsd, rsd⟩ := dops.diff ha hnt
-    have dsd := sem.diff ha hnt hm (rsd m hm)
-    obtain ⟨bs, hbs⟩ := ops.empty hsd S
+    obtain ⟨bs, hbs⟩ := static_of_edsub (ops.sub ha hnt S)
+    have rs : Elixir.Module.Types.Descr.«subtype_static?/3» (D m) a nt (.map S) = .ok (boolAtom bs) := hbs m hm
     cases bs
     · have rc : Elixir.Module.Types.Descr.«list_line_negs_empty?/4» (D m) (Term.list rest) a t (.map S) =
           .ok (.atom "true") := by
         rw [Elixir.Module.Types.Descr.«list_line_negs_empty?/4».eq_def] at run
         simp only [] at run ⊢
-        simpa [Elixir.Module.Types.Descr.«subtype_seen?/3», rsd m hm, hbs m hm, boolAtom, Lynx.Except.guard,
-          isMember] using run
+        simpa [rs, boolAtom, Lynx.Except.guard, isMember] using run
       obtain ⟨N', mN, hN⟩ := ih lits' t ht m hm rc xs hxs y hy
       exact ⟨N', List.mem_cons_of_mem _ mN, hN⟩
-    · have sub : ∀ x, den a x → den nt x := fun x hx => Classical.byContradiction fun nx =>
-        (sem.empty hsd hS hm (hbs m hm)).mp rfl x ((dsd x).mpr ⟨hx, nx⟩)
+    · have sub : ∀ x, den a x → den nt x := (sem.static_sub ha hnt hS hm rs).mp rfl
       have cover : den nl y → ∃ N' ∈ Term.tuple #[.integer k, nt, nl] :: rest, LLitSem den N' ⟨xs, y⟩ :=
         fun h => ⟨_, List.mem_cons_self, llitSem_iff.mpr ⟨fun x mx => sub x (hxs x mx), h⟩⟩
       obtain ⟨t', ht', ht'E, dt'⟩ := tsem.unfold hnl
@@ -2149,7 +2148,7 @@ theorem nl_negs_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E 
       have res : (be || b) = Bool.true := by
         rw [Elixir.Module.Types.Descr.«list_line_negs_empty?/4».eq_def] at run
         simp only [] at h₁ run
-        simp [Elixir.Module.Types.Descr.«subtype_seen?/3», rsd m hm, hbs m hm, boolAtom, isMember,
+        simp [rs, boolAtom, isMember,
           ht' m (by have := ops.pos; omega), rdd m hm, hbe m hm, h₁] at run
         cases be <;> cases b <;> simp_all
       by_cases hn : den nl y
@@ -2163,7 +2162,7 @@ theorem nl_negs_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E 
       · exact absurd hd ((sem.empty hdd hS hm (hbe m hm)).mp rfl y)
 
 /-- `list_line_empty?/4` answers `true` only when the negations cover the lists of the line. -/
-theorem nl_line_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E K V den Safe) {tl : V → Prop}
+theorem nl_line_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E K V den Safe) {tl : V → Prop}
     (tsem : TailSem E den tl) (S : List (Term × Term)) (hS : Safe S) {a b : Term} (ha : E a) (hb : E b)
     {negs : List Term} (lits : ∀ t ∈ negs, LLit E t) {m : Nat} (hm : K ≤ m)
     (run : Elixir.Module.Types.Descr.«list_line_empty?/4» (D m) a b (Term.list negs) (.map S) = .ok (.atom "true")) :
@@ -2239,7 +2238,7 @@ theorem nl_literals_sound (ops : ElemOk E K) (sem : ElemSem E K V den Safe) (S :
 
 /-- Walking the lines of list BDDs answers `true` only when no non-empty list of the walked positives outside the
 negations, with a tail outside `tl`, satisfies the BDD. -/
-theorem list_bdd_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E K V den Safe) {tl : V → Prop}
+theorem list_bdd_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E K V den Safe) {tl : V → Prop}
     (tsem : TailSem E den tl) {m : Nat} (hm : K ≤ m) (S : List (Term × Term)) (hS : Safe S) {ok : Term → Prop}
     {r : Term} (wr : Bdd ok r) :
     (∀ t, ok t → LLit E t) → ∀ pos negs, ListPos E pos → (∀ t ∈ negs, LLit E t) →
@@ -2266,8 +2265,8 @@ theorem list_bdd_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E
     rw [eval_leaf]
     cases e : valL E den v (.tuple #[.integer k, x, y])
     · rfl
-    have hlit := (valL_iff sem hl).mp e
-    rcases list_inter_val ops sem hm S hS hp hl with ⟨-, empty⟩ | ⟨a, b, ha, hb, ri, sem'⟩
+    have hlit := (valL_iff sem.toElemSem hl).mp e
+    rcases list_inter_val ops sem.toElemSem hm S hS hp hl with ⟨-, empty⟩ | ⟨a, b, ha, hb, ri, sem'⟩
     · exact absurd hlit (empty v ne hv)
     rw [lines_leaf, ri] at run
     simp only [Lynx.Except.ok_bind, line_empty_list] at run
@@ -2289,11 +2288,11 @@ theorem list_bdd_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E
         · exact hl
         · exact lits t m) rd v ne ny hv (fun N m => by
           rcases List.mem_cons.mp m with rfl | m
-          · exact fun h => by rw [(valL_iff sem hl).mpr h] at e; cases e
+          · exact fun h => by rw [(valL_iff sem.toElemSem hl).mpr h] at e; cases e
           · exact hneg N m)
       simp [d']
-    · have hlit := (valL_iff sem hl).mp e
-      rcases list_inter_val ops sem hm S hS hp hl with ⟨-, empty⟩ | ⟨a, b, ha, hb, ri, sem2⟩
+    · have hlit := (valL_iff sem.toElemSem hl).mp e
+      rcases list_inter_val ops sem.toElemSem hm S hS hp hl with ⟨-, empty⟩ | ⟨a, b, ha, hb, ri, sem2⟩
       · exact absurd hlit (empty v ne hv)
       rw [ri] at rc
       simp only [Lynx.Except.ok_bind] at rc
@@ -2302,7 +2301,7 @@ theorem list_bdd_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E
 
 /-- `list_empty?/2` answers `true` only for list BDDs that no list of values satisfies, when the BDD is not seen
 and the seen set with it keeps the emptiness of elements exact. -/
-theorem nl_list_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E K V den Safe) {tl : V → Prop}
+theorem nl_list_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E K V den Safe) {tl : V → Prop}
     (tsem : TailSem E den tl) {m : Nat} (hm : K + 2 ≤ m) {r : Term} (wr : Bdd (LLit E) r) (S : List (Term × Term))
     (fresh : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "list") r) e.1) (.cons (.atom "list") r) e.1 = .eq)) = Bool.false)
     (safe : Safe (S ++ [(.cons (.atom "list") r, .atom "true")]))
@@ -2338,7 +2337,8 @@ def ListVal (tl : V → Prop) (v : LV V) : Prop := v.xs ≠ [] ∧ ¬tl v.last
 /-- Element types of the whole class, with operations at every call depth from `K`. -/
 theorem EF.opsE (ef : EF nd E V den tl K) : ElemOk E K :=
   ⟨ef.term, fun ha hb => let ⟨c, hc, run, _⟩ := ef.inter ha hb; ⟨c, hc, run⟩,
-    fun ha S => let ⟨b, run, _⟩ := ef.empty S ha; ⟨b, run⟩, ef.none, ef.pos⟩
+    fun ha S => let ⟨b, run, _⟩ := ef.empty S ha; ⟨b, run⟩, ef.none, ef.pos,
+    fun ha hb S => let ⟨s, run, _⟩ := ef.esub S ha hb; ⟨s, run⟩, fun ha hb S => let ⟨s, run, _⟩ := ef.gsub S ha hb; ⟨s, run⟩⟩
 
 theorem EF.dopsE (ef : EF nd E V den tl K) : ElemDiff E K :=
   ⟨fun ha hb => let ⟨c, hc, run, _⟩ := ef.diff ha hb; ⟨c, hc, run⟩⟩
@@ -2449,7 +2449,7 @@ theorem nl_safeF_put {N : Nat} {S : List (Term × Term)} (hS : SafeN N S) (r : T
 
 /-- List lines decide their emptiness exactly. -/
 theorem nl_line_exact {C : Term → Prop} {Safe : List (Term × Term) → Prop} (ops : ElemOk C K) (dops : ElemDiff C K)
-    (sem : ElemSem C K V den Safe) (tsem : TailSem C den tl) {S : List (Term × Term)} (hS : Safe S) {a b : Term}
+    (sem : ElemSemS C K V den Safe) (tsem : TailSem C den tl) {S : List (Term × Term)} (hS : Safe S) {a b : Term}
     (ha : C a) (hb : C b) {negs : List Term} (lits : ∀ t ∈ negs, LLit C t) {m : Nat} (hm : K ≤ m) :
     ∃ r : Bool, Elixir.Module.Types.Descr.«list_line_empty?/4» (D m) a b (Term.list negs) (.map S) = .ok (boolAtom r) ∧
       (r = Bool.true ↔ ∀ v : LV V, v.xs ≠ [] → ¬tl v.last → InPosL den (.tuple #[a, b]) v →
@@ -2470,7 +2470,7 @@ theorem nl_line_exact {C : Term → Prop} {Safe : List (Term × Term) → Prop} 
 
 /-- Walking the lines of a list BDD, continuing into another, decides exactly whether no list satisfies both. -/
 theorem nl_walk_exact {C : Term → Prop} {Safe : List (Term × Term) → Prop} (ops : ElemOk C K) (dops : ElemDiff C K)
-    (sem : ElemSem C K V den Safe) (tsem : TailSem C den tl) {S : List (Term × Term)} (hS : Safe S) {m : Nat}
+    (sem : ElemSemS C K V den Safe) (tsem : TailSem C den tl) {S : List (Term × Term)} (hS : Safe S) {m : Nat}
     (hm : K ≤ m) {x y : Term} {okx oky : Term → Prop} (wx : Bdd okx x) (lx : ∀ t, okx t → LLit C t) (wy : Bdd oky y)
     (ly : ∀ t, oky t → LLit C t) :
     ∃ b : Bool, Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "list") (.tuple #[.atom "term", .atom "term"])
@@ -2484,11 +2484,11 @@ theorem nl_walk_exact {C : Term → Prop} {Safe : List (Term × Term) → Prop} 
           Elixir.Module.Types.Descr.«bdd_line_intersection/4» (D m) (.atom "list") p t (.map S) = .ok p' ∧
           ∀ v : LV V, (v.xs ≠ [] ∧ ¬tl v.last) → (InPosL den p' v ↔ InPosL den p v ∧ LLitSem den t v) := by
     intro p t hp ht
-    rcases list_inter_val ops sem hm S hS hp ht with ⟨run, none⟩ | ⟨a, b, ha, hb, run, sem'⟩
+    rcases list_inter_val ops sem.toElemSem hm S hS hp ht with ⟨run, none⟩ | ⟨a, b, ha, hb, run, sem'⟩
     · exact Or.inl ⟨run, fun v g => none v g.1⟩
     · exact Or.inr ⟨_, ⟨a, b, rfl, ha, hb⟩, ⟨a, b, rfl⟩, run, fun v _ => sem' v⟩
   have hval : ∀ (v : LV V) t, LLit C t → (valL C den v t = Bool.true ↔ LLitSem den t v) :=
-    fun v t ht => valL_iff sem ht
+    fun v t ht => valL_iff sem.toElemSem ht
   -- Walking to the top of a line: the line check.
   have line : ∀ pos negs, ListPos C pos → (∀ N ∈ negs, LLit C N) → ∃ b : Bool,
       Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "list") pos (Term.list negs) (.atom "bdd_top")
@@ -2559,10 +2559,10 @@ theorem nl_list_empty (ef : EF nd E V den tl K) {x : Term} (wx : Bdd (LLit E) x)
     · intro e v lv
       subst e
       rw [← agree v]
-      exact nl_list_sound (ef.ops _ one) (ef.dops _) (ef.sem _) (ef.tsem _) (Nat.le_refl _) wb S fresh safe
+      exact nl_list_sound (ef.ops _ one) (ef.dops _) (ef.semS _) (ef.tsem _) (Nat.le_refl _) wb S fresh safe
         (by simpa [boolAtom] using run) v lv.1 lv.2
     · intro unsat
-      have := list_empty_val (ef.ops _ one) (ef.dops _) (ef.sem _) (ef.tsem _) (Nat.le_refl _) wb S
+      have := list_empty_val (ef.ops _ one) (ef.dops _) (ef.semS _) (ef.tsem _) (Nat.le_refl _) wb S
         (fun S' put => by
           simp only [Erlang.maps.«put/3», Except.ok.injEq, Term.map.injEq] at put
           subst put; rw [mapPut_fresh fresh]; exact safe)
@@ -2591,7 +2591,7 @@ theorem nl_list_empty (ef : EF nd E V den tl K) {x : Term} (wx : Bdd (LLit E) x)
         cases b
         · rfl
         · exfalso
-          have fl := nl_list_sound lelemOk lelemDiff flatSem tailF (m := K + 4) (by omega) (Bdd.top (ok := LLit LElem))
+          have fl := nl_list_sound lelemOk lelemDiff flatSemS tailF (m := K + 4) (by omega) (Bdd.top (ok := LLit LElem))
             S fresh (nl_safeF_put hS _ (by simp) "list") (by simpa [boolAtom] using hb (K + 4) (by omega))
             ⟨[.bit 0], .bit 0⟩ (by simp) (by simp [tlF])
           simp at fl
@@ -3467,7 +3467,7 @@ theorem nl_disj_exact (ef : EF nd E V den tl K) {x y : Term} (wx : LF E x) (wy :
   rw [disj_step rfl xb yb same (disj_fresh hS hx hy "list")] at run
   have bx := nl_lits_bound ef wx (fun _ h => h) _ one (Nat.le_max_left _ _)
   have bY := nl_lits_bound ef wy (fun _ h => h) _ one (Nat.le_max_right _ _)
-  obtain ⟨b', run', ex⟩ := nl_walk_exact (ef.ops _ (by omega)) (ef.dops _) (ef.sem _) (ef.tsem _) hS'
+  obtain ⟨b', run', ex⟩ := nl_walk_exact (ef.ops _ (by omega)) (ef.dops _) (ef.semS _) (ef.tsem _) hS'
     (m := K + 2) (by omega) bx (fun _ h => h.2) bY (fun _ h => h.2)
   have bb : b' = b := by
     rw [run'] at run
@@ -4520,15 +4520,16 @@ theorem descr_sub_sound (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H
       dn name (mapLookup B (.atom name)) p = Bool.true := by
   have stA := sA.static
   have stB := sB.static
-  unfold Elixir.Module.Types.Descr.«subtype?/2» at h
+  unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3» at h
   simp [unfold_map, Erlang.erlang.«is_map_key/2», stA, stB, any_key, Lynx.Except.andAlso,
     Erlang.erlang.«/=/2»] at h
-  unfold Elixir.Module.Types.Descr.«subtype_static?/2» at h
+  try unfold Elixir.Module.Types.Descr.«subtype_static?/2» at h
+  rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def] at h
   by_cases same : compareExact (fuel (.map B) (.map A)) (.map B) (.map A) = .eq
   · intro name p ok hx
     rw [← descr_congr ks fc sA sB (Lynx.Term.compare_eq_symm (compare_eq_of_compareExact_eq _ _ same)) name p ok]
     exact hx
-  · simp [Erlang.erlang.«=:=/2», same, Elixir.Module.Types.Descr.«empty_difference_subtype?/2»] at h
+  · simp [Erlang.erlang.«=:=/2», same] at h
     rw [Elixir.Module.Types.Descr.«empty_difference_subtype?/3».eq_def] at h
     simp [getMapKeys_single, stA, Erlang.maps.«iterator/1»] at h
     have walk := iterator_sound (D m) B (mapEntries A) h
@@ -4583,6 +4584,150 @@ theorem descr_sub_complete (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV F
       · rfl
       · have := incl name p ok (by rw [hx]; exact h)
         rw [hy] at this; simp [this]
+
+/-- Emptiness of the fields of the kind `name` under the seen set `S`, exact below the height `N`. -/
+def KeyEx (TV LV MV : (Term → Bool) → Prop) (FV : Term → (Term → Bool) → Prop) (F : Term → Prop) (m : Nat)
+    (S : List (Term × Term)) (N : Nat) (name : String) : Prop :=
+  ∀ w, F w → lh w < N → ∃ b : Bool,
+    Elixir.Module.Types.Descr.«empty_key?/3» (D m) (.atom name) w (.map S) = .ok (boolAtom b) ∧
+    ((∀ p, PtOkC TV LV MV FV name p → dn name (some w) p = Bool.false) → b = Bool.true) ∧
+    (b = Bool.true → ∀ p, PtOkC TV LV MV FV name p → dn name (some w) p = Bool.false)
+
+theorem keyEx_safe (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H) {S : List (Term × Term)}
+    (hS : FS S) {N : Nat} (safe : SafeN N S) {m : Nat} (hm : K ≤ m) (name : String) :
+    KeyEx TV LV MV FV (FieldC Fn TF LF MF name) m S N name := fun w fw lw =>
+  let ⟨b, rb, ex⟩ := fieldC_empty ks fc hH hm fw S (fun _ => hS)
+  ⟨b, rb, ex N lw safe⟩
+
+/-- A field the walk of `empty_difference_subtype?/3` checked under the seen set `S`: its points are in the right
+type's field, when emptiness is exact under `S` below the height `N`. -/
+theorem keySubS_sound (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H) {S : List (Term × Term)}
+    {N : Nat} {m : Nat} (hm : K + 2 ≤ m) {B : List (Term × Term)}
+    (sB : DescrC Fn TF LF MF B) (lB : lh (.map B) < N) {name : String} {x : Term} (fx : FieldC Fn TF LF MF name x)
+    (ex : KeyEx TV LV MV FV (FieldC Fn TF LF MF name) m S N name)
+    (lx : lh x < N) (h : KeySub (D m) B (.atom name) x (.map S)) (p : Point) (ok : PtOkC TV LV MV FV name p)
+    (hx : dn name (some x) p = Bool.true) :
+    dn name (mapLookup B (.atom name)) p = Bool.true := by
+  rcases h with ⟨y, w, hy, run, e⟩ | ⟨hy, e⟩
+  · obtain ⟨w', run', k, sem⟩ := fieldC_diff ks fc hm fx (sB.fields name y hy)
+    rw [run] at run'; cases run'
+    have hd := sem p ok
+    rw [hy]
+    have gone : dn name (keptO name w) p = Bool.false := by
+      cases kw : kept (.atom name, w)
+      · rw [keptO_false kw, dn_none]
+      · rw [keptO_true kw]
+        rcases e with rfl | rfl | e
+        · simp [kept] at kw
+        · simp [kept] at kw
+        · obtain ⟨fw, lw⟩ := k kw
+          have lw' : lh w < N := by have := lw hH; have := lh_field_le hy; omega
+          obtain ⟨b, rb, ex⟩ := ex w fw lw'
+          have hb : b = Bool.true := by
+            have := rb.symm.trans e; cases b <;> simp_all [boolAtom]
+          exact ex.2 hb p ok
+    rw [gone, hx] at hd
+    cases hdy : dn name (some y) p
+    · rw [hdy] at hd; simp at hd
+    · rfl
+  · exfalso
+    obtain ⟨b, rb, ex⟩ := ex x fx lx
+    have hb : b = Bool.true := by
+      have := rb.symm.trans e; cases b <;> simp_all [boolAtom]
+    have := ex.2 hb p ok
+    rw [hx] at this; cases this
+
+/-- `empty_difference_subtype?/3` answers `true` only on included types, when emptiness of the fields is exact under
+the seen set. -/
+theorem descr_edsub_sound_ex (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H)
+    {S : List (Term × Term)} {N : Nat} {m : Nat} (hm : K + 2 ≤ m) {A B : List (Term × Term)}
+    (sA : DescrC Fn TF LF MF A) (sB : DescrC Fn TF LF MF B) (lA : lh (.map A) < N) (lB : lh (.map B) < N)
+    (ex : ∀ name, (mapLookup A (.atom name)).isSome → KeyEx TV LV MV FV (FieldC Fn TF LF MF name) m S N name)
+    (h : Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) (.map A) (.map B) (.map S) = .ok (.atom "true")) :
+    ∀ name p, PtOkC TV LV MV FV name p → dn name (mapLookup A (.atom name)) p = Bool.true →
+      dn name (mapLookup B (.atom name)) p = Bool.true := by
+  rw [edsub_walk _ A B _ sA.static] at h
+  have walk := iterator_soundS (D m) B (.map S) (mapEntries A) h
+  intro name p ok hx
+  cases hA : mapLookup A (.atom name) with
+  | none => rw [hA, dn_none] at hx; cases hx
+  | some x =>
+    rw [hA] at hx
+    obtain ⟨e, me, qe, ex'⟩ := lookup_entry hA
+    have e1 : e.1 = .atom name := by
+      have := Lynx.Term.compareExact_eq_symm qe
+      simpa using this
+    have := walk e me
+    rw [e1, ex'] at this
+    have lx : lh x < N := by have := lh_field_le hA; omega
+    exact keySubS_sound ks fc hH hm sB lB (sA.fields name x hA) (ex name (by simp [hA])) lx this p ok hx
+
+/-- `empty_difference_subtype?/3` answers `true` on included types, when emptiness of the fields is exact under the
+seen set. -/
+theorem descr_edsub_complete_ex (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H)
+    {S : List (Term × Term)} {N : Nat} {m : Nat} (hm : K + 2 ≤ m)
+    {A B : List (Term × Term)} (sA : DescrC Fn TF LF MF A) (sB : DescrC Fn TF LF MF B) (lA : lh (.map A) < N)
+    (lB : lh (.map B) < N)
+    (ex : ∀ name, (mapLookup A (.atom name)).isSome → KeyEx TV LV MV FV (FieldC Fn TF LF MF name) m S N name)
+    (incl : ∀ name p, PtOkC TV LV MV FV name p → dn name (mapLookup A (.atom name)) p = Bool.true →
+      dn name (mapLookup B (.atom name)) p = Bool.true) :
+    Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) (.map A) (.map B) (.map S) = .ok (.atom "true") := by
+  rw [edsub_walk _ A B _ sA.static]
+  refine iterator_subS (D m) B (.map S) (mapEntries A) fun e me => ?_
+  have hx := mapLookup_of_mem_mapEntries me
+  obtain ⟨name, -, key⟩ := sA.keys e.1 (by simp [hx])
+  rw [key] at hx ⊢
+  have fx := sA.fields name e.2 hx
+  have exn := ex name (by simp [hx])
+  have none : ∀ w, FieldC Fn TF LF MF name w → lh w < N →
+      (∀ p, PtOkC TV LV MV FV name p → dn name (some w) p = Bool.false) →
+      Elixir.Module.Types.Descr.«empty_key?/3» (D m) (.atom name) w (.map S) = .ok (.atom "true") := by
+    intro w fw lw empty
+    obtain ⟨b, rb, ex⟩ := exn w fw lw
+    rw [rb, ex.1 empty]; rfl
+  have lx : lh e.2 < N := by have := lh_field_le hx; omega
+  cases hy : mapLookup B (.atom name) with
+  | none =>
+    refine Or.inr ⟨hy, none _ fx lx fun p ok => ?_⟩
+    cases h : dn name (some e.2) p
+    · rfl
+    · have := incl name p ok (by rw [hx]; exact h)
+      rw [hy, dn_none] at this; cases this
+  | some y =>
+    obtain ⟨w, run, k, sem⟩ := fieldC_diff ks fc hm fx (sB.fields name y hy)
+    refine Or.inl ⟨y, w, hy, run, ?_⟩
+    cases kw : kept (.atom name, w)
+    · rcases kept_of_ne kw with h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+    · have lw : lh w < N := by have := (k kw).2 hH; have := lh_field_le hy; omega
+      refine Or.inr (Or.inr (none w (k kw).1 lw fun p ok => ?_))
+      have := sem p ok
+      rw [keptO_true kw] at this
+      rw [this]
+      cases h : dn name (some e.2) p
+      · rfl
+      · have := incl name p ok (by rw [hx]; exact h)
+        rw [hy] at this; simp [this]
+
+/-- `empty_difference_subtype?/3` answers `true` only on included types, when the seen BDDs are higher. -/
+theorem descr_edsub_sound (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H) {S : List (Term × Term)}
+    (hS : FS S) {N : Nat} (safe : SafeN N S) {m : Nat} (hm : K + 2 ≤ m) {A B : List (Term × Term)}
+    (sA : DescrC Fn TF LF MF A) (sB : DescrC Fn TF LF MF B) (lA : lh (.map A) < N) (lB : lh (.map B) < N)
+    (h : Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) (.map A) (.map B) (.map S) = .ok (.atom "true")) :
+    ∀ name p, PtOkC TV LV MV FV name p → dn name (mapLookup A (.atom name)) p = Bool.true →
+      dn name (mapLookup B (.atom name)) p = Bool.true :=
+  descr_edsub_sound_ex ks fc hH hm sA sB lA lB (fun name _ => keyEx_safe ks fc hH hS safe (by omega) name) h
+
+/-- `empty_difference_subtype?/3` answers `true` on included types, when the seen BDDs are higher. -/
+theorem descr_edsub_complete (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H)
+    {S : List (Term × Term)} (hS : FS S) {N : Nat} (safe : SafeN N S) {m : Nat} (hm : K + 2 ≤ m)
+    {A B : List (Term × Term)} (sA : DescrC Fn TF LF MF A) (sB : DescrC Fn TF LF MF B) (lA : lh (.map A) < N)
+    (lB : lh (.map B) < N)
+    (incl : ∀ name p, PtOkC TV LV MV FV name p → dn name (mapLookup A (.atom name)) p = Bool.true →
+      dn name (mapLookup B (.atom name)) p = Bool.true) :
+    Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) (.map A) (.map B) (.map S) = .ok (.atom "true") :=
+  descr_edsub_complete_ex ks fc hH hm sA sB lA lB (fun name _ => keyEx_safe ks fc hH hS safe (by omega) name) incl
 
 /-- Keys whose fields the disjointness walk checks without intersecting them. -/
 def LazyKey (k : Term) : Prop := k = .atom "map" ∨ k = .atom "tuple" ∨ k = .atom "list"

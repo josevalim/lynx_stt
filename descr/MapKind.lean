@@ -115,9 +115,10 @@ open Lynx Lynx.Term BddProofs
 theorem sub_term_term (d : Dispatcher) :
     Elixir.Module.Types.Descr.«subtype?/2» d (.atom "term") (.atom "term") = .ok (.atom "true") := by
   obtain ⟨T, term, -, -, -, staticT⟩ := unfolded_term_fields
-  unfold Elixir.Module.Types.Descr.«subtype?/2»
+  unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3»
   simp [term, unfold_map, Erlang.erlang.«is_map_key/2», staticT, any_key, Lynx.Except.andAlso, Erlang.erlang.«/=/2»]
-  unfold Elixir.Module.Types.Descr.«subtype_static?/2»
+  try unfold Elixir.Module.Types.Descr.«subtype_static?/2»
+  rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def]
   simp [Erlang.erlang.«=:=/2»]
 
 theorem empty_term_false (d : Dispatcher) :
@@ -2719,24 +2720,18 @@ structure FunElem (E : Term → Prop) (den : Term → V → Prop) (K : Nat) (see
   disj : ∀ {a b}, E a → E b → ∃ s : Bool,
     (∀ m, K ≤ m → Elixir.Module.Types.Descr.«disjoint?/2» (D m) a b = .ok (boolAtom s)) ∧
     (s = Bool.true → ∀ v, den a v → den b v → False)
+  sdisj : ∀ {a b}, E a → E b → ∃ s : Bool,
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«disjoint_seen?/3» (D m) a b seen = .ok (boolAtom s)) ∧
+    (s = Bool.true → ∀ v, den a v → den b v → False)
   term : E (.atom "term") ∧ ∀ v, den (.atom "term") v
   none : E (.map []) ∧ ∀ v, ¬den (.map []) v
   empty0 : ∀ {a}, E a → ∀ m, K ≤ m →
     Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map []) = .ok (boolAtom (isEmpty den a))
   empty1 : ∀ {a}, E a → ∀ m, K ≤ m → Elixir.Module.Types.Descr.«empty?/1» (D m) a = .ok (boolAtom (isEmpty den a))
-
-/-- Subtyping under the seen set of function emptiness checks compares the values of the types. -/
-theorem FunElem.subSeen {E : Term → Prop} {den : Term → V → Prop} {K : Nat} {seen : Term} (fe : FunElem E den K seen)
-    {a b : Term} (ha : E a) (hb : E b) {m : Nat} (hm : K ≤ m) :
-    Elixir.Module.Types.Descr.«subtype_seen?/3» (D m) a b seen = .ok (boolAtom (bp (∀ v, den a v → den b v))) := by
-  obtain ⟨c, hc, rc, sc⟩ := fe.phi.diff ha hb
-  unfold Elixir.Module.Types.Descr.«subtype_seen?/3»
-  rw [rc m hm, Lynx.Except.ok_bind, fe.phi.empty hc m hm]
-  congr 2
-  unfold isEmpty bp
-  congr 1
-  exact propext ⟨fun h v hv => Classical.byContradiction fun n => h v ((sc v).mpr ⟨hv, n⟩),
-    fun h v hv => ((sc v).mp hv).2 (h v ((sc v).mp hv).1)⟩
+  ssub : ∀ {a b}, E a → E b → ∀ m, K ≤ m →
+    Elixir.Module.Types.Descr.«subtype_static?/3» (D m) a b seen = .ok (boolAtom (bp (∀ v, den a v → den b v)))
+  gsub : ∀ {a b}, E a → E b → ∀ m, K ≤ m →
+    Elixir.Module.Types.Descr.«subtype?/3» (D m) a b seen = .ok (boolAtom (bp (∀ v, den a v → den b v)))
 
 /-- Domains of arrows, tuple types of their arguments standing for lists of values `dden`: closed under the
 operations the checks perform, with exact emptiness with no seen set and under `seen`, from call depth `K`. -/
@@ -2758,6 +2753,8 @@ structure FunDom (Dm E : Term → Prop) (den : Term → V → Prop) (dden : Term
     Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map []) = .ok (boolAtom (bp (∀ x, ¬dden a x)))
   emptySeen : ∀ {a}, Dm a → ∀ m, K ≤ m →
     Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a seen = .ok (boolAtom (bp (∀ x, ¬dden a x)))
+  ssub : ∀ {a b}, Dm a → Dm b → ∀ m, K ≤ m →
+    Elixir.Module.Types.Descr.«subtype_static?/3» (D m) a b seen = .ok (boolAtom (bp (∀ x, dden a x → dden b x)))
 
 variable {E Dm : Term → Prop} {den : Term → V → Prop} {dden : Term → List V → Prop} {K : Nat} {seen : Term}
 
@@ -2920,15 +2917,15 @@ def Meets (E : Term → Prop) (den : Term → V → Prop) : List Term → List T
   | m :: ms, ts, as => ∃ t ts' a as', ts = t :: ts' ∧ as = a :: as' ∧ E m ∧ (∀ v, den m v ↔ den t v ∧ den a v) ∧
       (∃ v, den m v) ∧ Meets E den ms ts' as'
 
-/-- `tuple_elements_meets/4` with no seen set meets a product with the arguments of an arrow, or finds them
+/-- `tuple_elements_meets/4` under the seen set meets a product with the arguments of an arrow, or finds them
 disjoint. -/
 theorem meets_sem (fe : FunElem E den K seen) : ∀ (nl l acc : List Term), l.length = nl.length →
     (∀ e ∈ l, E e) → (∀ e ∈ nl, E e) →
     ((∀ m, K ≤ m → Elixir.Module.Types.Descr.«tuple_elements_meets/4» (D m) (Term.list l) (Term.list nl)
-        (Term.list acc) (.map []) = .ok (.atom "disjoint")) ∧
+        (Term.list acc) seen = .ok (.atom "disjoint")) ∧
       ∀ x, FunSem.InDomR (l.map den) x → ¬FunSem.InDomR (nl.map den) x) ∨
     ∃ ms, Meets E den ms l nl ∧ ∀ m, K ≤ m → Elixir.Module.Types.Descr.«tuple_elements_meets/4» (D m)
-      (Term.list l) (Term.list nl) (Term.list acc) (.map []) = .ok (Term.list (acc.reverse ++ ms))
+      (Term.list l) (Term.list nl) (Term.list acc) seen = .ok (Term.list (acc.reverse ++ ms))
   | [], l, acc, hlen, _, _ => by
     obtain rfl : l = [] := List.eq_nil_of_length_eq_zero (by simpa using hlen)
     exact Or.inr ⟨[], ⟨rfl, rfl⟩, fun m _ => by simpa using meets_done (D m) _ _ acc⟩
@@ -2942,9 +2939,9 @@ theorem meets_sem (fe : FunElem E den K seen) : ∀ (nl l acc : List Term), l.le
     have hnt := hnl nt List.mem_cons_self
     have hnl' : ∀ e ∈ nl, E e := fun e m => hnl e (List.mem_cons_of_mem _ m)
     obtain ⟨meet, lmeet, hmeet, smeet⟩ := fe.phi.inter hty hnt
-    have step := fun m (hm : K ≤ m) => meets_step (D m) acc (ty :: es) nt nl (.map []) ty es (Or.inr rfl) meet
+    have step := fun m (hm : K ≤ m) => meets_step (D m) acc (ty :: es) nt nl seen ty es (Or.inr rfl) meet
       (hmeet m hm)
-    have em := fe.empty0 lmeet
+    have em := fe.phi.empty lmeet
     rw [list_cons nt nl]
     by_cases ne : ∃ v, den meet v
     · have hb : isEmpty den meet = Bool.false := by
@@ -2974,8 +2971,9 @@ theorem prod_diff_sem (fe : FunElem E den K seen) (n : Nat) :
       (∀ e ∈ args, E e) → ∀ accm : List Term, accm.length + types.length = n → (∀ e ∈ accm, E e ∧ ∃ v, den e v) →
       ∀ acc : List (List Term), (∀ p ∈ acc, ProdOk E den n p) →
       ∃ out : List (List Term), (∀ p ∈ out, ProdOk E den n p) ∧ (∀ m, K ≤ m →
-        Elixir.Module.Types.Descr.«product_difference/5» (D m) (Term.list types) (Term.list args)
-          (Term.list meets) (Term.list accm) (Term.list (acc.map Term.list)) = .ok (Term.list (out.map Term.list))) ∧
+        Elixir.Module.Types.Descr.«product_difference/6» (D m) (Term.list types) (Term.list args)
+          (Term.list meets) (Term.list accm) (Term.list (acc.map Term.list)) seen =
+            .ok (Term.list (out.map Term.list))) ∧
         ∀ x, ProdSem den out x ↔ ProdSem den acc x ∨ RestSem den accm types args x
   | [], args, meets, hM, _, _, accm, _, _, acc, hacc => by
     have hm : meets = [] ∧ args = [] := by
@@ -2983,7 +2981,7 @@ theorem prod_diff_sem (fe : FunElem E den K seen) (n : Nat) :
       | nil => exact ⟨rfl, hM.2⟩
       | cons _ _ => obtain ⟨_, _, _, _, h, -⟩ := hM; cases h
     obtain ⟨rfl, rfl⟩ := hm
-    refine ⟨acc, hacc, fun m _ => by rw [Elixir.Module.Types.Descr.«product_difference/5».eq_def]; rfl,
+    refine ⟨acc, hacc, fun m _ => by rw [Elixir.Module.Types.Descr.«product_difference/6».eq_def]; rfl,
       fun x => ⟨Or.inl, ?_⟩⟩
     rintro (h | ⟨ys, zs, -, -, hz, hn⟩)
     · exact h
@@ -3001,7 +2999,7 @@ theorem prod_diff_sem (fe : FunElem E den K seen) (n : Nat) :
     have ha := hargs a List.mem_cons_self
     have ha' : ∀ e ∈ args', E e := fun e m => hargs e (List.mem_cons_of_mem _ m)
     obtain ⟨diff, ldiff, hdiff, sdiff⟩ := fe.phi.diff hty.1 ha
-    have e1 := fe.empty1 ldiff
+    have e1 := fe.phi.empty ldiff
     simp only [List.length_cons] at hn
     by_cases ne : ∃ v, den diff v
     · have hb : isEmpty den diff = Bool.false := by
@@ -3023,7 +3021,7 @@ theorem prod_diff_sem (fe : FunElem E den K seen) (n : Nat) :
             · exact ht' e me
           · exact hacc p mp)
       refine ⟨out, hout, fun m hm => ?_, fun x => ?_⟩
-      · rw [Elixir.Module.Types.Descr.«product_difference/5».eq_def]
+      · rw [Elixir.Module.Types.Descr.«product_difference/6».eq_def]
         simp only [Term.list] at run ⊢
         have rev := reverse_list accm (diff :: types)
         simp only [Term.list] at rev
@@ -3063,7 +3061,7 @@ theorem prod_diff_sem (fe : FunElem E den K seen) (n : Nat) :
           · exact hty
           · exact haccm e me) acc hacc
       refine ⟨out, hout, fun m hm => ?_, fun x => ?_⟩
-      · rw [Elixir.Module.Types.Descr.«product_difference/5».eq_def]
+      · rw [Elixir.Module.Types.Descr.«product_difference/6».eq_def]
         simp only [Term.list] at run ⊢
         simp [hdiff m hm, e1 m hm, hb, boolAtom, isMember]
         simpa using run m hm
@@ -3080,8 +3078,8 @@ arguments, or the products of what remains are found, after the products `acc` a
 theorem args_diff_sem (fe : FunElem E den K seen) (args : List Term) (hargs : ∀ e ∈ args, E e) :
     ∀ products : List (List Term), (∀ p ∈ products, ProdOk E den args.length p) →
       ∀ acc : List (List Term), (∀ p ∈ acc, ProdOk E den args.length p) → ∀ dj : Bool,
-      ∃ out : Term, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«args_difference/4» (D m)
-          (Term.list (products.map Term.list)) (Term.list args) (Term.list (acc.map Term.list)) (boolAtom dj) =
+      ∃ out : Term, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«args_difference/5» (D m)
+          (Term.list (products.map Term.list)) (Term.list args) (Term.list (acc.map Term.list)) (boolAtom dj) seen =
             .ok out) ∧
         ((out = .atom "disjoint" ∧ dj = Bool.true ∧ ∀ x, ProdSem den products x → ¬FunSem.InDomR (args.map den) x) ∨
           ∃ ps, out = Term.list (ps.map Term.list) ∧ (∀ p ∈ ps, ProdOk E den args.length p) ∧
@@ -3091,10 +3089,10 @@ theorem args_diff_sem (fe : FunElem E den K seen) (args : List Term) (hargs : �
   | nil =>
     intro _ acc hacc dj
     cases dj
-    · refine ⟨_, fun m _ => by rw [Elixir.Module.Types.Descr.«args_difference/4».eq_def]; rfl,
+    · refine ⟨_, fun m _ => by rw [Elixir.Module.Types.Descr.«args_difference/5».eq_def]; rfl,
         Or.inr ⟨acc, rfl, hacc, fun x => ?_⟩⟩
       simp [ProdSem]
-    · exact ⟨_, fun m _ => by rw [Elixir.Module.Types.Descr.«args_difference/4».eq_def]; rfl,
+    · exact ⟨_, fun m _ => by rw [Elixir.Module.Types.Descr.«args_difference/5».eq_def]; rfl,
         Or.inl ⟨rfl, rfl, fun x h => by simp [ProdSem] at h⟩⟩
   | cons p products ih =>
     intro hps acc hacc dj
@@ -3107,7 +3105,7 @@ theorem args_diff_sem (fe : FunElem E den K seen) (args : List Term) (hargs : �
         · exact hacc q mq) dj
       refine ⟨out, fun m hm => ?_, ?_⟩
       · have d := dis m hm
-        rw [Elixir.Module.Types.Descr.«args_difference/4».eq_def]
+        rw [Elixir.Module.Types.Descr.«args_difference/5».eq_def]
         simp [d]
         simpa using rout m hm
       · rcases hout with ⟨e, edj, h⟩ | ⟨ps, e, hps'', h⟩
@@ -3133,7 +3131,7 @@ theorem args_diff_sem (fe : FunElem E den K seen) (args : List Term) (hargs : �
       · have d := run m hm
         simp only [List.reverse_nil, List.nil_append] at d
         have pd := rpd m hm
-        rw [Elixir.Module.Types.Descr.«args_difference/4».eq_def]
+        rw [Elixir.Module.Types.Descr.«args_difference/5».eq_def]
         cases ms with
         | nil => simp [d, pd]; simpa [boolAtom] using rout m hm
         | cons x xs => simp [d] at pd ⊢; simp [pd]; simpa [boolAtom] using rout m hm
@@ -3175,8 +3173,8 @@ reached so far. -/
 theorem aux_apply_sem (fe : FunElem E den K seen) (n : Nat) :
     ∀ P : List (Term × List Term × Term), PosOk E n P → ∀ result rets (products : List (List Term)), E result →
       E rets → (∀ p ∈ products, ProdOk E den n p) → products ≠ [] →
-      ∃ r, E r ∧ (∀ m, K ≤ m → Elixir.Module.Types.Descr.«aux_apply/4» (D m) result
-          (Term.list (products.map Term.list)) rets (encP P) = .ok r) ∧
+      ∃ r, E r ∧ (∀ m, K ≤ m → Elixir.Module.Types.Descr.«aux_apply/5» (D m) result
+          (Term.list (products.map Term.list)) rets (encP P) seen = .ok r) ∧
         ∀ v, den r v ↔ den result v ∨ FunSem.App (ProdSem den products) (den rets) (semP den P) v := by
   intro P
   induction P with
@@ -3185,16 +3183,16 @@ theorem aux_apply_sem (fe : FunElem E den K seen) (n : Nat) :
     obtain ⟨u, hu, ru, su⟩ := fe.union hres hrets
     by_cases hs : ∀ v, den rets v → den result v
     · refine ⟨result, hres, fun m hm => ?_, fun v => ?_⟩
-      · have h := fe.sub hrets hres m hm
+      · have h := fe.gsub hrets hres m hm
         have hb : bp (∀ v, den rets v → den result v) = Bool.true := bp_true.mpr hs
-        unfold Elixir.Module.Types.Descr.«aux_apply/4»
+        unfold Elixir.Module.Types.Descr.«aux_apply/5»
         simp [encP, Term.list, h, hb, isMember]
       · simp only [semP, List.map_nil, FunSem.App]
         exact ⟨Or.inl, fun h => h.elim id (hs v)⟩
     · refine ⟨u, hu, fun m hm => ?_, fun v => ?_⟩
-      · have h := fe.sub hrets hres m hm
+      · have h := fe.gsub hrets hres m hm
         have hb : bp (∀ v, den rets v → den result v) = Bool.false := bp_false.mpr hs
-        unfold Elixir.Module.Types.Descr.«aux_apply/4»
+        unfold Elixir.Module.Types.Descr.«aux_apply/5»
         simp [encP, Term.list, h, hb, isMember, ru m hm]
       · simp only [semP, List.map_nil, FunSem.App]
         exact su v
@@ -3214,13 +3212,13 @@ theorem aux_apply_sem (fe : FunElem E den K seen) (n : Nat) :
       simp only [semP, List.map_cons, FunSem.App]
       exact or_congr Iff.rfl (app_congr_r _ (fun v => (srefine v).symm) _ v)
     obtain ⟨out, rout, hout⟩ := args_diff_sem fe args hargs products hps' [] (by simp) Bool.true
-    have runs : ∀ m, K ≤ m → Elixir.Module.Types.Descr.«args_difference/4» (D m) (Term.list (products.map Term.list))
-        (Term.list args) .nil (.atom "true") = .ok out := fun m hm => by simpa [boolAtom] using rout m hm
+    have runs : ∀ m, K ≤ m → Elixir.Module.Types.Descr.«args_difference/5» (D m) (Term.list (products.map Term.list))
+        (Term.list args) .nil (.atom "true") seen = .ok out := fun m hm => by simpa [boolAtom] using rout m hm
     rcases hout with ⟨rfl, -, dis⟩ | ⟨ps, rfl, hps'', sps⟩
     · -- the products are disjoint from the domain of the arrow, which is skipped
       obtain ⟨r, hr, run, s⟩ := ih' result rets products hres hrets hps nep
       refine ⟨r, hr, fun m hm => ?_, fun v => ?_⟩
-      · unfold Elixir.Module.Types.Descr.«aux_apply/4»
+      · unfold Elixir.Module.Types.Descr.«aux_apply/5»
         simp only [encP, List.map_cons, Term.list] at run ⊢
         simp [runs m hm]
         exact run m hm
@@ -3237,7 +3235,7 @@ theorem aux_apply_sem (fe : FunElem E den K seen) (n : Nat) :
       -- the domain of the arrow covers the products: the return is refined
       obtain ⟨r, hr, run, s⟩ := ih' result refine products hres hrefine hps nep
       refine ⟨r, hr, fun m hm => ?_, fun v => ?_⟩
-      · unfold Elixir.Module.Types.Descr.«aux_apply/4»
+      · unfold Elixir.Module.Types.Descr.«aux_apply/5»
         simp only [encP, List.map_cons, Term.list] at run ⊢
         simp [runs m hm, rrefine m hm]
         exact run m hm
@@ -3262,11 +3260,11 @@ theorem aux_apply_sem (fe : FunElem E den K seen) (n : Nat) :
         exact or_congr Iff.rfl ⟨fun h => ⟨⟨y₀, (uncovered y₀).mp hy₀⟩, h⟩, And.right⟩
       by_cases sb : ∀ v, den refine v → den r₁ v
       · refine ⟨r₁, hr₁, fun m hm => ?_, fun v => ?_⟩
-        · have h := fe.sub hrefine hr₁ m hm
+        · have h := fe.gsub hrefine hr₁ m hm
           have hb : bp (∀ v, den refine v → den r₁ v) = Bool.true := bp_true.mpr sb
           have r1 := run₁ m hm
           simp only [List.map_cons] at r1
-          unfold Elixir.Module.Types.Descr.«aux_apply/4»
+          unfold Elixir.Module.Types.Descr.«aux_apply/5»
           simp only [encP, List.map_cons, Term.list] at r1 ⊢
           simp [runs m hm, rrefine m hm, r1, h, hb, isMember]
         · rw [first, app]
@@ -3279,11 +3277,11 @@ theorem aux_apply_sem (fe : FunElem E den K seen) (n : Nat) :
             · exact Or.inr h
             · exact (first v).mp (sb v (app_sub_r _ _ _ v h))
       · refine ⟨r₂, hr₂, fun m hm => ?_, fun v => ?_⟩
-        · have h := fe.sub hrefine hr₁ m hm
+        · have h := fe.gsub hrefine hr₁ m hm
           have hb : bp (∀ v, den refine v → den r₁ v) = Bool.false := bp_false.mpr sb
           have r1 := run₁ m hm
           simp only [List.map_cons] at r1
-          unfold Elixir.Module.Types.Descr.«aux_apply/4»
+          unfold Elixir.Module.Types.Descr.«aux_apply/5»
           simp only [encP, List.map_cons, Term.list] at r1 run₂ ⊢
           simp [runs m hm, rrefine m hm, r1, h, hb, isMember, run₂ m hm]
         · rw [s₂, first, app]
@@ -3389,12 +3387,12 @@ theorem fetch_domain_sem (fd : FunDom Dm E den dden K seen) (n : Nat) (P : List 
 theorem apply_static_sem (fe : FunElem E den K seen) (n : Nat) (args : List Term) (hargs : ∀ a ∈ args, E a)
     (ne : ∀ a ∈ args, ∃ v, den a v) (len : args.length = n) (P : List (Term × List Term × Term)) (hP : PosOk E n P) :
     ∃ r, E r ∧ (∀ m, K + 1 ≤ m →
-      Elixir.Module.Types.Descr.«fun_apply_static/2» (D m) (Term.list args) (Term.list [encP P]) = .ok r) ∧
+      Elixir.Module.Types.Descr.«fun_apply_static/3» (D m) (Term.list args) (Term.list [encP P]) seen = .ok r) ∧
       ∀ v, den r v ↔ FunSem.App (FunSem.InDomR (args.map den)) (fun _ => True) (semP den P) v := by
   let G : Term → V → Prop := fun t v => t = encP P ∧ FunSem.App (FunSem.InDomR (args.map den)) (fun _ => True) (semP den P) v
   have prod : ∀ x, ProdSem den [args] x ↔ FunSem.InDomR (args.map den) x := fun x => by simp [ProdSem]
-  obtain ⟨r, hr, run, s⟩ := foldl_or (K + 1) "Elixir.Module.Types.Descr" "-fun_apply_static/2-fun-0-"
-    #[Term.list args] E den G [encP P] (by
+  obtain ⟨r, hr, run, s⟩ := foldl_or (K + 1) "Elixir.Module.Types.Descr" "-fun_apply_static/3-fun-0-"
+    #[Term.list args, seen] E den G [encP P] (by
       intro t mt a ha
       rw [List.mem_singleton.mp mt]
       obtain ⟨r, hr, run, s⟩ := aux_apply_sem fe n P hP a (.atom "term") [args] ha fe.term.1
@@ -3403,11 +3401,11 @@ theorem apply_static_sem (fe : FunElem E den K seen) (n : Nat) (args : List Term
           exact ⟨len, fun e me => ⟨hargs e me, ne e me⟩⟩) (by simp)
       refine ⟨r, hr, fun m hm => ?_, fun v => ?_⟩
       · obtain ⟨m', rfl, hm'⟩ := succ_of_le hm
-        rw [Erlang.program.«Elixir.Module.Types.Descr:-fun_apply_static/2-fun-0-/2».pure]
-        simpa [Elixir.Module.Types.Descr.«-fun_apply_static/2-fun-0-/3»] using run m' hm'
+        rw [Erlang.program.«Elixir.Module.Types.Descr:-fun_apply_static/3-fun-0-/2».pure]
+        simpa [Elixir.Module.Types.Descr.«-fun_apply_static/3-fun-0-/4»] using run m' hm'
       · rw [s, app_congr_I prod, app_congr_r _ (fun v => iff_true_intro (fe.term.2 v))]
         simp [G]) (.map []) fe.none.1
-  refine ⟨r, hr, fun m hm => by unfold Elixir.Module.Types.Descr.«fun_apply_static/2»; simpa using run m hm,
+  refine ⟨r, hr, fun m hm => by unfold Elixir.Module.Types.Descr.«fun_apply_static/3»; simpa using run m hm,
     fun v => ?_⟩
   rw [s]
   simp [fe.none.2, G]
@@ -3416,7 +3414,7 @@ theorem apply_static_sem (fe : FunElem E den K seen) (n : Nat) (args : List Term
 theorem apply_disjoint_sem (fe : FunElem E den K seen) (fd : FunDom Dm E den dden K seen) (n : Nat) (args : List Term)
     (hargs : ∀ a ∈ args, E a) (P : List (Term × List Term × Term)) (hP : PosOk E n P) :
     ∃ r, E r ∧ (∀ m, K + 1 ≤ m →
-      Elixir.Module.Types.Descr.«apply_disjoint/2» (D m) (Term.list args) (encP P) = .ok r) ∧
+      Elixir.Module.Types.Descr.«apply_disjoint/3» (D m) (Term.list args) (encP P) seen = .ok r) ∧
       ∀ v, den r v ↔ ∃ p ∈ semP den P, (∃ x, FunSem.InDomR (args.map den) x ∧ FunSem.InDomR p.1 x) ∧ p.2 v := by
   obtain ⟨dom, hdom, rdom, sdom⟩ := fd.dom args hargs
   let G : Term → V → Prop := fun t v => ∃ p ∈ P, t = .tuple #[p.1, Term.list p.2.1, p.2.2] ∧
@@ -3429,14 +3427,14 @@ theorem apply_disjoint_sem (fe : FunElem E den K seen) (fd : FunDom Dm E den dde
       obtain ⟨-, el, er⟩ := enc_inj e
       rw [el, er]; exact h
     · exact fun h => ⟨p, mp, rfl, h⟩
-  obtain ⟨r, hr, run, s⟩ := foldl_or (K + 1) "Elixir.Module.Types.Descr" "-apply_disjoint/2-fun-0-" #[dom] E den G
+  obtain ⟨r, hr, run, s⟩ := foldl_or (K + 1) "Elixir.Module.Types.Descr" "-apply_disjoint/3-fun-0-" #[seen, dom] E den G
     (P.map fun p => .tuple #[p.1, Term.list p.2.1, p.2.2]) (by
       intro t mt a ha
       obtain ⟨p, mp, rfl⟩ := List.mem_map.mp mt
       obtain ⟨hargs', hret', -⟩ := hP p mp
       obtain ⟨dom', hdom', rdom', sdom'⟩ := fd.dom p.2.1 hargs'
       obtain ⟨i, hi, ri, si⟩ := fd.inter hdom' hdom
-      have ei := fd.empty1 hi
+      have ei := fd.emptySeen hi
       obtain ⟨u, hu, ru, su⟩ := fe.union ha hret'
       by_cases meet : ∃ x, FunSem.InDomR (args.map den) x ∧ FunSem.InDomR (p.2.1.map den) x
       · have hb : bp (∀ x, ¬dden i x) = Bool.false := bp_false.mpr fun h => by
@@ -3444,8 +3442,8 @@ theorem apply_disjoint_sem (fe : FunElem E den K seen) (fd : FunDom Dm E den dde
           exact h x ((si x).mpr ⟨(sdom' x).mpr h₂, (sdom x).mpr h₁⟩)
         refine ⟨u, hu, fun m hm => ?_, fun v => ?_⟩
         · obtain ⟨m', rfl, hm'⟩ := succ_of_le hm
-          rw [Erlang.program.«Elixir.Module.Types.Descr:-apply_disjoint/2-fun-0-/2».pure]
-          simp [Elixir.Module.Types.Descr.«-apply_disjoint/2-fun-0-/3», rdom', ri m' hm', ei m' hm', hb,
+          rw [Erlang.program.«Elixir.Module.Types.Descr:-apply_disjoint/3-fun-0-/2».pure]
+          simp [Elixir.Module.Types.Descr.«-apply_disjoint/3-fun-0-/4», rdom', ri m' hm', ei m' hm', hb,
             isMember, ru m' hm']
         · rw [su, G_enc p mp]
           exact or_congr Iff.rfl ⟨fun h => ⟨meet, h⟩, fun h => h.2⟩
@@ -3454,13 +3452,13 @@ theorem apply_disjoint_sem (fe : FunElem E den K seen) (fd : FunDom Dm E den dde
           exact meet ⟨x, hx.2, hx.1⟩
         refine ⟨a, ha, fun m hm => ?_, fun v => ?_⟩
         · obtain ⟨m', rfl, hm'⟩ := succ_of_le hm
-          rw [Erlang.program.«Elixir.Module.Types.Descr:-apply_disjoint/2-fun-0-/2».pure]
-          simp [Elixir.Module.Types.Descr.«-apply_disjoint/2-fun-0-/3», rdom', ri m' hm', ei m' hm', hb,
+          rw [Erlang.program.«Elixir.Module.Types.Descr:-apply_disjoint/3-fun-0-/2».pure]
+          simp [Elixir.Module.Types.Descr.«-apply_disjoint/3-fun-0-/4», rdom', ri m' hm', ei m' hm', hb,
             isMember]
         · rw [G_enc p mp]
           exact ⟨Or.inl, fun h => h.elim id fun h => absurd h.1 meet⟩) (.map []) fe.none.1
   refine ⟨r, hr, fun m hm => by
-    unfold Elixir.Module.Types.Descr.«apply_disjoint/2»; simp [rdom, encP, run m hm], fun v => ?_⟩
+    unfold Elixir.Module.Types.Descr.«apply_disjoint/3»; simp [rdom, encP, run m hm], fun v => ?_⟩
   rw [s]
   simp only [fe.none.2, false_or, List.mem_map, semP]
   constructor
@@ -3484,17 +3482,17 @@ def DisjDom (a b : FunSem.Arrow V) : Prop := ∀ x, FunSem.InDomR a.1 x → FunS
 
 theorem disjoint_args_sem (fe : FunElem E den K seen) : ∀ (l₁ l₂ : List Term), (∀ a ∈ l₁, E a) → (∀ a ∈ l₂, E a) →
     l₁.length = l₂.length → ∃ b : Bool,
-      (∀ m, K ≤ m → Elixir.Module.Types.Descr.«disjoint_arguments?/2» (D m) (Term.list l₁) (Term.list l₂) =
+      (∀ m, K ≤ m → Elixir.Module.Types.Descr.«disjoint_arguments?/3» (D m) (Term.list l₁) (Term.list l₂) seen =
         .ok (boolAtom b)) ∧
       (b = Bool.true → ∀ x, FunSem.InDomR (l₁.map den) x → FunSem.InDomR (l₂.map den) x → False)
   | [], [], _, _, _ => ⟨Bool.false, fun m _ => by
-      unfold Elixir.Module.Types.Descr.«disjoint_arguments?/2»; simp, by simp⟩
+      unfold Elixir.Module.Types.Descr.«disjoint_arguments?/3»; simp, by simp⟩
   | a :: l₁, b :: l₂, h₁, h₂, len => by
-    obtain ⟨d, hd, sd⟩ := fe.disj (h₁ a List.mem_cons_self) (h₂ b List.mem_cons_self)
+    obtain ⟨d, hd, sd⟩ := fe.sdisj (h₁ a List.mem_cons_self) (h₂ b List.mem_cons_self)
     obtain ⟨r, hr, sr⟩ := disjoint_args_sem fe l₁ l₂ (fun x m => h₁ x (List.mem_cons_of_mem _ m))
       (fun x m => h₂ x (List.mem_cons_of_mem _ m)) (by simpa using len)
     refine ⟨d || r, fun m hm => ?_, fun hb x hx hy => ?_⟩
-    · unfold Elixir.Module.Types.Descr.«disjoint_arguments?/2»
+    · unfold Elixir.Module.Types.Descr.«disjoint_arguments?/3»
       rw [hd m hm, hr m hm]
       cases d <;> cases r <;> simp [Lynx.Except.orElse, boolAtom]
     · cases x with
@@ -3510,19 +3508,19 @@ theorem disjoint_args_sem (fe : FunElem E den K seen) : ∀ (l₁ l₂ : List Te
 
 theorem all_disjoint_sem (fe : FunElem E den K seen) (n : Nat) : ∀ P : List (Term × List Term × Term), PosOk E n P →
     ∃ b : Bool, (∀ m, K + 1 ≤ m →
-      Elixir.Module.Types.Descr.«all_disjoint_arguments?/1» (D m) (encP P) = .ok (boolAtom b)) ∧
+      Elixir.Module.Types.Descr.«all_disjoint_arguments?/2» (D m) (encP P) seen = .ok (boolAtom b)) ∧
       (b = Bool.true → List.Pairwise DisjDom (semP den P))
   | [], _ => ⟨Bool.true, fun m _ => by
-      unfold Elixir.Module.Types.Descr.«all_disjoint_arguments?/1»; simp [encP, Term.list], fun _ => by simp [semP]⟩
+      unfold Elixir.Module.Types.Descr.«all_disjoint_arguments?/2»; simp [encP, Term.list], fun _ => by simp [semP]⟩
   | p :: rest, hP => by
     obtain ⟨hargs, -, plen⟩ := hP p List.mem_cons_self
     have hrest : PosOk E n rest := fun q mq => hP q (List.mem_cons_of_mem _ mq)
     obtain ⟨b₂, r₂, s₂⟩ := all_disjoint_sem fe n rest hrest
     let res : Term → Bool := fun t => bp (∃ q ∈ rest, t = .tuple #[q.1, Term.list q.2.1, q.2.2] ∧
-      ∃ b : Bool, b = Bool.true ∧ ∀ m, K ≤ m → Elixir.Module.Types.Descr.«disjoint_arguments?/2» (D m)
-        (Term.list p.2.1) (Term.list q.2.1) = .ok (boolAtom b))
-    have each : ∀ q ∈ rest, ∃ b : Bool, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«disjoint_arguments?/2» (D m)
-        (Term.list p.2.1) (Term.list q.2.1) = .ok (boolAtom b)) ∧ res (.tuple #[q.1, Term.list q.2.1, q.2.2]) = b ∧
+      ∃ b : Bool, b = Bool.true ∧ ∀ m, K ≤ m → Elixir.Module.Types.Descr.«disjoint_arguments?/3» (D m)
+        (Term.list p.2.1) (Term.list q.2.1) seen = .ok (boolAtom b))
+    have each : ∀ q ∈ rest, ∃ b : Bool, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«disjoint_arguments?/3» (D m)
+        (Term.list p.2.1) (Term.list q.2.1) seen = .ok (boolAtom b)) ∧ res (.tuple #[q.1, Term.list q.2.1, q.2.2]) = b ∧
         (b = Bool.true → DisjDom (p.2.1.map den, den p.2.2) (q.2.1.map den, den q.2.2)) := by
       intro q mq
       obtain ⟨hargs', -, qlen⟩ := hrest q mq
@@ -3539,15 +3537,15 @@ theorem all_disjoint_sem (fe : FunElem E den K seen) (n : Nat) : ∀ P : List (T
     let b₁ := (rest.map fun q => Term.tuple #[q.1, Term.list q.2.1, q.2.2]).all res
     refine ⟨b₁ && b₂, fun m hm => ?_, fun hb => ?_⟩
     · obtain ⟨m', rfl, hm'⟩ := succ_of_le hm
-      have run₁ := all_list (D (m' + 1)) "Elixir.Module.Types.Descr" "-all_disjoint_arguments?/1-fun-0-"
-        #[Term.list p.2.1] res (rest.map fun q => Term.tuple #[q.1, Term.list q.2.1, q.2.2]) (by
+      have run₁ := all_list (D (m' + 1)) "Elixir.Module.Types.Descr" "-all_disjoint_arguments?/2-fun-0-"
+        #[seen, Term.list p.2.1] res (rest.map fun q => Term.tuple #[q.1, Term.list q.2.1, q.2.2]) (by
           intro t mt
           obtain ⟨q, mq, rfl⟩ := List.mem_map.mp mt
           obtain ⟨b, hb, rb, -⟩ := each q mq
-          rw [Erlang.program.«Elixir.Module.Types.Descr:-all_disjoint_arguments?/1-fun-0-/1».pure, rb]
-          simp only [Elixir.Module.Types.Descr.«-all_disjoint_arguments?/1-fun-0-/2»]
+          rw [Erlang.program.«Elixir.Module.Types.Descr:-all_disjoint_arguments?/2-fun-0-/1».pure, rb]
+          simp only [Elixir.Module.Types.Descr.«-all_disjoint_arguments?/2-fun-0-/3»]
           exact hb m' hm')
-      unfold Elixir.Module.Types.Descr.«all_disjoint_arguments?/1»
+      unfold Elixir.Module.Types.Descr.«all_disjoint_arguments?/2»
       simp only [encP, List.map_cons, Term.list] at run₁ r₂ ⊢
       simp only [pure_bind, run₁, r₂ (m' + 1) hm, andAlso_bool]; rfl
     · obtain ⟨h₁, h₂⟩ := Bool.and_eq_true _ _ |>.mp hb
@@ -3676,7 +3674,7 @@ theorem phi_starter_sem (fe : FunElem E den K seen) (fd : FunDom Dm E den dden K
     obtain ⟨r, hr, ra, sr⟩ := apply_static_sem fe n args hargs ne len P hP
     refine ⟨bp (∀ v, den r v → den ret v), fun m hm => ?_, fun cover => ?_⟩
     · unfold Elixir.Module.Types.Descr.«phi_starter/4»
-      simp [rv m hm, ra m (by omega), fe.subSeen hr hret (m := m) (by omega)]
+      simp [rv m hm, ra m (by omega), fe.ssub hr hret m (by omega)]
     · rw [bp_true, FunSem.noRow_app _ _ _ w hw cover]
       exact forall_congr' fun v => imp_congr_left (sr v)
   · obtain ⟨w, hw⟩ := inDomR_exists (args.map den) fun t mt => by
@@ -3684,7 +3682,7 @@ theorem phi_starter_sem (fe : FunElem E den K seen) (fd : FunDom Dm E den dden K
     obtain ⟨r, hr, ra, sr⟩ := apply_disjoint_sem fe fd n args hargs P hP
     refine ⟨bp (∀ v, den r v → den ret v), fun m hm => ?_, fun cover => ?_⟩
     · unfold Elixir.Module.Types.Descr.«phi_starter/4»
-      simp [rv m hm, ra m (by omega), fe.subSeen hr hret (m := m) (by omega)]
+      simp [rv m hm, ra m (by omega), fe.ssub hr hret m (by omega)]
     · have dj : ∀ i j (hi : i < (semP den P).length) (hj : j < (semP den P).length), i ≠ j →
           ∀ x, FunSem.InDomR (semP den P)[i].1 x → ¬FunSem.InDomR (semP den P)[j].1 x := by
         intro i j hi hj ne x h₁ h₂
@@ -3723,21 +3721,16 @@ theorem fun_line_pos_sem (fe : FunElem E den K seen) (fd : FunDom Dm E den dden 
       rw [el, er]; exact h
     obtain ⟨hargs, hret, len⟩ := hN q mq
     obtain ⟨dom, hdom, rdom, sdom⟩ := fd.dom q.2.1 hargs
-    obtain ⟨c, hc, rc, sc⟩ := fd.diff hdom hfdom
     obtain ⟨b, rb, sb⟩ := phi_starter_sem fe fd n q.2.1 hargs len hret P hP
-    have cover : bp (∀ x, ¬dden c x) = Bool.true ↔
+    have cover : bp (∀ x, dden dom x → dden fdom x) = Bool.true ↔
         ∀ x, FunSem.InDomR (q.2.1.map den) x → ∃ p ∈ semP den P, FunSem.InDomR p.1 x := by
       rw [bp_true]
       refine forall_congr' fun x => ?_
-      rw [sc, sdom, sfdom]
-      constructor
-      · intro h hx; apply Classical.byContradiction; exact fun hn => h ⟨hx, hn⟩
-      · exact fun h ⟨hx, hn⟩ => hn (h hx)
+      rw [sdom, sfdom]
     simp only [Elixir.Module.Types.Descr.«-fun_line_empty?/3-fun-1-/3», rdom, rfdom m (by omega),
-      Elixir.Module.Types.Descr.«subtype_seen?/3», rc m (by omega), fd.emptySeen hc m (by omega), rb m hm,
-      Lynx.Except.ok_bind, andAlso_bool]
+      fd.ssub hdom hfdom m (by omega), rb m hm, Lynx.Except.ok_bind, andAlso_bool]
     congr 2
-    cases hcv : bp (∀ x, ¬dden c x)
+    cases hcv : bp (∀ x, dden dom x → dden fdom x)
     · symm; refine bp_false.mpr fun h => ?_
       have := cover.mpr (noRow_cover _ _ _ h)
       rw [hcv] at this; cases this
@@ -5306,6 +5299,11 @@ theorem EF.empty0 (ef : EF nd E V den tl K) {H : Nat} {a : Term} (ha : EB E H a)
       have := (ex H ha.2 (safeN_nil H)).mpr ((isEmpty_iff den a).mp h); cases this
   · symm; exact (isEmpty_iff den a).mpr ((ex H ha.2 (safeN_nil H)).mp rfl)
 
+theorem bool_bp {s : Bool} {p : Prop} (h : s = Bool.true ↔ p) : s = bp p := by
+  cases s
+  · symm; exact bp_false.mpr fun hp => absurd (h.mpr hp) (by decide)
+  · symm; exact bp_true.mpr (h.mp rfl)
+
 /-- Element types below the height `H` are element types of the function checks under seen sets above them, given
 complete subtyping. -/
 theorem felem (ef : EF nd E V den tl K)
@@ -5347,8 +5345,21 @@ theorem felem (ef : EF nd E V den tl K)
       simp [boolAtom] at this
     · symm; exact bp_true.mpr (sound rfl)
   disj := fun ha hb => let ⟨s, run, sound⟩ := ef.disj ha.1 hb.1; ⟨s, run, sound⟩
+  sdisj := fun ha hb => let ⟨s, run, ex⟩ := ef.sdisj S ha.1 hb.1
+    ⟨s, run, fun h v da db => (ex H ha.2 hb.2 hS).mp h v da db⟩
   term := ⟨⟨ef.term, by simp [lh]; omega⟩, ef.den_term⟩
   none := ⟨⟨ef.none, by rw [lh_nil_map]; omega⟩, ef.den_none⟩
+  ssub := fun {a b} ha hb m hm => by
+    obtain ⟨s, run, ex⟩ := ef.esub S ha.1 hb.1
+    rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def]
+    by_cases same : compareExact (fuel b a) b a = .eq
+    · have : bp (∀ v, den a v → den b v) = Bool.true :=
+        bp_true.mpr fun v hv => ef.resp hb.1 ha.1 (compare_eq_of_compareExact_eq _ _ same) hv
+      simp [Erlang.erlang.«=:=/2», same, this, boolAtom]
+    · simp [Erlang.erlang.«=:=/2», same, run m hm, bool_bp (ex H ha.2 hb.2 hS)]
+  gsub := fun {a b} ha hb m hm => by
+    obtain ⟨s, run, ex⟩ := ef.gsub S ha.1 hb.1
+    rw [run m hm, bool_bp (ex H ha.2 hb.2 hS)]
 
 end
 
@@ -5465,6 +5476,82 @@ theorem domA_empty (ef : EF nd E V den tl K) {H : Nat} {a : Term} (ha : DomA E H
 theorem safeT_nil (N : Nat) : SafeT N [] := fun _ h => by simp at h
 
 /-- Points of tuple fields at the values `x`. -/
+theorem ptTup' (ef : EF nd E V den tl K) (x : List V) :
+    PtOkC (ValT E den) (ValLN E den tl) (ValMN E den) FVT "tuple" (0, .nil, valT E den x) :=
+  ptOk_tuple (kinds ef) ⟨x, rfl⟩
+
+/-- Subtyping of domains under seen sets above them, or keyed by an arity, as high, compares the lists of values
+they hold. -/
+theorem domA_ssub (ef : EF nd E V den tl K) {H : Nat} {a b : Term} (ha : DomA E H a) (hb : DomA E H b)
+    (S : List (Term × Term)) (hS : SafeT (H + 1) S) {s : Bool} {m : Nat} (hm : K + 6 ≤ m)
+    (run : Elixir.Module.Types.Descr.«subtype_static?/3» (D m) a b (.map S) = .ok (boolAtom s)) :
+    s = bp (∀ x, ddenA E den a x → ddenA E den b x) := by
+  obtain ⟨tA, X, rfl, sX, lX⟩ := ha
+  obtain ⟨tB, Y, rfl, sY, lY⟩ := hb
+  have ddenM : ∀ {X : List (Term × Term)} (x : List V), ddenA E den (.map X) x ↔
+      dn "tuple" (mapLookup X (.atom "tuple")) (0, .nil, valT E den x) = Bool.true := by
+    intro X x
+    constructor
+    · rintro ⟨U', e, d⟩; simp only [Term.map.injEq] at e; subst e; exact d
+    · intro h; exact ⟨X, rfl, h⟩
+  -- inclusion of domains is inclusion of their tuple fields at every point
+  have incl : (∀ x, ddenA E den (.map X) x → ddenA E den (.map Y) x) ↔
+      ∀ name p, PtOkC (ValT E den) (ValLN E den tl) (ValMN E den) FVT name p →
+        dn name (mapLookup X (.atom name)) p = Bool.true → dn name (mapLookup Y (.atom name)) p = Bool.true := by
+    constructor
+    · intro h name p ok hx
+      by_cases nt : name = "tuple"
+      · subst nt
+        obtain ⟨v, ev⟩ := ok.2.2.2.1 rfl
+        have hp : p = (p.1, p.2.1, valT E den v) := by rw [← ev]
+        cases hX : mapLookup X (.atom "tuple") with
+        | none => rw [hX, dn_none] at hx; cases hx
+        | some x =>
+          rw [hX, dn_tupleT ev] at hx
+          have := (ddenM v).mp (h v ((ddenM v).mpr (by rw [hX, dn_tupleT rfl]; exact hx)))
+          cases hY : mapLookup Y (.atom "tuple") with
+          | none => rw [hY, dn_none] at this; cases this
+          | some y => rw [hY, dn_tupleT rfl] at this; rw [dn_tupleT ev]; exact this
+      · rw [tupC_keys tA nt, dn_none] at hx; cases hx
+    · intro h x hx
+      exact (ddenM x).mpr (h "tuple" _ (ptTup' ef x) ((ddenM x).mp hx))
+  rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def] at run
+  by_cases same : compareExact (fuel (.map Y) (.map X)) (.map Y) (.map X) = .eq
+  · simp [Erlang.erlang.«=:=/2», same] at run
+    have : s = Bool.true := by revert run; cases s <;> simp [boolAtom]
+    subst this
+    symm; refine bp_true.mpr (incl.mpr fun name p ok hx => ?_)
+    rw [descr_congr (kinds ef) (fcOf (K + 2)) sY sX (compare_eq_of_compareExact_eq _ _ same) name p ok]
+    exact hx
+  simp [Erlang.erlang.«=:=/2», same] at run
+  have ex : ∀ name, (mapLookup X (.atom name)).isSome →
+      KeyEx (ValT E den) (ValLN E den tl) (ValMN E den) FVT (FieldC FunTop (TField E) (LF E) (MField E) name) m S
+        (H + 1) name := by
+    intro name hn w fw lw
+    by_cases nt : name = "tuple"
+    · subst nt
+      obtain ⟨bt, rt, et⟩ := tuple_empty_exact ef (fieldC_tuple fw) S
+      have e := et (H + 1) lw hS
+      refine ⟨bt, by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using rt m (by omega), fun h => ?_, fun h p ok => ?_⟩
+      · refine e.mpr fun v => ?_
+        have := h _ (ptTup' ef v)
+        rwa [dn_tupleT rfl] at this
+      · obtain ⟨v, ev⟩ := ok.2.2.2.1 rfl
+        rw [dn_tupleT ev]; exact e.mp h v
+    · rw [tupC_keys tA nt] at hn; cases hn
+  rw [propext incl]
+  apply bool_bp
+  constructor
+  · intro hs
+    subst hs
+    exact descr_edsub_sound_ex (kinds ef) (fcOf (K + 2)) trivial (m := m) (by omega) sX sY (by omega) (by omega) ex run
+  · intro h
+    have := descr_edsub_complete_ex (kinds ef) (fcOf (K + 2)) trivial (m := m) (by omega) sX sY (by omega) (by omega)
+      ex h
+    rw [this] at run
+    revert run; cases s <;> simp [boolAtom]
+
+/-- Points of tuple fields at the values `x`. -/
 theorem ptTup (ef : EF nd E V den tl K) (x : List V) :
     PtOkC (ValT E den) (ValLN E den tl) (ValMN E den) FVT "tuple" (0, .nil, valT E den x) :=
   ptOk_tuple (kinds ef) ⟨x, rfl⟩
@@ -5494,7 +5581,11 @@ theorem fdom (ef : EF nd E V den tl K) {H : Nat} (one : 1 ≤ H) {S : List (Term
     · intro h; exact ⟨X, rfl, h⟩
   refine ⟨fun l hl => ?_, ⟨⟨dm.none, [], rfl, descrC_nil, by rw [lh_nil_map]; omega⟩, fun x ⟨Y, e, d⟩ => ?_⟩,
     fun ha => dm.isMap ha.1, fun {a b} ha hb => ?_, fun {a b} ha hb => ?_, fun {a b} ha hb => ?_,
-    fun ha m hm => domA_empty ef ha [] (safeT_nil _) (by omega), fun ha m hm => domA_empty ef ha S hS (by omega)⟩
+    fun ha m hm => domA_empty ef ha [] (safeT_nil _) (by omega), fun ha m hm => domA_empty ef ha S hS (by omega),
+    fun {a b} ha hb m hm => ?_⟩
+  rotate_right
+  · obtain ⟨s, run⟩ := dm.sub ha.1 hb.1 S
+    rw [run m (by omega), domA_ssub ef ha hb S hS (by omega) (run m (by omega))]
   · obtain ⟨k, run, key⟩ := args_domain_key l fun e me => ef.static (hl e me).1
     obtain ⟨t, tc, run'⟩ := dm.dom l hl
     rw [run] at run'; cases run'
@@ -5565,10 +5656,13 @@ theorem FunElem.mono {E : Term → Prop} {den : Term → V → Prop} {K K' : Nat
   neg := fun ha => let ⟨c, hc, run, sem⟩ := fe.neg ha; ⟨c, hc, fun m hm => run m (by omega), sem⟩
   sub := fun ha hb m hm => fe.sub ha hb m (by omega)
   disj := fun ha hb => let ⟨s, run, sem⟩ := fe.disj ha hb; ⟨s, fun m hm => run m (by omega), sem⟩
+  sdisj := fun ha hb => let ⟨s, run, sem⟩ := fe.sdisj ha hb; ⟨s, fun m hm => run m (by omega), sem⟩
   term := fe.term
   none := fe.none
   empty0 := fun ha m hm => fe.empty0 ha m (by omega)
   empty1 := fun ha m hm => fe.empty1 ha m (by omega)
+  ssub := fun ha hb m hm => fe.ssub ha hb m (by omega)
+  gsub := fun ha hb m hm => fe.gsub ha hb m (by omega)
 
 theorem EF.congrE (ef : EF nd E V den tl K) : DenCongr E den := by
   intro a a' ha ha' e
@@ -5627,7 +5721,8 @@ theorem funA_empty (ef : EF nd E V den tl K)
     refine (litB_of (bR q v h) hn).mono fun t ht => ⟨n, hn, funLit_mono (fun a ha => ⟨ha.1, ?_⟩) ht⟩
     have := ha.2; omega
   obtain ⟨b₀, run₀⟩ := fun_total ((ef.ops H0 (by omega)).mono (by omega : K ≤ K + 3)) ((ef.dops H0).mono (by omega))
-    ((ef.funB H0).mono (by omega)) (domOk (ef.ops H0 (by omega)) (ef.dops H0) (ef.funB H0) hnone (ef.tailB H0)) hnone ff S
+    ((ef.funB H0).mono (by omega)) (ef.jops H0) (Nat.le_refl _)
+    (domOk (ef.ops H0 (by omega)) (ef.dops H0) (ef.funB H0) hnone (ef.tailB H0)) hnone ff S
   refine ⟨b₀, fun m hm => run₀ m (by omega), fun N hx hS => ?_⟩
   cases p
   · have : b₀ = Bool.false := by
@@ -6157,6 +6252,94 @@ theorem de_sdisj (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a b : Term} (S : 
     rw [c] at r
     cases s <;> simp_all [boolAtom]
 
+/-- `empty_difference_subtype?/3` of maps of the next level decides inclusion, when the seen BDDs are higher. -/
+theorem de_edsub_maps (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {A B : List (Term × Term)}
+    (sA : DescrC Fn TF LF MF A) (sB : DescrC Fn TF LF MF B) {S : List (Term × Term)} {N : Nat}
+    (lA : lh (.map A) < N) (lB : lh (.map B) < N) (safe : SafeN N S) {m : Nat} (hm : K + 14 ≤ m) {s : Bool}
+    (r : Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) (.map A) (.map B) (.map S) = .ok (boolAtom s)) :
+    s = Bool.true ↔ ∀ v : PtG TV LV MV FV, denD (.map A) v → denD (.map B) v := by
+  constructor
+  · intro hs v hv
+    subst hs
+    exact (denD_map v).mpr (descr_edsub_sound st.ks st.fc trivial trivial safe (by omega) sA sB lA lB r
+      v.1.1 v.1.2 v.2.2 ((denD_map v).mp hv))
+  · intro incl
+    have := descr_edsub_complete st.ks st.fc trivial trivial safe (m := m) (by omega) sA sB lA lB
+      (descr_incl sA incl)
+    rw [this] at r
+    cases s <;> simp_all [boolAtom]
+
+/-- Types of the next level as maps: `term()` as its unfolding. -/
+theorem de_as_map (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a : Term} (ha : DEG Fn TF LF MF a) :
+    ∃ A, DescrC Fn TF LF MF A ∧ lh (.map A) ≤ lh a ∧
+      ((a = .atom "term" ∧ Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map A)) ∨ a = .map A) ∧
+      ∀ v : PtG TV LV MV FV, denD a v ↔ denD (.map A) v := by
+  rcases ha with rfl | ⟨A, rfl, sA⟩
+  · obtain ⟨T, term, sT, -, lT, all⟩ := termC (FV := FV) st.ks st.ftop
+    exact ⟨T, sT, by omega, Or.inl ⟨rfl, term⟩,
+      fun v => ⟨fun _ => (denD_map v).mpr (all _ v.2.1 _ v.2.2), fun _ => denD_term v⟩⟩
+  · exact ⟨A, sA, Nat.le_refl _, Or.inr rfl, fun _ => Iff.rfl⟩
+
+/-- `empty_difference_subtype?/3` on types of the next level: a uniform answer, exact when the seen BDDs are higher. -/
+theorem de_esub (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a b : Term} (S : List (Term × Term))
+    (ha : DEG Fn TF LF MF a) (hb : DEG Fn TF LF MF b) :
+    ∃ s : Bool, (∀ m, K + 14 ≤ m →
+        Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)) ∧
+      ∀ N, lh a < N → lh b < N → SafeN N S →
+        (s = Bool.true ↔ ∀ v : PtG TV LV MV FV, denD a v → denD b v) := by
+  have hN : 0 < max (lh a) (lh b) + 1 := by omega
+  obtain ⟨s, run⟩ := (st.ops hN).1.sub (st.nest ha (by omega)) (st.nest hb (by omega)) S
+  refine ⟨s, fun m hm => run m (by omega), fun N la lb safe => ?_⟩
+  have r := run (K + 14) (by omega)
+  obtain ⟨A, sA, lA, eA, dA⟩ := de_as_map st ha
+  rcases hb with rfl | ⟨B, rfl, sB⟩
+  · have hA : a = .atom "term" ∨ ∃ A, a = .map A ∧ mapLookup A (.atom "dynamic") = Option.none := by
+      rcases eA with ⟨rfl, -⟩ | rfl
+      · exact Or.inl rfl
+      · exact Or.inr ⟨A, rfl, sA.static⟩
+    rw [edsub_term_right _ _ hA] at r
+    have : s = Bool.true := by cases s <;> simp_all [boolAtom]
+    subst this
+    exact ⟨fun _ v _ => denD_term v, fun _ => rfl⟩
+  have e : Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D (K + 14)) a (.map B) (.map S) =
+      Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D (K + 14)) (.map A) (.map B) (.map S) := by
+    rcases eA with ⟨rfl, term⟩ | rfl
+    · rw [edsub_walk_term _ B _ term, edsub_walk _ A B _ sA.static]
+    · rfl
+  rw [e] at r
+  rw [de_edsub_maps st sA sB (by omega) lb safe (Nat.le_refl _) r]
+  exact ⟨fun h v hv => h v ((dA v).mp hv), fun h v hv => h v ((dA v).mpr hv)⟩
+
+/-- `subtype?/3` on types of the next level: a uniform answer, exact when the seen BDDs are higher. -/
+theorem de_gsub (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a b : Term} (S : List (Term × Term))
+    (ha : DEG Fn TF LF MF a) (hb : DEG Fn TF LF MF b) :
+    ∃ s : Bool, (∀ m, K + 14 ≤ m →
+        Elixir.Module.Types.Descr.«subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)) ∧
+      ∀ N, lh a < N → lh b < N → SafeN N S →
+        (s = Bool.true ↔ ∀ v : PtG TV LV MV FV, denD a v → denD b v) := by
+  have hN : 0 < max (lh a) (lh b) + 1 := by omega
+  obtain ⟨s, run⟩ := (st.ops hN).1.gsub (st.nest ha (by omega)) (st.nest hb (by omega)) S
+  refine ⟨s, fun m hm => run m (by omega), fun N la lb safe => ?_⟩
+  have r := run (K + 14) (by omega)
+  obtain ⟨A, sA, lA, eA, dA⟩ := de_as_map st ha
+  obtain ⟨B, sB, lB, eB, dB⟩ := de_as_map st hb
+  rw [sub3_static _ _ _ _ eA eB sA.static sB.static] at r
+  have incl : (∀ v : PtG TV LV MV FV, denD a v → denD b v) ↔
+      ∀ v : PtG TV LV MV FV, denD (.map A) v → denD (.map B) v :=
+    ⟨fun h v hv => (dB v).mp (h v ((dA v).mpr hv)), fun h v hv => (dB v).mpr (h v ((dA v).mp hv))⟩
+  rw [incl]
+  rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def] at r
+  by_cases same : compareExact (fuel (.map B) (.map A)) (.map B) (.map A) = .eq
+  · simp [Erlang.erlang.«=:=/2», same] at r
+    have : s = Bool.true := by revert r; cases s <;> simp [boolAtom]
+    subst this
+    refine ⟨fun _ v hv => ?_, fun _ => rfl⟩
+    rw [denD_map] at hv ⊢
+    rw [descr_congr st.ks st.fc sB sA (compare_eq_of_compareExact_eq _ _ same) v.1.1 v.1.2 v.2.2]
+    exact hv
+  · simp [Erlang.erlang.«=:=/2», same] at r
+    exact de_edsub_maps st sA sB (by omega) (by omega) safe (Nat.le_refl _) r
+
 /-- Fusing types over fields `TF`, `LF`, and `MF`. -/
 def FuseOk (K : Nat) (Fn TF LF MF : Term → Prop) (TV LV MV : (Term → Bool) → Prop)
     (FV : Term → (Term → Bool) → Prop) : Prop :=
@@ -6200,6 +6383,8 @@ theorem ef_gen (st : StepOk nd C K Fn TF LF MF TV LV MV FV) (fu : FuseOk K Fn TF
   subc := fun ha hb incl m hm => de_subc st ha hb incl hm
   disj := fun ha hb => de_disj st ha hb
   sdisj := fun S ha hb => de_sdisj st S ha hb
+  esub := fun S ha hb => de_esub st S ha hb
+  gsub := fun S ha hb => de_gsub st S ha hb
   fuse := by intro a b n m ha hb ne hm; exact fu n ha hb ne hm
   tail := fun he => let ⟨e', run, he', sem, l⟩ := de_tail st he; ⟨e', fun m _ => run (D m), he', sem, l⟩
   tl_witness := ⟨ptWit, by simp [tlD, ptWit]⟩
@@ -6935,6 +7120,56 @@ theorem an_sdisj (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (S : L
     · exact viaInter fun m => disj_seen_nonmap_r (D m) a (.map S) (node_nonmap hb)
   · exact viaInter fun m => disj_seen_nonmap_l (D m) b (.map S) (node_nonmap ha)
 
+/-- `empty_difference_subtype?/3` with the node computes on its expansion. -/
+theorem an_esub (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (S : List (Term × Term))
+    (ha : DEN nd E a) (hb : DEN nd E b) :
+    ∃ s : Bool, (∀ m, K + 1 ≤ m →
+        Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)) ∧
+      ∀ N, lh a < N → lh b < N → SafeN N S → (s = Bool.true ↔ ∀ v, denN nd den a v → denN nd den b v) := by
+  obtain ⟨A, eA, sA, lA, -, rA⟩ := h.red (den := den) ha
+  obtain ⟨B, eB, sB, lB, -, rB⟩ := h.red (den := den) hb
+  obtain ⟨s, run, ex⟩ := ef.esub S eA eB
+  refine ⟨s, fun m hm => ?_, fun N la lb safe => ?_⟩
+  · obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
+    have e₁ : Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D (m' + 1)) a b (.map S) =
+        Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D (m' + 1)) A b (.map S) := by
+      rcases rA with rfl | ⟨t, rfl⟩
+      · rfl
+      · exact edsub_node_l t.node m' (expand_isT t m') b _
+    have e₂ : Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D (m' + 1)) A b (.map S) =
+        Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D (m' + 1)) A B (.map S) := by
+      rcases rB with rfl | ⟨t, rfl⟩
+      · rfl
+      · exact edsub_node_r t.node m' (expand_isT t m') A _
+    rw [e₁, e₂]; exact run _ (by omega)
+  · rw [ex N (by omega) (by omega) safe]
+    exact ⟨fun h' v hv => (sB v).mpr (h' v ((sA v).mp hv)), fun h' v hv => (sB v).mp (h' v ((sA v).mpr hv))⟩
+
+/-- `subtype?/3` with the node computes on its expansion. -/
+theorem an_gsub (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (S : List (Term × Term))
+    (ha : DEN nd E a) (hb : DEN nd E b) :
+    ∃ s : Bool, (∀ m, K + 1 ≤ m →
+        Elixir.Module.Types.Descr.«subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)) ∧
+      ∀ N, lh a < N → lh b < N → SafeN N S → (s = Bool.true ↔ ∀ v, denN nd den a v → denN nd den b v) := by
+  obtain ⟨A, eA, sA, lA, -, rA⟩ := h.red (den := den) ha
+  obtain ⟨B, eB, sB, lB, -, rB⟩ := h.red (den := den) hb
+  obtain ⟨s, run, ex⟩ := ef.gsub S eA eB
+  refine ⟨s, fun m hm => ?_, fun N la lb safe => ?_⟩
+  · obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
+    have e₁ : Elixir.Module.Types.Descr.«subtype?/3» (D (m' + 1)) a b (.map S) =
+        Elixir.Module.Types.Descr.«subtype?/3» (D (m' + 1)) A b (.map S) := by
+      rcases rA with rfl | ⟨t, rfl⟩
+      · rfl
+      · exact sub3_node_l t.node m' (expand_isT t m') b _
+    have e₂ : Elixir.Module.Types.Descr.«subtype?/3» (D (m' + 1)) A b (.map S) =
+        Elixir.Module.Types.Descr.«subtype?/3» (D (m' + 1)) A B (.map S) := by
+      rcases rB with rfl | ⟨t, rfl⟩
+      · rfl
+      · exact sub3_node_r t.node m' (expand_isT t m') A _
+    rw [e₁, e₂]; exact run _ (by omega)
+  · rw [ex N (by omega) (by omega) safe]
+    exact ⟨fun h' v hv => (sB v).mpr (h' v ((sA v).mp hv)), fun h' v hv => (sB v).mp (h' v ((sA v).mpr hv))⟩
+
 theorem an_fuse (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (n : Int) {m : Nat} (ha : DEN nd E a)
     (hb : DEN nd E b) (ne : compareExact (fuel a b) a b ≠ .eq) (hm : K + 1 ≤ m) : ∃ r,
     Elixir.Module.Types.Descr.«opt_tuple_fuse_element/3» (D m) a b (.integer n) = .ok r ∧
@@ -7047,6 +7282,8 @@ theorem addNode (ef : EF nd E V den tl K) (h : NodeOk nd E) :
   subc := fun ha hb incl m hm => an_subc ef h ha hb incl (by omega)
   disj := fun ha hb => an_disj ef h ha hb
   sdisj := fun S ha hb => an_sdisj ef h S ha hb
+  esub := fun S ha hb => an_esub ef h S ha hb
+  gsub := fun S ha hb => an_gsub ef h S ha hb
   fuse := by intro a b n m ha hb ne hm; exact an_fuse ef h n ha hb ne hm
   tail := fun he => an_tail ef h he
   tl_witness := ef.tl_witness

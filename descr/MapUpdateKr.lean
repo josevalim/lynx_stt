@@ -90,7 +90,7 @@ theorem kr_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) 
         .ok (boolAtom e) := run (n + 6) (by omega)
     cases e
     · have ne : ∃ w, MSem den tag l w := Classical.byContradiction fun none => by
-        have := run.symm.trans (init_val ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ (m := n + 6) (by omega) rfl g sl
+        have := run.symm.trans (init_val ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ (m := n + 6) (by omega) rfl g sl
           (negs := []) (by simp) fun w hw => absurd ⟨w, hw⟩ none)
         simp [boolAtom] at this
       obtain ⟨w₀, h₀⟩ := ne
@@ -138,14 +138,14 @@ theorem kr_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) 
           Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
       · cases h : denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w
         · rfl
-        · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZ ef.jopsU (m := n + 6) (by omega) rfl g sl
+        · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS ef.jopsU (m := n + 6) (by omega) rfl g sl
             (negs := []) (by simp) run w ((sem w).mp h)
           simp at mN
   · have wb : Bdd (MLit E) b := by
       rcases fb with ⟨k, rfl⟩ | wb
       · exact absurd ⟨_, _, _, rfl⟩ three
       · exact wb
-    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ rfl
+    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ rfl
       (m := n + 6) (by omega) wb
     have inB : ∀ w, denMF E den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := fun w => by
       rw [denMF_bdd wb]; exact sl w
@@ -155,7 +155,7 @@ theorem kr_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) 
         ∀ L ∈ lines, ∀ s, LineNames L s → mapLookup N (.atom s) ≠ none ∨ s ∈ ks := by
       intro N eN
       obtain ⟨ks, hR, hks, litsQ⟩ := negInfo N eN
-      obtain ⟨lines', rl', nl'⟩ := dnf_neg_names (den := den) ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ rfl
+      obtain ⟨lines', rl', nl'⟩ := dnf_neg_names (den := den) ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ rfl
         (m := n + 6) (by omega) _ (litsQ wb)
       have e : lines' = lines := list_inj (Except.ok.inj (rl'.symm.trans rl))
       subst e
@@ -2524,7 +2524,7 @@ theorem del_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n)
         .ok (boolAtom e) := run (n + 6) (by omega)
     cases e
     · have ne : ∃ w, MSem den tag l w := Classical.byContradiction fun none => by
-        have := run.symm.trans (init_val ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ (m := n + 6) (by omega) rfl g sl
+        have := run.symm.trans (init_val ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ (m := n + 6) (by omega) rfl g sl
           (negs := []) (by simp) fun w hw => absurd ⟨w, hw⟩ none)
         simp [boolAtom] at this
       obtain ⟨w₀, h₀⟩ := ne
@@ -2572,14 +2572,14 @@ theorem del_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n)
           Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
       · cases h : denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w
         · rfl
-        · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZ ef.jopsU (m := n + 6) (by omega) rfl g sl
+        · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS ef.jopsU (m := n + 6) (by omega) rfl g sl
             (negs := []) (by simp) run w ((sem w).mp h)
           simp at mN
   · have wb : Bdd (MLit E) b := by
       rcases fb with ⟨k, rfl⟩ | wb
       · exact absurd ⟨_, _, _, rfl⟩ three
       · exact wb
-    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ rfl
+    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ rfl
       (m := n + 6) (by omega) wb
     have inB : ∀ w, denMF E den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := fun w => by
       rw [denMF_bdd wb]; exact sl w
@@ -2589,7 +2589,7 @@ theorem del_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n)
         ∀ L ∈ lines, ∀ s, LineNames L s → mapLookup N (.atom s) ≠ none ∨ s ∈ ks := by
       intro N eN
       obtain ⟨ks, hR, hks, litsQ⟩ := negInfo N eN
-      obtain ⟨lines', rl', nl'⟩ := dnf_neg_names (den := den) ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ rfl
+      obtain ⟨lines', rl', nl'⟩ := dnf_neg_names (den := den) ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ rfl
         (m := n + 6) (by omega) _ (litsQ wb)
       have e : lines' = lines := list_inj (Except.ok.inj (rl'.symm.trans rl))
       subst e
@@ -3770,7 +3770,7 @@ theorem flag_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) (fld 
         .ok (boolAtom e) := ri (n + 6) (by omega)
     cases e
     · have ne : ∃ w, MSem den tag l w := Classical.byContradiction fun none => by
-        have := ri.symm.trans (init_val ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ (m := n + 6) (by omega) rfl g sl
+        have := ri.symm.trans (init_val ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ (m := n + 6) (by omega) rfl g sl
           (negs := []) (by simp) fun w hw => absurd ⟨w, hw⟩ none)
         simp [boolAtom] at this
       obtain ⟨w₀, h₀⟩ := ne
@@ -3803,7 +3803,7 @@ theorem flag_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) (fld 
       rcases fb with ⟨k, rfl⟩ | wb
       · exact absurd ⟨_, _, _, rfl⟩ three
       · exact wb
-    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ rfl
+    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ rfl
       (m := n + 6) (by omega) wb
     have inB : ∀ w, denMF E den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := fun w => by
       rw [denMF_bdd wb]; exact sl w
@@ -3859,7 +3859,7 @@ theorem static_found (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) (fld
         .ok (boolAtom e) := ri (n + 6) (by omega)
     cases e
     · have ne : ∃ w, MSem den tag l w := Classical.byContradiction fun none => by
-        have := ri.symm.trans (init_val ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ (m := n + 6) (by omega) rfl g sl
+        have := ri.symm.trans (init_val ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ (m := n + 6) (by omega) rfl g sl
           (negs := []) (by simp) fun w hw => absurd ⟨w, hw⟩ none)
         simp [boolAtom] at this
       obtain ⟨w₀, h₀⟩ := ne
@@ -3892,7 +3892,7 @@ theorem static_found (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) (fld
       rcases fb with ⟨k, rfl⟩ | wb
       · exact absurd ⟨_, _, _, rfl⟩ three
       · exact wb
-    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ rfl
+    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ rfl
       (m := n + 6) (by omega) wb
     have inB : ∀ w, denMF E den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := fun w => by
       rw [denMF_bdd wb]; exact sl w
@@ -8437,7 +8437,7 @@ theorem kr_update_static_req (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤
         .ok (boolAtom e) := run (n + 6) (by omega)
     cases e
     · have ne : ∃ w, MSem den tag l w := Classical.byContradiction fun none => by
-        have := run.symm.trans (init_val ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ (m := n + 6) (by omega) rfl g sl
+        have := run.symm.trans (init_val ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ (m := n + 6) (by omega) rfl g sl
           (negs := []) (by simp) fun w hw => absurd ⟨w, hw⟩ none)
         simp [boolAtom] at this
       obtain ⟨w₀, h₀⟩ := ne
@@ -8487,14 +8487,14 @@ theorem kr_update_static_req (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤
           Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
       · cases h : denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w
         · rfl
-        · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZ ef.jopsU (m := n + 6) (by omega) rfl g sl
+        · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS ef.jopsU (m := n + 6) (by omega) rfl g sl
             (negs := []) (by simp) run w ((sem w).mp h)
           simp at mN
   · have wb : Bdd (MLit E) b := by
       rcases fb with ⟨k, rfl⟩ | wb
       · exact absurd ⟨_, _, _, rfl⟩ three
       · exact wb
-    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ rfl
+    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ rfl
       (m := n + 6) (by omega) wb
     have inB : ∀ w, denMF E den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := fun w => by
       rw [denMF_bdd wb]; exact sl w
@@ -8504,7 +8504,7 @@ theorem kr_update_static_req (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤
         ∀ L ∈ lines, ∀ s, LineNames L s → mapLookup N (.atom s) ≠ none ∨ s ∈ ks := by
       intro N eN
       obtain ⟨ks, hR, hks, litsQ⟩ := negInfo N eN
-      obtain ⟨lines', rl', nl'⟩ := dnf_neg_names (den := den) ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ rfl
+      obtain ⟨lines', rl', nl'⟩ := dnf_neg_names (den := den) ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ rfl
         (m := n + 6) (by omega) _ (litsQ wb)
       have e : lines' = lines := list_inj (Except.ok.inj (rl'.symm.trans rl))
       subst e
@@ -8584,7 +8584,7 @@ theorem del_update_static_req (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 �
         .ok (boolAtom e) := run (n + 6) (by omega)
     cases e
     · have ne : ∃ w, MSem den tag l w := Classical.byContradiction fun none => by
-        have := run.symm.trans (init_val ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ (m := n + 6) (by omega) rfl g sl
+        have := run.symm.trans (init_val ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ (m := n + 6) (by omega) rfl g sl
           (negs := []) (by simp) fun w hw => absurd ⟨w, hw⟩ none)
         simp [boolAtom] at this
       obtain ⟨w₀, h₀⟩ := ne
@@ -8634,14 +8634,14 @@ theorem del_update_static_req (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 �
           Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
       · cases h : denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w
         · rfl
-        · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZ ef.jopsU (m := n + 6) (by omega) rfl g sl
+        · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS ef.jopsU (m := n + 6) (by omega) rfl g sl
             (negs := []) (by simp) run w ((sem w).mp h)
           simp at mN
   · have wb : Bdd (MLit E) b := by
       rcases fb with ⟨k, rfl⟩ | wb
       · exact absurd ⟨_, _, _, rfl⟩ three
       · exact wb
-    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ rfl
+    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ rfl
       (m := n + 6) (by omega) wb
     have inB : ∀ w, denMF E den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := fun w => by
       rw [denMF_bdd wb]; exact sl w
@@ -8651,7 +8651,7 @@ theorem del_update_static_req (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 �
         ∀ L ∈ lines, ∀ s, LineNames L s → mapLookup N (.atom s) ≠ none ∨ s ∈ ks := by
       intro N eN
       obtain ⟨ks, hR, hks, litsQ⟩ := negInfo N eN
-      obtain ⟨lines', rl', nl'⟩ := dnf_neg_names (den := den) ef.mopsE ef.mdopsE ef.msemZ ef.jopsU ef.jsemZ rfl
+      obtain ⟨lines', rl', nl'⟩ := dnf_neg_names (den := den) ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ rfl
         (m := n + 6) (by omega) _ (litsQ wb)
       have e : lines' = lines := list_inj (Except.ok.inj (rl'.symm.trans rl))
       subst e
