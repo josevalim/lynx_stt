@@ -2990,19 +2990,25 @@ theorem filter_eq (d : Dispatcher) (module name : String) (captures : Array Term
   · intro e me
     cases hk : keep e <;> simp [calls e me, hk, Term.true, Term.false]
 
+/-- Seen sets at which element types decide their emptiness: all of them by default. -/
+class SeenP (P : List (Term × Term) → Prop) (S : List (Term × Term)) : Prop where
+  holds : P S
+
+instance seenP_true (S : List (Term × Term)) : SeenP (fun _ => True) S := ⟨trivial⟩
+
 /-- Element types `E` hold the top type, intersect into element types, and have their emptiness decided,
-with the same results at every call depth from `K`. -/
+with the same results at every call depth from `K`, at the seen sets `P` allows. -/
 structure ElemOk (E : Term → Prop) (K : Nat) (P : List (Term × Term) → Prop := fun _ => True) : Prop where
   term : E (.atom "term")
   inter : ∀ {a b}, E a → E b → ∃ c, E c ∧ ∀ m, K ≤ m →
     Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c
-  empty : ∀ {a}, E a → ∀ (S : List (Term × Term)) (_ : P S := by trivial), ∃ b : Bool, ∀ m, K ≤ m →
+  empty : ∀ {a}, E a → ∀ (S : List (Term × Term)) [SeenP P S], ∃ b : Bool, ∀ m, K ≤ m →
     Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (boolAtom b)
   none : E (.map [])
   pos : 1 ≤ K
-  sub : ∀ {a b}, E a → E b → ∀ (S : List (Term × Term)) (_ : P S := by trivial), ∃ s : Bool, ∀ m, K ≤ m →
+  sub : ∀ {a b}, E a → E b → ∀ (S : List (Term × Term)) [SeenP P S], ∃ s : Bool, ∀ m, K ≤ m →
     Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)
-  gsub : ∀ {a b}, E a → E b → ∀ (S : List (Term × Term)) (_ : P S := by trivial), ∃ s : Bool, ∀ m, K ≤ m →
+  gsub : ∀ {a b}, E a → E b → ∀ (S : List (Term × Term)) [SeenP P S], ∃ s : Bool, ∀ m, K ≤ m →
     Elixir.Module.Types.Descr.«subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)
 
 /-- Element types that also subtract into element types. -/
@@ -3012,12 +3018,12 @@ structure ElemDiff (E : Term → Prop) (K : Nat) : Prop where
 
 theorem ElemOk.mono {E : Term → Prop} {K K' : Nat} {P : List (Term × Term) → Prop} (ops : ElemOk E K P) (le : K ≤ K') :
     ElemOk E K' P := by
-  refine ⟨ops.term, fun ha hb => ?_, fun ha S hS => ?_, ops.none, by have := ops.pos; omega,
-    fun ha hb S hS => let ⟨s, h⟩ := ops.sub ha hb S hS; ⟨s, fun m hm => h m (by omega)⟩,
-    fun ha hb S hS => let ⟨s, h⟩ := ops.gsub ha hb S hS; ⟨s, fun m hm => h m (by omega)⟩⟩
+  refine ⟨ops.term, fun ha hb => ?_, fun ha S _ => ?_, ops.none, by have := ops.pos; omega,
+    fun ha hb S _ => let ⟨s, h⟩ := ops.sub ha hb S; ⟨s, fun m hm => h m (by omega)⟩,
+    fun ha hb S _ => let ⟨s, h⟩ := ops.gsub ha hb S; ⟨s, fun m hm => h m (by omega)⟩⟩
   · obtain ⟨c, hc, run⟩ := ops.inter ha hb
     exact ⟨c, hc, fun m hm => run m (by omega)⟩
-  · obtain ⟨b, run⟩ := ops.empty ha S hS
+  · obtain ⟨b, run⟩ := ops.empty ha S
     exact ⟨b, fun m hm => run m (by omega)⟩
 
 theorem ElemDiff.mono {E : Term → Prop} {K K' : Nat} (dops : ElemDiff E K) (le : K ≤ K') : ElemDiff E K' := by
@@ -3107,7 +3113,7 @@ theorem reverse_elems (l : List Term) (hl : ∀ e ∈ l, E e) :
         · exact hlt e me⟩
     exact ⟨r, by simpa [Term.list, Erlang.lists.«reverse/2»] using run, hr⟩
 
-theorem zip_elems (ops : ElemOk E K) (l₁ : List Term) (h₁ : ∀ e ∈ l₁, E e) :
+theorem zip_elems (ops : ElemOk E K P) (l₁ : List Term) (h₁ : ∀ e ∈ l₁, E e) :
     ∀ (l₂ : List Term), (∀ e ∈ l₂, E e) → ∀ acc, AllElem E acc →
     ∃ r, AllElem E r ∧ ∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«zip_intersection/4» (D m)
       (Term.list l₁) (Term.list l₂) acc (.function false "Elixir.Module.Types.Descr" "bare_intersection" 2 #[]) =
@@ -3161,7 +3167,7 @@ theorem sizes_ok (t₁ t₂ : String) (h₁ : t₁ = "open" ∨ t₁ = "closed")
     simp [Erlang.erlang.«/=/2», Erlang.erlang.«==/2»]
   all_goals (repeat (first | exact ⟨_, rfl⟩ | split))
 
-theorem line_ok (ops : ElemOk E K) {p t : Term} (hp : TuplePos E p) (ht : TupleLit E t) :
+theorem line_ok (ops : ElemOk E K P) {p t : Term} (hp : TuplePos E p) (ht : TupleLit E t) :
     (∀ m seen, K + 1 ≤ m → Elixir.Module.Types.Descr.«tuple_line_intersection/3» (D m) p t seen = .ok (.atom "empty")) ∨
       ∃ p', TuplePos E p' ∧
         ∀ m seen, K + 1 ≤ m → Elixir.Module.Types.Descr.«tuple_line_intersection/3» (D m) p t seen = .ok p' := by
@@ -3326,8 +3332,8 @@ theorem tuple_bdd_empty_unsat (ops : ElemOk E K) {m : Nat} (hm : K + 1 ≤ m) {o
 def ListPos (E : Term → Prop) (p : Term) : Prop := ∃ a b, p = .tuple #[a, b] ∧ E a ∧ E b
 
 /-- Intersecting list positives with list literals succeeds. -/
-theorem list_line_ok (ops : ElemOk E K) {p t : Term} (hp : ListPos E p) (ht : ∃ (k : Int) (a b : Term),
-    t = .tuple #[.integer k, a, b] ∧ E a ∧ E b) (S : List (Term × Term)) :
+theorem list_line_ok (ops : ElemOk E K P) {p t : Term} (hp : ListPos E p) (ht : ∃ (k : Int) (a b : Term),
+    t = .tuple #[.integer k, a, b] ∧ E a ∧ E b) (S : List (Term × Term)) [SeenP P S] :
     ∃ q, (q = .atom "empty" ∨ ListPos E q) ∧ ∀ m, K ≤ m →
       Elixir.Module.Types.Descr.«list_line_intersection/3» (D m) p t (.map S) = .ok q := by
   obtain ⟨a₁, b₁, rfl, ea₁, eb₁⟩ := hp
@@ -3811,7 +3817,7 @@ def FieldValue (E : Term → Prop) (v : Term) : Prop :=
 
 def bareIntersection : Term := .function false "Elixir.Module.Types.Descr" "bare_intersection" 2 #[]
 
-theorem merge_fun (ops : ElemOk E K) (S : List (Term × Term)) (key v₁ v₂ : Term) (h₁ : FieldValue E v₁)
+theorem merge_fun (ops : ElemOk E K P) (S : List (Term × Term)) [SeenP P S] (key v₁ v₂ : Term) (h₁ : FieldValue E v₁)
     (h₂ : FieldValue E v₂) :
     Throws (K + 1) (fun m => Elixir.Module.Types.Descr.«-map_literal_intersection/6-fun-0-/5» (D m)
       bareIntersection (.map S) key v₁ v₂) (FieldValue E) := by
@@ -3851,7 +3857,7 @@ theorem fields_cons {x : Term × Term} {l : List (Term × Term)} (hx : FieldValu
   · exact hx
   · exact hl e me
 
-theorem merge_fields (ops : ElemOk E K) (S : List (Term × Term)) : ∀ N (l₁ l₂ : List (Term × Term)),
+theorem merge_fields (ops : ElemOk E K P) (S : List (Term × Term)) [SeenP P S] : ∀ N (l₁ l₂ : List (Term × Term)),
     l₁.length + l₂.length ≤ N → (∀ e ∈ l₁, FieldValue E e.2) → (∀ e ∈ l₂, FieldValue E e.2) →
     Throws (K + 2) (fun m => Erlang.orddict.«merge/3» (D m) (mergeFun S) (fieldsTerm l₁) (fieldsTerm l₂))
       (Fields E) := by
@@ -4114,7 +4120,7 @@ theorem closed_fun₁ (k t : Term) (o : Bool) :
   cases o <;> simp [Elixir.Module.Types.Descr.«-map_literal_intersection_closed/4-fun-1-/1», boolAtom,
     Erlang.erlang.«not/1»]
 
-theorem closed_fields (ops : ElemOk E K) (S : List (Term × Term)) : ∀ N (l₁ l₂ : List (Term × Term)),
+theorem closed_fields (ops : ElemOk E K P) (S : List (Term × Term)) [SeenP P S] : ∀ N (l₁ l₂ : List (Term × Term)),
     l₁.length + l₂.length ≤ N → (∀ e ∈ l₁, FieldValue E e.2) → (∀ e ∈ l₂, FieldValue E e.2) →
     Throws (K + 1) (fun m => Elixir.Module.Types.Descr.«map_literal_intersection_closed/4» (D m)
       (fieldsTerm l₁) (fieldsTerm l₂) bareIntersection (.map S)) (Fields E) := by
@@ -4242,7 +4248,7 @@ theorem open_closed_fun (k t : Term) (o : Bool) :
       .ok (boolAtom o) := by
   simp [Elixir.Module.Types.Descr.«-map_literal_intersection_open_closed/4-fun-0-/1»]
 
-theorem open_closed_fields (ops : ElemOk E K) (S : List (Term × Term)) : ∀ N (l₁ l₂ : List (Term × Term)),
+theorem open_closed_fields (ops : ElemOk E K P) (S : List (Term × Term)) [SeenP P S] : ∀ N (l₁ l₂ : List (Term × Term)),
     l₁.length + l₂.length ≤ N → (∀ e ∈ l₁, FieldValue E e.2) → (∀ e ∈ l₂, FieldValue E e.2) →
     Throws (K + 1) (fun m => Elixir.Module.Types.Descr.«map_literal_intersection_open_closed/4» (D m)
       (fieldsTerm l₁) (fieldsTerm l₂) bareIntersection (.map S)) (Fields E) := by
@@ -4441,7 +4447,7 @@ theorem tag_field_ok (hterm : E (.atom "term")) (hnone : E (.map [])) {tag : Ter
       · simp [h, boolAtom]
 
 /-- Domains intersect kind by kind, dropping the empty intersections. -/
-theorem domain_fields_ok (ops : ElemOk E K) (S : List (Term × Term)) : ∀ N (l₁ l₂ : List (Term × Term)),
+theorem domain_fields_ok (ops : ElemOk E K P) (S : List (Term × Term)) [SeenP P S] : ∀ N (l₁ l₂ : List (Term × Term)),
     l₁.length + l₂.length ≤ N → (∀ e ∈ l₁, E e.2) → (∀ e ∈ l₂, E e.2) → ∃ l : List (Term × Term),
       (∀ e ∈ l, E e.2) ∧ ∀ m, K ≤ m → Elixir.Module.Types.Descr.«map_domain_intersection_fields/3» (D m)
         (fieldsTerm l₁) (fieldsTerm l₂) (.map S) = .ok (fieldsTerm l) := by
@@ -4495,7 +4501,7 @@ theorem domain_fields_ok (ops : ElemOk E K) (S : List (Term × Term)) : ∀ N (l
         simp [fieldsTerm, Term.list, Erlang.erlang.«</2», Erlang.erlang.«>/2», cmp]
 
 /-- The domains of intersections of map literals. -/
-theorem domain_inter_ok (ops : ElemOk E K) (S : List (Term × Term)) {t₁ t₂ : Term} (g₁ : MapTag E t₁)
+theorem domain_inter_ok (ops : ElemOk E K P) (S : List (Term × Term)) [SeenP P S] {t₁ t₂ : Term} (g₁ : MapTag E t₁)
     (g₂ : MapTag E t₂) : ∃ t, MapTag E t ∧ ∀ m, K ≤ m →
       Elixir.Module.Types.Descr.«map_domain_intersection/3» (D m) t₁ t₂ (.map S) = .ok t := by
   rcases g₁ with rfl | rfl | ⟨dl₁, rfl, h₁⟩
@@ -4545,7 +4551,7 @@ theorem merge_fun₁_eq (d : Dispatcher) (f s k a b : Term) :
   rfl
 
 /-- Merging a field with a default field. -/
-theorem merge_call₁ (ops : ElemOk E K) (S : List (Term × Term)) (key v₁ v₂ : Term) (h₁ : FieldValue E v₁)
+theorem merge_call₁ (ops : ElemOk E K P) (S : List (Term × Term)) [SeenP P S] (key v₁ v₂ : Term) (h₁ : FieldValue E v₁)
     (h₂ : FieldValue E v₂) :
     Throws (K + 2) (fun m => Lynx.Dispatcher.pure (D m) (mergeFun₁ S) #[key, v₁, v₂]) (FieldValue E) := by
   rcases merge_fun ops S key v₁ v₂ h₁ h₂ with ⟨v, hv, run⟩ | run
@@ -4565,7 +4571,7 @@ theorem Throws.congr {K : Nat} {e e' : Nat → Except Exception Term} {P : Term 
   · exact Or.inr fun m hm => by rw [h m hm]; exact run m hm
 
 /-- Fields merged with defaults: keys of one side meet the default field of the other. -/
-theorem merge_defaults (ops : ElemOk E K) (S : List (Term × Term)) {d₁ d₂ : Term} (fd₁ : FieldValue E d₁)
+theorem merge_defaults (ops : ElemOk E K P) (S : List (Term × Term)) [SeenP P S] {d₁ d₂ : Term} (fd₁ : FieldValue E d₁)
     (fd₂ : FieldValue E d₂) : ∀ N (l₁ l₂ : List (Term × Term)), l₁.length + l₂.length ≤ N →
     (∀ e ∈ l₁, FieldValue E e.2) → (∀ e ∈ l₂, FieldValue E e.2) →
     Throws (K + 2) (fun m => Elixir.Module.Types.Descr.«fields_merge_with_defaults/5» (D m) (fieldsTerm l₁) d₁
@@ -4626,7 +4632,7 @@ theorem merge_defaults (ops : ElemOk E K) (S : List (Term × Term)) {d₁ d₂ :
         simp [fieldsTerm, Term.list, Erlang.erlang.«</2», Erlang.erlang.«>/2», cmp]
 
 /-- Intersections of map literals with domains merge their fields with the defaults of the other side. -/
-theorem literal_domains_ok (ops : ElemOk E K) (S : List (Term × Term)) {t₁ t₂ : Term} (g₁ : MapTag E t₁)
+theorem literal_domains_ok (ops : ElemOk E K P) (S : List (Term × Term)) [SeenP P S] {t₁ t₂ : Term} (g₁ : MapTag E t₁)
     (g₂ : MapTag E t₂) (notAtoms : ∀ s₁ s₂, ¬(t₁ = .atom s₁ ∧ t₂ = .atom s₂)) (l₁ l₂ : List (Term × Term))
     (h₁ : ∀ e ∈ l₁, FieldValue E e.2) (h₂ : ∀ e ∈ l₂, FieldValue E e.2) :
     Throws (K + 2) (fun m => Elixir.Module.Types.Descr.«map_literal_intersection/6» (D m)
@@ -4640,7 +4646,7 @@ theorem literal_domains_ok (ops : ElemOk E K) (S : List (Term × Term)) {t₁ t�
   split <;> try (exfalso; exact notAtoms _ _ ⟨rfl, rfl⟩)
   simp [run₁, run₂, runT m (by omega), mergeFun₁]
 
-theorem literal_ok (ops : ElemOk E K) (S : List (Term × Term)) {t₁ t₂ : Term} (g₁ : MapTag E t₁)
+theorem literal_ok (ops : ElemOk E K P) (S : List (Term × Term)) [SeenP P S] {t₁ t₂ : Term} (g₁ : MapTag E t₁)
     (g₂ : MapTag E t₂) (l₁ l₂ : List (Term × Term)) (h₁ : ∀ e ∈ l₁, FieldValue E e.2)
     (h₂ : ∀ e ∈ l₂, FieldValue E e.2) :
     Throws (K + 2) (fun m => Elixir.Module.Types.Descr.«map_literal_intersection/6» (D m)
@@ -4657,7 +4663,7 @@ theorem literal_ok (ops : ElemOk E K) (S : List (Term × Term)) {t₁ t₂ : Ter
   · simpa using ((open_closed_fields ops S _ l₂ l₁ size' h₂ h₁).wrap MapTag.atom_closed).mono (by omega)
   · simpa using ((closed_fields ops S _ l₁ l₂ size h₁ h₂).wrap MapTag.atom_closed).mono (by omega)
 
-theorem map_line_ok (ops : ElemOk E K) (S : List (Term × Term)) {p t : Term} (hp : MapPos E p) (ht : MapLit E t) :
+theorem map_line_ok (ops : ElemOk E K P) (S : List (Term × Term)) [SeenP P S] {p t : Term} (hp : MapPos E p) (ht : MapLit E t) :
     (∀ m, K + 2 ≤ m → Elixir.Module.Types.Descr.«map_line_intersection/3» (D m) p t (.map S) =
         .ok (.atom "empty")) ∨
       ∃ p', MapPos E p' ∧ ∀ m, K + 2 ≤ m →

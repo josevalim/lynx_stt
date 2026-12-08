@@ -1510,7 +1510,7 @@ def IsH (t : Term) : Prop := ∃ k : Int, t = .tuple #[.integer k, .atom "open",
 def Full (E : Term → Prop) (K : Nat) (S : List (Term × Term)) (e : Term) : Prop :=
   E e ∧ ∀ m, K ≤ m → Elixir.Module.Types.Descr.«empty_seen?/2» (D m) e (.map S) = .ok (.atom "false")
 
-theorem full_term (ops : ElemOk E K) (S : List (Term × Term)) : Full E K S (.atom "term") :=
+theorem full_term (ops : ElemOk E K P) (S : List (Term × Term)) [SeenP P S] : Full E K S (.atom "term") :=
   ⟨ops.term, fun m _ => by rw [Elixir.Module.Types.Descr.«empty_seen?/2».eq_def]; rfl⟩
 
 theorem andAlso_true : Lynx.Except.andAlso (.ok (.atom "true")) (.ok (.atom "true")) Bool.true = .ok (.atom "true") := by
@@ -1551,7 +1551,7 @@ theorem line_closed_empty (d : Dispatcher) (S : Term) : ∀ negs : List Term, (�
 
 /-- Elements of lines and their meets with a negated literal, starting from `acc`: either some meet is empty at every
 call depth from `K`, or all of them are full. -/
-theorem meets_cases (ops : ElemOk E K) (S : List (Term × Term)) : ∀ nl : List Term, (∀ e ∈ nl, E e) →
+theorem meets_cases (ops : ElemOk E K P) (S : List (Term × Term)) [SeenP P S] : ∀ nl : List Term, (∀ e ∈ nl, E e) →
     ∀ acc l : List Term, (∀ e ∈ l, Full E K S e) →
     (∀ m, K ≤ m → Elixir.Module.Types.Descr.«tuple_elements_meets/4» (D m) (Term.list l) (Term.list nl)
       (Term.list acc) (.map S) = .ok (.atom "disjoint")) ∨
@@ -1588,7 +1588,7 @@ theorem meets_cases (ops : ElemOk E K) (S : List (Term × Term)) : ∀ nl : List
 
 /-- Checking each element of a line against a negated literal and their full meets produces lines of full
 elements. -/
-theorem elements_all (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : K ≤ m) (S : List (Term × Term)) (tag rest : Term)
+theorem elements_all (ops : ElemOk E K P) (dops : ElemDiff E K) {m : Nat} (hm : K ≤ m) (S : List (Term × Term)) [SeenP P S] (tag rest : Term)
     (lineOk : ∀ l, l ≠ [] → (∀ e ∈ l, Full E K S e) →
       Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» (D m) tag (Term.list l) rest (.map S) = .ok (.atom "true")) :
     ∀ nl : List Term, (∀ e ∈ nl, E e) → ∀ ms : List Term, ms.length = nl.length → (∀ e ∈ ms, Full E K S e) →
@@ -1639,7 +1639,7 @@ theorem elements_all (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : K 
         · exact hty
         · exact hacc e m) hes
 
-theorem full_fill (ops : ElemOk E K) (S : List (Term × Term)) {l : List Term} (hl : ∀ e ∈ l, Full E K S e)
+theorem full_fill (ops : ElemOk E K P) (S : List (Term × Term)) [SeenP P S] {l : List Term} (hl : ∀ e ∈ l, Full E K S e)
     (k : Nat) : ∀ e ∈ l ++ List.replicate k (Term.atom "term"), Full E K S e := by
   intro e m
   rcases List.mem_append.mp m with m | m
@@ -1647,7 +1647,7 @@ theorem full_fill (ops : ElemOk E K) (S : List (Term × Term)) {l : List Term} (
   · rw [List.eq_of_mem_replicate m]; exact full_term ops S
 
 /-- A line of at least one element minus negations that hold `{term, ...}` is empty. -/
-theorem line_full (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : K ≤ m) (S : List (Term × Term)) : ∀ negs : List Term,
+theorem line_full (ops : ElemOk E K P) (dops : ElemDiff E K) {m : Nat} (hm : K ≤ m) (S : List (Term × Term)) [SeenP P S] : ∀ negs : List Term,
     (∀ t ∈ negs, TupleLit E t) →
     (∃ t ∈ negs, IsH t) → ∀ (tag : String) (l : List Term), l ≠ [] → (∀ e ∈ l, Full E K S e) →
     Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» (D m) (.atom tag) (Term.list l) (Term.list negs) (.map S) =
@@ -1729,7 +1729,7 @@ theorem line_full (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : K ≤
         refine Or.inr ⟨by simp [closed] at cond; omega, ih lits' hrest "open" _ (by simp [ne]) (full_fill ops S hl _)⟩
 
 /-- The empty open line minus negations that hold both `{}` and `{term, ...}` is empty. -/
-theorem line_open_both (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : K ≤ m) (S : List (Term × Term)) :
+theorem line_open_both (ops : ElemOk E K P) (dops : ElemDiff E K) {m : Nat} (hm : K ≤ m) (S : List (Term × Term)) [SeenP P S] :
     ∀ negs : List Term, (∀ t ∈ negs, TupleLit E t) → (∃ t ∈ negs, IsE t) → (∃ t ∈ negs, IsH t) →
     Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» (D m) (.atom "open") (Term.list []) (Term.list negs) (.map S) =
       .ok (.atom "true") := by
@@ -1827,7 +1827,7 @@ theorem line_open_both (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : 
   · exact Or.inr ⟨by simp, line_full ops dops hm S rest lits' hH' "open" _ (by simp) (full_fill ops S (by simp) _)⟩
 
 /-- Any line minus negations that hold both `{}` and `{term, ...}` is empty. -/
-theorem line_both (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : K ≤ m) (S : List (Term × Term)) (negs : List Term)
+theorem line_both (ops : ElemOk E K P) (dops : ElemDiff E K) {m : Nat} (hm : K ≤ m) (S : List (Term × Term)) [SeenP P S] (negs : List Term)
     (lits : ∀ t ∈ negs, TupleLit E t)
     (hE : ∃ t ∈ negs, IsE t) (hH : ∃ t ∈ negs, IsH t) (tag : String) (htag : tag = "open" ∨ tag = "closed")
     (l : List Term) (hl : ∀ e ∈ l, Full E K S e) :
@@ -1843,7 +1843,7 @@ theorem line_both (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : K ≤
 
 /-! Tuple BDDs that no realizable valuation satisfies are empty. -/
 
-theorem zip_len (ops : ElemOk E K) {m : Nat} (hm : K + 1 ≤ m) (l₁ : List Term) (h₁ : ∀ e ∈ l₁, E e) :
+theorem zip_len (ops : ElemOk E K P) {m : Nat} (hm : K + 1 ≤ m) (l₁ : List Term) (h₁ : ∀ e ∈ l₁, E e) :
     ∀ (l₂ : List Term), (∀ e ∈ l₂, E e) → ∀ acc : List Term, (∀ e ∈ acc, E e) →
     ∃ r : List Term, Elixir.Module.Types.Descr.«zip_intersection/4» (D m) (Term.list l₁) (Term.list l₂)
         (Term.list acc) (.function false "Elixir.Module.Types.Descr" "bare_intersection" 2 #[]) = .ok (Term.list r) ∧
@@ -1906,7 +1906,7 @@ def PosE (pos : Term) : Prop := pos = .tuple #[.atom "closed", .nil]
 /-- Lines known to hold only tuples with elements. -/
 def PosH (pos : Term) : Prop := ∃ tag x xs, pos = .tuple #[tag, .cons x xs]
 
-theorem inter_facts (ops : ElemOk E K) {m : Nat} (hm : K + 1 ≤ m) {pos lit : Term} (hp : TuplePos E pos)
+theorem inter_facts (ops : ElemOk E K P) {m : Nat} (hm : K + 1 ≤ m) {pos lit : Term} (hp : TuplePos E pos)
     (hl : TupleOk E lit) :
     (∀ seen, Elixir.Module.Types.Descr.«tuple_line_intersection/3» (D m) pos lit seen = .ok (.atom "empty")) ∨
       ∃ pos', (∀ seen, Elixir.Module.Types.Descr.«tuple_line_intersection/3» (D m) pos lit seen = .ok pos') ∧
@@ -2065,7 +2065,7 @@ def Allowed (pos : Term) (negs : List Term) (e : Bool) : Prop :=
   (e = Bool.true → (¬∃ t ∈ negs, IsE t) ∧ ¬PosH pos) ∧ (e = Bool.false → (¬∃ t ∈ negs, IsH t) ∧ ¬PosE pos)
 
 /-- Lines check first whether some element is empty. -/
-theorem elements_check (ops : ElemOk E K) (S : List (Term × Term)) (l : List Term) (hl : ∀ e ∈ l, E e) :
+theorem elements_check (ops : ElemOk E K P) (S : List (Term × Term)) [SeenP P S] (l : List Term) (hl : ∀ e ∈ l, E e) :
     ∃ b, (∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«tuple_line_elements_empty?/2» (D m) (Term.list l) (.map S) =
       .ok (boolAtom b)) ∧ (b = Bool.false → ∀ e ∈ l, Full E K S e) := by
   have each : ∀ e ∈ l, ∃ b, ∀ m', K ≤ m' →
@@ -2090,7 +2090,7 @@ theorem elements_check (ops : ElemOk E K) (S : List (Term × Term)) (l : List Te
     simp_all [boolAtom]
 
 /-- A line that no tuple can realize is empty. -/
-theorem top_case (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : K + 1 ≤ m) (S : List (Term × Term)) {tag : String}
+theorem top_case (ops : ElemOk E K P) (dops : ElemDiff E K) {m : Nat} (hm : K + 1 ≤ m) (S : List (Term × Term)) [SeenP P S] {tag : String}
     {l : List Term} (g : tag = "open" ∨ tag = "closed") (el : ∀ e ∈ l, E e) {negs : List Term}
     (lits : ∀ t ∈ negs, TupleLit E t) (none : ∀ e, ¬Allowed (.tuple #[.atom tag, Term.list l]) negs e) :
     Elixir.Module.Types.Descr.«tuple_line_empty?/4» (D m) (.atom tag) (Term.list l) (Term.list negs) (.map S) =
@@ -2176,7 +2176,7 @@ theorem flip_above {ok : Term → Prop} {lit x : Term} (wx : Bdd (Above ok lit) 
 theorem flip_self (ρ : Term → Bool) (lit : Term) (v : Bool) : flip ρ lit v lit = v := by
   simp [BddProofs.flip, Std.ReflCmp.compare_self]
 
-theorem tuple_bdd_real (ops : ElemOk E K) (dops : ElemDiff E K) {m : Nat} (hm : K + 1 ≤ m) (S : List (Term × Term)) {ok : Term → Prop}
+theorem tuple_bdd_real (ops : ElemOk E K P) (dops : ElemDiff E K) {m : Nat} (hm : K + 1 ≤ m) (S : List (Term × Term)) [SeenP P S] {ok : Term → Prop}
     {r : Term} (wr : Bdd ok r) :
     (∀ t, ok t → TupleOk E t) → ∀ pos negs, TuplePos E pos → (∀ t ∈ negs, TupleLit E t) → RealUnsat pos negs r →
       Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "tuple") pos (Term.list negs) r (.atom "bdd_top") (.map S) = .ok (.atom "true") := by
@@ -2316,7 +2316,7 @@ theorem line_last (d : Dispatcher) (l : Term) (k : Int) (nl S : Term) :
   split <;> simp_all
 
 /-- Checking each element of a line against a negated literal and their full meets returns a Boolean. -/
-theorem elements_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term × Term)) (tag rest : Term)
+theorem elements_total (ops : ElemOk E K P) (dops : ElemDiff E K) (S : List (Term × Term)) [SeenP P S] (tag rest : Term)
     (lineOk : ∀ l, (∀ e ∈ l, Full E K S e) →
       BoolAt K (fun m => Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» (D m) tag (Term.list l) rest (.map S))) :
     ∀ nl : List Term, (∀ e ∈ nl, E e) → ∀ ms : List Term, ms.length = nl.length → (∀ e ∈ ms, Full E K S e) →
@@ -2436,7 +2436,7 @@ theorem arity_total (S : List (Term × Term)) (m' : Nat) (tag : String) (l : Lis
       simp [Erlang.erlang.«==/2», Lynx.Except.orElse, c, hs m hm, Lynx.Except.andAlso, o, fill, hl m hm, boolAtom]
 
 /-- A line of nonempty element types minus any negated literals returns a Boolean. -/
-theorem line_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term × Term)) :
+theorem line_total (ops : ElemOk E K P) (dops : ElemDiff E K) (S : List (Term × Term)) [SeenP P S] :
     ∀ negs : List Term, (∀ t ∈ negs, TupleLit E t) → ∀ (tag : String) (l : List Term), (∀ e ∈ l, Full E K S e) →
       BoolAt K (fun m => Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» (D m) (.atom tag) (Term.list l)
         (Term.list negs) (.map S)) := by
@@ -2491,7 +2491,7 @@ theorem line_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term × T
       simpa using hb m hm⟩
 
 /-- Lines of element types return a Boolean, whether or not some element is empty. -/
-theorem line_seen_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term × Term)) {tag : String}
+theorem line_seen_total (ops : ElemOk E K P) (dops : ElemDiff E K) (S : List (Term × Term)) [SeenP P S] {tag : String}
     {l : List Term} (el : ∀ e ∈ l, E e) {negs : List Term} (lits : ∀ t ∈ negs, TupleLit E t) :
     BoolAt (K + 1) (fun m => Elixir.Module.Types.Descr.«tuple_line_empty?/4» (D m) (.atom tag) (Term.list l)
       (Term.list negs) (.map S)) := by
@@ -2519,7 +2519,7 @@ theorem line_seen_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term
     simp [check m hm, boolAtom, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
 
 /-- Tuple BDDs of element types return a Boolean along every path. -/
-theorem tuple_bdd_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term × Term)) {ok : Term → Prop}
+theorem tuple_bdd_total (ops : ElemOk E K P) (dops : ElemDiff E K) (S : List (Term × Term)) [SeenP P S] {ok : Term → Prop}
     {r : Term} (wr : Bdd ok r) :
     (∀ t, ok t → TupleLit E t) → ∀ pos negs, TuplePos E pos → (∀ t ∈ negs, TupleLit E t) →
       BoolAt (K + 1) (fun m => Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "tuple") pos (Term.list negs) r (.atom "bdd_top") (.map S)) := by
@@ -2582,8 +2582,10 @@ theorem tuple_bdd_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term
         simp [run m _ hm, dPart, hbu m hm, hbc m hm, Lynx.Except.andAlso, boolAtom]
 
 /-- Tuple types of element types decide their emptiness at every call depth from `K + 1`. -/
-theorem tuple_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term × Term)) {w : Term}
-    (field : TupleField E w) :
+theorem tuple_total (ops : ElemOk E K P) (dops : ElemDiff E K) (S : List (Term × Term)) {w : Term}
+    (field : TupleField E w)
+    (hP : ∀ S', Erlang.maps.«put/3» (.cons (.atom "tuple") w) (.atom "true") (.map S) = .ok (.map S') → SeenP P S' := by
+      intros; exact inferInstance) :
     BoolAt (K + 1) (fun m => Elixir.Module.Types.Descr.«tuple_empty?/2» (D m) w (.map S)) := by
   have wl : Bdd (TupleLit E) w := by
     rcases field with ⟨k, rfl⟩ | wx
@@ -2600,6 +2602,7 @@ theorem tuple_total (ops : ElemOk E K) (dops : ElemDiff E K) (S : List (Term × 
     obtain ⟨S', put⟩ : ∃ S', Erlang.maps.«put/3» (.cons (.atom "tuple") w) (.atom "true") (.map S) =
         .ok (.map S') := by
       simp [Erlang.maps.«put/3»]
+    haveI := hP S' put
     obtain ⟨b, hb⟩ := tuple_bdd_total ops dops S' wl (fun _ h => h) (.tuple #[.atom "open", .nil]) []
       ⟨"open", [], rfl, Or.inl rfl, by simp⟩ (by simp)
     refine ⟨b, fun m hm => ?_⟩
@@ -2636,7 +2639,7 @@ theorem fields_append {a b : List (Term × Term)} (ha : ∀ e ∈ a, FieldValue 
   cases b <;> rfl
 
 /-- `field_empty_seen?/3` of an element type returns a Boolean. -/
-theorem field_empty_total (ops : ElemOk E K) (S : List (Term × Term)) {t : Term} (ht : E t) (o : Bool) :
+theorem field_empty_total (ops : ElemOk E K P) (S : List (Term × Term)) [SeenP P S] {t : Term} (ht : E t) (o : Bool) :
     ∃ b, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«field_empty_seen?/3» (D m) t (boolAtom o) (.map S) =
       .ok (boolAtom b)) := by
   cases o
