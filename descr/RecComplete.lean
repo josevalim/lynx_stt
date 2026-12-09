@@ -614,4 +614,98 @@ theorem kind_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L 
 
 end
 
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+omit g in
+/-- Tuple fields hold the tuple of values that their walks' valuation satisfies. -/
+theorem tuple_point_eval (v : List GW) {x : Term} (fx : TField (E0 Nd L N) x) :
+    dn "tuple" (some x) (gptW (E0 Nd L N) Nd exp (gwTup v)).1.2 =
+      eval (valT (ELd FunTop Nd L N) (gdw (E0 Nd L N) Nd exp) v) x := by
+  rw [gptW_tup, dn_tuple]
+  rcases fx with ⟨k, rfl⟩ | wx
+  · rw [denO_top, eval_leaf, vT_top]
+  · rw [denO_bdd tlit_not wx]
+    refine eval_ext wx fun t ht => ?_
+    have resp : ∀ (a a' : Term) (y : GW), ELd FunTop Nd L N a → ELd FunTop Nd L N a' →
+        Term.compare (Term.fuel a a') a a' = .eq → gdw (E0 Nd L N) Nd exp a' y → gdw (E0 Nd L N) Nd exp a y :=
+      fun a a' y ha ha' c d => gdw_resp no ha ha' c y d
+    have ht' : TupleLit (ELd FunTop Nd L N) t := by
+      obtain ⟨⟨⟨k, tag, l, rfl, gt, el⟩, -⟩, -⟩ := ht
+      exact ⟨k, tag, l, rfl, gt, fun e me => e0_eld (el e me)⟩
+    have i₁ := valT_iffR resp ht' (v := v)
+    have i₂ := valT_iffR (E := E0 Nd L N) (fun a a' y ha ha' c d => resp a a' y (e0_eld ha) (e0_eld ha') c d)
+      ht.1.1 (v := v)
+    cases h₁ : valT (ELd FunTop Nd L N) (gdw (E0 Nd L N) Nd exp) v t <;>
+      cases h₂ : valT (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) v t <;> simp_all
+
+omit g in
+/-- List fields hold the list of values that their walks' valuation satisfies. -/
+theorem list_point_eval (xs : List GW) (last : GW) (ne : xs ≠ []) (nl : ¬tlw last) {x : Term}
+    (fx : LF (E0 Nd L N) x) :
+    dn "list" (some x) (gptW (E0 Nd L N) Nd exp (gwLst xs last ne nl)).1.2 =
+      eval (valL (ELd FunTop Nd L N) (gdw (E0 Nd L N) Nd exp) ⟨xs, last⟩) x := by
+  rw [gptW_lst, dn_listL (e0Base no) fx rfl, dL]
+  refine eval_ext fx fun t ht => ?_
+  have resp : ∀ (a a' : Term) (y : GW), ELd FunTop Nd L N a → ELd FunTop Nd L N a' →
+      Term.compare (Term.fuel a a') a a' = .eq → gdw (E0 Nd L N) Nd exp a' y → gdw (E0 Nd L N) Nd exp a y :=
+    fun a a' y ha ha' c d => gdw_resp no ha ha' c y d
+  have ht' : LLit (ELd FunTop Nd L N) t := by
+    obtain ⟨k, a, b, rfl, ha, hb⟩ := ht
+    exact ⟨k, a, b, rfl, e0_eld ha, e0_eld hb⟩
+  have i₁ := valL_iffR resp ht' (v := ⟨xs, last⟩)
+  have i₂ := valL_iffR (E := E0 Nd L N) (fun a a' y ha ha' c d => resp a a' y (e0_eld ha) (e0_eld ha') c d) ht
+    (v := ⟨xs, last⟩)
+  cases h₁ : valL (ELd FunTop Nd L N) (gdw (E0 Nd L N) Nd exp) ⟨xs, last⟩ t <;>
+    cases h₂ : valL (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) ⟨xs, last⟩ t <;> simp_all
+
+/-- Map fields hold some finite map of values exactly when their walks' valuation satisfies them. -/
+theorem map_point_eval {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (w : MW GW) (xs : List Term) (hxs : ∀ x ∈ xs, MField (E0 Nd L N) x) :
+    ∃ fs, ∀ x ∈ xs, dn "map" (some x) (gptW (E0 Nd L N) Nd exp (gwMp fs)).1.2 =
+      eval (valM (ELd FunTop Nd L N) (gdw (E0 Nd L N) Nd exp) w) x := by
+  classical
+  have fin : ∀ x ∈ xs, ∃ Ts : List Term, (∀ t ∈ Ts, MapLitV (E0 Nd L N) t) ∧
+      ∀ ρ ρ' : Term → Bool, (∀ t ∈ Ts, ρ t = ρ' t) → denO x ρ = denO x ρ' := by
+    intro x mx
+    rcases hxs x mx with ⟨k, rfl⟩ | wx
+    · exact ⟨[], by simp, fun ρ ρ' _ => by rw [denO_top, denO_top]⟩
+    · obtain ⟨Ts, oT, eT⟩ := bdd_finite wx
+      exact ⟨Ts, fun t mt => (oT t mt).1, fun ρ ρ' h => by rw [denO_bdd mlit_not wx, denO_bdd mlit_not wx]; exact eT ρ ρ' h⟩
+  let Ts : List Term := xs.attach.flatMap fun x => Classical.choose (fin x.1 x.2)
+  have sub : ∀ x (mx : x ∈ xs), ∀ t ∈ Classical.choose (fin x mx), t ∈ Ts := fun x mx t mt =>
+    List.mem_flatMap.mpr ⟨⟨x, mx⟩, List.mem_attach _ _, mt⟩
+  have oT : ∀ t ∈ Ts, MapLitV (E0 Nd L N) t := fun t mt => by
+    obtain ⟨⟨x, mx⟩, -, mt⟩ := List.mem_flatMap.mp mt
+    exact (Classical.choose_spec (fin x mx)).1 t mt
+  obtain ⟨Q, hQ⟩ := finite_nsem (den := gdw (E0 Nd L N) Nd exp) Ts oT w
+  refine ⟨keepMW w Q, fun x mx => ?_⟩
+  rw [gptW_mp, dn_map]
+  dsimp only
+  rw [gmwW_keep]
+  have agree : ∀ t ∈ Ts, valM (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) (restrictMW w Q) t =
+      valM (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) w t := fun t mt => by
+    have i := hQ t mt
+    have sGW := semGW g no hK
+    have v₁ : ∀ w' : MW GW, valM (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) w' t = Bool.true →
+        NSem (gdw (E0 Nd L N) Nd exp) t w' := fun w' h =>
+      valM_lit ops dops sGW (mapLitV_mono (fun e he => e0_eld he) (oT t mt))
+        (by rw [valM_cross g no hK ops dops _ (oT t mt)]; exact h)
+    cases h₁ : valM (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) (restrictMW w Q) t <;>
+      cases h₂ : valM (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) w t <;> try rfl
+    · rw [valM_true (oT t mt) (i.mpr (v₁ _ h₂))] at h₁; cases h₁
+    · rw [valM_true (oT t mt) (i.mp (v₁ _ h₁))] at h₂; cases h₂
+  rw [(Classical.choose_spec (fin x mx)).2 _ _ fun t mt => agree t (sub x mx t mt)]
+  rcases hxs x mx with ⟨k, rfl⟩ | wx
+  · rw [denO_top, eval_leaf]
+    exact (valM_true (E := ELd FunTop Nd L N) ⟨k, .atom "open", [], rfl, Or.inl rfl, by simp [FieldsV]⟩
+      (by rw [nsem_lit]; exact msem_open_top _)).symm
+  · rw [denO_bdd mlit_not wx]
+    exact eval_ext wx fun t ht => (valM_cross g no hK ops dops w ht.1).symm
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
