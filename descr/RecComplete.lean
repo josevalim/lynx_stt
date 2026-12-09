@@ -825,4 +825,140 @@ theorem lazy_disj_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop 
 
 end
 
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+/-- Fields of the semantic types are fields of nested types. -/
+theorem nfield_of {name : String} {x : Term}
+    (fx : FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) name x) :
+    NField (EL Nd L N) name x := by
+  have h : NField (E0 Nd L N) name x := by
+    rcases fx with ⟨rfl, b⟩ | ⟨rfl, a⟩ | ⟨rfl, f⟩ | ⟨rfl, l⟩ | ⟨rfl, t⟩ | ⟨rfl, m⟩
+    · exact Or.inl ⟨by simp, by simp, by simp, by simp, Or.inl ⟨rfl, b⟩⟩
+    · exact Or.inl ⟨by simp, by simp, by simp, by simp, Or.inr (Or.inl ⟨rfl, a⟩)⟩
+    · obtain ⟨pos, R, e, -, bR, -⟩ := no.fn.funA f
+      exact Or.inr (Or.inl ⟨rfl, pos, R, e, fun q v hv => (bR q v hv).mono fun t ⟨n, eq, lit⟩ => ⟨n, eq, lit⟩⟩)
+    · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, l⟩)))
+    · refine Or.inr (Or.inr (Or.inl ⟨rfl, ?_⟩))
+      rcases t with top | wb
+      · exact Or.inl top
+      · exact Or.inr (wb.mono fun _ h => h.1)
+    · refine Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, ?_⟩)))
+      rcases m with top | wb
+      · exact Or.inl top
+      · exact Or.inr (wb.mono fun _ h => mlit_ok h)
+  exact NField.mono (fun e he => e0_el g he) h
+
+/-- Semantic types unfold, the top type included, to map types holding the same values and keeping node hashes. -/
+theorem eld_unfH {a : Term} (ha : ELd FunTop Nd L N a) :
+    ∃ A, (∀ m, 3 ≤ m → Unf (D m) a A) ∧
+      DescrC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) A ∧
+      (∀ w, gdw (E0 Nd L N) Nd exp a w ↔ gdw (E0 Nd L N) Nd exp (.map A) w) ∧ HashD N (· ∈ L) (.map A) := by
+  obtain ⟨A, uA, sA, eA⟩ := eld_unfT no ha
+  by_cases ta : a = .atom "term"
+  · subst ta
+    obtain ⟨T, term, -⟩ := unfolded_term_fields
+    have e : A = T := by
+      rcases uA 3 (Nat.le_refl _) with ⟨-, t⟩ | h | ⟨⟨x, y, z, h⟩, -⟩
+      · rw [term] at t; cases t; rfl
+      · cases h
+      · cases h
+    subst e
+    exact ⟨A, uA, sA, eA, g.term A term⟩
+  obtain ⟨A', uA', -, hA⟩ := unfEL g (eld_el no.fn.funA ha) ta
+  obtain rfl := unf_det (uA 3 (Nat.le_refl _)) (uA' 3 (Nat.le_refl _))
+  exact ⟨A, uA, sA, eA, hA⟩
+
+/-- Fields of the semantic types are fields over the universe of the group. -/
+theorem fu_of {name : String} {x : Term}
+    (fx : FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) name x)
+    (hx : HashD N (· ∈ L) x) : FU (EL Nd L N) (univ Nd L N) (fun _ w => HashD N (· ∈ L) w) name x :=
+  ⟨nfield_of g no fx, fieldKeys_of (nfield_of g no fx) hx, hx⟩
+
+end
+
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+/-- Field keys of map types hold values of the map types. -/
+theorem keyDen_map {A : List (Term × Term)} {name : String} {x : Term} (hx : mapLookup A (.atom name) = some x)
+    {w : GW} (h : keyDen Nd L N exp (.cons (.atom name) x) w) : gdw (E0 Nd L N) Nd exp (.map A) w := by
+  obtain ⟨hn, hd⟩ := keyDen_kind no h
+  rw [gdw_map_iff g no, hn, hx]
+  exact hd
+
+/-- The runs of the checks after a given depth from their totality. -/
+theorem empty_transfer {K' : Nat} (ops : ElemOk (ELd FunTop Nd L N) K') {a : Term} (ha : ELd FunTop Nd L N a)
+    (S : List (Term × Term)) {M : Nat} (hM : K' ≤ M)
+    (big : Elixir.Module.Types.Descr.«empty_seen?/2» (D M) a (.map S) = .ok (.atom "true")) {m : Nat} (hm : K' ≤ m) :
+    Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (.atom "true") := by
+  obtain ⟨b, rb⟩ := ops.empty ha S
+  have e := (rb M hM).symm.trans big
+  rw [rb m hm]
+  cases b <;> simp_all [boolAtom]
+
+/-- Emptiness checks answer true on the empty semantic types, when the checks below the seen set are complete. -/
+theorem empty_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K') {S : List (Term × Term)}
+    (hS : AllEmpty Nd L N exp S)
+    (IH : ∀ S', AllEmpty Nd L N exp S' → left (univ Nd L N) S' < left (univ Nd L N) S →
+      CompAt Nd L N exp (K' + 12) S')
+    {a : Term} (ha : ELd FunTop Nd L N a) {M : Nat} (hM : K' + 16 ≤ M) (none : ∀ w, ¬gdw (E0 Nd L N) Nd exp a w) :
+    Elixir.Module.Types.Descr.«empty_seen?/2» (D M) a (.map S) = .ok (.atom "true") := by
+  rcases ha.2 with rfl | mn | ⟨A, rfl, sA⟩
+  · exact absurd (gden_term (term_notin no) (GVal.atm .nil)) (none ⟨.atm .nil, wf_atm _⟩)
+  · have tr : IsTriple a := let ⟨k, x, S, e⟩ := no.shape a mn; ⟨_, _, _, e⟩
+    cases seen : seenK S a
+    case true => exact empty_node_seen (D M) tr seen
+    have put : Erlang.maps.«put/3» a (.atom "true") (.map S) = .ok (.map (S ++ [(a, .atom "true")])) := by
+      simp [Erlang.maps.«put/3», mapPut_fresh seen]
+    obtain ⟨he, ne⟩ := no.expd a mn
+    have hS₁ := allEmpty_put no hS (Or.inl mn) fun w h => by
+      rcases h with ⟨-, h⟩ | ⟨K₀, x, e, -⟩ | ⟨K₀, x, y, e, -⟩
+      · exact none w h
+      · obtain ⟨k, y, S', e'⟩ := no.shape a mn; rw [e'] at e; cases e
+      · obtain ⟨k, y', S', e'⟩ := no.shape a mn; rw [e'] at e; simp [disjKey] at e
+    rw [empty_node_fresh (D M) tr seen put (no.run a mn M (by omega))]
+    exact (IH _ hS₁ (put_left (univ_node mn) seen put)).1 (exp a) M he (by omega) fun w h =>
+      none w (by rw [gdw, gden_node mn ne]; exact h)
+  · by_cases e : A = []
+    · subst e; exact empty_none_seen _ _
+    have hA := hashD_map.mp ha.1
+    have nf : ∀ name x, mapLookup A (.atom name) = some x → ∀ w, ¬keyDen Nd L N exp (.cons (.atom name) x) w :=
+      fun name x hx w h => none w (keyDen_map g no hx h)
+    have kc : ∀ name x, mapLookup A (.atom name) = some x →
+        Elixir.Module.Types.Descr.«empty_key?/3» (D M) (.atom name) x (.map S) = .ok (.atom "true") :=
+      fun name x hx => kind_comp g no hK ops dops jops hS IH (sA.fields name x hx) (hashD_mapLookup hA hx)
+        (nf name x hx) hM
+    have noA : mapLookup A (.atom "atom") = Option.none := by
+      cases hx : mapLookup A (.atom "atom") with
+      | none => rfl
+      | some x =>
+        exfalso
+        obtain ⟨⟨p₀, S₀, -, -⟩, q, hq⟩ := fieldC_atom (sA.fields "atom" x hx)
+        exact nf "atom" x hx ⟨.atm q, wf_atm q⟩ (Or.inr (Or.inl ⟨"atom", x, rfl, by rw [gptW_atm], by
+          rw [gptW_atm, dn_atom]; simpa using hq⟩))
+    have noB : mapLookup A (.atom "bitmap") = Option.none := by
+      cases hx : mapLookup A (.atom "bitmap") with
+      | none => rfl
+      | some x =>
+        exfalso
+        obtain ⟨i, lt, hi⟩ := bit_point (fieldC_bitmap (sA.fields "bitmap" x hx))
+        exact nf "bitmap" x hx (gwBit i lt) (Or.inr (Or.inl ⟨"bitmap", x, rfl, by rw [gptW_bit], by
+          rw [gptW_bit, dn_bitmap]; exact hi⟩))
+    rw [descr_empty_run (D M) sA.static e (bt := Bool.true) (bm := Bool.true) (bl := Bool.true) (bf := Bool.true)
+      (fun x hx => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using kc "tuple" x hx)
+      (fun x hx => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using kc "map" x hx)
+      (fun x hx => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using kc "list" x hx)
+      (fun x hx => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using kc "fun" x hx)]
+    simp [noA, noB, boolAtom]
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
