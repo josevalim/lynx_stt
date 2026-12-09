@@ -364,4 +364,28 @@ theorem kindsCongr {V : Type} (E : Term → Prop) (den : Term → V → Prop) (t
     rw [dn_mapW hw, dn_mapW hw]
     exact denMF_resp fx fx' e w⟩
 
+
+/-! Types over the fields of the semantic layer are nested types of the termination layer. -/
+
+theorem descr_nestFields {E : Term → Prop} {X : List (Term × Term)}
+    (sX : DescrC (FunA E) (TField E) (LF E) (MField E) X) : NestFields E X := by
+  refine ⟨fun q hq => ?_, fun name w hw => ?_⟩
+  · obtain ⟨name, m, rfl⟩ := sX.keys q hq
+    simp [names] at m
+    rcases m with rfl | rfl | rfl | rfl | rfl | rfl <;> simp
+  · rcases sX.fields name w hw with ⟨rfl, b⟩ | ⟨rfl, a⟩ | ⟨rfl, f⟩ | ⟨rfl, l⟩ | ⟨rfl, t⟩ | ⟨rfl, m⟩
+    · exact Or.inl ⟨by simp, by simp, by simp, by simp, Or.inl ⟨rfl, b⟩⟩
+    · exact Or.inl ⟨by simp, by simp, by simp, by simp, Or.inr (Or.inl ⟨rfl, a⟩)⟩
+    · obtain ⟨pos, R, e, -, bR, -⟩ := f
+      exact Or.inr (Or.inl ⟨rfl, pos, R, e, fun q v hv => (bR q v hv).mono fun t ⟨n, eq, lit⟩ => ⟨n, eq, lit⟩⟩)
+    · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, l⟩)))
+    · refine Or.inr (Or.inr (Or.inl ⟨rfl, ?_⟩))
+      rcases t with top | wb
+      · exact Or.inl top
+      · exact Or.inr (wb.mono fun _ h => h.1)
+    · refine Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, ?_⟩)))
+      rcases m with top | wb
+      · exact Or.inl top
+      · exact Or.inr (wb.mono fun _ h => mlit_ok h)
+
 end Elixir.STTDescrProofsTest.Nest
