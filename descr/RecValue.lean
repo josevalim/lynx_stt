@@ -388,4 +388,124 @@ theorem descr_nestFields {E : Term → Prop} {X : List (Term × Term)}
       · exact Or.inl top
       · exact Or.inr (wb.mono fun _ h => mlit_ok h)
 
+
+/-! Literal valuations along maps of values. -/
+
+section
+variable {A B : Type} {E : Term → Prop}
+
+theorem inT_map (den : Term → B → Prop) (f : A → B) {c : Bool} :
+    ∀ (l : List Term) (vs : List A), InT den c l (vs.map f) ↔ InT (fun a x => den a (f x)) c l vs
+  | [], [] => Iff.rfl
+  | [], _ :: _ => Iff.rfl
+  | _ :: _, [] => Iff.rfl
+  | e :: es, x :: xs => by simp only [List.map_cons, InT]; rw [inT_map den f es xs]
+
+theorem valT_map (den : Term → B → Prop) (f : A → B) (vs : List A) :
+    valT E den (vs.map f) = valT E (fun a x => den a (f x)) vs := by
+  funext t
+  simp only [valT, LitSem]
+  congr 1
+  apply propext
+  constructor <;> rintro ⟨t', c, tl, k, tag, l, e, hin⟩
+  · exact ⟨t', c, tl, k, tag, l, e, (inT_map den f l vs).mp hin⟩
+  · exact ⟨t', c, tl, k, tag, l, e, (inT_map den f l vs).mpr hin⟩
+
+theorem valL_map (den : Term → B → Prop) (f : A → B) (xs : List A) (last : A) :
+    valL E den ⟨xs.map f, f last⟩ = valL E (fun a x => den a (f x)) ⟨xs, last⟩ := by
+  funext t
+  simp only [valL, LLitSem]
+  congr 1
+  apply propext
+  constructor <;> rintro ⟨t', c, ll, k, a, b, e, hx, hl⟩
+  · exact ⟨t', c, ll, k, a, b, e, fun x m => hx _ (List.mem_map_of_mem m), hl⟩
+  · refine ⟨t', c, ll, k, a, b, e, fun x m => ?_, hl⟩
+    obtain ⟨y, my, rfl⟩ := List.mem_map.mp m
+    exact hx y my
+
+theorem fieldSem_map (den : Term → B → Prop) (f : A → B) (t : Term) (o : Option A) :
+    FieldSem den t (o.map f) ↔ FieldSem (fun a x => den a (f x)) t o := by
+  simp only [FieldSem]
+  constructor <;> rintro ⟨t', opt, e, hn | ⟨x, ex, hx⟩⟩
+  · exact ⟨t', opt, e, Or.inl ⟨by cases o <;> simp_all, hn.2⟩⟩
+  · cases o with
+    | none => simp at ex
+    | some y => simp at ex; subst ex; exact ⟨t', opt, e, Or.inr ⟨y, rfl, hx⟩⟩
+  · exact ⟨t', opt, e, Or.inl ⟨by simp [hn.1], hn.2⟩⟩
+  · subst ex; exact ⟨t', opt, e, Or.inr ⟨_, rfl, hx⟩⟩
+
+theorem tagSem_map (den : Term → B → Prop) (f : A → B) (tag : Term) (kind : String) (o : Option A) :
+    TagSem den tag kind (o.map f) ↔ TagSem (fun a x => den a (f x)) tag kind o := by
+  unfold TagSem
+  split
+  · cases o <;> simp
+  · exact fieldSem_map den f _ o
+
+theorem mSem_map (den : Term → B → Prop) (f : A → B) (tag : Term) (l : List (Term × Term)) (w : MW A) :
+    MSem den tag l (fun k => (w k).map f) ↔ MSem (fun a x => den a (f x)) tag l w := by
+  have fs : ∀ s, FSem den tag l s ((w (.atom s)).map f) ↔ FSem (fun a x => den a (f x)) tag l s (w (.atom s)) := by
+    intro s; unfold FSem; split
+    · exact fieldSem_map den f _ _
+    · exact tagSem_map den f _ _ _
+  constructor <;> rintro ⟨ha, hd⟩
+  · exact ⟨fun s => (fs s).mp (ha s), fun k i => (tagSem_map den f _ _ _).mp (hd k i)⟩
+  · exact ⟨fun s => (fs s).mpr (ha s), fun k i => (tagSem_map den f _ _ _).mpr (hd k i)⟩
+
+theorem valM_map (den : Term → B → Prop) (f : A → B) (w : MW A) :
+    valM E den (fun k => (w k).map f) = valM E (fun a x => den a (f x)) w := by
+  funext t
+  simp only [valM, NSem]
+  congr 1
+  apply propext
+  constructor <;> rintro ⟨t', c, ml, k, tag, l, e, ms⟩
+  · exact ⟨t', c, ml, k, tag, l, e, (mSem_map den f tag l w).mp ms⟩
+  · exact ⟨t', c, ml, k, tag, l, e, (mSem_map den f tag l w).mpr ms⟩
+
+end
+
+
+section
+variable {A B : Type} {E : Term → Prop}
+
+/-- Rows of a function of values mapped by `f`. -/
+def rowMap (f : A → B) (r : FunSem.Row A) : FunSem.Row B := (r.1.map (Option.map f), r.2.map f)
+
+theorem inDom_map (f : A → B) : ∀ (ts : List (B → Prop)) (os : List (Option A)),
+    FunSem.InDom ts (os.map (Option.map f)) ↔ FunSem.InDom (ts.map fun t x => t (f x)) os
+  | [], [] => Iff.rfl
+  | [], _ :: _ => Iff.rfl
+  | _ :: _, [] => Iff.rfl
+  | t :: ts, o :: os => by
+    simp only [List.map_cons, FunSem.InDom]
+    rw [inDom_map f ts os]
+    cases o <;> simp [FunSem.Opt]
+
+theorem allows_map (den : Term → B → Prop) (f : A → B) (args : List Term) (ret : Term) (r : FunSem.Row A) :
+    FunSem.Allows (args.map den, den ret) (rowMap f r) ↔
+      FunSem.Allows (args.map fun a x => den a (f x), fun x => den ret (f x)) r := by
+  unfold FunSem.Allows rowMap
+  simp only
+  rw [inDom_map f, List.map_map]
+  constructor <;> intro h d
+  · obtain ⟨y, ey, hy⟩ := h d
+    cases e : r.2 with
+    | none => rw [e] at ey; simp at ey
+    | some z => rw [e] at ey; simp at ey; subst ey; exact ⟨z, rfl, hy⟩
+  · obtain ⟨y, ey, hy⟩ := h d
+    exact ⟨f y, by rw [ey]; rfl, hy⟩
+
+theorem valF_map (den : Term → B → Prop) (f : A → B) (g : List (FunSem.Row A)) :
+    valF E den (g.map (rowMap f)) = valF E (fun a x => den a (f x)) g := by
+  funext t
+  simp only [valF]
+  congr 1
+  apply propext
+  constructor <;> rintro ⟨k, args, ret, c, ha, hr, all⟩
+  · exact ⟨k, args, ret, c, ha, hr, fun r mr => (allows_map den f args ret r).mp (all _ (List.mem_map_of_mem mr))⟩
+  · refine ⟨k, args, ret, c, ha, hr, fun r mr => ?_⟩
+    obtain ⟨r', mr', rfl⟩ := List.mem_map.mp mr
+    exact (allows_map den f args ret r').mpr (all r' mr')
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
