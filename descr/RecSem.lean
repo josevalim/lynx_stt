@@ -146,7 +146,8 @@ equal, and nodes expand to semantic types that are not nodes. -/
 structure NodesOk (Nd L : List Term) (N : Nat) (exp : Term → Term) : Prop where
   shape : ∀ n ∈ Nd, IsNode n
   distinct : ∀ n ∈ Nd, ∀ n' ∈ Nd, Term.compare (Term.fuel n n') n n' = .eq → n = n'
-  exp : ∀ n ∈ Nd, ELd Nd L N (exp n) ∧ exp n ∉ Nd
+  expd : ∀ n ∈ Nd, ELd Nd L N (exp n) ∧ exp n ∉ Nd
+  run : ∀ n ∈ Nd, ∀ m, 3 ≤ m → Elixir.Module.Types.Descr.«expand_node/1» (D m) n = .ok (exp n)
 
 section
 variable {Nd L : List Term} {N : Nat} {exp : Term → Term} (no : NodesOk Nd L N exp)
@@ -233,6 +234,44 @@ theorem groupOps (K : Nat) : KindsOps K (TField (E0 Nd L N)) (LF (E0 Nd L N)) (M
   ⟨tupleOps K (e0Base no).toLitOk,
     listOps K (e0Base no) ⟨⟨[⟨.atm .nil, wf_atm _⟩], ⟨.atm .nil, wf_atm _⟩⟩, by simp, by simp [tlw, GVal.IsList]⟩,
     mapOps K⟩
+
+end
+
+
+section
+variable {Nd L : List Term} {N : Nat} {exp : Term → Term} (no : NodesOk Nd L N exp)
+include no
+
+/-- The unfolded top type holds every well-formed value. -/
+theorem gdw_unfolded_term {T : List (Term × Term)} (term : Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T))
+    (w : GW) : gdw (E0 Nd L N) Nd exp (.map T) w ∧
+      DescrC (FunA (E0 Nd L N)) (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) T := by
+  obtain ⟨T', term', sT, -, -, all⟩ := termC (FV := FVal (E0 Nd L N) (gdw (E0 Nd L N) Nd exp)) (groupOps no 0)
+    (Fn := FunA (E0 Nd L N)) funA_top
+  rw [term] at term'; cases term'
+  refine ⟨?_, sT⟩
+  rw [gdw_denD _ _ _ (map_notin no T), denD_map]
+  exact all _ (gptW _ _ _ w).2.1 _ (gptW _ _ _ w).2.2
+
+/-- Semantic types other than the top type unfold to maps over the semantic fields holding the same values. -/
+theorem eld_unf {a : Term} (ha : ELd Nd L N a) (nt : a ≠ .atom "term") :
+    ∃ A, (∀ m, 3 ≤ m → Unf (D m) a A) ∧
+      DescrC (FunA (E0 Nd L N)) (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) A ∧
+      (∀ w, gdw (E0 Nd L N) Nd exp a w ↔ gdw (E0 Nd L N) Nd exp (.map A) w) := by
+  obtain ⟨T, term, -⟩ := unfolded_term_fields
+  rcases ha.2 with rfl | mn | ⟨M, rfl, sM⟩
+  · exact absurd rfl nt
+  · obtain ⟨he, ne⟩ := no.expd a mn
+    have tr : IsTriple a := let ⟨k, x, S, e⟩ := no.shape a mn; ⟨_, _, _, e⟩
+    rcases he.2 with h | h | ⟨R, h, sR⟩
+    · refine ⟨T, fun m hm => Or.inr (Or.inr ⟨tr, _, no.run a mn m hm, Or.inl ⟨h, term⟩⟩),
+        (gdw_unfolded_term no term (⟨GVal.atm .nil, wf_atm _⟩)).2, fun w => ?_⟩
+      rw [gdw, gden_node mn ne, h]
+      exact ⟨fun _ => (gdw_unfolded_term no term w).1, fun _ => gden_term (term_notin no) w.1⟩
+    · exact absurd h ne
+    · refine ⟨R, fun m hm => Or.inr (Or.inr ⟨tr, _, no.run a mn m hm, Or.inr h⟩), sR, fun w => ?_⟩
+      rw [gdw, gden_node mn ne, h]; rfl
+  · exact ⟨M, fun m _ => Or.inr (Or.inl rfl), sM, fun w => Iff.rfl⟩
 
 end
 
