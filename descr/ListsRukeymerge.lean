@@ -3021,7 +3021,7 @@ theorem dn_nil_list {inner : Term} (hi : DE (level t n).E inner) (k : Int) {p : 
     dn "list" (some (.tuple #[.integer k, inner, nilT])) p = Bool.true ↔
       (∀ y ∈ v.xs, denD inner (toPN y)) ∧ denD nilT (toPN v.last) := by
   rw [dn_listL (level t (n + 1)).ef.base (lf_nil hi k) e, dL, eval_leaf,
-    valL_iff (level t (n + 1)).ef.semR ⟨k, inner, nilT, rfl, e_succ hi, e_succ nilT_de⟩, llitSem_iff]
+    valL_iff (level t (n + 1)).ef.semR.toElemSemOps ⟨k, inner, nilT, rfl, e_succ hi, e_succ nilT_de⟩, llitSem_iff]
   exact ⟨fun ⟨h₁, h₂⟩ => ⟨fun y m => (den_succ hi (toPN y)).mp (h₁ y m), (den_succ nilT_de (toPN v.last)).mp h₂⟩,
     fun ⟨h₁, h₂⟩ => ⟨fun y m => (den_succ hi (toPN y)).mpr (h₁ y m), (den_succ nilT_de (toPN v.last)).mpr h₂⟩⟩
 

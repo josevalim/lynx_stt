@@ -2134,7 +2134,7 @@ section
 variable {E : Term → Prop} {K : Nat} {V : Type} {den : Term → V → Prop} {Safe : List (Term × Term) → Prop}
 
 /-- `list_line_negs_empty?/4` answers `true` only when its negations cover the lists of the line. -/
-theorem nl_negs_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E K V den Safe) {tl : V → Prop}
+theorem nl_negs_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSoundS E K V den Safe) {tl : V → Prop}
     (tsem : TailSem E den tl) (S : List (Term × Term)) (hS : Safe S) {a : Term} (ha : E a) :
     ∀ negs : List Term, (∀ t ∈ negs, LLit E t) → ∀ t, E t → ∀ m, K + 2 ≤ m →
       Elixir.Module.Types.Descr.«list_line_negs_empty?/4» (D m) (Term.list negs) a t (.map S) = .ok (.atom "true") →
@@ -2159,7 +2159,7 @@ theorem nl_negs_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E
         simpa [rs, boolAtom, Lynx.Except.guard, isMember] using run
       obtain ⟨N', mN, hN⟩ := ih lits' t ht m hm rc xs hxs y hy
       exact ⟨N', List.mem_cons_of_mem _ mN, hN⟩
-    · have sub : ∀ x, den a x → den nt x := (sem.static_sub ha hnt hS (by omega) rs).mp rfl
+    · have sub : ∀ x, den a x → den nt x := (sem.static_sub ha hnt hS (by omega) rs)
       have cover : den nl y → ∃ N' ∈ Term.tuple #[.integer k, nt, nl] :: rest, LLitSem den N' ⟨xs, y⟩ :=
         fun h => ⟨_, List.mem_cons_self, llitSem_iff.mpr ⟨fun x mx => sub x (hxs x mx), h⟩⟩
       obtain ⟨t', ht', ht'E, dt'⟩ := tsem.unfold hnl
@@ -2183,10 +2183,10 @@ theorem nl_negs_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E
         subst res
         obtain ⟨N', mN, hN⟩ := ih lits' dd hdd m hm h₁ xs hxs y hd
         exact ⟨N', List.mem_cons_of_mem _ mN, hN⟩
-      · exact absurd hd ((sem.empty hdd hS (by omega) (hbe m (by omega))).mp rfl y)
+      · exact absurd hd ((sem.sound hdd hS (by omega) (hbe m (by omega))) y)
 
 /-- `list_line_empty?/4` answers `true` only when the negations cover the lists of the line. -/
-theorem nl_line_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E K V den Safe) {tl : V → Prop}
+theorem nl_line_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSoundS E K V den Safe) {tl : V → Prop}
     (tsem : TailSem E den tl) (S : List (Term × Term)) (hS : Safe S) {a b : Term} (ha : E a) (hb : E b)
     {negs : List Term} (lits : ∀ t ∈ negs, LLit E t) {m : Nat} (hm : K + 2 ≤ m)
     (run : Elixir.Module.Types.Descr.«list_line_empty?/4» (D m) a b (Term.list negs) (.map S) = .ok (.atom "true")) :
@@ -2208,20 +2208,20 @@ theorem nl_line_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E
     · simp only [Bool.false_or] at res
       subst res
       exact nl_negs_sound ops dops sem tsem S hS ha negs lits t htE m hm e₃ xs hxs y hyt
-    · exact absurd hyt ((sem.empty htE hS (by omega) (h₂ m (by omega))).mp rfl y)
+    · exact absurd hyt ((sem.sound htE hS (by omega) (h₂ m (by omega))) y)
   · obtain ⟨x, mx⟩ := List.exists_mem_of_ne_nil xs ne
-    exact absurd (hxs x mx) ((sem.empty ha hS (by omega) (h₁ m (by omega))).mp rfl x)
+    exact absurd (hxs x mx) ((sem.sound ha hS (by omega) (h₁ m (by omega))) x)
 
 /-- `non_empty_list_literals_intersection/2` finds the positive literals of a line empty only when no list is in all
 of them. -/
-theorem nl_literals_sound (ops : ElemOk E K) (sem : ElemSem E K V den Safe) (S : List (Term × Term)) (hS : Safe S)
+theorem nl_literals_sound (ops : ElemOk E K) (sem : ElemSound E K V den Safe) (S : List (Term × Term)) (hS : Safe S)
     (pos : List Term) (lits : ∀ t ∈ pos, LLit E t) :
     ((∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«non_empty_list_literals_intersection/2» (D m) (Term.list pos)
       (.map S) = .ok (.atom "empty")) ∧ ∀ v : LV V, v.xs ≠ [] → ¬∀ t ∈ pos, LLitSem den t v) ∨
     ∃ a b, E a ∧ E b ∧ (∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«non_empty_list_literals_intersection/2» (D m)
       (Term.list pos) (.map S) = .ok (.tuple #[a, b])) ∧
       ∀ v : LV V, ((∀ x ∈ v.xs, den a x) ∧ den b v.last) ↔ ∀ t ∈ pos, LLitSem den t v := by
-  obtain ⟨a, b, ha, hb, fold, semf⟩ := lits_sem ops sem pos lits _ _ ops.term ops.term
+  obtain ⟨a, b, ha, hb, fold, semf⟩ := lits_sem ops sem.toElemSemOps pos lits _ _ ops.term ops.term
   obtain ⟨ea, hea⟩ := ops.empty ha S
   obtain ⟨eb, heb⟩ := ops.empty hb S
   have foldEq : ∀ d, Erlang.lists.«foldl/3» d litsFun (.tuple #[.atom "term", .atom "term"]) (Term.list pos) =
@@ -2255,14 +2255,14 @@ theorem nl_literals_sound (ops : ElemOk E K) (sem : ElemSem E K V den Safe) (S :
     cases ea
     · simp only [Bool.false_or] at e
       subst e
-      exact (sem.empty hb hS (Nat.le_refl K) (heb K (Nat.le_refl K))).mp rfl _ hlast
+      exact (sem.sound hb hS (Nat.le_refl K) (heb K (Nat.le_refl K))) _ hlast
     · obtain ⟨x, mx⟩ := List.exists_mem_of_ne_nil v.xs ne
-      exact (sem.empty ha hS (Nat.le_refl K) (hea K (Nat.le_refl K))).mp rfl x (hxs x mx)
+      exact (sem.sound ha hS (Nat.le_refl K) (hea K (Nat.le_refl K))) x (hxs x mx)
   · exact Or.inr ⟨a, b, ha, hb, fun m hm => by rw [unfold m hm, ite_eq_right e], semf'⟩
 
 /-- Walking the lines of list BDDs answers `true` only when no non-empty list of the walked positives outside the
 negations, with a tail outside `tl`, satisfies the BDD. -/
-theorem list_bdd_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E K V den Safe) {tl : V → Prop}
+theorem list_bdd_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSoundS E K V den Safe) {tl : V → Prop}
     (tsem : TailSem E den tl) {m : Nat} (hm : K + 2 ≤ m) (S : List (Term × Term)) (hS : Safe S) {ok : Term → Prop}
     {r : Term} (wr : Bdd ok r) :
     (∀ t, ok t → LLit E t) → ∀ pos negs, ListPos E pos → (∀ t ∈ negs, LLit E t) →
@@ -2289,8 +2289,8 @@ theorem list_bdd_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS 
     rw [eval_leaf]
     cases e : valL E den v (.tuple #[.integer k, x, y])
     · rfl
-    have hlit := (valL_iff sem.toElemSem hl).mp e
-    rcases list_inter_val ops sem.toElemSem (show K ≤ m by omega) S hS hp hl with ⟨-, empty⟩ | ⟨a, b, ha, hb, ri, sem'⟩
+    have hlit := (valL_iff sem.toElemSound.toElemSemOps hl).mp e
+    rcases list_inter_val ops sem.toElemSound (show K ≤ m by omega) S hS hp hl with ⟨-, empty⟩ | ⟨a, b, ha, hb, ri, sem'⟩
     · exact absurd hlit (empty v ne hv)
     rw [lines_leaf, ri] at run
     simp only [Lynx.Except.ok_bind, line_empty_list] at run
@@ -2312,11 +2312,11 @@ theorem list_bdd_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS 
         · exact hl
         · exact lits t m) rd v ne ny hv (fun N m => by
           rcases List.mem_cons.mp m with rfl | m
-          · exact fun h => by rw [(valL_iff sem.toElemSem hl).mpr h] at e; cases e
+          · exact fun h => by rw [(valL_iff sem.toElemSound.toElemSemOps hl).mpr h] at e; cases e
           · exact hneg N m)
       simp [d']
-    · have hlit := (valL_iff sem.toElemSem hl).mp e
-      rcases list_inter_val ops sem.toElemSem (show K ≤ m by omega) S hS hp hl with ⟨-, empty⟩ | ⟨a, b, ha, hb, ri, sem2⟩
+    · have hlit := (valL_iff sem.toElemSound.toElemSemOps hl).mp e
+      rcases list_inter_val ops sem.toElemSound (show K ≤ m by omega) S hS hp hl with ⟨-, empty⟩ | ⟨a, b, ha, hb, ri, sem2⟩
       · exact absurd hlit (empty v ne hv)
       rw [ri] at rc
       simp only [Lynx.Except.ok_bind] at rc
@@ -2325,7 +2325,7 @@ theorem list_bdd_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS 
 
 /-- `list_empty?/2` answers `true` only for list BDDs that no list of values satisfies, when the BDD is not seen
 and the seen set with it keeps the emptiness of elements exact. -/
-theorem nl_list_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E K V den Safe) {tl : V → Prop}
+theorem nl_list_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSoundS E K V den Safe) {tl : V → Prop}
     (tsem : TailSem E den tl) {m : Nat} (hm : K + 2 ≤ m) {r : Term} (wr : Bdd (LLit E) r) (S : List (Term × Term))
     (fresh : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "list") r) e.1) (.cons (.atom "list") r) e.1 = .eq)) = Bool.false)
     (safe : Safe (S ++ [(.cons (.atom "list") r, .atom "true")]))
@@ -2460,7 +2460,7 @@ theorem nl_valL_eq (ef : EF nd E V den tl K) {N : Nat} (v : LV V) {t : Term} (ht
     valL (EB E N) den v t = valL E den v t := by
   obtain ⟨k, a, b, rfl, ha, hb⟩ := ht
   apply Bool.eq_iff_iff.mpr
-  rw [valL_iff (ef.sem N) ⟨k, a, b, rfl, ha, hb⟩, valL_iff ef.semR ⟨k, a, b, rfl, ha.1, hb.1⟩]
+  rw [valL_iff (ef.sem N).toElemSemOps ⟨k, a, b, rfl, ha, hb⟩, valL_iff ef.semR.toElemSemOps ⟨k, a, b, rfl, ha.1, hb.1⟩]
 
 theorem nl_safeF_put {N : Nat} {S : List (Term × Term)} (hS : SafeN N S) (r : Term)
     (nt : compareExact (fuel (.tuple #[.integer 61102469, .atom "open", .nil]) r) (.tuple #[.integer 61102469, .atom "open", .nil]) r ≠ .eq) (kind : String) :
@@ -2511,11 +2511,11 @@ theorem nl_walk_exact {C : Term → Prop} {Safe : List (Term × Term) → Prop} 
           Elixir.Module.Types.Descr.«bdd_line_intersection/4» (D m) (.atom "list") p t (.map S) = .ok p' ∧
           ∀ v : LV V, (v.xs ≠ [] ∧ ¬tl v.last) → (InPosL den p' v ↔ InPosL den p v ∧ LLitSem den t v) := by
     intro p t hp ht
-    rcases list_inter_val ops sem.toElemSem (show K ≤ m by omega) S hS hp ht with ⟨run, none⟩ | ⟨a, b, ha, hb, run, sem'⟩
+    rcases list_inter_val ops sem.toElemSem.sound (show K ≤ m by omega) S hS hp ht with ⟨run, none⟩ | ⟨a, b, ha, hb, run, sem'⟩
     · exact Or.inl ⟨run, fun v g => none v g.1⟩
     · exact Or.inr ⟨_, ⟨a, b, rfl, ha, hb⟩, ⟨a, b, rfl⟩, run, fun v _ => sem' v⟩
   have hval : ∀ (v : LV V) t, LLit C t → (valL C den v t = Bool.true ↔ LLitSem den t v) :=
-    fun v t ht => valL_iff sem.toElemSem ht
+    fun v t ht => valL_iff sem.toElemSem.toElemSemOps ht
   -- Walking to the top of a line: the line check.
   have line : ∀ pos negs, ListPos C pos → (∀ N ∈ negs, LLit C N) → ∃ b : Bool,
       Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "list") pos (Term.list negs) (.atom "bdd_top")
@@ -2574,7 +2574,7 @@ theorem nl_list_empty (ef : EF nd E V den tl K) {x : Term} (wx : Bdd (LLit E) x)
     simp only [Bool.false_eq_true, false_iff]
     intro all
     have := all _ v₀
-    rw [eval_leaf, (valL_iff ef.semR ⟨_, _, _, rfl, ef.term, ef.term⟩).mpr
+    rw [eval_leaf, (valL_iff ef.semR.toElemSemOps ⟨_, _, _, rfl, ef.term, ef.term⟩).mpr
       (llitSem_iff.mpr ⟨fun x _ => ef.den_term x, ef.den_term _⟩)] at this
     cases this
   by_cases one : 1 ≤ lh x
@@ -2586,7 +2586,7 @@ theorem nl_list_empty (ef : EF nd E V den tl K) {x : Term} (wx : Bdd (LLit E) x)
     · intro e v lv
       subst e
       rw [← agree v]
-      exact nl_list_sound (ef.ops _ one) (ef.dops _) (ef.semS _) (ef.tsem _) (Nat.le_refl _) wb S fresh safe
+      exact nl_list_sound (ef.ops _ one) (ef.dops _) (ef.semS _).soundS (ef.tsem _) (Nat.le_refl _) wb S fresh safe
         (by simpa [boolAtom] using run) v lv.1 lv.2
     · intro unsat
       have := list_empty_val (ef.ops _ one) (ef.dops _) (ef.semS _) (ef.tsem _) (Nat.le_refl _) wb S
@@ -2943,7 +2943,7 @@ theorem nl_leaf_new (ef : EF nd E V den tl K) {a b : Term} (ha : E a) (hb : E b)
 
 theorem nl_llit_val (ef : EF nd E V den tl K) {k : Int} {a b : Term} (ha : E a) (hb : E b) (v : LV V) :
     valL E den v (.tuple #[.integer k, a, b]) = Bool.true ↔ (∀ x ∈ v.xs, den a x) ∧ den b v.last :=
-  (valL_iff ef.semR ⟨k, a, b, rfl, ha, hb⟩).trans llitSem_iff
+  (valL_iff ef.semR.toElemSemOps ⟨k, a, b, rfl, ha, hb⟩).trans llitSem_iff
 
 /-- Optimized intersections of list literals hold the lists of both. -/
 theorem nl_leaf_inter (ef : EF nd E V den tl K) {m : Nat} (hm : K + 1 ≤ m) {k₁ k₂ : Int} {a₁ b₁ a₂ b₂ : Term}

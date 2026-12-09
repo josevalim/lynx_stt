@@ -1902,6 +1902,29 @@ theorem ElemSemS.static_sub (sem : ElemSemS E K V den Safe) {a b : Term} {S : Li
   · simp [Erlang.erlang.«=:=/2», same] at run
     exact sem.sub ha hb hS hm run
 
+/-- Element types whose emptiness and inclusion checks are sound. -/
+structure ElemSoundS (E : Term → Prop) (K : Nat) (V : Type) (den : Term → V → Prop) (Safe : List (Term × Term) → Prop) :
+    Prop extends ElemSound E K V den Safe where
+  subSound : ∀ {a b : Term} {S : List (Term × Term)} {m : Nat}, E a → E b → Safe S → K ≤ m →
+    Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) a b (.map S) = .ok (.atom "true") →
+    ∀ v, den a v → den b v
+
+theorem ElemSemS.soundS (sem : ElemSemS E K V den Safe) : ElemSoundS E K V den Safe :=
+  ⟨sem.toElemSem.sound, fun ha hb hS hm run => (sem.sub (s := Bool.true) ha hb hS hm run).mp rfl⟩
+
+/-- `subtype_static?/3` answers true only for inclusions, under seen sets where inclusion checks are sound. -/
+theorem ElemSoundS.static_sub (sem : ElemSoundS E K V den Safe) {a b : Term} {S : List (Term × Term)} {m : Nat}
+    (ha : E a) (hb : E b) (hS : Safe S) (hm : K ≤ m)
+    (run : Elixir.Module.Types.Descr.«subtype_static?/3» (D m) a b (.map S) = .ok (.atom "true")) :
+    ∀ v, den a v → den b v := by
+  rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def] at run
+  by_cases same : compareExact (fuel b a) b a = .eq
+  · exact fun v hv => sem.resp hb ha (compare_eq_of_compareExact_eq _ _ same) hv
+  · simp [Erlang.erlang.«=:=/2», same] at run
+    exact sem.subSound ha hb hS hm run
+
+instance : Coe (ElemSemS E K V den Safe) (ElemSoundS E K V den Safe) := ⟨ElemSemS.soundS⟩
+
 /-- Tuples of values in the elements of a tuple literal: of the same size when closed, otherwise at least as large. -/
 def InT (den : Term → V → Prop) (closed : Bool) : List Term → List V → Prop
   | [], [] => True
@@ -3742,11 +3765,11 @@ theorem valL_iffR (resp : ∀ (e e' : Term) (v : V), E e → E e' → compare (f
     exact ⟨fun x mx => resp _ _ _ ha ha' ea (h.1 x mx), resp _ _ _ hb hb' eb h.2⟩
   · intro h; exact ⟨t, compare_self t, ht, h⟩
 
-theorem valL_iff (sem : ElemSem E K V den Safe) {v : LV V} {t : Term} (ht : LLit E t) :
+theorem valL_iff (sem : ElemSemOps E K V den) {v : LV V} {t : Term} (ht : LLit E t) :
     valL E den v t = Bool.true ↔ LLitSem den t v := valL_iffR (E := E) (den := den) (fun _ _ _ => sem.resp) ht
 
 /-- Intersecting the positive literals of a line keeps the lists in all of them. -/
-theorem lits_sem (ops : ElemOk E K) (sem : ElemSem E K V den Safe) :
+theorem lits_sem (ops : ElemOk E K) (sem : ElemSemOps E K V den) :
     ∀ (l : List Term), (∀ t ∈ l, LLit E t) → ∀ a b, E a → E b →
       ∃ a' b', E a' ∧ E b' ∧ (∀ m, K + 1 ≤ m →
         Erlang.lists.«foldl_1/3» (D m) litsFun (.tuple #[a, b]) (Term.list l) = .ok (.tuple #[a', b'])) ∧
@@ -3888,7 +3911,7 @@ theorem literals_val (ops : ElemOk E K) (sem : ElemSem E K V den Safe) (S : List
     ∃ a b, E a ∧ E b ∧ (∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«non_empty_list_literals_intersection/2» (D m)
       (Term.list pos) (.map S) = .ok (.tuple #[a, b])) ∧
       ∀ v : LV V, ((∀ x ∈ v.xs, den a x) ∧ den b v.last) ↔ ∀ t ∈ pos, LLitSem den t v := by
-  obtain ⟨a, b, ha, hb, fold, semf⟩ := lits_sem ops sem pos lits _ _ ops.term ops.term
+  obtain ⟨a, b, ha, hb, fold, semf⟩ := lits_sem ops sem.toElemSemOps pos lits _ _ ops.term ops.term
   obtain ⟨ea, hea⟩ := ops.empty ha S
   obtain ⟨eb, heb⟩ := ops.empty hb S
   have foldEq : ∀ d, Erlang.lists.«foldl/3» d litsFun (.tuple #[.atom "term", .atom "term"]) (Term.list pos) =
@@ -3935,7 +3958,7 @@ theorem inPosL_iff {a b : Term} {v : LV V} : InPosL den (.tuple #[a, b]) v ↔ (
   · rintro ⟨h₁, h₂⟩; exact ⟨a, b, rfl, h₁, h₂⟩
 
 /-- Intersecting a list line with a literal keeps the lists of both, or finds no non-empty list in both. -/
-theorem list_inter_val (ops : ElemOk E K) (sem : ElemSem E K V den Safe) {m : Nat} (hm : K ≤ m)
+theorem list_inter_val (ops : ElemOk E K) (sem : ElemSound E K V den Safe) {m : Nat} (hm : K ≤ m)
     (S : List (Term × Term)) (hS : Safe S) {p t : Term} (hp : ListPos E p) (ht : LLit E t) :
     (Elixir.Module.Types.Descr.«bdd_line_intersection/4» (D m) (.atom "list") p t (.map S) = .ok (.atom "empty") ∧
         ∀ v : LV V, v.xs ≠ [] → InPosL den p v → ¬LLitSem den t v) ∨
@@ -3950,8 +3973,8 @@ theorem list_inter_val (ops : ElemOk E K) (sem : ElemSem E K V den Safe) {m : Na
   have db := sem.inter eb₁ eb₂ hm (rb m hm)
   obtain ⟨xa, sa⟩ := ops.empty ea S
   obtain ⟨xb, sb⟩ := ops.empty eb S
-  have na := sem.empty ea hS hm (sa m hm)
-  have nb := sem.empty eb hS hm (sb m hm)
+  have na : xa = Bool.true → ∀ v, ¬den a v := fun h => by subst h; exact sem.sound ea hS hm (sa m hm)
+  have nb : xb = Bool.true → ∀ v, ¬den b v := fun h => by subst h; exact sem.sound eb hS hm (sb m hm)
   simp only [line_inter_list]
   unfold Elixir.Module.Types.Descr.«list_line_intersection/3»
   by_cases ne : xa = Bool.false ∧ xb = Bool.false
@@ -3974,8 +3997,8 @@ theorem list_inter_val (ops : ElemOk E K) (sem : ElemSem E K V den Safe) {m : Na
       cases xa
       · cases xb
         · exact ne ⟨rfl, rfl⟩
-        · exact (nb.mp rfl) _ ((db _).mpr ⟨hv.2, hl.2⟩)
-      · exact (na.mp rfl) _ ((da x).mpr ⟨hv.1 x mx, hl.1 x mx⟩)
+        · exact (nb rfl) _ ((db _).mpr ⟨hv.2, hl.2⟩)
+      · exact (na rfl) _ ((da x).mpr ⟨hv.1 x mx, hl.1 x mx⟩)
 
 /-- Walking the lines of list BDDs finds every line empty when no non-empty list with a tail outside `tl` of the
 walked positives, outside the negations, satisfies the BDD. -/
@@ -4004,7 +4027,7 @@ theorem list_bdd_val (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E 
     exact lines_bot _ _ _ _ _ _
   · intro ok k x y okl okLit pos negs hp lits g
     have hl := okLit _ okl
-    rcases list_inter_val ops sem.toElemSem (show K ≤ m by omega) S hS hp hl with ⟨empty, -⟩ | ⟨a, b, ha, hb, run, sem'⟩
+    rcases list_inter_val ops sem.toElemSem.sound (show K ≤ m by omega) S hS hp hl with ⟨empty, -⟩ | ⟨a, b, ha, hb, run, sem'⟩
     · rw [lines_leaf]; simp [empty]
     rw [lines_leaf]
     simp [run, line_empty_list]
@@ -4012,7 +4035,7 @@ theorem list_bdd_val (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E 
     refine Classical.byContradiction fun none => ?_
     obtain ⟨hpos, hlit⟩ := (sem' ⟨xs, y'⟩).mp (inPosL_iff.mpr ⟨hxs, hy⟩)
     have := g ⟨xs, y'⟩ ne ny hpos fun N mN hN => none ⟨N, mN, hN⟩
-    rw [eval_leaf, (valL_iff sem.toElemSem hl).mpr hlit] at this
+    rw [eval_leaf, (valL_iff sem.toElemSem.toElemSemOps hl).mpr hlit] at this
     cases this
   · intro ok h lit c u d leaf okl hc hu hd ic iu idd okLit pos negs hp lits g
     have hl := okLit _ okl
@@ -4026,7 +4049,7 @@ theorem list_bdd_val (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E 
       have nl : valL E den v lit = Bool.false := by
         cases e : valL E den v lit
         · rfl
-        · exact absurd ((valL_iff sem.toElemSem hl).mp e) (nn lit List.mem_cons_self)
+        · exact absurd ((valL_iff sem.toElemSem.toElemSemOps hl).mp e) (nn lit List.mem_cons_self)
       have := g v ne ny hv fun N mN => nn N (List.mem_cons_of_mem _ mN)
       simp only [eval_node, nl] at this
       simp at this
@@ -4039,13 +4062,13 @@ theorem list_bdd_val (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E 
       · simp [hu'] at this
     rw [list_cons] at dPart
     rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
-    rcases list_inter_val ops sem.toElemSem (show K ≤ m by omega) S hS hp hl with ⟨empty, -⟩ | ⟨a, b, ha, hb, run, sem2⟩
+    rcases list_inter_val ops sem.toElemSem.sound (show K ≤ m by omega) S hS hp hl with ⟨empty, -⟩ | ⟨a, b, ha, hb, run, sem2⟩
     · obtain ⟨_, _, rfl, -⟩ := hp
       simp [empty, dPart, uPart, Lynx.Except.andAlso]
     have cRes := ic okLit' _ negs ⟨a, b, rfl, ha, hb⟩ lits fun v ne ny hv nn => by
       obtain ⟨hpos, hlit⟩ := (sem2 v).mp hv
       have := g v ne ny hpos nn
-      simp only [eval_node, (valL_iff sem.toElemSem hl).mpr hlit] at this
+      simp only [eval_node, (valL_iff sem.toElemSem.toElemSemOps hl).mpr hlit] at this
       simp at this
       exact this.1
     obtain ⟨_, _, rfl, -⟩ := hp
@@ -4062,7 +4085,7 @@ theorem list_empty_val (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS 
   by_cases top : r = .tuple #[.integer 46675407, .atom "term", .atom "term"]
   · subst top
     have := unsat ⟨[x₀], y₀⟩ (by simp) hy₀
-    rw [eval_leaf, (valL_iff sem.toElemSem ⟨_, _, _, rfl, ops.term, ops.term⟩).mpr
+    rw [eval_leaf, (valL_iff sem.toElemSem.toElemSemOps ⟨_, _, _, rfl, ops.term, ops.term⟩).mpr
       (llitSem_iff.mpr ⟨fun x _ => sem.term x, sem.term _⟩)] at this
     cases this
   by_cases seen : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "list") r) e.1) (.cons (.atom "list") r) e.1 = .eq)) = Bool.true
