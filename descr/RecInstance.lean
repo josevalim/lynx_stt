@@ -487,4 +487,102 @@ theorem group_totOk : TotOk (EL Nd L N) (univ Nd L N) (fun _ w => HashD N (· �
 
 end
 
+
+/-! Every finite set of terms keeps the deep invariant for some literals and bound. -/
+
+theorem HashD.mono {N N' : Nat} {Lf Lf' : Term → Prop} (hL : ∀ x, Lf x → Lf' x) (hN : N ≤ N') {t : Term}
+    (h : HashD N Lf t) : HashD N' Lf' t := by
+  induction h with
+  | integer i => exact .integer i
+  | float f => exact .float f
+  | atom s => exact .atom s
+  | reference r => exact .reference r
+  | function e m n a caps _ ih => exact .function e m n a caps ih
+  | pid p => exact .pid p
+  | tuple l _ h5 h3 ih => exact .tuple l ih (fun h a b c d e => by have := h5 h a b c d e; omega) (fun k x y e => hL _ (h3 k x y e))
+  | map es _ _ hk ih₁ ih₂ => exact .map es ih₁ ih₂ (fun e me i ei => by have := hk e me i ei; omega)
+  | nil => exact .nil
+  | cons a b _ _ iha ihb => exact .cons a b iha ihb
+  | bitstring bs lb v => exact .bitstring bs lb v
+
+/-- Terms that keep the deep invariant for literals `L` that keep it too. -/
+def Closed (L : List Term) (N : Nat) (t : Term) : Prop := HashD N (· ∈ L) t ∧ ∀ x ∈ L, HashD N (· ∈ L) x
+
+theorem closed_mono {L L' : List Term} {N N' : Nat} (hL : ∀ x ∈ L, x ∈ L') (hN : N ≤ N') {t : Term}
+    (h : HashD N (· ∈ L) t) : HashD N' (· ∈ L') t := HashD.mono (fun x m => hL x m) hN h
+
+/-- Finitely many terms keeping the invariant for their own literals keep it for common ones. -/
+theorem closed_list {α : Type} (f : α → Term) :
+    ∀ l : List α, (∀ x ∈ l, ∃ L N, Closed L N (f x)) →
+      ∃ (L : List Term) (N : Nat), (∀ x ∈ l, HashD N (· ∈ L) (f x)) ∧ ∀ y ∈ L, HashD N (· ∈ L) y
+  | [], _ => ⟨[], 0, by simp, by simp⟩
+  | x :: xs, h => by
+    obtain ⟨L₁, N₁, hx, cl₁⟩ := h x List.mem_cons_self
+    obtain ⟨L₂, N₂, hxs, cl₂⟩ := closed_list f xs fun y m => h y (List.mem_cons_of_mem _ m)
+    have s₁ : ∀ y ∈ L₁, y ∈ L₁ ++ L₂ := fun y m => List.mem_append_left _ m
+    have s₂ : ∀ y ∈ L₂, y ∈ L₁ ++ L₂ := fun y m => List.mem_append_right _ m
+    refine ⟨L₁ ++ L₂, max N₁ N₂, fun y my => ?_, fun y my => ?_⟩
+    · rcases List.mem_cons.mp my with rfl | my
+      · exact closed_mono s₁ (Nat.le_max_left _ _) hx
+      · exact closed_mono s₂ (Nat.le_max_right _ _) (hxs y my)
+    · rcases List.mem_append.mp my with my | my
+      · exact closed_mono s₁ (Nat.le_max_left _ _) (cl₁ y my)
+      · exact closed_mono s₂ (Nat.le_max_right _ _) (cl₂ y my)
+
+def head5 : List Term → Nat
+  | [.integer h, _, _, _, _] => h.natAbs + 1
+  | _ => 0
+
+def keysBound : List (Term × Term) → Nat
+  | [] => 0
+  | e :: es => max (match e.1 with | .integer i => i.natAbs + 1 | _ => 0) (keysBound es)
+
+theorem keysBound_lt : ∀ {es : List (Term × Term)} {e : Term × Term}, e ∈ es → ∀ i : Int, e.1 = .integer i →
+    i.natAbs < keysBound es
+  | x :: xs, e, me, i, ei => by
+    rcases List.mem_cons.mp me with rfl | me
+    · simp only [keysBound, ei]; omega
+    · have := keysBound_lt me i ei; simp only [keysBound]; omega
+
+theorem exists_closed (t : Term) : ∃ L N, Closed L N t := by
+  induction t with
+  | integer i => exact ⟨[], 0, .integer i, by simp⟩
+  | float f => exact ⟨[], 0, .float f, by simp⟩
+  | atom s => exact ⟨[], 0, .atom s, by simp⟩
+  | reference r => exact ⟨[], 0, .reference r, by simp⟩
+  | pid p => exact ⟨[], 0, .pid p, by simp⟩
+  | nil => exact ⟨[], 0, .nil, by simp⟩
+  | bitstring bs lb v => exact ⟨[], 0, .bitstring bs lb v, by simp⟩
+  | cons a b iha ihb =>
+    obtain ⟨L, N, h, cl⟩ := closed_list id [a, b] (by simp; exact ⟨iha, ihb⟩)
+    exact ⟨L, N, .cons a b (h a (by simp)) (h b (by simp)), cl⟩
+  | function e m n a caps ih =>
+    obtain ⟨L, N, h, cl⟩ := closed_list id caps.toList (fun x mx => ih x (by simpa using mx))
+    exact ⟨L, N, .function e m n a caps h, cl⟩
+  | tuple xs ih =>
+    obtain ⟨l⟩ := xs
+    obtain ⟨L, N, h, cl⟩ := closed_list id l (fun x mx => ih x (by simpa using mx))
+    have sub : ∀ y ∈ L, y ∈ L ++ [.tuple ⟨l⟩] := fun y m => List.mem_append_left _ m
+    have self : HashD (max N (head5 l)) (· ∈ L ++ [.tuple ⟨l⟩]) (.tuple ⟨l⟩) := by
+      refine hashD_tuple.mpr ⟨fun x mx => closed_mono sub (Nat.le_max_left _ _) (h x mx), fun hh a b c d e => ?_,
+        fun k x y e => by simp⟩
+      subst e; simp only [head5]; omega
+    refine ⟨L ++ [.tuple ⟨l⟩], max N (head5 l), self, fun y my => ?_⟩
+    rcases List.mem_append.mp my with my | my
+    · exact closed_mono sub (Nat.le_max_left _ _) (cl y my)
+    · simp at my; subst my; exact self
+  | map es ih =>
+    obtain ⟨L, N, h, cl⟩ := closed_list id (es.flatMap fun e => [e.1, e.2]) (fun x mx => by
+      obtain ⟨e, me, mx⟩ := List.mem_flatMap.mp mx
+      simp only [List.mem_cons, List.mem_nil_iff, or_false] at mx
+      rcases mx with rfl | rfl
+      · exact (ih e.1 e.2 me).1
+      · exact (ih e.1 e.2 me).2)
+    have le : N ≤ max N (keysBound es) := Nat.le_max_left _ _
+    refine ⟨L, max N (keysBound es), .map es (fun e me => closed_mono (fun _ m => m) le (h e.1 ?_))
+      (fun e me => closed_mono (fun _ m => m) le (h e.2 ?_))
+      (fun e me i ei => by have := keysBound_lt me i ei; omega), fun y my => closed_mono (fun _ m => m) le (cl y my)⟩
+    · exact List.mem_flatMap.mpr ⟨e, me, by simp⟩
+    · exact List.mem_flatMap.mpr ⟨e, me, by simp⟩
+
 end Elixir.STTDescrProofsTest.Nest
