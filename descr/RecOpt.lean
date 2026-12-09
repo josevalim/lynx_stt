@@ -221,41 +221,75 @@ omit ef in
 theorem tn_up {z : Term} (hz : MField TN z) : MField Ty z :=
   OField.mono (fun _ h => MLit.mono (fun _ h => tn_ty gc h) h) hz
 
+/-- Optimized unions of map fields whose literals hold the top and empty types. -/
+theorem tn_opt_union {x y : Term} (fx : MField TN x) (fy : MField TN y) (S : List (Term × Term)) {m : Nat}
+    (hm : Ke + 2 ≤ m) :
+    ∃ r, Elixir.Module.Types.Descr.«opt_map_union/3» (D m) x y (.map S) = .ok r ∧ MField TN r ∧
+      ∀ w, denMF Ty (gdw Ty Nd exp) r w = (denMF Ty (gdw Ty Nd exp) x w || denMF Ty (gdw Ty Nd exp) y w) := by
+  obtain ⟨r, run, fr, -, sem⟩ := opt_map_union_sem (tn_base gc ef) id hm fx fy S
+    ((tn_seen gc S _ _ _).mono fun _ h => h.toU)
+  refine ⟨r, run, fr, fun w => ?_⟩
+  rw [← tn_tr gc fr, ← tn_tr gc fx, ← tn_tr gc fy, sem]
+
+/-- Optimized intersections of map fields whose literals hold the top and empty types. -/
+theorem tn_opt_inter {x y : Term} (fx : MField TN x) (fy : MField TN y) (S : List (Term × Term)) {m : Nat}
+    (hm : Ke + 3 ≤ m) :
+    ∃ r, Elixir.Module.Types.Descr.«opt_map_intersection/3» (D m) x y (.map S) = .ok r ∧ MField TN r ∧
+      ∀ w, denMF Ty (gdw Ty Nd exp) r w = (denMF Ty (gdw Ty Nd exp) x w && denMF Ty (gdw Ty Nd exp) y w) := by
+  obtain ⟨r, run, fr, sem⟩ := opt_map_inter_val (tn_base gc ef) id tn_term tn_none hm fx fy S
+    ((tn_seen gc S _ _ _).mono fun _ h => h.toI)
+  refine ⟨r, run, fr, fun w => ?_⟩
+  rw [← tn_tr gc fr, ← tn_tr gc fx, ← tn_tr gc fy, sem]
+
+/-- Optimized differences of map fields whose literals hold the top and empty types. -/
+theorem tn_opt_diff {x y : Term} (fx : MField TN x) (fy : MField TN y) (S : List (Term × Term)) {n : Nat}
+    (hn : Ke ≤ n) :
+    ∃ w, Elixir.Module.Types.Descr.«opt_map_difference/3» (D (n + 1)) x y (.map S) = .ok w ∧
+      (kept (.atom "map", w) = Bool.true → MField TN w ∧
+        ∀ v, denMF Ty (gdw Ty Nd exp) w v = (denMF Ty (gdw Ty Nd exp) x v && !denMF Ty (gdw Ty Nd exp) y v)) ∧
+      (kept (.atom "map", w) = Bool.false →
+        ∀ v, (denMF Ty (gdw Ty Nd exp) x v && !denMF Ty (gdw Ty Nd exp) y v) = Bool.false) := by
+  obtain ⟨r, run, k, d⟩ := opt_map_diff_val (tn_base gc ef) id hn fx fy S (tn_seen gc S _ _ _)
+  refine ⟨r, run, fun kw => ⟨(k kw).1, fun v => ?_⟩, fun kw v => ?_⟩
+  · rw [← tn_tr gc (k kw).1, ← tn_tr gc fx, ← tn_tr gc fy, (k kw).2]
+  · rw [← tn_tr gc fx, ← tn_tr gc fy]; exact d kw v
+
 /-- Optimized unions of top map fields. -/
 theorem mftop_opt_union {x y : Term} (fx : MFTop x) (fy : MFTop y) (S : List (Term × Term)) {m : Nat}
     (hm : Ke + 2 ≤ m) :
-    ∃ r, Elixir.Module.Types.Descr.«opt_map_union/3» (D m) x y (.map S) = .ok r ∧ MField Ty r ∧
-      ∀ w, denMF Ty (gdw Ty Nd exp) r w = (denMF Ty (gdw Ty Nd exp) x w || denMF Ty (gdw Ty Nd exp) y w) := by
-  obtain ⟨r, run, fr, -, sem⟩ := opt_map_union_sem (tn_base gc ef) id hm (mftop_tn fx) (mftop_tn fy) S
-    ((tn_seen gc S _ _ _).mono fun _ h => h.toU)
-  refine ⟨r, run, tn_up gc fr, fun w => ?_⟩
-  rw [← tn_tr gc fr, ← tn_tr gc (mftop_tn fx), ← tn_tr gc (mftop_tn fy), sem]
+    ∃ r, Elixir.Module.Types.Descr.«opt_map_union/3» (D m) x y (.map S) = .ok r ∧ MField TN r ∧
+      ∀ w, denMF Ty (gdw Ty Nd exp) r w = (denMF Ty (gdw Ty Nd exp) x w || denMF Ty (gdw Ty Nd exp) y w) :=
+  tn_opt_union gc ef (mftop_tn fx) (mftop_tn fy) S hm
 
 /-- Optimized intersections of top map fields. -/
 theorem mftop_opt_inter {x y : Term} (fx : MFTop x) (fy : MFTop y) (S : List (Term × Term)) {m : Nat}
     (hm : Ke + 3 ≤ m) :
-    ∃ r, Elixir.Module.Types.Descr.«opt_map_intersection/3» (D m) x y (.map S) = .ok r ∧ MField Ty r ∧
-      ∀ w, denMF Ty (gdw Ty Nd exp) r w = (denMF Ty (gdw Ty Nd exp) x w && denMF Ty (gdw Ty Nd exp) y w) := by
-  obtain ⟨r, run, fr, sem⟩ := opt_map_inter_val (tn_base gc ef) id tn_term tn_none hm (mftop_tn fx) (mftop_tn fy) S
-    ((tn_seen gc S _ _ _).mono fun _ h => h.toI)
-  refine ⟨r, run, tn_up gc fr, fun w => ?_⟩
-  rw [← tn_tr gc fr, ← tn_tr gc (mftop_tn fx), ← tn_tr gc (mftop_tn fy), sem]
+    ∃ r, Elixir.Module.Types.Descr.«opt_map_intersection/3» (D m) x y (.map S) = .ok r ∧ MField TN r ∧
+      ∀ w, denMF Ty (gdw Ty Nd exp) r w = (denMF Ty (gdw Ty Nd exp) x w && denMF Ty (gdw Ty Nd exp) y w) :=
+  tn_opt_inter gc ef (mftop_tn fx) (mftop_tn fy) S hm
 
 /-- Optimized differences of top map fields. -/
 theorem mftop_opt_diff {x y : Term} (fx : MFTop x) (fy : MFTop y) (S : List (Term × Term)) {n : Nat}
     (hn : Ke ≤ n) :
     ∃ w, Elixir.Module.Types.Descr.«opt_map_difference/3» (D (n + 1)) x y (.map S) = .ok w ∧
-      (kept (.atom "map", w) = Bool.true → MField Ty w ∧
+      (kept (.atom "map", w) = Bool.true → MField TN w ∧
         ∀ v, denMF Ty (gdw Ty Nd exp) w v = (denMF Ty (gdw Ty Nd exp) x v && !denMF Ty (gdw Ty Nd exp) y v)) ∧
       (kept (.atom "map", w) = Bool.false →
-        ∀ v, (denMF Ty (gdw Ty Nd exp) x v && !denMF Ty (gdw Ty Nd exp) y v) = Bool.false) := by
-  obtain ⟨r, run, k, d⟩ := opt_map_diff_val (tn_base gc ef) id hn (mftop_tn fx) (mftop_tn fy) S
-    (tn_seen gc S _ _ _)
-  refine ⟨r, run, fun kw => ⟨tn_up gc (k kw).1, fun v => ?_⟩, fun kw v => ?_⟩
-  · rw [← tn_tr gc (k kw).1, ← tn_tr gc (mftop_tn fx), ← tn_tr gc (mftop_tn fy), (k kw).2]
-  · rw [← tn_tr gc (mftop_tn fx), ← tn_tr gc (mftop_tn fy)]; exact d kw v
+        ∀ v, (denMF Ty (gdw Ty Nd exp) x v && !denMF Ty (gdw Ty Nd exp) y v) = Bool.false) :=
+  tn_opt_diff gc ef (mftop_tn fx) (mftop_tn fy) S hn
 
 end
+
+/-- Fields other than map fields whatever the class of the map fields. -/
+theorem fieldC_nomap {Fn TF LF MF MF' : Term → Prop} {name : String} {x : Term} (h : FieldC Fn TF LF MF name x)
+    (nm : name ≠ "map") : FieldC Fn TF LF MF' name x := by
+  rcases h with h | h | h | h | h | ⟨rfl, -⟩
+  · exact Or.inl h
+  · exact Or.inr (Or.inl h)
+  · exact Or.inr (Or.inr (Or.inl h))
+  · exact Or.inr (Or.inr (Or.inr (Or.inl h)))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h))))
+  · exact absurd rfl nm
 
 
 /-! Fields under monotone classes. -/
@@ -339,6 +373,12 @@ theorem om_eld {x : Term} (h : OM Nd L N x) : ELd FunTop Nd L N x := by
   · exact Or.inr (Or.inl mn)
   · exact Or.inr (Or.inr ⟨M, rfl, omap_descr sM⟩)
 
+theorem tn_om {e : Term} (h : TN e) : OM Nd L N e := by
+  rcases h with rfl | rfl
+  · exact ⟨.atom _, Or.inl rfl⟩
+  · exact ⟨hashD_none, Or.inr (Or.inr ⟨[], rfl, ⟨fun q h => by simp [mapLookup] at h,
+      fun w x h => by simp [mapLookup] at h⟩⟩)⟩
+
 theorem e0_om {e : Term} (h : E0 Nd L N e) : OM Nd L N e := by
   refine ⟨h.1, ?_⟩
   rcases h.2 with (rfl | ⟨X, rfl, v⟩) | mn
@@ -404,6 +444,11 @@ theorem gf_up {Nd L : List Term} {N : Nat} {Ty : Term → Prop} (e0ty : ∀ {a},
   h.monoF id (OField.mono fun _ h => TLit.mono (fun _ h => e0ty h) h.1)
     (fun h => h.mono fun _ h => LLit.mono (fun _ h => e0ty h) h.1) mftop_mfield
 
+theorem gf_upN {Nd L : List Term} {N : Nat} {Ty : Term → Prop} (e0ty : ∀ {a}, E0 Nd L N a → Ty a) {name : String}
+    {x : Term} (h : GF Nd L N name x) : FieldC FunTop (TField Ty) (LF Ty) (MField TN) name x :=
+  h.monoF id (OField.mono fun _ h => TLit.mono (fun _ h => e0ty h) h.1)
+    (fun h => h.mono fun _ h => LLit.mono (fun _ h => e0ty h) h.1) mftop_tn
+
 theorem tf_e0 {Nd L : List Term} {N : Nat} {x : Term} (h : OField (PT Nd L N) x) : TField (E0 Nd L N) x :=
   OField.mono (fun _ h => h.1) h
 
@@ -425,19 +470,19 @@ abbrev PtGr (Ty : Term → Prop) (Nd : List Term) (exp : Term → Term) (name : 
 theorem gf_opt_union {name : String} {x y : Term} (fx : GF Nd L N name x) (fy : GF Nd L N name y)
     (S : List (Term × Term)) {m : Nat} (hm : Ke + 3 ≤ m) :
     ∃ u, Elixir.Module.Types.Descr.«opt_union/4» (D m) (.atom name) x y (.map S) = .ok u ∧
-      FieldC FunTop (TField Ty) (LF Ty) (MField Ty) name u ∧
+      FieldC FunTop (TField Ty) (LF Ty) (MField TN) name u ∧
       ∀ p, PtGr Ty Nd exp name p → dn name (some u) p = (dn name (some x) p || dn name (some y) p) := by
   have hK := gc.hK
   rcases fieldC_cases fx with rfl | rfl | rfl | rfl | rfl | rfl
   · obtain ⟨w, run, fw, sem, -⟩ := fieldC_union (groupOps gc 1) gc.fn.ops (m := m) (by omega)
       (gf_up e0ty fx) (gf_up e0ty fy)
-    exact ⟨w, by rw [opt_union4_eq _ (Or.inl rfl)]; exact run, fw, sem⟩
+    exact ⟨w, by rw [opt_union4_eq _ (Or.inl rfl)]; exact run, fieldC_nomap fw (by decide), sem⟩
   · obtain ⟨w, run, fw, sem, -⟩ := fieldC_union (groupOps gc 1) gc.fn.ops (m := m) (by omega)
       (gf_up e0ty fx) (gf_up e0ty fy)
-    exact ⟨w, by rw [opt_union4_eq _ (Or.inr (Or.inl rfl))]; exact run, fw, sem⟩
+    exact ⟨w, by rw [opt_union4_eq _ (Or.inr (Or.inl rfl))]; exact run, fieldC_nomap fw (by decide), sem⟩
   · obtain ⟨w, run, fw, sem, -⟩ := fieldC_union (groupOps gc 1) gc.fn.ops (m := m) (by omega)
       (gf_up e0ty fx) (gf_up e0ty fy)
-    exact ⟨w, by rw [opt_union4_eq _ (Or.inr (Or.inr (Or.inl rfl)))]; exact run, fw, sem⟩
+    exact ⟨w, by rw [opt_union4_eq _ (Or.inr (Or.inr (Or.inl rfl)))]; exact run, fieldC_nomap fw (by decide), sem⟩
   · have wx := fieldC_list (gf_up e0ty fx)
     have wy := fieldC_list (gf_up e0ty fy)
     obtain ⟨w, run, fw, sem, -⟩ := nl_opt_union ef wx wy
@@ -470,19 +515,19 @@ include IH in
 theorem gf_opt_inter {name : String} {x y : Term} (fx : GF Nd L N name x) (fy : GF Nd L N name y)
     {m : Nat} (hm : Ke + 3 ≤ m) :
     ∃ w, Elixir.Module.Types.Descr.«opt_intersection/4» (D m) (.atom name) x y (.map S) = .ok w ∧
-      (kept (.atom name, w) = Bool.true → FieldC FunTop (TField Ty) (LF Ty) (MField Ty) name w) ∧
+      (kept (.atom name, w) = Bool.true → FieldC FunTop (TField Ty) (LF Ty) (MField TN) name w) ∧
       ∀ p, PtGr Ty Nd exp name p → dn name (keptO name w) p = (dn name (some x) p && dn name (some y) p) := by
   have hK := gc.hK
   rcases fieldC_cases fx with rfl | rfl | rfl | rfl | rfl | rfl
   · obtain ⟨w, run, k, sem⟩ := fieldC_inter (groupOps gc 1) gc.fn.ops (m := m) (by omega)
       (gf_up e0ty fx) (gf_up e0ty fy)
-    exact ⟨w, by rw [opt_inter4_eq _ (Or.inl rfl)]; exact run, fun kw => (k kw).1, sem⟩
+    exact ⟨w, by rw [opt_inter4_eq _ (Or.inl rfl)]; exact run, fun kw => fieldC_nomap (k kw).1 (by decide), sem⟩
   · obtain ⟨w, run, k, sem⟩ := fieldC_inter (groupOps gc 1) gc.fn.ops (m := m) (by omega)
       (gf_up e0ty fx) (gf_up e0ty fy)
-    exact ⟨w, by rw [opt_inter4_eq _ (Or.inr (Or.inl rfl))]; exact run, fun kw => (k kw).1, sem⟩
+    exact ⟨w, by rw [opt_inter4_eq _ (Or.inr (Or.inl rfl))]; exact run, fun kw => fieldC_nomap (k kw).1 (by decide), sem⟩
   · obtain ⟨w, run, k, sem⟩ := fieldC_inter (groupOps gc 1) gc.fn.ops (m := m) (by omega)
       (gf_up e0ty fx) (gf_up e0ty fy)
-    exact ⟨w, by rw [opt_inter4_eq _ (Or.inr (Or.inr rfl))]; exact run, fun kw => (k kw).1, sem⟩
+    exact ⟨w, by rw [opt_inter4_eq _ (Or.inr (Or.inr rfl))]; exact run, fun kw => fieldC_nomap (k kw).1 (by decide), sem⟩
   · have wx := fieldC_list (gf_up e0ty fx)
     have wy := fieldC_list (gf_up e0ty fy)
     obtain ⟨w, run, fw, sem⟩ := nl_opt_inter ef e0ty (P := PL Nd L N) (fun h => h.1) (m := m) (by omega)
@@ -517,20 +562,20 @@ include IH in
 theorem gf_opt_diff {name : String} {x y : Term} (fx : GF Nd L N name x) (fy : GF Nd L N name y)
     {m : Nat} (hm : Ke + 3 ≤ m) :
     ∃ w, Elixir.Module.Types.Descr.«opt_difference/4» (D m) (.atom name) x y (.map S) = .ok w ∧
-      (kept (.atom name, w) = Bool.true → FieldC FunTop (TField Ty) (LF Ty) (MField Ty) name w) ∧
+      (kept (.atom name, w) = Bool.true → FieldC FunTop (TField Ty) (LF Ty) (MField TN) name w) ∧
       ∀ p, PtGr Ty Nd exp name p → dn name (keptO name w) p = (dn name (some x) p && !dn name (some y) p) := by
   have hK := gc.hK
   obtain ⟨n, rfl, hn⟩ := succ_of_le (show Ke + 2 + 1 ≤ m by omega)
   rcases fieldC_cases fx with rfl | rfl | rfl | rfl | rfl | rfl
   · obtain ⟨w, run, k, sem⟩ := fieldC_diff (groupOps gc 1) gc.fn.ops (m := n + 1) (by omega)
       (gf_up e0ty fx) (gf_up e0ty fy)
-    exact ⟨w, by rw [opt_diff4_eq _ (Or.inl rfl)]; exact run, fun kw => (k kw).1, sem⟩
+    exact ⟨w, by rw [opt_diff4_eq _ (Or.inl rfl)]; exact run, fun kw => fieldC_nomap (k kw).1 (by decide), sem⟩
   · obtain ⟨w, run, k, sem⟩ := fieldC_diff (groupOps gc 1) gc.fn.ops (m := n + 1) (by omega)
       (gf_up e0ty fx) (gf_up e0ty fy)
-    exact ⟨w, by rw [opt_diff4_eq _ (Or.inr (Or.inl rfl))]; exact run, fun kw => (k kw).1, sem⟩
+    exact ⟨w, by rw [opt_diff4_eq _ (Or.inr (Or.inl rfl))]; exact run, fun kw => fieldC_nomap (k kw).1 (by decide), sem⟩
   · obtain ⟨w, run, k, sem⟩ := fieldC_diff (groupOps gc 1) gc.fn.ops (m := n + 1) (by omega)
       (gf_up e0ty fx) (gf_up e0ty fy)
-    exact ⟨w, by rw [opt_diff4_eq _ (Or.inr (Or.inr rfl))]; exact run, fun kw => (k kw).1, sem⟩
+    exact ⟨w, by rw [opt_diff4_eq _ (Or.inr (Or.inr rfl))]; exact run, fun kw => fieldC_nomap (k kw).1 (by decide), sem⟩
   · have wx := fieldC_list (gf_up e0ty fx)
     have wy := fieldC_list (gf_up e0ty fy)
     obtain ⟨w, run, fw, sem⟩ := nl_opt_diff ef e0ty (P := PL Nd L N) (fun h => h.1) (m := n + 1) (by omega)
@@ -968,6 +1013,15 @@ end
 def ResC (Ty : Term → Prop) (c : Term) : Prop :=
   Ty c ∨ ∃ U, c = .map U ∧ DescrC FunTop (TField Ty) (LF Ty) (MField Ty) U
 
+/-- Results of the optimized operations over a class whose map literals hold types of the class `Tm`. -/
+def ResC2 (Ty Tm : Term → Prop) (c : Term) : Prop :=
+  Ty c ∨ ∃ U, c = .map U ∧ DescrC FunTop (TField Ty) (LF Ty) (MField Tm) U
+
+theorem ResC2.resC {Ty Tm : Term → Prop} (sub : ∀ {a}, Tm a → Ty a) {c : Term} (h : ResC2 Ty Tm c) : ResC Ty c := by
+  rcases h with h | ⟨U, rfl, sU⟩
+  · exact Or.inl h
+  · exact Or.inr ⟨U, rfl, sU.monoF id id id (OField.mono fun _ h => MLit.mono (fun _ h => sub h) h)⟩
+
 section
 variable {Nd L : List Term} {N K₀ : Nat} {exp : Term → Term} (g : GroupOk Nd L N K₀)
   (no : NodesOk FunTop Nd L N exp)
@@ -988,7 +1042,7 @@ theorem om_unfT {a : Term} (ha : OM Nd L N a) :
 /-- Optimized unions of the group's own types. -/
 theorem om_opt_union {a b : Term} (ha : OM Nd L N a) (hb : OM Nd L N b) (S : List (Term × Term)) {m : Nat}
     (hm : Ke + 5 ≤ m) :
-    ∃ c, ResC Ty c ∧ Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c ∧
+    ∃ c, ResC2 Ty TN c ∧ Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c ∧
       ∀ w, gdw Ty Nd exp c w ↔ gdw Ty Nd exp a w ∨ gdw Ty Nd exp b w := by
   have hK := gc.hK
   have e0ty : ∀ {a}, E0 Nd L N a → Ty a := fun h => omty (e0_om h)
@@ -1019,8 +1073,8 @@ theorem om_opt_union {a b : Term} (ha : OM Nd L N a) (hb : OM Nd L N b) (S : Lis
     obtain ⟨u, run, -⟩ := gf_opt_union gc ef hKe e0ty (gA.fields name x hx) (gB.fields name y hy) S (m := n)
       (by omega)
     exact ⟨u, run⟩)
-  obtain ⟨kU, fU, semU⟩ := union_gen2 (Fc := FieldC FunTop (TField Ty) (LF Ty) (MField Ty)) gA.keys
-    (fun name x hx => gf_up e0ty (gA.fields name x hx)) gB.keys (fun name x hx => gf_up e0ty (gB.fields name x hx))
+  obtain ⟨kU, fU, semU⟩ := union_gen2 (Fc := FieldC FunTop (TField Ty) (LF Ty) (MField TN)) gA.keys
+    (fun name x hx => gf_upN e0ty (gA.fields name x hx)) gB.keys (fun name x hx => gf_upN e0ty (gB.fields name x hx))
     (fun q x y => Elixir.Module.Types.Descr.«opt_union/4» (D n) q x y (.map S)) look keysU
     (fun name x y hx hy => gf_opt_union gc ef hKe e0ty (gA.fields name x hx) (gB.fields name y hy) S (m := n)
       (by omega))
@@ -1034,7 +1088,7 @@ include IH
 
 /-- Optimized intersections of the group's own types. -/
 theorem om_opt_inter {a b : Term} (ha : OM Nd L N a) (hb : OM Nd L N b) {m : Nat} (hm : Ke + 5 ≤ m) :
-    ∃ c, ResC Ty c ∧ Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map S) = .ok c ∧
+    ∃ c, ResC2 Ty TN c ∧ Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map S) = .ok c ∧
       ∀ w, gdw Ty Nd exp c w ↔ gdw Ty Nd exp a w ∧ gdw Ty Nd exp b w := by
   have hK := gc.hK
   have e0ty : ∀ {a}, E0 Nd L N a → Ty a := fun h => omty (e0_om h)
@@ -1055,7 +1109,7 @@ theorem om_opt_inter {a b : Term} (ha : OM Nd L N a) (hb : OM Nd L N b) {m : Nat
     obtain ⟨u, run, -⟩ := gf_opt_inter gc ef hKe e0ty IH (gA.fields name x hx) (gB.fields name y hy) (m := n)
       (by omega)
     exact ⟨u, run⟩)
-  obtain ⟨kI, fI, semI⟩ := inter_gen2 (Fc := FieldC FunTop (TField Ty) (LF Ty) (MField Ty)) (R := B) gA.keys
+  obtain ⟨kI, fI, semI⟩ := inter_gen2 (Fc := FieldC FunTop (TField Ty) (LF Ty) (MField TN)) (R := B) gA.keys
     (fun q x y => Elixir.Module.Types.Descr.«opt_intersection/4» (D n) q x y (.map S))
     (fun name => ⟨(look name).1, (look name).2.1, fun x y w hx hy r => by rw [(look name).2.2 x y w hx hy r]; rfl⟩)
     keysI
@@ -1067,7 +1121,7 @@ theorem om_opt_inter {a b : Term} (ha : OM Nd L N a) (hb : OM Nd L N b) {m : Nat
 
 /-- Optimized differences of the group's own types. -/
 theorem om_opt_diff {a b : Term} (ha : OM Nd L N a) (hb : OM Nd L N b) {m : Nat} (hm : Ke + 5 ≤ m) :
-    ∃ c, ResC Ty c ∧ Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c ∧
+    ∃ c, ResC2 Ty TN c ∧ Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c ∧
       ∀ w, gdw Ty Nd exp c w ↔ gdw Ty Nd exp a w ∧ ¬gdw Ty Nd exp b w := by
   have hK := gc.hK
   have e0ty : ∀ {a}, E0 Nd L N a → Ty a := fun h => omty (e0_om h)
@@ -1092,11 +1146,11 @@ theorem om_opt_diff {a b : Term} (ha : OM Nd L N a) (hb : OM Nd L N b) {m : Nat}
     · subst ta
       refine ⟨_, Or.inl gc.ops.term, by simp, fun w => ⟨fun h => ⟨h, nb' w⟩, fun h => h.1⟩⟩
     · refine ⟨.map A, Or.inr ⟨A, rfl, sA.monoF id (OField.mono fun _ h => TLit.mono (fun _ h => e0ty h) h)
-        (fun h => h.mono fun _ h => LLit.mono (fun _ h => e0ty h) h) mftop_mfield⟩, by simp [ta],
+        (fun h => h.mono fun _ h => LLit.mono (fun _ h => e0ty h) h) mftop_tn⟩, by simp [ta],
         fun w => ⟨fun h => ⟨(eA w).mpr h, nb' w⟩, fun h => (eA w).mp h.1⟩⟩
   obtain ⟨n, rfl⟩ : ∃ n, m = n + 2 := ⟨m - 2, by omega⟩
-  obtain ⟨O, fold, kO, fO, semO⟩ := diff_gen2 (Fc := FieldC FunTop (TField Ty) (LF Ty) (MField Ty)) gA.keys
-    (fun name x hx => gf_up e0ty (gA.fields name x hx)) n (optDFn (.map S))
+  obtain ⟨O, fold, kO, fO, semO⟩ := diff_gen2 (Fc := FieldC FunTop (TField Ty) (LF Ty) (MField TN)) gA.keys
+    (fun name x hx => gf_upN e0ty (gA.fields name x hx)) n (optDFn (.map S))
     (fun q x y => Elixir.Module.Types.Descr.«opt_difference/4» (D n) q x y (.map S)) gB.keys
     (fun q x y => by
       rw [Erlang.program.«Elixir.Module.Types.Descr:-opt_difference/3-anonymous-0-/3».pure]
@@ -1163,24 +1217,25 @@ theorem om_td {n : Nat} {a : Term} (h : OM Nd L N a) : TD FunTop Nd L N n a := b
 variable (mfx : ∀ n ∈ Nd, exp n = .atom "term" ∨ ∃ X, exp n = .map X ∧ OMap Nd L N X) (cov : GroupCovers Nd)
 include mfx cov
 
-/-- One more key to see: optimized operations of the group's own types run at seen sets with one more key left than
-those where their literal elements' operations run, and nest one depth deeper. -/
-theorem opt_level {B K Ke : Nat} (gc : GClass FunTop Nd (TD FunTop Nd L N B) exp K)
-    {K' : Nat} (gc' : GClass FunTop Nd (TD FunTop Nd L N (B + 1)) exp K') (hKe : K + 15 ≤ Ke)
+/-- One more key to see, into any pair of semantic classes, the second holding the first and the maps over its fields
+whose map literals hold the top and empty types: optimized operations of the group's own types run at seen sets with
+one more key left than those where their literal elements' operations run, and nest one depth deeper. -/
+theorem opt_levelG {Ty Ty' : Term → Prop} {K K' Ke : Nat} (gc : GClass FunTop Nd Ty exp K)
+    (gc' : GClass FunTop Nd Ty' exp K') (tyT : ∀ T, Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T) → Ty (.map T))
+    (omty : ∀ {a}, OM Nd L N a → Ty a) (sub : ∀ {x}, Ty x → Ty' x)
+    (mapIn : ∀ {U}, DescrC FunTop (TField Ty) (LF Ty) (MField TN) U → Ty' (.map U)) (hKe : K + 15 ≤ Ke)
     (S : List (Term × Term))
     (IH : ∀ S', left (optUniv L) S' < left (optUniv L) S →
-      OptAt (E0 Nd L N) (E0 Nd L N) (TD FunTop Nd L N B) GW (gdw (TD FunTop Nd L N B) Nd exp) Ke S') :
-    OptAt (OM Nd L N) (OM Nd L N) (TD FunTop Nd L N (B + 1)) GW (gdw (TD FunTop Nd L N (B + 1)) Nd exp) (Ke + 5) S := by
-  have ef := (class_optBase gc (td_tyT g no B) cov).mono hKe
+      OptAt (E0 Nd L N) (E0 Nd L N) Ty GW (gdw Ty Nd exp) Ke S') :
+    OptAt (OM Nd L N) (OM Nd L N) Ty' GW (gdw Ty' Nd exp) (Ke + 5) S := by
+  have ef := (class_optBase gc tyT cov).mono hKe
   have hK3 : K + 3 ≤ Ke := by omega
-  have omty : ∀ {a}, OM Nd L N a → TD FunTop Nd L N B a := fun h => om_td h
-  have sub : ∀ {x}, TD FunTop Nd L N B x → TD FunTop Nd L N (B + 1) x := fun h => Or.inl h
-  have up : ∀ {c}, ResC (TD FunTop Nd L N B) c → TD FunTop Nd L N (B + 1) c ∧
-      ∀ w, gdw (TD FunTop Nd L N (B + 1)) Nd exp c w ↔ gdw (TD FunTop Nd L N B) Nd exp c w := by
+  have up : ∀ {c}, ResC2 Ty TN c → Ty' c ∧ ∀ w, gdw Ty' Nd exp c w ↔ gdw Ty Nd exp c w := by
     intro c hc
     rcases hc with hc | ⟨U, rfl, sU⟩
     · exact ⟨sub hc, fun w => (gdw_transfer gc gc' sub hc w).symm⟩
-    · exact ⟨Or.inr ⟨U, rfl, sU⟩, fun w => (gdw_transfer_map gc gc' sub sU w).symm⟩
+    · exact ⟨mapIn sU, fun w => (gdw_transfer_map gc gc' sub
+        (sU.monoF id id id (OField.mono fun _ h => MLit.mono (fun _ h => tn_ty gc h) h)) w).symm⟩
   have tr := fun {a} (ha : OM Nd L N a) w => gdw_transfer gc gc' sub (omty ha) w
   refine ⟨fun {a b m} ha hb hm => ?_, fun {a b m} ha hb hm => ?_, fun {a b m} ha hb hm => ?_⟩
   · obtain ⟨c, hc, run, sem⟩ := om_opt_union g no mfx gc ef hK3 omty ha hb S hm
@@ -1193,28 +1248,44 @@ theorem opt_level {B K Ke : Nat} (gc : GClass FunTop Nd (TD FunTop Nd L N B) exp
     refine ⟨c, (up hc).1, run, fun w => ?_⟩
     rw [(up hc).2, sem, tr ha, tr hb]
 
-/-- Optimized operations of the group's own types run at every seen set with at most `n` keys left to see, and give
-types of some depth holding their unions, intersections and differences. -/
-theorem opt_levels : ∀ n, ∃ B Ke, ∀ S, left (optUniv L) S ≤ n →
-    OptAt (OM Nd L N) (OM Nd L N) (TD FunTop Nd L N B) GW (gdw (TD FunTop Nd L N B) Nd exp) Ke S
+/-- Optimized operations of the group's own types into a family of semantic classes, each holding the one before and
+the maps over its fields whose map literals hold the top and empty types, run at every seen set with at most `n` keys
+left to see, and give types of some class of the family holding their unions, intersections and differences. -/
+theorem opt_levelsG {T : Nat → Term → Prop} (gcs : ∀ B, ∃ K, GClass FunTop Nd (T B) exp K)
+    (tyT : ∀ B T', Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T') → T B (.map T'))
+    (omty : ∀ B {a}, OM Nd L N a → T B a) (sub : ∀ B {x}, T B x → T (B + 1) x)
+    (mapIn : ∀ B {U}, DescrC FunTop (TField (T B)) (LF (T B)) (MField TN) U → T (B + 1) (.map U)) :
+    ∀ n, ∃ B Ke, ∀ S, left (optUniv L) S ≤ n →
+      OptAt (OM Nd L N) (OM Nd L N) (T B) GW (gdw (T B) Nd exp) Ke S
   | 0 => by
-    obtain ⟨K, gc, -⟩ := gclass_depth g no 0
-    obtain ⟨K', gc', -⟩ := gclass_depth g no 1
-    exact ⟨1, K + 15 + 5, fun S hS => opt_level g no mfx cov gc gc' (Nat.le_refl _) S
-      fun S' lt => absurd lt (by omega)⟩
+    obtain ⟨K, gc⟩ := gcs 0
+    obtain ⟨K', gc'⟩ := gcs 1
+    exact ⟨1, K + 15 + 5, fun S hS => opt_levelG g no mfx cov gc gc' (tyT 0) (omty 0) (sub 0) (mapIn 0)
+      (Nat.le_refl _) S fun S' lt => absurd lt (by omega)⟩
   | n + 1 => by
-    obtain ⟨B, Ke, ih⟩ := opt_levels n
-    obtain ⟨K, gc, -⟩ := gclass_depth g no B
-    obtain ⟨K', gc', -⟩ := gclass_depth g no (B + 1)
-    exact ⟨B + 1, max Ke (K + 15) + 5, fun S hS => opt_level g no mfx cov gc gc' (Nat.le_max_right _ _) S
+    obtain ⟨B, Ke, ih⟩ := opt_levelsG gcs tyT omty sub mapIn n
+    obtain ⟨K, gc⟩ := gcs B
+    obtain ⟨K', gc'⟩ := gcs (B + 1)
+    exact ⟨B + 1, max Ke (K + 15) + 5, fun S hS => opt_levelG g no mfx cov gc gc' (tyT B) (omty B) (sub B)
+      (mapIn B) (Nat.le_max_right _ _) S
       fun S' lt => (ih S' (by omega)).restrict (fun h => e0_om h) (fun h => e0_om h) id (Nat.le_max_left _ _)⟩
+
+/-- Optimized operations of the group's own types into such a family run at every seen set. -/
+theorem opt_totalG {T : Nat → Term → Prop} (gcs : ∀ B, ∃ K, GClass FunTop Nd (T B) exp K)
+    (tyT : ∀ B T', Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T') → T B (.map T'))
+    (omty : ∀ B {a}, OM Nd L N a → T B a) (sub : ∀ B {x}, T B x → T (B + 1) x)
+    (mapIn : ∀ B {U}, DescrC FunTop (TField (T B)) (LF (T B)) (MField TN) U → T (B + 1) (.map U)) :
+    ∃ B Ke, ∀ S, OptAt (OM Nd L N) (OM Nd L N) (T B) GW (gdw (T B) Nd exp) Ke S := by
+  obtain ⟨B, Ke, h⟩ := opt_levelsG g no mfx cov gcs tyT omty sub mapIn (optUniv L).length
+  exact ⟨B, Ke, fun S => h S (List.countP_le_length)⟩
 
 /-- Optimized unions, intersections and differences of the group's own types run at every seen set, from some call
 depth, and give types of some depth holding the union, intersection or difference of their values. -/
 theorem opt_total : ∃ B Ke, ∀ S,
-    OptAt (OM Nd L N) (OM Nd L N) (TD FunTop Nd L N B) GW (gdw (TD FunTop Nd L N B) Nd exp) Ke S := by
-  obtain ⟨B, Ke, h⟩ := opt_levels g no mfx cov (optUniv L).length
-  exact ⟨B, Ke, fun S => h S (List.countP_le_length)⟩
+    OptAt (OM Nd L N) (OM Nd L N) (TD FunTop Nd L N B) GW (gdw (TD FunTop Nd L N B) Nd exp) Ke S :=
+  opt_totalG g no mfx cov (fun B => let ⟨K, gc, _⟩ := gclass_depth g no B; ⟨K, gc⟩) (td_tyT g no)
+    (fun _ {_} h => om_td h) (fun _ {_} h => Or.inl h)
+    (fun _ {_} sU => Or.inr ⟨_, rfl, sU.monoF id id id (OField.mono fun _ h => MLit.mono (fun _ h => om_td (tn_om h)) h)⟩)
 
 end
 

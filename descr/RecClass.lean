@@ -238,6 +238,171 @@ theorem closed_tail {e : Term} (ue : e ≠ .atom "term" → UnfC Fn E e) :
 
 end
 
+/-! The same closure with map literals over their own element types `Em`: the plain operations only combine the
+literals of their operands, so each kind keeps its own literal elements. -/
+
+/-- Types that unfold, from call depth 3, to maps whose tuple and list literals hold elements of `E` and whose map
+literals hold elements of `Em`. -/
+def UnfC2 (Fn E Em : Term → Prop) (x : Term) : Prop :=
+  ∃ A, (∀ m, 3 ≤ m → Unf (D m) x A) ∧ DescrC Fn (TField E) (LF E) (MField Em) A
+
+/-- Maps whose tuple and list literals hold elements of `E` and whose map literals hold elements of `Em`. -/
+def MapC2 (Fn E Em : Term → Prop) (c : Term) : Prop :=
+  ∃ C, c = .map C ∧ DescrC Fn (TField E) (LF E) (MField Em) C
+
+/-- The plain operations of fields whose map literals hold elements of their own class. -/
+theorem shapeOps2 {E : Term → Prop} (Em : Term → Prop) (et : E (.atom "term"))
+    (shape : ∀ {a}, E a → a = .atom "term" ∨ (∃ X, a = .map X) ∨ IsNode a) (K : Nat) :
+    KindsOps K (TField E) (LF E) (MField Em) (ValT E (fun (_ : Term) (_ : Unit) => True))
+      (ValLN E (fun (_ : Term) (_ : Unit) => True) (fun _ => False)) (ValMN Em (fun (_ : Term) (_ : Unit) => True)) :=
+  ⟨(shapeOps et shape K).t, (shapeOps et shape K).l, mapOps K⟩
+
+section
+variable {Fn E Em : Term → Prop} (et : E (.atom "term"))
+  (shape : ∀ {a}, E a → a = .atom "term" ∨ (∃ X, a = .map X) ∨ IsNode a) (fc : FunCOps 1 Fn True)
+  (ftop : Fn funTopT)
+include et shape fc ftop
+
+omit fc in
+theorem unfC2_term : ∃ T, Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T) ∧
+    DescrC Fn (TField E) (LF E) (MField Em) T := by
+  obtain ⟨T, term, sT, -⟩ := termC (FV := fun _ _ => True) (shapeOps2 Em et shape 0) (Fn := Fn) ftop
+  exact ⟨T, term, sT⟩
+
+omit ftop in
+theorem closed_inter2 {K : Nat} (hK : 3 ≤ K) {a b c : Term} (ua : a ≠ .atom "term" → UnfC2 Fn E Em a)
+    (ub : b ≠ .atom "term" → UnfC2 Fn E Em b)
+    (runc : ∀ m, K ≤ m → Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c) :
+    c = a ∨ c = b ∨ MapC2 Fn E Em c := by
+  by_cases ta : a = .atom "term"
+  · subst ta
+    have e := (runc K (Nat.le_refl _)).symm.trans (by unfold Elixir.Module.Types.Descr.«bare_intersection/2»; rfl)
+    cases e; exact Or.inr (Or.inl rfl)
+  by_cases tb : b = .atom "term"
+  · subst tb
+    have e := (runc K (Nat.le_refl _)).symm.trans (inter_term_right _ _)
+    cases e; exact Or.inl rfl
+  obtain ⟨A, uA, sA⟩ := ua ta
+  obtain ⟨B, uB, sB⟩ := ub tb
+  obtain ⟨I, runI, sI, -⟩ := descr_inter (FV := fun _ _ => True) (shapeOps2 Em et shape 1) fc (m := K + 2) (by omega) sA sB
+  have h1 : Elixir.Module.Types.Descr.«bare_intersection/2» (D (K + 3)) a b = .ok (.map I) := by
+    rw [unf_inter _ (uA _ (by omega)) (uB _ (by omega)) ta tb]; exact runI
+  have e := (runc (K + 3) (by omega)).symm.trans h1
+  cases e; exact Or.inr (Or.inr ⟨I, rfl, sI⟩)
+
+omit ftop in
+theorem closed_union2 {K : Nat} (hK : 3 ≤ K) {a b c : Term} (ua : a ≠ .atom "term" → UnfC2 Fn E Em a)
+    (ub : b ≠ .atom "term" → UnfC2 Fn E Em b)
+    (na : a ≠ .atom "term" → a ≠ .map [] → Term.compare (Term.fuel a (.map [])) a (.map []) ≠ .eq)
+    (nb : b ≠ .atom "term" → b ≠ .map [] → Term.compare (Term.fuel b (.map [])) b (.map []) ≠ .eq)
+    (runc : ∀ m, K ≤ m → Elixir.Module.Types.Descr.«bare_union/2» (D m) a b = .ok c) :
+    c = a ∨ c = b ∨ c = .atom "term" ∨ MapC2 Fn E Em c := by
+  have same : ∀ {m c'}, K ≤ m → Elixir.Module.Types.Descr.«bare_union/2» (D m) a b = .ok c' → c = c' :=
+    fun hm h => by have e := (runc _ hm).symm.trans h; cases e; rfl
+  by_cases ta : a = .atom "term"
+  · subst ta; exact Or.inr (Or.inr (Or.inl (same (Nat.le_refl _) (union_term_l _ _))))
+  by_cases tb : b = .atom "term"
+  · subst tb; exact Or.inr (Or.inr (Or.inl (same (Nat.le_refl _) (union_any_term _ _))))
+  by_cases ea : a = .map []
+  · subst ea; exact Or.inr (Or.inl (same (Nat.le_refl _) (union_none_l _ tb)))
+  by_cases eb : b = .map []
+  · subst eb; exact Or.inl (same (Nat.le_refl _) (union_none_r _ ta (na ta ea)))
+  obtain ⟨A, uA, sA⟩ := ua ta
+  obtain ⟨B, uB, sB⟩ := ub tb
+  by_cases ne : A ≠ [] ∧ B ≠ []
+  · obtain ⟨U, runU, sU, -⟩ := descr_union (FV := fun _ _ => True) (shapeOps2 Em et shape 1) fc (m := K + 2) (by omega)
+      sA sB
+    obtain rfl := same (m := K + 3) (by omega)
+      (by rw [unf_union _ (uA _ (by omega)) (uB _ (by omega)) ta tb ea eb ne.1 ne.2]; exact runU)
+    exact Or.inr (Or.inr (Or.inr ⟨U, rfl, sU⟩))
+  · have eAB : A = [] ∨ B = [] := by
+      by_cases hA0 : A = []
+      · exact Or.inl hA0
+      · exact Or.inr (Classical.byContradiction fun hB0 => ne ⟨hA0, hB0⟩)
+    have mrun : (Erlang.maps.«merge_with/3» (D (K + 3)) (.function false "Elixir.Module.Types.Descr" "bare_union" 3 #[])
+        (.map A) (.map B) : Except Exception Term) = .ok (.map (mergeList (fun _ _ _ => .nil) A B)) :=
+      merge_with_eq _ _ _ _ A B _ (fun e me v hv => by
+        rcases eAB with h | h
+        · subst h; simp [mapLookup] at hv
+        · subst h; simp at me)
+    obtain rfl := same (m := K + 3) (by omega)
+      (by rw [unf_union_merge _ (uA _ (by omega)) (uB _ (by omega)) ta tb ea eb (na ta ea) (nb tb eb) sA.static
+        sB.static]; exact mrun)
+    refine Or.inr (Or.inr (Or.inr ⟨_, rfl, ?_⟩))
+    rcases eAB with h | h
+    · subst h; exact DescrC.congr sB (mergeList_nil_lookup _ B)
+    · subst h; rw [mergeList_nil_right]; exact sA
+
+theorem closed_diff2 {K : Nat} (hK : 3 ≤ K) {a b c : Term} (ua : a ≠ .atom "term" → UnfC2 Fn E Em a)
+    (ub : b ≠ .atom "term" → UnfC2 Fn E Em b)
+    (runc : ∀ m, K ≤ m → Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c) :
+    c = a ∨ c = .atom "term" ∨ MapC2 Fn E Em c := by
+  have same : ∀ {m c'}, K ≤ m → Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c' → c = c' :=
+    fun hm h => by have e := (runc _ hm).symm.trans h; cases e; rfl
+  have none : MapC2 Fn E Em (.map []) :=
+    ⟨[], rfl, ⟨fun q h => by simp [mapLookup] at h, fun name w h => by simp [mapLookup] at h⟩⟩
+  by_cases tb : b = .atom "term"
+  · subst tb; obtain rfl := same (Nat.le_refl _) (diff_term_right _ _); exact Or.inr (Or.inr none)
+  by_cases eb : b = .map []
+  · subst eb; exact Or.inl (same (Nat.le_refl _) (diff_none_r _ _))
+  obtain ⟨B, uB, sB⟩ := ub tb
+  by_cases nB : B = []
+  · subst nB
+    by_cases ta : a = .atom "term"
+    · subst ta; exact Or.inr (Or.inl (same (Nat.le_refl _) (diff_term_empty _ (uB _ hK) tb eb)))
+    obtain ⟨A, uA, sA⟩ := ua ta
+    obtain rfl := same (Nat.le_refl _) (diff_empty_unf _ (uA _ hK) (uB _ hK) ta tb eb sA.static)
+    exact Or.inr (Or.inr ⟨A, rfl, sA⟩)
+  have semO : ∀ {A : List (Term × Term)}, DescrC Fn (TField E) (LF E) (MField Em) A →
+      ∃ O, Elixir.Module.Types.Descr.«bare_difference/2» (D (K + 3)) (.map A) (.map B) = .ok (.map O) ∧
+        DescrC Fn (TField E) (LF E) (MField Em) O := by
+    intro A sA
+    obtain ⟨O, runO, sO, -⟩ := descr_diff (FV := fun _ _ => True) (shapeOps2 Em et shape 1) fc (m := K + 1) (by omega)
+      sA sB
+    exact ⟨O, runO, sO⟩
+  by_cases ta : a = .atom "term"
+  · subst ta
+    obtain ⟨T, term, sT⟩ := unfC2_term et shape ftop
+    obtain ⟨O, runO, sO⟩ := semO sT
+    obtain rfl := same (m := K + 3) (by omega) (by
+      rw [unf_diff_term _ (uB _ (by omega)) tb nB, diff_term_dyn _ term nB sB.static,
+        ← diff_maps_dyn _ sT.static sB.static nB]
+      exact runO)
+    exact Or.inr (Or.inr ⟨O, rfl, sO⟩)
+  obtain ⟨A, uA, sA⟩ := ua ta
+  obtain ⟨O, runO, sO⟩ := semO sA
+  obtain rfl := same (m := K + 3) (by omega) (by rw [unf_diff _ (uA _ (by omega)) (uB _ (by omega)) ta tb eb nB]; exact runO)
+  exact Or.inr (Or.inr ⟨O, rfl, sO⟩)
+
+omit fc in
+/-- Tails of types that unfold to maps over the fields of `E`: the maps without their lists. -/
+theorem closed_tail2 {e : Term} (ue : e ≠ .atom "term" → UnfC2 Fn E Em e) :
+    ∃ e', (∀ m, 3 ≤ m → Elixir.Module.Types.Descr.«list_tail_unfold/1» (D m) e = .ok e') ∧ MapC2 Fn E Em e' := by
+  by_cases te : e = .atom "term"
+  · subst te
+    obtain ⟨T, run, look⟩ := tail_term_lookup
+    refine ⟨.map T, fun m _ => run _, T, rfl, fun q h => ?_, fun name x h => ?_⟩
+    · rw [look] at h; exact tailTerm_keys h
+    · rw [look] at h
+      obtain ⟨name', m', e'⟩ := tailTerm_keys (by rw [h]; rfl)
+      have en : name = name' := by simpa using e'
+      subst en
+      have nl : name ≠ "list" := fun e => by subst e; rw [tailTerm_list] at h; cases h
+      obtain ⟨t, ht, top⟩ := tailTerm_top m' nl
+      rw [ht] at h; cases h
+      exact (topAt_fieldC (FV := fun _ _ => True) (Fn := Fn) (shapeOps2 Em et shape 0) ftop top).1
+  obtain ⟨A, uA, sA⟩ := ue te
+  refine ⟨.map (noList A), fun m hm => ?_, _, rfl, sA.noList⟩
+  rcases uA m hm with ⟨rfl, -⟩ | rfl | ⟨⟨x, y, z, rfl⟩, r, ra, rr⟩
+  · exact absurd rfl te
+  · exact tail_map _ _
+  · rw [Elixir.Module.Types.Descr.«list_tail_unfold/1».eq_def]
+    rcases rr with ⟨rfl, ta⟩ | rfl <;>
+      simp [*, unfold_map, unfold_term, Erlang.maps.«remove/2», noList]
+
+end
+
+
 
 /-! Depth 0: the group's own semantic element types. -/
 

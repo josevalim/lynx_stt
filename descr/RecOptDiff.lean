@@ -109,28 +109,36 @@ variable {Nd : List Term} {Ty Ein : Term → Prop} {exp : Term → Term} {K Ke :
   (inty : ∀ {a}, Ein a → Ty a)
 include gc ef hKe inty
 
+omit ef hKe in
+theorem fieldN_up {name : String} {x : Term} (h : FieldC FunTop (TField Ein) (LF Ein) (MField TN) name x) :
+    FieldC FunTop (TField Ty) (LF Ty) (MField Ty) name x :=
+  h.monoF id (OField.mono fun _ h => TLit.mono (fun _ h => inty h) h)
+    (fun h => h.mono fun _ h => LLit.mono (fun _ h => inty h) h)
+    (OField.mono fun _ h => MLit.mono (fun _ h => tn_ty gc h) h)
+
 /-- Optimized differences of fields without map literals: list differences call the operations of the literal
 elements, tuple differences and map differences of top fields call none. -/
 theorem ff_opt_diff (oa : ∀ S, OptAt Ein Ein Ty GW (gdw Ty Nd exp) Ke S) {name : String} {x y : Term}
-    (fx : FieldC FunTop (TField Ein) (LF Ein) MFTop name x) (fy : FieldC FunTop (TField Ein) (LF Ein) MFTop name y)
+    (fx : FieldC FunTop (TField Ein) (LF Ein) (MField TN) name x)
+    (fy : FieldC FunTop (TField Ein) (LF Ein) (MField TN) name y)
     (S : List (Term × Term)) {m : Nat} (hm : Ke + 3 ≤ m) :
     ∃ w, Elixir.Module.Types.Descr.«opt_difference/4» (D m) (.atom name) x y (.map S) = .ok w ∧
-      (kept (.atom name, w) = Bool.true → FieldC FunTop (TField Ty) (LF Ty) (MField Ty) name w) ∧
+      (kept (.atom name, w) = Bool.true → FieldC FunTop (TField Ty) (LF Ty) (MField TN) name w) ∧
       ∀ p, PtGr Ty Nd exp name p → dn name (keptO name w) p = (dn name (some x) p && !dn name (some y) p) := by
   have hK := gc.hK
   obtain ⟨n, rfl, hn⟩ := succ_of_le (show Ke + 2 + 1 ≤ m by omega)
   rcases fieldC_cases fx with rfl | rfl | rfl | rfl | rfl | rfl
   · obtain ⟨w, run, k, sem⟩ := fieldC_diff (groupOps gc 1) gc.fn.ops (m := n + 1) (by omega)
-      (fieldF_up inty fx) (fieldF_up inty fy)
-    exact ⟨w, by rw [opt_diff4_eq _ (Or.inl rfl)]; exact run, fun kw => (k kw).1, sem⟩
+      (fieldN_up gc inty fx) (fieldN_up gc inty fy)
+    exact ⟨w, by rw [opt_diff4_eq _ (Or.inl rfl)]; exact run, fun kw => fieldC_nomap (k kw).1 (by decide), sem⟩
   · obtain ⟨w, run, k, sem⟩ := fieldC_diff (groupOps gc 1) gc.fn.ops (m := n + 1) (by omega)
-      (fieldF_up inty fx) (fieldF_up inty fy)
-    exact ⟨w, by rw [opt_diff4_eq _ (Or.inr (Or.inl rfl))]; exact run, fun kw => (k kw).1, sem⟩
+      (fieldN_up gc inty fx) (fieldN_up gc inty fy)
+    exact ⟨w, by rw [opt_diff4_eq _ (Or.inr (Or.inl rfl))]; exact run, fun kw => fieldC_nomap (k kw).1 (by decide), sem⟩
   · obtain ⟨w, run, k, sem⟩ := fieldC_diff (groupOps gc 1) gc.fn.ops (m := n + 1) (by omega)
-      (fieldF_up inty fx) (fieldF_up inty fy)
-    exact ⟨w, by rw [opt_diff4_eq _ (Or.inr (Or.inr rfl))]; exact run, fun kw => (k kw).1, sem⟩
-  · have wx := fieldC_list (fieldF_up inty fx)
-    have wy := fieldC_list (fieldF_up inty fy)
+      (fieldN_up gc inty fx) (fieldN_up gc inty fy)
+    exact ⟨w, by rw [opt_diff4_eq _ (Or.inr (Or.inr rfl))]; exact run, fun kw => fieldC_nomap (k kw).1 (by decide), sem⟩
+  · have wx := fieldC_list (fieldN_up gc inty fx)
+    have wy := fieldC_list (fieldN_up gc inty fy)
     obtain ⟨w, run, fw, sem⟩ := nl_opt_diff ef inty (P := LLit Ein) id (m := n + 1) (by omega)
       (fieldC_list fx) (fieldC_list fy) S (fun _ _ S' _ _ _ => oa S')
     refine ⟨w, run, fun _ => Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, fw⟩))), fun p ok => ?_⟩
@@ -140,8 +148,8 @@ theorem ff_opt_diff (oa : ∀ S, OptAt Ein Ein Ty GW (gdw Ty Nd exp) Ke S) {name
         dropped_bdd (by rw [kept_name]; exact k) (lf_nz fw), nl_dL_bot]
     · rw [keptO_true k, dn_listL (tyBase gc) fw hv, dn_listL (tyBase gc) wx hv, dn_listL (tyBase gc) wy hv,
         sem v lv]
-  · have tx := fieldC_tuple (fieldF_up inty fx)
-    have ty := fieldC_tuple (fieldF_up inty fy)
+  · have tx := fieldC_tuple (fieldN_up gc inty fx)
+    have ty := fieldC_tuple (fieldN_up gc inty fy)
     obtain ⟨w, run, fw, sem⟩ := opt_tuple_diff_val ef (show Ke ≤ n by omega) tx ty
     refine ⟨w, by simpa [Elixir.Module.Types.Descr.«opt_difference/4»] using run,
       fun _ => Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, fw⟩)))), fun p ok => ?_⟩
@@ -150,7 +158,7 @@ theorem ff_opt_diff (oa : ∀ S, OptAt Ein Ein Ty GW (gdw Ty Nd exp) Ke S) {name
     · rw [keptO_false k, dn_none, dn_tupleT hv, dn_tupleT hv, ← sem,
         dropped_bdd (by rw [kept_name]; exact k) (tfield_nz fw), denTF_bot]
     · rw [keptO_true k, dn_tupleT hv, dn_tupleT hv, dn_tupleT hv, sem]
-  · obtain ⟨w, run, k, d⟩ := mftop_opt_diff gc ef (fieldC_map fx) (fieldC_map fy) S (show Ke ≤ n by omega)
+  · obtain ⟨w, run, k, d⟩ := tn_opt_diff gc ef (fieldC_map fx) (fieldC_map fy) S (show Ke ≤ n by omega)
     refine ⟨w, by simpa [Elixir.Module.Types.Descr.«opt_difference/4»] using run,
       fun kw => Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, (k kw).1⟩)))), fun p ok => ?_⟩
     obtain ⟨v, hv⟩ := ok.2.2.2.2.1 rfl
@@ -221,15 +229,16 @@ theorem tf_opt_diff {n : Nat} (inty : ∀ {a}, TDF Nd L N n a → Ty a)
     · refine ⟨.map A, Or.inr ⟨A, rfl, descrF_up inty sA⟩, by simp [ta],
         fun w => ⟨fun h => ⟨(eA w).mpr h, nb' w⟩, fun h => (eA w).mp h.1⟩⟩
   obtain ⟨n', rfl⟩ : ∃ n', m = n' + 2 := ⟨m - 2, by omega⟩
-  obtain ⟨O, fold, kO, fO, semO⟩ := diff_gen2 (Fc := FieldC FunTop (TField Ty) (LF Ty) (MField Ty)) sA.keys
-    (fun name x hx => fieldF_up inty (sA.fields name x hx)) n' (optDFn (.map S))
+  obtain ⟨O, fold, kO, fO, semO⟩ := diff_gen2 (Fc := FieldC FunTop (TField Ty) (LF Ty) (MField TN)) sA.keys
+    (fun name x hx => (sA.fields name x hx).monoF id (OField.mono fun _ h => TLit.mono (fun _ h => inty h) h)
+      (fun h => h.mono fun _ h => LLit.mono (fun _ h => inty h) h) mftop_tn) n' (optDFn (.map S))
     (fun q x y => Elixir.Module.Types.Descr.«opt_difference/4» (D n') q x y (.map S)) sB.keys
     (fun q x y => by
       rw [Erlang.program.«Elixir.Module.Types.Descr:-opt_difference/3-anonymous-0-/3».pure]
       simp only [Elixir.Module.Types.Descr.«-opt_difference/3-anonymous-0-/4»])
-    (fun name x y hx hy => ff_opt_diff gc ef hKe inty oa (sA.fields name x hx) (sB.fields name y hy) S (m := n')
-      (by omega))
-  refine ⟨.map O, Or.inr ⟨O, rfl, ⟨kO, fO⟩⟩, ?_, fun w => ?_⟩
+    (fun name x y hx hy => ff_opt_diff gc ef hKe inty oa ((sA.fields name x hx).monoF id id id mftop_tn)
+      ((sB.fields name y hy).monoF id id id mftop_tn) S (m := n') (by omega))
+  refine ⟨.map O, ResC2.resC (fun h => tn_ty gc h) (Or.inr ⟨O, rfl, ⟨kO, fO⟩⟩), ?_, fun w => ?_⟩
   · rw [unf_opt_diff _ (uA _ (by omega)) (uB _ (by omega)) tb nb nB sA.static sB.static]
     simp [Erlang.maps.«fold/3»]
     simpa using fold
