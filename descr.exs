@@ -10553,12 +10553,22 @@ defmodule STTDescrProofsTest do
     )
 
     law(map_constructor_closed_open(pairs, depth, node),
-      requires: map_pairs?(pairs, {depth, node}) and (depth?(depth) and tuple_list_node?(node)),
+      requires:
+        map_pairs?(pairs, {depth, node}) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))),
       ensures: Descr.subtype?(Descr.closed_map(pairs), Descr.open_map(pairs)),
       proof: ~LEAN"""
-      simp only [«map_constructor_closed_open:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+      simp only [«map_constructor_closed_open:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+        Lynx.Except.orElse_eq_true] at requires
       obtain ⟨hp, hd⟩ := requires
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl hd
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any hd
+      rotate_left
+      -- Any recursive node: the pairs are pairs of types with arrows of the node's group.
+      · obtain ⟨K, run⟩ := Nest.g_ctor_closed_open canonical_node rn d canonical_pairs hp
+        refine ⟨K + 1, fun depth' deep => ?_⟩
+        obtain ⟨m, rfl⟩ : ∃ m, depth' = m + 1 := ⟨depth' - 1, by omega⟩
+        simp only [Lynx.apply_eq]
+        exact run m (by omega) _
       obtain ⟨fs, rfl, hfs⟩ := Nest.map_pairs_ok (t := node) (d := d) _ hp
       refine ⟨(Nest.level node (d + 1)).K + 26, fun depth' deep => ?_⟩
       obtain ⟨m, rfl⟩ : ∃ m, depth' = m + 1 := ⟨depth' - 1, by omega⟩
@@ -10579,21 +10589,28 @@ defmodule STTDescrProofsTest do
 
     law(map_constructor_atom(tag, pairs, key, depth, node),
       requires:
-        tag in [:open, :closed] and map_pairs?(pairs, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and
-          is_atom(key),
+        tag in [:open, :closed] and map_pairs?(pairs, {depth, node}) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and is_atom(key),
       ensures:
         Descr.subtype?(
           construct(tag, pairs),
           Descr.open_map([{key, atom_field(tag, pairs, key)}])
         ),
       proof: ~LEAN"""
-      simp only [«map_constructor_atom:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true, Except.ok.injEq]
-        at requires
+      simp only [«map_constructor_atom:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true, Except.ok.injEq,
+        Lynx.Except.orElse_eq_true] at requires
       obtain ⟨⟨⟨ht, hp⟩, hd⟩, hk⟩ := requires
       obtain ⟨s, rfl, hs⟩ := Nest.tag_ok ht
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl hd
-      obtain ⟨fs, rfl, hfs⟩ := Nest.map_pairs_ok (t := node) (d := d) _ hp
       obtain ⟨k, rfl⟩ := Nest.is_atom_true hk
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any hd
+      rotate_left
+      -- Any recursive node: the pairs are pairs of types with arrows of the node's group.
+      · obtain ⟨K, run⟩ := Nest.g_ctor_atom canonical_node rn d hs canonical_pairs hp k
+        refine ⟨K + 1, fun depth' deep => ?_⟩
+        obtain ⟨m, rfl⟩ : ∃ m, depth' = m + 1 := ⟨depth' - 1, by omega⟩
+        simp only [Lynx.apply_eq]
+        exact run m (by omega) _
+      obtain ⟨fs, rfl, hfs⟩ := Nest.map_pairs_ok (t := node) (d := d) _ hp
       refine ⟨(Nest.level node (d + 1)).K + 26, fun depth' deep => ?_⟩
       obtain ⟨m, rfl⟩ : ∃ m, depth' = m + 1 := ⟨depth' - 1, by omega⟩
       simp only [Lynx.apply_eq]
@@ -10605,8 +10622,8 @@ defmodule STTDescrProofsTest do
       requires:
         tag in [:open, :closed] and map_pairs?(pairs, {depth, node}) and
           arrows_static?(value, {depth, node}) and
-          (depth?(depth) and tuple_list_node?(node)) and is_atom(key) and is_boolean(optional) and
-          not Descr.empty?(construct(tag, pairs)) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and is_atom(key) and
+          is_boolean(optional) and not Descr.empty?(construct(tag, pairs)) and
           Descr.subtype?(construct(tag, pairs), Descr.open_map([{key, {value, optional}}])),
       ensures:
         Descr.subtype?(elem(atom_field(tag, pairs, key), 0), value) and
@@ -10615,13 +10632,25 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «map_constructor_atom_least:requires/7», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
-        Except.ok.injEq] at checked
+        Except.ok.injEq, Lynx.Except.orElse_eq_true] at checked
       obtain ⟨⟨⟨⟨⟨⟨⟨ht, hp⟩, hv⟩, hd⟩, hk⟩, ho⟩, -⟩, -⟩ := checked
       obtain ⟨s, rfl, hs⟩ := Nest.tag_ok ht
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl hd
-      obtain ⟨fs, rfl, hfs⟩ := Nest.map_pairs_ok (t := node) (d := d) _ hp
       obtain ⟨k, rfl⟩ := Nest.is_atom_true hk
       obtain ⟨o, rfl⟩ := Nest.is_boolean_true ho
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any hd
+      rotate_left
+      -- Any recursive node: the pairs and the value are types with arrows of the node's group.
+      · obtain ⟨K, run⟩ := Nest.g_ctor_atom_least canonical_node rn d hs canonical_pairs hp k canonical_value hv o
+        refine ⟨max bound (K + 1), fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        obtain ⟨m, rfl⟩ : ∃ m, depth' = m + 1 := ⟨depth' - 1, by omega⟩
+        have r := requires (m + 1) hb
+        simp only [Lynx.apply_eq, «map_constructor_atom_least:requires/7», Lynx.Term.true,
+          Lynx.Except.andAlso_eq_true] at r
+        obtain ⟨⟨-, r1⟩, r2⟩ := r
+        simp only [Lynx.apply_eq]
+        exact run m (by omega) r1 r2 _
+      obtain ⟨fs, rfl, hfs⟩ := Nest.map_pairs_ok (t := node) (d := d) _ hp
       have ev : (Nest.level node (d + 1)).E value := Or.inl (Nest.arrows_static_ok hv)
       refine ⟨max bound ((Nest.level node (d + 1)).K + 26), fun depth' deep => ?_⟩
       obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
@@ -10637,8 +10666,8 @@ defmodule STTDescrProofsTest do
 
     law(map_constructor_kind(tag, pairs, kind, depth, node),
       requires:
-        tag in [:open, :closed] and map_pairs?(pairs, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and
-          keys?([], [kind]) and
+        tag in [:open, :closed] and map_pairs?(pairs, {depth, node}) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and keys?([], [kind]) and
           kind != :atom,
       ensures:
         Descr.subtype?(
@@ -10646,15 +10675,22 @@ defmodule STTDescrProofsTest do
           Descr.open_map([{[kind], domain_value(tag, pairs, kind)}])
         ),
       proof: ~LEAN"""
-      simp only [«map_constructor_kind:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true, Except.ok.injEq]
-        at requires
+      simp only [«map_constructor_kind:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true, Except.ok.injEq,
+        Lynx.Except.orElse_eq_true] at requires
       obtain ⟨⟨⟨⟨ht, hp⟩, hd⟩, hk⟩, hn⟩ := requires
       obtain ⟨s, rfl, hs⟩ := Nest.tag_ok ht
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl hd
-      obtain ⟨fs, rfl, hfs⟩ := Nest.map_pairs_ok (t := node) (d := d) _ hp
       obtain ⟨-, ks, -, e, -, hks⟩ := Nest.keys_ok hk
       obtain rfl := list_inj e
       obtain ⟨k, mk, rfl⟩ := hks kind (by simp)
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any hd
+      rotate_left
+      -- Any recursive node: the pairs are pairs of types with arrows of the node's group.
+      · obtain ⟨K, run⟩ := Nest.g_ctor_kind canonical_node rn d hs canonical_pairs hp mk (Nest.ne_atom_ok hn)
+        refine ⟨K + 1, fun depth' deep => ?_⟩
+        obtain ⟨m, rfl⟩ : ∃ m, depth' = m + 1 := ⟨depth' - 1, by omega⟩
+        simp only [Lynx.apply_eq]
+        exact run m (by omega) _
+      obtain ⟨fs, rfl, hfs⟩ := Nest.map_pairs_ok (t := node) (d := d) _ hp
       refine ⟨(Nest.level node (d + 1)).K + 26, fun depth' deep => ?_⟩
       obtain ⟨m, rfl⟩ : ∃ m, depth' = m + 1 := ⟨depth' - 1, by omega⟩
       simp only [Lynx.apply_eq]
@@ -10666,22 +10702,35 @@ defmodule STTDescrProofsTest do
       requires:
         tag in [:open, :closed] and map_pairs?(pairs, {depth, node}) and
           arrows_static?(value, {depth, node}) and
-          (depth?(depth) and tuple_list_node?(node)) and keys?([], [kind]) and kind != :atom and
-          not Descr.empty?(construct(tag, pairs)) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and keys?([], [kind]) and
+          kind != :atom and not Descr.empty?(construct(tag, pairs)) and
           Descr.subtype?(construct(tag, pairs), Descr.open_map([{[kind], value}])),
       ensures: Descr.subtype?(domain_value(tag, pairs, kind), value),
       proof: ~LEAN"""
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «map_constructor_kind_least:requires/6», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
-        Except.ok.injEq] at checked
+        Except.ok.injEq, Lynx.Except.orElse_eq_true] at checked
       obtain ⟨⟨⟨⟨⟨⟨⟨ht, hp⟩, hv⟩, hd⟩, hk⟩, hn⟩, -⟩, -⟩ := checked
       obtain ⟨s, rfl, hs⟩ := Nest.tag_ok ht
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl hd
-      obtain ⟨fs, rfl, hfs⟩ := Nest.map_pairs_ok (t := node) (d := d) _ hp
       obtain ⟨-, ks, -, e, -, hks⟩ := Nest.keys_ok hk
       obtain rfl := list_inj e
       obtain ⟨k, mk, rfl⟩ := hks kind (by simp)
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any hd
+      rotate_left
+      -- Any recursive node: the pairs and the value are types with arrows of the node's group.
+      · obtain ⟨K, run⟩ := Nest.g_ctor_kind_least canonical_node rn d hs canonical_pairs hp mk (Nest.ne_atom_ok hn)
+          canonical_value hv
+        refine ⟨max bound (K + 1), fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        obtain ⟨m, rfl⟩ : ∃ m, depth' = m + 1 := ⟨depth' - 1, by omega⟩
+        have r := requires (m + 1) hb
+        simp only [Lynx.apply_eq, «map_constructor_kind_least:requires/6», Lynx.Term.true,
+          Lynx.Except.andAlso_eq_true] at r
+        obtain ⟨⟨-, r1⟩, r2⟩ := r
+        simp only [Lynx.apply_eq]
+        exact run m (by omega) r1 r2 _
+      obtain ⟨fs, rfl, hfs⟩ := Nest.map_pairs_ok (t := node) (d := d) _ hp
       have ev : (Nest.level node (d + 1)).E value := Or.inl (Nest.arrows_static_ok hv)
       refine ⟨max bound ((Nest.level node (d + 1)).K + 26), fun depth' deep => ?_⟩
       obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
