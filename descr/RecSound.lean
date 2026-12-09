@@ -12,6 +12,28 @@ open Lynx Lynx.Term BddProofs
 under a seen set whose keys hold no values below a size finds no values below that size. The walks of the kinds are
 instantiated with the values below the size, `GWB s`. -/
 
+
+/-- The function fields of groups without function constructors: the top function type. -/
+theorem funTop_class {E : Term → Prop} : FunClass E FunTop where
+  ops := {
+    funF := fun {x} hx => by subst hx; exact FunA.funF (funA_top (E := E))
+    union := fun {x y} hx hy m w hm run => by
+      subst hx; subst hy
+      obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
+      rw [show funTopT = .tuple #[.atom "negation", .map []] from rfl, fun_top_union n] at run; cases run
+      exact ⟨rfl, fun _ => by simp [funTopT]⟩
+    inter := fun {x y} hx hy m w hm run _ => by
+      subst hx; subst hy
+      obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
+      rw [fun_top_inter n] at run; cases run
+      exact ⟨rfl, fun _ => by simp⟩
+    diff := fun {x y} hx hy m w hm run kw => by
+      subst hx; subst hy
+      rw [fun_top_diff m] at run; cases run
+      simp [kept] at kw }
+  top := rfl
+  funA := fun {x} hx => by subst hx; exact funA_top
+
 /-- The size of a value. -/
 noncomputable def sz (w : GW) : Nat := sizeOf w.1
 
@@ -640,6 +662,146 @@ theorem map_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd Fn Nd L N) 
   rw [dn_map, hρ, e₂, denO_bdd mlit_not wx, eval_ext wx (ρ := valM (ELd Fn Nd L N)
     (fun a y => gdw (E0 Nd L N) Nd exp a y.1) v') fun t ht => (agree t ht.1).symm, unsat] at hd
   cases hd
+
+end
+
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+/-- Kind keys of a seen set hold only values larger than a size. -/
+def KindsAbove (Nd L : List Term) (N : Nat) (exp : Term → Term) (S : List (Term × Term)) (s : Nat) : Prop :=
+  ∀ e ∈ S, ∀ (K₀ : String) (x : Term), GKey FunTop Nd L N (.cons (.atom K₀) x) →
+    Term.compareExact (Term.fuel (.cons (.atom K₀) x) e.1) (.cons (.atom K₀) x) e.1 = .eq →
+    ∀ w, keyDen Nd L N exp (.cons (.atom K₀) x) w → s < sz w
+
+theorem fresh_of_above {S : List (Term × Term)} {w : GW} (hS : KindsAbove Nd L N exp S (sz w)) {K₀ : String}
+    {x : Term} (gk : GKey FunTop Nd L N (.cons (.atom K₀) x)) (hw : keyDen Nd L N exp (.cons (.atom K₀) x) w) :
+    S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom K₀) x) e.1) (.cons (.atom K₀) x) e.1 = .eq)) =
+      Bool.false := by
+  cases h : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom K₀) x) e.1)
+    (.cons (.atom K₀) x) e.1 = .eq))
+  · rfl
+  · obtain ⟨e, me, c⟩ := List.any_eq_true.mp h
+    have := hS e me K₀ x gk (of_decide_eq_true c) w hw
+    omega
+
+/-- The emptiness check of a map type of the group, under a seen set whose keys hold no values smaller than one of its
+values, and whose kind keys hold only larger ones, answers false. -/
+theorem descr_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K')
+    (IH : ∀ s < n, SoundAt FunTop Nd L N exp K' s) {M : List (Term × Term)}
+    (sM : DescrC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) M) {S : List (Term × Term)}
+    {t : Nat} (gS : GoodB FunTop Nd L N exp S t) {w : GW} (above : KindsAbove Nd L N exp S (sz w))
+    (hw : gdw (E0 Nd L N) Nd exp (.map M) w) (le : sz w ≤ t) (lt : sz w < n) {m : Nat} (hm : K' + 4 ≤ m) :
+    Elixir.Module.Types.Descr.«empty_seen?/2» (D m) (.map M) (.map S) = .ok (.atom "false") := by
+  rw [gdw_map_iff g no] at hw
+  have pt := (gptW (E0 Nd L N) Nd exp w).2
+  generalize hq : (gptW (E0 Nd L N) Nd exp w).1 = q at hw pt
+  obtain ⟨name, p⟩ := q
+  simp only at hw pt
+  have hq₁ : (gptW (E0 Nd L N) Nd exp w).1.1 = name := by rw [hq]
+  have hq₂ : (gptW (E0 Nd L N) Nd exp w).1.2 = p := by rw [hq]
+  have kd : ∀ x, mapLookup M (.atom name) = some x → keyDen Nd L N exp (.cons (.atom name) x) w := fun x h =>
+    Or.inr ⟨name, x, rfl, hq₁, by rw [hq₂, ← h]; exact hw⟩
+  have gk : ∀ x, mapLookup M (.atom name) = some x → GKey FunTop Nd L N (.cons (.atom name) x) := fun x h =>
+    Or.inr ⟨name, x, rfl, sM.fields name x h⟩
+  have ne : M ≠ [] := by rintro rfl; simp [mapLookup, dn_none] at hw
+  have lit : ∀ t, TLit (E0 Nd L N) t → TupleOk (ELd FunTop Nd L N) t := fun t ht => by
+    obtain ⟨⟨⟨k, tag, l, rfl, gt, el⟩, nt⟩, -⟩ := ht
+    exact ⟨⟨k, tag, l, rfl, gt, fun e me => e0_eld (el e me)⟩, nt⟩
+  -- the kinds other than the value's run to booleans, the value's to false
+  have tup : ∃ b, (∀ x, mapLookup M (.atom "tuple") = some x →
+      Elixir.Module.Types.Descr.«tuple_empty?/2» (D m) x (.map S) = .ok (boolAtom b)) ∧
+      (name = "tuple" → b = Bool.false) := by
+    cases hx : mapLookup M (.atom "tuple") with
+    | none =>
+      refine ⟨Bool.true, fun _ h => by simp at h, fun e => ?_⟩
+      subst e; rw [hx, dn_none] at hw; cases hw
+    | some x =>
+      have fx : TField (E0 Nd L N) x := fieldC_tuple (sM.fields _ x hx)
+      obtain ⟨b, run⟩ := tuple_total ops dops S (w := x) (fx.imp id fun wx => wx.mono fun t ht => lit t ht)
+      refine ⟨b, fun x' h => by cases h; exact run m (by omega), fun e => ?_⟩
+      have r := run m (by omega)
+      dsimp only at r
+      subst e
+      have := tuple_step g no hK ops dops IH fx (fresh_of_above g no above (gk x hx) (kd x hx)) gS (kd x hx) le lt
+        (m := m) (by omega)
+      rw [r] at this
+      cases b <;> simp_all [boolAtom]
+  have lst : ∃ b, (∀ x, mapLookup M (.atom "list") = some x →
+      Elixir.Module.Types.Descr.«list_empty?/2» (D m) x (.map S) = .ok (boolAtom b)) ∧
+      (name = "list" → b = Bool.false) := by
+    cases hx : mapLookup M (.atom "list") with
+    | none =>
+      refine ⟨Bool.true, fun _ h => by simp at h, fun e => ?_⟩
+      subst e; rw [hx, dn_none] at hw; cases hw
+    | some x =>
+      have fx : LF (E0 Nd L N) x := fieldC_list (sM.fields _ x hx)
+      have wx : Bdd (LLit (ELd FunTop Nd L N)) x := fx.mono fun t ht => by
+        obtain ⟨k, a, b, rfl, ha, hb⟩ := ht
+        exact ⟨k, a, b, rfl, e0_eld ha, e0_eld hb⟩
+      obtain ⟨b, run⟩ := list_total ops dops (tailB g no 0).ok S wx
+      refine ⟨b, fun x' h => by cases h; exact run m (by omega), fun e => ?_⟩
+      have r := run m (by omega)
+      dsimp only at r
+      subst e
+      have := list_step g no hK ops dops IH fx (fresh_of_above g no above (gk x hx) (kd x hx)) gS (kd x hx) le lt
+        (m := m) (by omega)
+      rw [r] at this
+      cases b <;> simp_all [boolAtom]
+  have mp : ∃ b, (∀ x, mapLookup M (.atom "map") = some x →
+      Elixir.Module.Types.Descr.«map_empty?/2» (D m) x (.map S) = .ok (boolAtom b)) ∧
+      (name = "map" → b = Bool.false) := by
+    cases hx : mapLookup M (.atom "map") with
+    | none =>
+      refine ⟨Bool.true, fun _ h => by simp at h, fun e => ?_⟩
+      subst e; rw [hx, dn_none] at hw; cases hw
+    | some x =>
+      have fx : MField (E0 Nd L N) x := fieldC_map (sM.fields _ x hx)
+      have field : MapField (ELd FunTop Nd L N) x := fx.imp id fun wx => wx.mono fun t ht =>
+        mlit_ok ⟨mapLitV_mono (fun e he => e0_eld he) ht.1, ht.2⟩
+      obtain ⟨b, run⟩ := map_total ops dops jops S field
+      refine ⟨b, fun x' h => by cases h; exact run m (by omega), fun e => ?_⟩
+      have r := run m (by omega)
+      dsimp only at r
+      subst e
+      have := map_step g no hK ops dops jops IH fx (fresh_of_above g no above (gk x hx) (kd x hx)) gS (kd x hx) le
+        lt (m := m) hm
+      rw [r] at this
+      cases b <;> simp_all [boolAtom]
+  have fn : ∃ b, (∀ x, mapLookup M (.atom "fun") = some x →
+      Elixir.Module.Types.Descr.«fun_empty?/2» (D m) x (.map S) = .ok (boolAtom b)) ∧
+      (name = "fun" → b = Bool.false) := by
+    cases hx : mapLookup M (.atom "fun") with
+    | none =>
+      refine ⟨Bool.true, fun _ h => by simp at h, fun e => ?_⟩
+      subst e; rw [hx, dn_none] at hw; cases hw
+    | some x =>
+      have fx : FunTop x := fieldC_fun (sM.fields _ x hx)
+      subst fx
+      refine ⟨Bool.false, fun x' h => ?_, fun _ => rfl⟩
+      simp only [Option.some.injEq] at h
+      subst h
+      simp [funTopT, Elixir.Module.Types.Descr.«fun_empty?/2», boolAtom]
+  obtain ⟨bt, rt, nt⟩ := tup
+  obtain ⟨bl, rl, nl⟩ := lst
+  obtain ⟨bm, rm, nm⟩ := mp
+  obtain ⟨bf, rf, nf⟩ := fn
+  rw [descr_empty_run (D m) sM.static ne rt rm rl rf]
+  obtain ⟨x, hx⟩ : ∃ x, mapLookup M (.atom name) = some x := by
+    cases h : mapLookup M (.atom name)
+    · rw [h, dn_none] at hw; cases hw
+    · exact ⟨_, rfl⟩
+  rcases names_mem pt.1 with rfl | rfl | rfl | rfl | rfl | rfl
+  · simp [hx, boolAtom]
+  · simp [hx, boolAtom]
+  · simp [hx, nf rfl, boolAtom]
+  · simp [hx, nl rfl, boolAtom]
+  · simp [hx, nt rfl, boolAtom]
+  · simp [hx, nm rfl, boolAtom]
 
 end
 
