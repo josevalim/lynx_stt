@@ -708,4 +708,121 @@ theorem map_point_eval {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop 
 
 end
 
+
+theorem disj_seen_true {d : Dispatcher} {kind : String} {x y : Term} {S : List (Term × Term)}
+    (xb : x ≠ .atom "bdd_bot") (yb : y ≠ .atom "bdd_bot") (ne : Term.compareExact (Term.fuel y x) y x ≠ .eq)
+    (seen : seenK S (disjKey kind x y) = Bool.true) :
+    Elixir.Module.Types.Descr.«bdd_disjoint?/4» d (.atom kind) x y (.map S) = .ok (.atom "true") := by
+  unfold Elixir.Module.Types.Descr.«bdd_disjoint?/4»
+  split
+  · exact absurd rfl xb
+  · exact absurd rfl yb
+  · simp only [seenK, disjKey] at seen
+    have seen' : (S.any fun entry => Term.equalExact (Term.fuel ((Term.tuple #[.atom "disjoint", .atom kind]).cons
+        (x.cons y)) entry.fst) ((Term.tuple #[.atom "disjoint", .atom kind]).cons (x.cons y)) entry.fst) = Bool.true := by
+      obtain ⟨e, me, he⟩ := List.any_eq_true.mp seen
+      exact List.any_eq_true.mpr ⟨e, me, by simpa [Term.equalExact_eq_decide] using of_decide_eq_true he⟩
+    simp [Erlang.erlang.«=:=/2», ne, Term.false, Erlang.erlang.«is_map_key/2»]
+    rw [if_pos seen']
+    rfl
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+/-- Lazily checked fields sharing no value are found disjoint, when the checks below the seen set are complete. -/
+theorem lazy_disj_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K') {S : List (Term × Term)}
+    (hS : AllEmpty Nd L N exp S)
+    (IH : ∀ S', AllEmpty Nd L N exp S' → left (univ Nd L N) S' < left (univ Nd L N) S →
+      CompAt Nd L N exp (K' + 12) S')
+    {name : String} {x y : Term}
+    (fx : FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) name x)
+    (fy : FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) name y)
+    (lz : name = "tuple" ∨ name = "map" ∨ name = "list") (hx : HashD N (· ∈ L) x) (hy : HashD N (· ∈ L) y)
+    (none : ∀ w, ¬keyDen Nd L N exp (disjKey name x y) w) {m : Nat} (hm : K' + 16 ≤ m) :
+    Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) (.atom name) x y (.map S) = .ok (.atom "true") := by
+  by_cases xb : x = .atom "bdd_bot"
+  · subst xb; unfold Elixir.Module.Types.Descr.«bdd_disjoint?/4»; rfl
+  by_cases yb : y = .atom "bdd_bot"
+  · subst yb; unfold Elixir.Module.Types.Descr.«bdd_disjoint?/4»; split <;> simp_all
+  have both : ∀ w, keyDen Nd L N exp (.cons (.atom name) x) w → keyDen Nd L N exp (.cons (.atom name) y) w → False :=
+    fun w hwx hwy => by
+      obtain ⟨hn, dx⟩ := keyDen_kind no hwx
+      obtain ⟨-, dy⟩ := keyDen_kind no hwy
+      exact none w (Or.inr (Or.inr ⟨name, x, y, rfl, hn, dx, dy⟩))
+  by_cases same : Term.compareExact (Term.fuel y x) y x = .eq
+  · rw [disjoint_same _ _ _ _ _ same xb yb]
+    refine kind_comp g no hK ops dops jops hS IH fx hx (fun w hw => both w hw ?_) hm
+    have c : Term.compareExact (Term.fuel (.cons (.atom name) x) (.cons (.atom name) y)) (.cons (.atom name) x)
+        (.cons (.atom name) y) = .eq := by
+      rw [Term.compareExact_cons, Lynx.Term.compareExact_eq_symm same]; simp [Term.compareExact_self]
+    exact keyDen_congr no (Or.inr (Or.inl ⟨name, x, rfl, fx⟩)) (Or.inr (Or.inl ⟨name, y, rfl, fy⟩)) c hw
+  cases seen : seenK S (disjKey name x y)
+  case true => exact disj_seen_true xb yb same seen
+  have gk : GKey FunTop Nd L N (disjKey name x y) := Or.inr (Or.inr ⟨name, x, y, rfl, fx, fy⟩)
+  have put : Erlang.maps.«put/3» (disjKey name x y) (.atom "true") (.map S) =
+      .ok (.map (S ++ [(disjKey name x y, .atom "true")])) := by
+    simp [Erlang.maps.«put/3», mapPut_fresh seen]
+  have hS₂ := allEmpty_put no hS gk none
+  obtain ⟨semS, jsem⟩ := exactAt g no hK ops dops jops hS₂ (IH _ hS₂ (put_left (lazy_disj_univ fx fy lz hx hy) seen put))
+  have ops' := ops.mono (show K' ≤ K' + 12 by omega)
+  have dops' := dops.mono (show K' ≤ K' + 12 by omega)
+  rcases lz with rfl | rfl | rfl
+  · rw [disj_step rfl xb yb same seen]
+    have tf : ∀ {z}, TField (E0 Nd L N) z → Bdd (TupleLit (ELd FunTop Nd L N)) z := fun {z} f => by
+      rcases f with ⟨k, rfl⟩ | wz
+      · exact Bdd.leaf_iff.mpr ⟨k, "open", [], rfl, Or.inl rfl, by simp⟩
+      · exact wz.mono fun t ht => by
+          obtain ⟨⟨⟨k, tag, l, rfl, gt, el⟩, -⟩, -⟩ := ht
+          exact ⟨k, tag, l, rfl, gt, fun e me => e0_eld (el e me)⟩
+    obtain ⟨b, run, ex⟩ := tuple_walk_exact ops' dops' semS.toElemSem rfl (m := m) (by omega)
+      (tf (fieldC_tuple fx)) (fun _ h => h) (tf (fieldC_tuple fy)) (fun _ h => h)
+    have : b = Bool.true := ex.mpr fun v => by
+      cases ex₁ : eval (valT (ELd FunTop Nd L N) (gdw (E0 Nd L N) Nd exp) v) x <;>
+        cases ex₂ : eval (valT (ELd FunTop Nd L N) (gdw (E0 Nd L N) Nd exp) v) y <;> try rfl
+      exfalso
+      refine both (gwTup v) (Or.inr (Or.inl ⟨"tuple", x, rfl, by rw [gptW_tup], ?_⟩))
+        (Or.inr (Or.inl ⟨"tuple", y, rfl, by rw [gptW_tup], ?_⟩))
+      · rw [tuple_point_eval no v (fieldC_tuple fx)]; exact ex₁
+      · rw [tuple_point_eval no v (fieldC_tuple fy)]; exact ex₂
+    subst this; simpa using run
+  · rw [disj_step rfl xb yb same seen]
+    have mf : ∀ {z}, MField (E0 Nd L N) z → Bdd (MapLitV (ELd FunTop Nd L N)) z := fun {z} f => by
+      rcases f with ⟨k, rfl⟩ | wz
+      · exact Bdd.leaf_iff.mpr ⟨k, .atom "open", [], rfl, Or.inl rfl, by simp [FieldsV]⟩
+      · exact wz.mono fun t ht => mapLitV_mono (fun e he => e0_eld he) ht.1
+    obtain ⟨b, run, ex⟩ := map_walk_exact ops' dops' semS (jops.mono (by omega)) jsem rfl (m := m) (by omega)
+      (mf (fieldC_map fx)) (fun _ h => h) (mf (fieldC_map fy)) (fun _ h => h)
+    have : b = Bool.true := ex.mpr fun w => by
+      cases ex₁ : eval (valM (ELd FunTop Nd L N) (gdw (E0 Nd L N) Nd exp) w) x <;>
+        cases ex₂ : eval (valM (ELd FunTop Nd L N) (gdw (E0 Nd L N) Nd exp) w) y <;> try rfl
+      exfalso
+      obtain ⟨fs, hfs⟩ := map_point_eval g no hK ops dops w [x, y] (by simp [fieldC_map fx, fieldC_map fy])
+      refine both (gwMp fs) (Or.inr (Or.inl ⟨"map", x, rfl, by rw [gptW_mp], ?_⟩))
+        (Or.inr (Or.inl ⟨"map", y, rfl, by rw [gptW_mp], ?_⟩))
+      · rw [hfs x (by simp)]; exact ex₁
+      · rw [hfs y (by simp)]; exact ex₂
+    subst this; simpa using run
+  · rw [disj_step rfl xb yb same seen]
+    have lf : ∀ {z}, LF (E0 Nd L N) z → Bdd (LLit (ELd FunTop Nd L N)) z := fun f => f.mono fun t ht => by
+      obtain ⟨k, a, b, rfl, ha, hb⟩ := ht
+      exact ⟨k, a, b, rfl, e0_eld ha, e0_eld hb⟩
+    have tsem : TailSem (ELd FunTop Nd L N) (gdw (E0 Nd L N) Nd exp) tlw := ⟨fun he => eld_tail g no he⟩
+    obtain ⟨b, run, ex⟩ := nl_walk_exact ops' dops' semS tsem rfl (m := m) (by omega)
+      (lf (fieldC_list fx)) (fun _ h => h) (lf (fieldC_list fy)) (fun _ h => h)
+    have : b = Bool.true := ex.mpr fun v ne nl => by
+      cases ex₁ : eval (valL (ELd FunTop Nd L N) (gdw (E0 Nd L N) Nd exp) v) x <;>
+        cases ex₂ : eval (valL (ELd FunTop Nd L N) (gdw (E0 Nd L N) Nd exp) v) y <;> try rfl
+      exfalso
+      obtain ⟨xs, last⟩ := v
+      refine both (gwLst xs last ne nl) (Or.inr (Or.inl ⟨"list", x, rfl, by rw [gptW_lst], ?_⟩))
+        (Or.inr (Or.inl ⟨"list", y, rfl, by rw [gptW_lst], ?_⟩))
+      · rw [list_point_eval no xs last ne nl (fieldC_list fx)]; exact ex₁
+      · rw [list_point_eval no xs last ne nl (fieldC_list fy)]; exact ex₂
+    subst this; simpa using run
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
