@@ -127,22 +127,22 @@ theorem shapeOps3 {Et El Em : Term → Prop} (et : Et (.atom "term")) (el : El (
     mapOpsU K U⟩
 
 section
-variable {Nd L : List Term} {N K₀ : Nat} {exp : Term → Term} (g : GroupOk Nd L N K₀)
+variable {Fn : Term → Prop} {Nd L : List Term} {N K₀ : Nat} {exp : Term → Term} (g : GroupOk Nd L N K₀)
   (no : NodesOk FunTop Nd L N exp)
   (mfx : ∀ n ∈ Nd, exp n = .atom "term" ∨ ∃ X, exp n = .map X ∧ OMap Nd L N X)
   {Et El Em : Term → Prop} (e0t : ∀ {a}, E0 Nd L N a → Et a) (e0l : ∀ {a}, E0 Nd L N a → El a)
-  {Ty : Term → Prop} {K : Nat} (gc : GClass FunTop Nd Ty exp K)
+  {Ty : Term → Prop} {K : Nat} (gc : GClass Fn Nd Ty exp K)
 include g no mfx e0t e0l gc
 
 /-- Plain intersections of types of three element classes are such types, with at most as many map literals as both
 operands together. -/
 theorem xcl3_bare_inter (et : Et (.atom "term")) (el : El (.atom "term"))
     (shape : ∀ {a}, El a → a = .atom "term" ∨ (∃ X, a = .map X) ∨ IsNode a)
-    {H : Nat} (hH : L.length + 1 ≤ H) {a b c : Term} (ha : XCL3 Nd Et El Em H a) (hb : XCL3 Nd Et El Em H b)
+    {H : Nat} (hH : L.length + 1 ≤ H) {a b c : Term} (ha : XCL3 Fn Nd Et El Em H a) (hb : XCL3 Fn Nd Et El Em H b)
     (tya : Ty a) (tyb : Ty b) {K' : Nat} (hK' : 3 ≤ K')
     (runc : ∀ m, K' ≤ m → Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c) :
-    XCL3 Nd Et El Em (H + H + 1) c := by
-  have up : ∀ {x}, XCL3 Nd Et El Em H x → XCL3 Nd Et El Em (H + H + 1) x := fun h => xcl3_mono id id id (by omega) h
+    XCL3 Fn Nd Et El Em (H + H + 1) c := by
+  have up : ∀ {x}, XCL3 Fn Nd Et El Em H x → XCL3 Fn Nd Et El Em (H + H + 1) x := fun h => xcl3_mono id id id (by omega) h
   by_cases ta : a = .atom "term"
   · subst ta
     have e := (runc K' (Nat.le_refl _)).symm.trans (by unfold Elixir.Module.Types.Descr.«bare_intersection/2»; rfl)
@@ -153,7 +153,7 @@ theorem xcl3_bare_inter (et : Et (.atom "term")) (el : El (.atom "term"))
     cases e; exact up ha
   obtain ⟨A, uA, sA, -⟩ := xcl3_unfT g no mfx e0t e0l gc hH ha tya
   obtain ⟨B, uB, sB, -⟩ := xcl3_unfT g no mfx e0t e0l gc hH hb tyb
-  have lits : ∀ {X : List (Term × Term)}, DescrC FunTop (TField Et) (LF El) (MFL Em H) X →
+  have lits : ∀ {X : List (Term × Term)}, DescrC Fn (TField Et) (LF El) (MFL Em H) X →
       ∃ U : List Term, U.length ≤ H ∧ ∀ z, mapLookup X (.atom "map") = some z → OField (· ∈ U) z := by
     intro X sX
     cases hz : mapLookup X (.atom "map") with
@@ -163,9 +163,9 @@ theorem xcl3_bare_inter (et : Et (.atom "term")) (el : El (.atom "term"))
       exact ⟨U, lU, fun z' h => by cases h; exact Or.inr wU⟩
   obtain ⟨UA, lA, hUA⟩ := lits sA
   obtain ⟨UB, lB, hUB⟩ := lits sB
-  have toU : ∀ {X : List (Term × Term)} {U' : List Term}, DescrC FunTop (TField Et) (LF El) (MFL Em H) X →
+  have toU : ∀ {X : List (Term × Term)} {U' : List Term}, DescrC Fn (TField Et) (LF El) (MFL Em H) X →
       (∀ z, mapLookup X (.atom "map") = some z → OField (· ∈ U') z) →
-      DescrC FunTop (TField Et) (LF El) (MFU Em U') X := by
+      DescrC Fn (TField Et) (LF El) (MFU Em U') X := by
     intro X U' sX hU
     refine ⟨sX.keys, fun name z hz => ?_⟩
     rcases sX.fields name z hz with ⟨rfl, f⟩ | ⟨rfl, f⟩ | ⟨rfl, f⟩ | ⟨rfl, f⟩ | ⟨rfl, f⟩ | ⟨rfl, f⟩
@@ -177,7 +177,7 @@ theorem xcl3_bare_inter (et : Et (.atom "term")) (el : El (.atom "term"))
     · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, f.1, hU z hz⟩))))
   have sA' := toU (U' := UA ++ UB) sA fun z hz => OField.mono (fun _ h => List.mem_append_left _ h) (hUA z hz)
   have sB' := toU (U' := UA ++ UB) sB fun z hz => OField.mono (fun _ h => List.mem_append_right _ h) (hUB z hz)
-  have fc : FunCOps 1 FunTop True := (funTop_class (E := Et)).ops
+  have fc : FunCOps 1 Fn True := gc.fn.ops
   obtain ⟨I, runI, sI, -⟩ := descr_inter (FV := fun _ _ => True) (shapeOps3 (Em := Em) et el shape 1 (UA ++ UB)) fc
     (m := K' + 2) (by omega) sA' sB'
   have h1 : Elixir.Module.Types.Descr.«bare_intersection/2» (D (K' + 3)) a b = .ok (.map I) := by

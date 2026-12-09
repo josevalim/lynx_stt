@@ -1,7 +1,7 @@
 module
 
 public import Erlang.program
-public import RecOptNest
+public import RecOptBase
 
 @[expose] public section
 

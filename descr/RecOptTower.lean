@@ -15,46 +15,46 @@ tuple literals may hold any nested types. -/
 
 /-- Fields whose tuple, list and map literals hold elements of `Et`, `El` and `Em`, with map fields of at most `H`
 literals. -/
-abbrev XFL3 (Et El Em : Term → Prop) (H : Nat) : String → Term → Prop := FieldC FunTop (TField Et) (LF El) (MFL Em H)
+abbrev XFL3 (Fn Et El Em : Term → Prop) (H : Nat) : String → Term → Prop := FieldC Fn (TField Et) (LF El) (MFL Em H)
 
-theorem xfl3_mono {Et El Em Et' El' Em' : Term → Prop} (st : ∀ {a}, Et a → Et' a) (sl : ∀ {a}, El a → El' a)
-    (sm : ∀ {a}, Em a → Em' a) {H H' : Nat} (le : H ≤ H') {name : String} {x : Term} (h : XFL3 Et El Em H name x) :
-    XFL3 Et' El' Em' H' name x :=
+theorem xfl3_mono {Fn : Term → Prop} {Et El Em Et' El' Em' : Term → Prop} (st : ∀ {a}, Et a → Et' a) (sl : ∀ {a}, El a → El' a)
+    (sm : ∀ {a}, Em a → Em' a) {H H' : Nat} (le : H ≤ H') {name : String} {x : Term} (h : XFL3 Fn Et El Em H name x) :
+    XFL3 Fn Et' El' Em' H' name x :=
   h.monoF id (OField.mono fun _ h => TLit.mono (fun _ h => st h) h)
     (fun h => h.mono fun _ h => LLit.mono (fun _ h => sl h) h)
     (fun h => ⟨OField.mono (fun _ h => MLit.mono (fun _ h => sm h) h) h.1, h.2.mono le⟩)
 
-theorem xfl3_xf {Et El Em Es : Term → Prop} (st : ∀ {a}, Et a → Es a) (sl : ∀ {a}, El a → Es a)
-    (sm : ∀ {a}, Em a → Es a) {H : Nat} {name : String} {x : Term} (h : XFL3 Et El Em H name x) : XF Es name x :=
+theorem xfl3_xf {Fn : Term → Prop} {Et El Em Es : Term → Prop} (st : ∀ {a}, Et a → Es a) (sl : ∀ {a}, El a → Es a)
+    (sm : ∀ {a}, Em a → Es a) {H : Nat} {name : String} {x : Term} (h : XFL3 Fn Et El Em H name x) : XF Fn Es name x :=
   h.monoF id (OField.mono fun _ h => TLit.mono (fun _ h => st h) h)
     (fun h => h.mono fun _ h => LLit.mono (fun _ h => sl h) h)
     (fun h => OField.mono (fun _ h => MLit.mono (fun _ h => sm h) h) h.1)
 
 /-- Types whose tuple, list and map literals hold elements of `Et`, `El` and `Em`, with map fields of at most `H`
 literals. -/
-def XCL3 (Nd : List Term) (Et El Em : Term → Prop) (H : Nat) (x : Term) : Prop :=
-  x = .atom "term" ∨ x ∈ Nd ∨ ∃ M, x = .map M ∧ DescrC FunTop (TField Et) (LF El) (MFL Em H) M
+def XCL3 (Fn : Term → Prop) (Nd : List Term) (Et El Em : Term → Prop) (H : Nat) (x : Term) : Prop :=
+  x = .atom "term" ∨ x ∈ Nd ∨ ∃ M, x = .map M ∧ DescrC Fn (TField Et) (LF El) (MFL Em H) M
 
-theorem xcl3_mono {Nd : List Term} {Et El Em Et' El' Em' : Term → Prop} (st : ∀ {a}, Et a → Et' a)
+theorem xcl3_mono {Fn : Term → Prop} {Nd : List Term} {Et El Em Et' El' Em' : Term → Prop} (st : ∀ {a}, Et a → Et' a)
     (sl : ∀ {a}, El a → El' a) (sm : ∀ {a}, Em a → Em' a) {H H' : Nat} (le : H ≤ H') {x : Term}
-    (h : XCL3 Nd Et El Em H x) : XCL3 Nd Et' El' Em' H' x := by
+    (h : XCL3 Fn Nd Et El Em H x) : XCL3 Fn Nd Et' El' Em' H' x := by
   rcases h with h | h | ⟨M, rfl, sM⟩
   · exact Or.inl h
   · exact Or.inr (Or.inl h)
   · exact Or.inr (Or.inr ⟨M, rfl, ⟨sM.keys, fun name x hx => xfl3_mono st sl sm le (sM.fields name x hx)⟩⟩)
 
-theorem xcl3_term {Nd : List Term} {Et El Em : Term → Prop} {H : Nat} : XCL3 Nd Et El Em H (.atom "term") :=
+theorem xcl3_term {Fn : Term → Prop} {Nd : List Term} {Et El Em : Term → Prop} {H : Nat} : XCL3 Fn Nd Et El Em H (.atom "term") :=
   Or.inl rfl
 
-theorem xcl3_none {Nd : List Term} {Et El Em : Term → Prop} {H : Nat} : XCL3 Nd Et El Em H (.map []) :=
+theorem xcl3_none {Fn : Term → Prop} {Nd : List Term} {Et El Em : Term → Prop} {H : Nat} : XCL3 Fn Nd Et El Em H (.map []) :=
   Or.inr (Or.inr ⟨[], rfl, ⟨fun q h => by simp [mapLookup] at h, fun _ _ h => by simp [mapLookup] at h⟩⟩)
 
 /-! Optimized operations of fields of three element classes: the values come from the operations over one semantic
 input class `Es` holding the three, the classes of the list and map results from the class-separated walks. -/
 
 section
-variable {Nd : List Term} {Ty Es Et El Em Rl Rm : Term → Prop} {exp : Term → Term} {K Ke : Nat}
-  (gc : GClass FunTop Nd Ty exp K) (ef : OptBase Ty GW (gdw Ty Nd exp) Ke) (hKe : K + 3 ≤ Ke)
+variable {Fn : Term → Prop} {Nd : List Term} {Ty Es Et El Em Rl Rm : Term → Prop} {exp : Term → Term} {K Ke : Nat}
+  (gc : GClass Fn Nd Ty exp K) (ef : OptBase Ty GW (gdw Ty Nd exp) Ke) (hKe : K + 3 ≤ Ke)
   (sT : ∀ {a}, Et a → Es a) (sL : ∀ {a}, El a → Es a) (sM : ∀ {a}, Em a → Es a) (inty : ∀ {a}, Es a → Ty a)
   (lR : ∀ {a}, El a → Rl a) (rlT : ∀ {a}, Rl a → Ty a) (mR : ∀ {a}, Em a → Rm a) (rmT : ∀ {a}, Rm a → Ty a)
   (rT : Rl (.atom "term")) (mT : Em (.atom "term")) (mN : Em (.map []))
@@ -67,9 +67,9 @@ theorem xfl3_opt_inter (tin : Es (.atom "term")) (nin : Es (.map []))
     (biM : ∀ {a b c}, Em a → Em b → (∀ m, Ke ≤ m → Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c) →
       Rm c)
     {H : Nat} {name : String} {x y : Term}
-    (fx : XFL3 Et El Em H name x) (fy : XFL3 Et El Em H name y) (S : List (Term × Term)) {m : Nat} (hm : Ke + 3 ≤ m) :
+    (fx : XFL3 Fn Et El Em H name x) (fy : XFL3 Fn Et El Em H name y) (S : List (Term × Term)) {m : Nat} (hm : Ke + 3 ≤ m) :
     ∃ w, Elixir.Module.Types.Descr.«opt_intersection/4» (D m) (.atom name) x y (.map S) = .ok w ∧
-      (kept (.atom name, w) = Bool.true → XFL3 Ty Rl Rm (3 * (H + H) + 3) name w) ∧
+      (kept (.atom name, w) = Bool.true → XFL3 Fn Ty Rl Rm (3 * (H + H) + 3) name w) ∧
       ∀ p, PtGr Ty Nd exp name p → dn name (keptO name w) p = (dn name (some x) p && dn name (some y) p) := by
   obtain ⟨w, run, k, sem⟩ := xf_opt_inter gc ef hKe inty tin nin oi (xfl3_xf sT sL sM fx) (xfl3_xf sT sL sM fy) S hm
   refine ⟨w, run, fun kw => ?_, sem⟩
@@ -101,9 +101,9 @@ omit mT mN in
 theorem xfl3_opt_union (fu : FuseAt Es Ty GW (gdw Ty Nd exp) Ke)
     (ou : ∀ S, OptUAt Es Es Ty GW (gdw Ty Nd exp) Ke S) (ouM : ∀ S, OptUAt Em Em Rm GW (gdw Ty Nd exp) Ke S)
     {H : Nat} {name : String} {x y : Term}
-    (fx : XFL3 Et El Em H name x) (fy : XFL3 Et El Em H name y) (S : List (Term × Term)) {m : Nat} (hm : Ke + 3 ≤ m) :
+    (fx : XFL3 Fn Et El Em H name x) (fy : XFL3 Fn Et El Em H name y) (S : List (Term × Term)) {m : Nat} (hm : Ke + 3 ≤ m) :
     ∃ u, Elixir.Module.Types.Descr.«opt_union/4» (D m) (.atom name) x y (.map S) = .ok u ∧
-      XFL3 Ty Rl Rm (H + H + 1) name u ∧
+      XFL3 Fn Ty Rl Rm (H + H + 1) name u ∧
       ∀ p, PtGr Ty Nd exp name p → dn name (some u) p = (dn name (some x) p || dn name (some y) p) := by
   obtain ⟨w, run, k, sem⟩ := xf_opt_union gc ef hKe inty fu ou (xfl3_xf sT sL sM fx) (xfl3_xf sT sL sM fy) S hm
   refine ⟨w, run, ?_, sem⟩
@@ -144,13 +144,13 @@ theorem xfl3_opt_diff (tty : ∀ {a}, Et a → Ty a) (lty : ∀ {a}, El a → Ty
     (oaL : ∀ S, OptAt El El Ty GW (gdw Ty Nd exp) Ke S) (odL : ∀ S, OptDAt El El Rl GW (gdw Ty Nd exp) Ke S)
     (rT : Rl (.atom "term"))
     (ops : ∀ S, LevelOpsC F GW (gdw Ty Nd exp) Ke (mapClimb H H) S) {name : String} {x y : Term}
-    (fx : XFL3 Et El Em H name x) (fy : XFL3 Et El Em H name y) (S : List (Term × Term)) {m : Nat} (hm : Ke + 3 ≤ m) :
+    (fx : XFL3 Fn Et El Em H name x) (fy : XFL3 Fn Et El Em H name y) (S : List (Term × Term)) {m : Nat} (hm : Ke + 3 ≤ m) :
     ∃ w, Elixir.Module.Types.Descr.«opt_difference/4» (D m) (.atom name) x y (.map S) = .ok w ∧
-      (kept (.atom name, w) = Bool.true → XFL3 Et Rl (F (mapClimb H H)) (mapLitsB H H) name w) ∧
+      (kept (.atom name, w) = Bool.true → XFL3 Fn Et Rl (F (mapClimb H H)) (mapLitsB H H) name w) ∧
       ∀ p, PtGr Ty Nd exp name p → dn name (keptO name w) p = (dn name (some x) p && !dn name (some y) p) := by
   have hK := gc.hK
   obtain ⟨n, rfl, hn⟩ := succ_of_le (show Ke + 2 + 1 ≤ m by omega)
-  have up : ∀ {name z}, XFL3 Et El Em H name z → FieldC FunTop (TField Ty) (LF Ty) (MField Ty) name z :=
+  have up : ∀ {name z}, XFL3 Fn Et El Em H name z → FieldC Fn (TField Ty) (LF Ty) (MField Ty) name z :=
     fun h => (xfl3_xf (Es := Ty) tty lty (fun h => incF (inF h)) h)
   rcases fieldC_cases fx with rfl | rfl | rfl | rfl | rfl | rfl
   · obtain ⟨w, run, k, sem⟩ := fieldC_diff (groupOps gc 1) gc.fn.ops (m := n + 1) (by omega) (up fx) (up fy)
@@ -209,12 +209,12 @@ end
 
 /-- Results of the optimized operations of `a` and `b`: one of them, the top or empty type, or maps whose tuple, list
 and map literals hold elements of `Rt`, `Rl` and `Rm`, with map fields of at most `H` literals. -/
-def ResL3 (Rt Rl Rm : Term → Prop) (H : Nat) (a b c : Term) : Prop :=
-  c = a ∨ c = b ∨ c = .atom "term" ∨ c = .map [] ∨ ∃ U, c = .map U ∧ DescrC FunTop (TField Rt) (LF Rl) (MFL Rm H) U
+def ResL3 (Fn : Term → Prop) (Rt Rl Rm : Term → Prop) (H : Nat) (a b c : Term) : Prop :=
+  c = a ∨ c = b ∨ c = .atom "term" ∨ c = .map [] ∨ ∃ U, c = .map U ∧ DescrC Fn (TField Rt) (LF Rl) (MFL Rm H) U
 
-theorem resL3_xcl {Nd : List Term} {Tt Tl Tm Rt Rl Rm : Term → Prop} {H H' : Nat} (st : ∀ {a}, Rt a → Tt a)
+theorem resL3_xcl {Fn : Term → Prop} {Nd : List Term} {Tt Tl Tm Rt Rl Rm : Term → Prop} {H H' : Nat} (st : ∀ {a}, Rt a → Tt a)
     (sl : ∀ {a}, Rl a → Tl a) (sm : ∀ {a}, Rm a → Tm a) (le : H ≤ H') {a b c : Term}
-    (ha : XCL3 Nd Tt Tl Tm H' a) (hb : XCL3 Nd Tt Tl Tm H' b) (hc : ResL3 Rt Rl Rm H a b c) : XCL3 Nd Tt Tl Tm H' c := by
+    (ha : XCL3 Fn Nd Tt Tl Tm H' a) (hb : XCL3 Fn Nd Tt Tl Tm H' b) (hc : ResL3 Fn Rt Rl Rm H a b c) : XCL3 Fn Nd Tt Tl Tm H' c := by
   rcases hc with rfl | rfl | rfl | rfl | ⟨U, rfl, sU⟩
   · exact ha
   · exact hb
@@ -223,41 +223,41 @@ theorem resL3_xcl {Nd : List Term} {Tt Tl Tm Rt Rl Rm : Term → Prop} {H H' : N
   · exact Or.inr (Or.inr ⟨U, rfl, ⟨sU.keys, fun name x hx => xfl3_mono st sl sm le (sU.fields name x hx)⟩⟩)
 
 section
-variable {Nd L : List Term} {N K₀ : Nat} {exp : Term → Term} (g : GroupOk Nd L N K₀)
+variable {Fn : Term → Prop} {Nd L : List Term} {N K₀ : Nat} {exp : Term → Term} (g : GroupOk Nd L N K₀)
   (no : NodesOk FunTop Nd L N exp)
   (mfx : ∀ n ∈ Nd, exp n = .atom "term" ∨ ∃ X, exp n = .map X ∧ OMap Nd L N X)
   {Et El Em : Term → Prop} (e0t : ∀ {a}, E0 Nd L N a → Et a) (e0l : ∀ {a}, E0 Nd L N a → El a)
-  {Ty : Term → Prop} {K : Nat} (gc : GClass FunTop Nd Ty exp K)
+  {Ty : Term → Prop} {K : Nat} (gc : GClass Fn Nd Ty exp K)
 include g no mfx e0t e0l gc
 
 /-- Types of three element classes, with map fields of at most `H` literals for `H` above the literals of the group,
 unfold to maps of the same classes. -/
-theorem xcl3_unfT {H : Nat} (hH : L.length + 1 ≤ H) {a : Term} (ha : XCL3 Nd Et El Em H a) (tya : Ty a) :
-    ∃ A, (∀ m, 3 ≤ m → Unf (D m) a A) ∧ DescrC FunTop (TField Et) (LF El) (MFL Em H) A ∧
+theorem xcl3_unfT {H : Nat} (hH : L.length + 1 ≤ H) {a : Term} (ha : XCL3 Fn Nd Et El Em H a) (tya : Ty a) :
+    ∃ A, (∀ m, 3 ≤ m → Unf (D m) a A) ∧ DescrC Fn (TField Et) (LF El) (MFL Em H) A ∧
       (∀ w, gdw Ty Nd exp a w ↔ gdw Ty Nd exp (.map A) w) := by
   have fromOM : ∀ {a'}, OM Nd L N a' → ∃ A, (∀ m, 3 ≤ m → Unf (D m) a' A) ∧
-      DescrC FunTop (TField Et) (LF El) (MFL Em H) A := fun {a'} h => by
+      DescrC Fn (TField Et) (LF El) (MFL Em H) A := fun {a'} h => by
     obtain ⟨A, uA, sA, hA⟩ := om_unf g no mfx h
     refine ⟨A, uA, ⟨sA.keys, fun name z hz => ?_⟩⟩
     rcases sA.fields name z hz with ⟨rfl, b⟩ | ⟨rfl, a⟩ | ⟨rfl, f⟩ | ⟨rfl, l⟩ | ⟨rfl, t⟩ | ⟨rfl, m⟩
     · exact Or.inl ⟨rfl, b⟩
     · exact Or.inr (Or.inl ⟨rfl, a⟩)
-    · exact Or.inr (Or.inr (Or.inl ⟨rfl, f⟩))
+    · exact Or.inr (Or.inr (Or.inl ⟨rfl, gc.ftop f⟩))
     · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, l.mono fun _ h => LLit.mono (fun _ h => e0l h) h⟩)))
     · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, OField.mono (fun _ h => TLit.mono (fun _ h => e0t h) h) t⟩))))
     · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, mftop_mfield m,
         (hashD_mfield_lits (E := fun _ => False) m (hashD_mapLookup (hashD_map.mp hA) hz)).mono hH⟩))))
-  obtain ⟨A, uA, sA⟩ : ∃ A, (∀ m, 3 ≤ m → Unf (D m) a A) ∧ DescrC FunTop (TField Et) (LF El) (MFL Em H) A := by
+  obtain ⟨A, uA, sA⟩ : ∃ A, (∀ m, 3 ≤ m → Unf (D m) a A) ∧ DescrC Fn (TField Et) (LF El) (MFL Em H) A := by
     rcases ha with rfl | mn | ⟨M, rfl, sM⟩
     · exact fromOM ⟨.atom _, Or.inl rfl⟩
     · exact fromOM ⟨(g.nodes _ mn).2.2.1, Or.inr (Or.inl mn)⟩
     · exact ⟨M, fun m _ => Or.inr (Or.inl rfl), sM⟩
-  obtain ⟨A', uA', -, eA⟩ := eld_unfT gc tya
+  obtain ⟨A', uA', -, eA⟩ := eld_unfTF gc tya
   obtain rfl := unf_det (uA' 3 (Nat.le_refl _)) (uA 3 (Nat.le_refl _))
   exact ⟨A', uA, sA, eA⟩
 
 omit g mfx e0t e0l gc in
-theorem xcl3_ne_none {H : Nat} {a : Term} (ha : XCL3 Nd Et El Em H a) (nt : a ≠ .atom "term")
+theorem xcl3_ne_none {H : Nat} {a : Term} (ha : XCL3 Fn Nd Et El Em H a) (nt : a ≠ .atom "term")
     (c : Term.compare (Term.fuel a (.map [])) a (.map []) = .eq) : a = .map [] := by
   rcases ha with rfl | mn | ⟨M, rfl, -⟩
   · exact absurd rfl nt
@@ -278,9 +278,9 @@ theorem xcl3_opt_inter (tin : Es (.atom "term")) (nin : Es (.map []))
     (oiM : ∀ S, OptIAt Em Em Rm GW (gdw Ty Nd exp) Ke S)
     (biM : ∀ {a b c}, Em a → Em b → (∀ m, Ke ≤ m → Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c) →
       Rm c)
-    {H : Nat} (hH : L.length + 1 ≤ H) {a b : Term} (ha : XCL3 Nd Et El Em H a) (hb : XCL3 Nd Et El Em H b)
+    {H : Nat} (hH : L.length + 1 ≤ H) {a b : Term} (ha : XCL3 Fn Nd Et El Em H a) (hb : XCL3 Fn Nd Et El Em H b)
     (tya : Ty a) (tyb : Ty b) (S : List (Term × Term)) {m : Nat} (hm : Ke + 5 ≤ m) :
-    ∃ c, ResL3 Ty Rl Rm (3 * (H + H) + 3) a b c ∧
+    ∃ c, ResL3 Fn Ty Rl Rm (3 * (H + H) + 3) a b c ∧
       Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map S) = .ok c ∧
       ∀ w, gdw Ty Nd exp c w ↔ gdw Ty Nd exp a w ∧ gdw Ty Nd exp b w := by
   have hK := gc.hK
@@ -294,13 +294,13 @@ theorem xcl3_opt_inter (tin : Es (.atom "term")) (nin : Es (.map []))
   obtain ⟨A, uA, sA, eA⟩ := xcl3_unfT g no mfx e0t e0l gc hH ha tya
   obtain ⟨B, uB, sB, eB⟩ := xcl3_unfT g no mfx e0t e0l gc hH hb tyb
   obtain ⟨n, rfl, hn⟩ := succ_of_le (show Ke + 4 + 1 ≤ m by omega)
-  have fl := fun {name : String} {x y : Term} (hx : XFL3 Et El Em H name x) (hy : XFL3 Et El Em H name y) =>
+  have fl := fun {name : String} {x y : Term} (hx : XFL3 Fn Et El Em H name x) (hy : XFL3 Fn Et El Em H name y) =>
     xfl3_opt_inter gc ef hKe sT sL sM inty lR rlT mR rmT rT mT mN tin nin oi oiL oiM biM hx hy S (m := n) (by omega)
   obtain ⟨I, run, look, keysI⟩ := opt_inter_lookup n A B (.map S) sA.static sB.static (fun q x y hx hy => by
     obtain ⟨name, -, rfl⟩ := sA.keys q (by simp [hx])
     obtain ⟨u, run, -⟩ := fl (sA.fields name x hx) (sB.fields name y hy)
     exact ⟨u, run⟩)
-  obtain ⟨kI, fI, semI⟩ := inter_gen2 (Fc := XFL3 Ty Rl Rm (3 * (H + H) + 3)) (R := B)
+  obtain ⟨kI, fI, semI⟩ := inter_gen2 (Fc := XFL3 Fn Ty Rl Rm (3 * (H + H) + 3)) (R := B)
     sA.keys (fun q x y => Elixir.Module.Types.Descr.«opt_intersection/4» (D n) q x y (.map S))
     (fun name => ⟨(look name).1, (look name).2.1, fun x y w hx hy r => by rw [(look name).2.2 x y w hx hy r]; rfl⟩)
     keysI (fun name x y hx hy => fl (sA.fields name x hx) (sB.fields name y hy))
@@ -313,9 +313,9 @@ omit mT mN in
 theorem xcl3_opt_union (fu : FuseAt Es Ty GW (gdw Ty Nd exp) Ke)
     (ou : ∀ S, OptUAt Es Es Ty GW (gdw Ty Nd exp) Ke S) (ouM : ∀ S, OptUAt Em Em Rm GW (gdw Ty Nd exp) Ke S)
     (tty : ∀ {a}, Et a → Ty a)
-    {H : Nat} (hH : L.length + 1 ≤ H) {a b : Term} (ha : XCL3 Nd Et El Em H a) (hb : XCL3 Nd Et El Em H b)
+    {H : Nat} (hH : L.length + 1 ≤ H) {a b : Term} (ha : XCL3 Fn Nd Et El Em H a) (hb : XCL3 Fn Nd Et El Em H b)
     (tya : Ty a) (tyb : Ty b) (S : List (Term × Term)) {m : Nat} (hm : Ke + 5 ≤ m) :
-    ∃ c, ResL3 Ty Rl Rm (H + H + 1) a b c ∧ Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c ∧
+    ∃ c, ResL3 Fn Ty Rl Rm (H + H + 1) a b c ∧ Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c ∧
       ∀ w, gdw Ty Nd exp c w ↔ gdw Ty Nd exp a w ∨ gdw Ty Nd exp b w := by
   have hK := gc.hK
   have tt := fun (w : GW) => gden_term (E := Ty) (exp := exp) (term_notin gc) w.1
@@ -338,13 +338,13 @@ theorem xcl3_opt_union (fu : FuseAt Es Ty GW (gdw Ty Nd exp) Ke)
   obtain ⟨A, uA, sA, eA⟩ := xcl3_unfT g no mfx e0t e0l gc hH ha tya
   obtain ⟨B, uB, sB, eB⟩ := xcl3_unfT g no mfx e0t e0l gc hH hb tyb
   obtain ⟨n, rfl, hn⟩ := succ_of_le (show Ke + 4 + 1 ≤ m by omega)
-  have fl := fun {name : String} {x y : Term} (hx : XFL3 Et El Em H name x) (hy : XFL3 Et El Em H name y) =>
+  have fl := fun {name : String} {x y : Term} (hx : XFL3 Fn Et El Em H name x) (hy : XFL3 Fn Et El Em H name y) =>
     xfl3_opt_union gc ef hKe sT sL sM inty lR rlT mR rmT rT fu ou ouM hx hy S (m := n) (by omega)
   obtain ⟨U, run, look, keysU⟩ := opt_merge_lookup n A B (.map S) (fun q x y hx hy => by
     obtain ⟨name, -, rfl⟩ := sA.keys q (by simp [hx])
     obtain ⟨u, run, -⟩ := fl (sA.fields name x hx) (sB.fields name y hy)
     exact ⟨u, run⟩)
-  obtain ⟨kU, fU, semU⟩ := union_gen2 (Fc := XFL3 Ty Rl Rm (H + H + 1)) sA.keys
+  obtain ⟨kU, fU, semU⟩ := union_gen2 (Fc := XFL3 Fn Ty Rl Rm (H + H + 1)) sA.keys
     (fun name x hx => xfl3_mono tty lR mR (by omega) (sA.fields name x hx)) sB.keys
     (fun name x hx => xfl3_mono tty lR mR (by omega) (sB.fields name x hx))
     (fun q x y => Elixir.Module.Types.Descr.«opt_union/4» (D n) q x y (.map S)) look keysU
@@ -363,9 +363,9 @@ theorem xcl3_opt_diff (tty : ∀ {a}, Et a → Ty a) (lty : ∀ {a}, El a → Ty
     (inF : ∀ {a}, Em a → F 0 a) {H : Nat} (hH : L.length + 1 ≤ H)
     (oaL : ∀ S, OptAt El El Ty GW (gdw Ty Nd exp) Ke S) (odL : ∀ S, OptDAt El El Rl GW (gdw Ty Nd exp) Ke S)
     (ops : ∀ S, LevelOpsC F GW (gdw Ty Nd exp) Ke (mapClimb H H) S) {a b : Term}
-    (ha : XCL3 Nd Et El Em H a) (hb : XCL3 Nd Et El Em H b) (tya : Ty a) (tyb : Ty b)
+    (ha : XCL3 Fn Nd Et El Em H a) (hb : XCL3 Fn Nd Et El Em H b) (tya : Ty a) (tyb : Ty b)
     (S : List (Term × Term)) {m : Nat} (hm : Ke + 5 ≤ m) :
-    ∃ c, ResL3 Et Rl (F (mapClimb H H)) (mapLitsB H H + H) a b c ∧
+    ∃ c, ResL3 Fn Et Rl (F (mapClimb H H)) (mapLitsB H H + H) a b c ∧
       Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c ∧
       ∀ w, gdw Ty Nd exp c w ↔ gdw Ty Nd exp a w ∧ ¬gdw Ty Nd exp b w := by
   have hK := gc.hK
@@ -393,7 +393,7 @@ theorem xcl3_opt_diff (tty : ∀ {a}, Et a → Ty a) (lty : ∀ {a}, El a → Ty
         fun w => ⟨fun h => ⟨(eA w).mpr h, nb' w⟩, fun h => (eA w).mp h.1⟩⟩
   obtain ⟨n', rfl⟩ : ∃ n', m = n' + 2 := ⟨m - 2, by omega⟩
   obtain ⟨O, fold, kO, fO, semO⟩ := diff_gen2
-    (Fc := XFL3 Et Rl (F (mapClimb H H)) (mapLitsB H H + H)) sA.keys
+    (Fc := XFL3 Fn Et Rl (F (mapClimb H H)) (mapLitsB H H + H)) sA.keys
     (fun name x hx => xfl3_mono id lR inFc (by omega) (sA.fields name x hx)) n' (optDFn (.map S))
     (fun q x y => Elixir.Module.Types.Descr.«opt_difference/4» (D n') q x y (.map S)) sB.keys
     (fun q x y => by

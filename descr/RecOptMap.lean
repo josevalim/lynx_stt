@@ -1007,20 +1007,20 @@ theorem hashD_mfield_lits {N : Nat} {L : List Term} {E : Term → Prop} {x : Ter
 abbrev MFL (Ein : Term → Prop) (n : Nat) (x : Term) : Prop := MField Ein x ∧ LitsLe n x
 
 /-- Fields whose literals hold elements of `Ein`, with map fields of at most `n` literals. -/
-abbrev XFL (Ein : Term → Prop) (n : Nat) : String → Term → Prop := FieldC FunTop (TField Ein) (LF Ein) (MFL Ein n)
+abbrev XFL (Fn Ein : Term → Prop) (n : Nat) : String → Term → Prop := FieldC Fn (TField Ein) (LF Ein) (MFL Ein n)
 
-theorem xfl_up {Ein Ty : Term → Prop} (inty : ∀ {a}, Ein a → Ty a) {n : Nat} {name : String} {x : Term}
-    (h : XFL Ein n name x) : FieldC FunTop (TField Ty) (LF Ty) (MField Ty) name x :=
+theorem xfl_up {Fn : Term → Prop} {Ein Ty : Term → Prop} (inty : ∀ {a}, Ein a → Ty a) {n : Nat} {name : String} {x : Term}
+    (h : XFL Fn Ein n name x) : FieldC Fn (TField Ty) (LF Ty) (MField Ty) name x :=
   h.monoF id (OField.mono fun _ h => TLit.mono (fun _ h => inty h) h)
     (fun h => h.mono fun _ h => LLit.mono (fun _ h => inty h) h)
     (fun h => OField.mono (fun _ h => MLit.mono (fun _ h => inty h) h) h.1)
 
-theorem xfl_xf {Ein : Term → Prop} {n : Nat} {name : String} {x : Term} (h : XFL Ein n name x) : XF Ein name x :=
+theorem xfl_xf {Fn : Term → Prop} {Ein : Term → Prop} {n : Nat} {name : String} {x : Term} (h : XFL Fn Ein n name x) : XF Fn Ein name x :=
   h.monoF id id id (fun h => h.1)
 
 section
-variable {Nd : List Term} {Ty Ein : Term → Prop} {exp : Term → Term} {K Ke : Nat}
-  (gc : GClass FunTop Nd Ty exp K) (ef : OptBase Ty GW (gdw Ty Nd exp) Ke) (hKe : K + 3 ≤ Ke)
+variable {Fn : Term → Prop} {Nd : List Term} {Ty Ein : Term → Prop} {exp : Term → Term} {K Ke : Nat}
+  (gc : GClass Fn Nd Ty exp K) (ef : OptBase Ty GW (gdw Ty Nd exp) Ke) (hKe : K + 3 ≤ Ke)
   (inty : ∀ {a}, Ein a → Ty a) {F : Nat → Term → Prop} (incF : ∀ {i a}, F i a → Ty a)
   (monoF : ∀ {i a}, F i a → F (i + 1) a) (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
   (inF : ∀ {a}, Ein a → F 0 a)
@@ -1030,9 +1030,9 @@ include gc ef hKe inty incF monoF fT fN inF
 their literal elements at every seen set, and those of the levels the map differences climb. -/
 theorem xfl_opt_diff {mx : Nat} (oa : ∀ S, OptAt Ein Ein Ty GW (gdw Ty Nd exp) Ke S)
     (ops : ∀ S, LevelOpsC F GW (gdw Ty Nd exp) Ke (mapClimb mx mx) S) {name : String} {x y : Term}
-    (fx : XFL Ein mx name x) (fy : XFL Ein mx name y) (S : List (Term × Term)) {m : Nat} (hm : Ke + 3 ≤ m) :
+    (fx : XFL Fn Ein mx name x) (fy : XFL Fn Ein mx name y) (S : List (Term × Term)) {m : Nat} (hm : Ke + 3 ≤ m) :
     ∃ w, Elixir.Module.Types.Descr.«opt_difference/4» (D m) (.atom name) x y (.map S) = .ok w ∧
-      (kept (.atom name, w) = Bool.true → FieldC FunTop (TField Ty) (LF Ty) (MField Ty) name w ∧
+      (kept (.atom name, w) = Bool.true → FieldC Fn (TField Ty) (LF Ty) (MField Ty) name w ∧
         (name = "map" → LitsLe (mapLitsB mx mx) w)) ∧
       ∀ p, PtGr Ty Nd exp name p → dn name (keptO name w) p = (dn name (some x) p && !dn name (some y) p) := by
   have hK := gc.hK
@@ -1091,8 +1091,8 @@ end
 
 
 /-- Types whose literals hold elements of `Ein` and whose map fields have at most `mx` literals. -/
-def XCL (Nd : List Term) (Ein : Term → Prop) (mx : Nat) (x : Term) : Prop :=
-  XC Nd Ein x ∧ ∀ M, x = .map M → ∀ z, mapLookup M (.atom "map") = some z → LitsLe mx z
+def XCL (Fn : Term → Prop) (Nd : List Term) (Ein : Term → Prop) (mx : Nat) (x : Term) : Prop :=
+  XC Fn Nd Ein x ∧ ∀ M, x = .map M → ∀ z, mapLookup M (.atom "map") = some z → LitsLe mx z
 
 /-- Results whose map fields have at most `t` literals. -/
 def MapLits (t : Nat) (c : Term) : Prop := ∀ M, c = .map M → ∀ z, mapLookup M (.atom "map") = some z → LitsLe t z
@@ -1101,19 +1101,19 @@ theorem MapLits.mono {t t' : Nat} {c : Term} (h : MapLits t c) (le : t ≤ t') :
   fun M e z hz => (h M e z hz).mono le
 
 section
-variable {Nd L : List Term} {N K₀ : Nat} {exp : Term → Term} (g : GroupOk Nd L N K₀)
+variable {Fn : Term → Prop} {Nd L : List Term} {N K₀ : Nat} {exp : Term → Term} (g : GroupOk Nd L N K₀)
   (no : NodesOk FunTop Nd L N exp)
   (mfx : ∀ n ∈ Nd, exp n = .atom "term" ∨ ∃ X, exp n = .map X ∧ OMap Nd L N X)
   {Ein : Term → Prop} (e0in : ∀ {a}, E0 Nd L N a → Ein a)
-  {Ty : Term → Prop} {K : Nat} (gc : GClass FunTop Nd Ty exp K)
+  {Ty : Term → Prop} {K : Nat} (gc : GClass Fn Nd Ty exp K)
 include g no mfx e0in gc
 
 /-- Types whose map fields have at most `mx` literals, for `mx` above the literals of the group, unfold to maps whose
 map fields have at most `mx` literals. -/
-theorem xcl_unfT {mx : Nat} (hmx : L.length + 1 ≤ mx) {a : Term} (ha : XCL Nd Ein mx a) (tya : Ty a) :
-    ∃ A, (∀ m, 3 ≤ m → Unf (D m) a A) ∧ DescrC FunTop (TField Ein) (LF Ein) (MFL Ein mx) A ∧
+theorem xcl_unfT {mx : Nat} (hmx : L.length + 1 ≤ mx) {a : Term} (ha : XCL Fn Nd Ein mx a) (tya : Ty a) :
+    ∃ A, (∀ m, 3 ≤ m → Unf (D m) a A) ∧ DescrC Fn (TField Ein) (LF Ein) (MFL Ein mx) A ∧
       (∀ w, gdw Ty Nd exp a w ↔ gdw Ty Nd exp (.map A) w) := by
-  obtain ⟨A, uA, sA, eA⟩ := xc_unfT g no mfx e0in gc ha.1 tya
+  obtain ⟨A, uA, sA, eA⟩ := xc_unfT g no mfx gc.ftop e0in gc ha.1 tya
   have lits : ∀ z, mapLookup A (.atom "map") = some z → LitsLe mx z := by
     intro z hz
     have fromOM : ∀ {a'}, OM Nd L N a' → (∀ m, 3 ≤ m → Unf (D m) a' A) → LitsLe mx z := fun {a'} h u => by
@@ -1145,9 +1145,9 @@ literals, given the optimized operations of the literal elements at every seen s
 differences climb: their results' map fields have a number of literals that only depends on `mx`. -/
 theorem xcl_opt_diff {mx : Nat} (hmx : L.length + 1 ≤ mx) (oa : ∀ S, OptAt Ein Ein Ty GW (gdw Ty Nd exp) Ke S)
     (ops : ∀ S, LevelOpsC F GW (gdw Ty Nd exp) Ke (mapClimb mx mx) S) {a b : Term}
-    (ha : XCL Nd Ein mx a) (hb : XCL Nd Ein mx b) (tya : Ty a) (tyb : Ty b)
+    (ha : XCL Fn Nd Ein mx a) (hb : XCL Fn Nd Ein mx b) (tya : Ty a) (tyb : Ty b)
     (S : List (Term × Term)) {m : Nat} (hm : Ke + 5 ≤ m) :
-    ∃ c, ResC Ty c ∧ MapLits (mapLitsB mx mx + mx) c ∧
+    ∃ c, ResC Fn Ty c ∧ MapLits (mapLitsB mx mx + mx) c ∧
       Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c ∧
       ∀ w, gdw Ty Nd exp c w ↔ gdw Ty Nd exp a w ∧ ¬gdw Ty Nd exp b w := by
   have hK := gc.hK
@@ -1179,7 +1179,7 @@ theorem xcl_opt_diff {mx : Nat} (hmx : L.length + 1 ≤ mx) (oa : ∀ S, OptAt E
       exact (fieldC_map (sA.fields _ z hz)).2.mono (by omega)
   obtain ⟨n', rfl⟩ : ∃ n', m = n' + 2 := ⟨m - 2, by omega⟩
   obtain ⟨O, fold, kO, fO, semO⟩ := diff_gen2
-    (Fc := fun name w => FieldC FunTop (TField Ty) (LF Ty) (MField Ty) name w ∧
+    (Fc := fun name w => FieldC Fn (TField Ty) (LF Ty) (MField Ty) name w ∧
       (name = "map" → LitsLe (mapLitsB mx mx + mx) w)) sA.keys
     (fun name x hx => ⟨xfl_up inty (sA.fields name x hx), fun h => by
       subst h; exact (fieldC_map (sA.fields _ x hx)).2.mono (by omega)⟩) n' (optDFn (.map S))
@@ -1208,56 +1208,57 @@ theorem LevelOpsC.fuel {F : Nat → Term → Prop} {V : Type} {den : Term → V 
     ⟨d.restrict id id id le, n.restrict id id id le, u.restrict id id id le⟩
 
 section
-variable {Nd L : List Term} {N K₀ : Nat} {exp : Term → Term} (g : GroupOk Nd L N K₀)
+variable {Fn : Term → Prop} {Nd L : List Term} {N K₀ : Nat} {exp : Term → Term} (g : GroupOk Nd L N K₀)
   (no : NodesOk FunTop Nd L N exp)
-  (mfx : ∀ n ∈ Nd, exp n = .atom "term" ∨ ∃ X, exp n = .map X ∧ OMap Nd L N X) (cov : GroupCovers Nd)
+  (mfx : ∀ n ∈ Nd, exp n = .atom "term" ∨ ∃ X, exp n = .map X ∧ OMap Nd L N X) {c₀ : Nat}
+  (fo : FnOk Fn Nd L N exp c₀)
 
 include no in
 /-- Hashed types of one depth more hold hashed types of their depth, and their map fields have at most as many
 literals as the literals of the group, and one more. -/
-theorem tdh_xcl {d Kd : Nat} (gcd : GClass FunTop Nd (TD FunTop Nd L N d) exp Kd) {a : Term}
-    (ha : TDH Nd L N (d + 1) a) : XCL Nd (TDH Nd L N d) (L.length + 1) a := by
+theorem tdh_xcl {d : Nat} {a : Term}
+    (ha : TDHF Fn Nd L N (d + 1) a) : XCL Fn Nd (TDHF Fn Nd L N d) (L.length + 1) a := by
   refine ⟨?_, fun M e z hz => ?_⟩
-  · rcases td_xc gcd ha.1 with h | h | ⟨M, rfl, sM⟩
+  · rcases td_xc ha.1 with h | h | ⟨M, rfl, sM⟩
     · exact Or.inl h
     · exact Or.inr (Or.inl h)
     · exact Or.inr (Or.inr ⟨M, rfl, descrX_mono (fun h => h) (descrC_hashD sM ha.2)⟩)
   subst e
-  rcases td_xc gcd ha.1 with h | h | ⟨M', e, sM⟩
+  rcases td_xc ha.1 with h | h | ⟨M', e, sM⟩
   · cases h
   · obtain ⟨k, x, S, e⟩ := no.shape _ h; cases e
   · simp only [Term.map.injEq] at e; subst e
     exact hashD_mfield_lits (fieldC_map (sM.fields _ z hz)) (hashD_mapLookup (hashD_map.mp ha.2) hz)
 
-include g no mfx cov
+include g no mfx fo
 
 /-- One depth more: optimized differences of the hashed nested types run at every seen set, one depth deeper, given
 the optimized operations of their (hashed) literal elements at every seen set, and the optimized operations of the
 levels of a family of classes above them, at every seen set, as far as their map differences climb (`mapClimb` of the
 bound on the literals of hashed map fields). -/
-theorem diff_level_map {d C Kd K K' Ke : Nat} (gcd : GClass FunTop Nd (TD FunTop Nd L N d) exp Kd)
-    (gc : GClass FunTop Nd (TD FunTop Nd L N C) exp K) (gc' : GClass FunTop Nd (TD FunTop Nd L N (C + 1)) exp K')
-    (le : d + 1 ≤ C) {F : Nat → Term → Prop} (incF : ∀ {i a}, F i a → TD FunTop Nd L N C a)
+theorem diff_level_map {d C K K' Ke : Nat} (hC : c₀ ≤ C)
+    (gc : GClass Fn Nd (TD Fn Nd L N C) exp K) (gc' : GClass Fn Nd (TD Fn Nd L N (C + 1)) exp K')
+    (le : d + 1 ≤ C) {F : Nat → Term → Prop} (incF : ∀ {i a}, F i a → TD Fn Nd L N C a)
     (monoF : ∀ {i a}, F i a → F (i + 1) a) (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
-    (inF : ∀ {a}, TDH Nd L N d a → F 0 a)
-    (oa : ∀ S, OptAt (TDH Nd L N d) (TDH Nd L N d) (TD FunTop Nd L N C) GW
-      (gdw (TD FunTop Nd L N C) Nd exp) Ke S)
-    (ops : ∀ S, LevelOpsC F GW (gdw (TD FunTop Nd L N C) Nd exp) Ke (mapClimb (L.length + 1) (L.length + 1)) S)
+    (inF : ∀ {a}, TDHF Fn Nd L N d a → F 0 a)
+    (oa : ∀ S, OptAt (TDHF Fn Nd L N d) (TDHF Fn Nd L N d) (TD Fn Nd L N C) GW
+      (gdw (TD Fn Nd L N C) Nd exp) Ke S)
+    (ops : ∀ S, LevelOpsC F GW (gdw (TD Fn Nd L N C) Nd exp) Ke (mapClimb (L.length + 1) (L.length + 1)) S)
     (S : List (Term × Term)) :
-    OptDAt (TDH Nd L N (d + 1)) (TDH Nd L N (d + 1)) (TD FunTop Nd L N (C + 1)) GW
-      (gdw (TD FunTop Nd L N (C + 1)) Nd exp) (max Ke (K + 15) + 5) S where
+    OptDAt (TDHF Fn Nd L N (d + 1)) (TDHF Fn Nd L N (d + 1)) (TD Fn Nd L N (C + 1)) GW
+      (gdw (TD Fn Nd L N (C + 1)) Nd exp) (max Ke (K + 15) + 5) S where
   opt_diff := fun {a b m} pa pb hm => by
-    have ef := (class_optBase gc (td_tyT g no C) cov).mono (Nat.le_max_right Ke (K + 15))
+    have ef := (fo.ob g no hC gc).mono (Nat.le_max_right Ke (K + 15))
     have oa' := fun S => (oa S).restrict id id id (Nat.le_max_left Ke (K + 15))
     have ops' := fun S => (ops S).fuel (Nat.le_max_left Ke (K + 15))
-    have inty : ∀ {a}, TDH Nd L N d a → TD FunTop Nd L N C a := fun h => td_mono (by omega) h.1
-    have ty : ∀ {a}, TDH Nd L N (d + 1) a → TD FunTop Nd L N C a := fun h => td_mono le h.1
-    obtain ⟨c, hc, -, run, sem⟩ := xcl_opt_diff g no mfx (Ein := TDH Nd L N d) (fun h => ⟨e0_td h, (e0_om h).1⟩) gc ef
-      (by omega) inty incF monoF fT fN inF (Nat.le_refl _) oa' ops' (tdh_xcl no gcd pa) (tdh_xcl no gcd pb)
+    have inty : ∀ {a}, TDHF Fn Nd L N d a → TD Fn Nd L N C a := fun h => td_mono (by omega) h.1
+    have ty : ∀ {a}, TDHF Fn Nd L N (d + 1) a → TD Fn Nd L N C a := fun h => td_mono le h.1
+    obtain ⟨c, hc, -, run, sem⟩ := xcl_opt_diff g no mfx (Ein := TDHF Fn Nd L N d) (fun h => ⟨e0_td h, (e0_om h).1⟩) gc ef
+      (by omega) inty incF monoF fT fN inF (Nat.le_refl _) oa' ops' (tdh_xcl no pa) (tdh_xcl no pb)
       (ty pa) (ty pb) S hm
-    have sub : ∀ {x}, TD FunTop Nd L N C x → TD FunTop Nd L N (C + 1) x := fun h => Or.inl h
+    have sub : ∀ {x}, TD Fn Nd L N C x → TD Fn Nd L N (C + 1) x := fun h => Or.inl h
     refine ⟨c, (resc_up gc gc' hc).1, run, fun w => ?_⟩
-    rw [(resc_up gc gc' hc).2, sem, gdw_transfer gc gc' sub (ty pa) w, gdw_transfer gc gc' sub (ty pb) w]
+    rw [(resc_up gc gc' hc).2, sem, gdw_transferA gc gc' sub (ty pa) w, gdw_transferA gc gc' sub (ty pb) w]
 
 end
 

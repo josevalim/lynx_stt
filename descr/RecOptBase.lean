@@ -273,4 +273,40 @@ theorem class_optBase : OptBase Ty GW (gdw Ty Nd exp) (K + 15) where
 
 end
 
+/-- The unfolded top type is a type of every depth. -/
+theorem td_tyT {Nd L : List Term} {N K₀ : Nat} {exp : Term → Term} (g : GroupOk Nd L N K₀)
+    (no : NodesOk FunTop Nd L N exp) (n : Nat) (T : List (Term × Term))
+    (t : Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T)) : TD FunTop Nd L N n (.map T) := by
+  obtain ⟨T', t', sT⟩ := unfC_term (Fn := FunTop) (e0_term g) (e0_shape no) rfl
+  rw [t] at t'; cases t'
+  have h0 : TD FunTop Nd L N 0 (.map T) := ⟨g.term T t, Or.inr (Or.inr ⟨T, rfl, sT⟩)⟩
+  simpa using td_le n h0
+
+/-! Function classes for the optimized operations. -/
+
+/-- The types nested over a group to some depth, whose function fields are in `Fn`, under the deep invariant. -/
+def TDHF (Fn : Term → Prop) (Nd L : List Term) (N n : Nat) (x : Term) : Prop :=
+  TD Fn Nd L N n x ∧ HashD N (· ∈ L) x
+
+/-- What the optimized operations need of the function fields `Fn` of the types nested over a group: they are closed
+under the function operations and hold the top function type, the nested types of every depth from `c₀` on make a
+semantic class, and the facts the optimized operations need hold of every semantic class between depth `c₀` and some
+depth. -/
+structure FnOk (Fn : Term → Prop) (Nd L : List Term) (N : Nat) (exp : Term → Term) (c₀ : Nat) : Prop where
+  ops : FunCOps 1 Fn True
+  top : Fn funTopT
+  gc : ∀ C, c₀ ≤ C → ∃ K, GClass Fn Nd (TD Fn Nd L N C) exp K
+  base : ∀ {Ty : Term → Prop} {K C : Nat}, GClass Fn Nd Ty exp K → (∀ {x}, Ty x → TD Fn Nd L N C x) →
+    (∀ {x}, TD Fn Nd L N c₀ x → Ty x) →
+    (∀ T, Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T) → Ty (.map T)) →
+    OptBase Ty GW (gdw Ty Nd exp) (K + 15)
+
+/-- The top function type alone is such a class, from depth zero, for covered groups. -/
+theorem fnOk_top {Nd L : List Term} {N K₀ : Nat} {exp : Term → Term} (g : GroupOk Nd L N K₀)
+    (no : NodesOk FunTop Nd L N exp) (cov : GroupCovers Nd) : FnOk FunTop Nd L N exp 0 where
+  ops := (funTop_class (E := E0 Nd L N)).ops
+  top := rfl
+  gc := fun C _ => let ⟨K, gc, _⟩ := gclass_depth g no C; ⟨K, gc⟩
+  base := fun gc _ _ tyT => class_optBase gc tyT cov
+
 end Elixir.STTDescrProofsTest.Nest

@@ -281,13 +281,13 @@ end
 /-! Changing the semantic class of the values of optimized operations. -/
 
 section
-variable {Nd : List Term} {exp : Term → Term} {Ty₁ Ty₂ : Term → Prop} {K₁ K₂ : Nat}
-  (gc₁ : GClass FunTop Nd Ty₁ exp K₁) (gc₂ : GClass FunTop Nd Ty₂ exp K₂) (sub : ∀ {x}, Ty₁ x → Ty₂ x)
+variable {Fn₁ Fn₂ : Term → Prop} {Nd : List Term} {exp : Term → Term} {Ty₁ Ty₂ : Term → Prop} {K₁ K₂ : Nat}
+  (gc₁ : GClass Fn₁ Nd Ty₁ exp K₁) (gc₂ : GClass Fn₂ Nd Ty₂ exp K₂) (sub : ∀ {x}, Ty₁ x → Ty₂ x)
 include gc₁ gc₂ sub
 
 theorem optAt_den {A E : Term → Prop} (hA : ∀ {a}, A a → Ty₁ a) (hE : ∀ {a}, E a → Ty₁ a) {Ke : Nat}
     {S : List (Term × Term)} (oa : OptAt A A E GW (gdw Ty₁ Nd exp) Ke S) : OptAt A A E GW (gdw Ty₂ Nd exp) Ke S := by
-  have tr := fun {x} (hx : Ty₁ x) w => gdw_transfer gc₁ gc₂ sub hx w
+  have tr := fun {x} (hx : Ty₁ x) w => gdw_transferA gc₁ gc₂ sub hx w
   refine ⟨fun {a b m} pa pb hm => ?_, fun {a b m} pa pb hm => ?_, fun {a b m} pa pb hm => ?_⟩
   · obtain ⟨c, hc, run, sem⟩ := oa.opt_union pa pb hm
     exact ⟨c, hc, run, fun w => by rw [← tr (hE hc), sem, tr (hA pa), tr (hA pb)]⟩
@@ -317,14 +317,14 @@ theorem tdn_tyT (n : Nat) (T : List (Term × Term)) (t : Elixir.Module.Types.Des
   exact om_tdn ⟨g.term T t, Or.inr (Or.inr ⟨T, rfl, sT⟩)⟩
 
 omit g no in
-theorem tdn_xc0 {a : Term} (h : TDN Nd L N 0 a) : XC2 Nd (E0 Nd L N) TN a := by
+theorem tdn_xc0 {a : Term} (h : TDN Nd L N 0 a) : XC2 FunTop Nd (E0 Nd L N) TN a := by
   rcases h.2 with rfl | mn | ⟨M, rfl, sM⟩
   · exact Or.inl rfl
   · exact Or.inr (Or.inl mn)
   · exact Or.inr (Or.inr ⟨M, rfl, descrX2_mono id (fun h => h.elim) sM⟩)
 
 omit g no in
-theorem tdn_xc {n : Nat} {a : Term} (h : TDN Nd L N (n + 1) a) : XC2 Nd (TDN Nd L N n) TN a := by
+theorem tdn_xc {n : Nat} {a : Term} (h : TDN Nd L N (n + 1) a) : XC2 FunTop Nd (TDN Nd L N n) TN a := by
   rcases tdn_cases h with h | ⟨M, rfl, sM⟩
   · rcases h.2 with rfl | mn | ⟨M, rfl, sM⟩
     · exact Or.inl rfl
@@ -397,7 +397,7 @@ theorem tdn_unfT {n : Nat} {a : Term} (ha : TDN Nd L N (n + 1) a) (tya : Ty a) :
     · obtain ⟨A, uA, sA, -⟩ := om_unf g no mfx h
       exact ⟨A, uA, omap_tdn sA⟩
     · exact ⟨M, fun m _ => Or.inr (Or.inl rfl), sM⟩
-  obtain ⟨A', uA', -, eA⟩ := eld_unfT gc tya
+  obtain ⟨A', uA', -, eA⟩ := eld_unfTF gc tya
   obtain rfl := unf_det (uA' 3 (Nat.le_refl _)) (uA 3 (Nat.le_refl _))
   exact ⟨A', uA, sA, eA⟩
 
@@ -410,7 +410,7 @@ theorem tdn_opt_diff {n : Nat} (inty : ∀ {a}, TDN Nd L N n a → Ty a)
     (oa : ∀ S, OptAt (TDN Nd L N n) (TDN Nd L N n) Ty GW (gdw Ty Nd exp) Ke S) {a b : Term}
     (ha : TDN Nd L N (n + 1) a) (hb : TDN Nd L N (n + 1) b) (tya : Ty a) (tyb : Ty b)
     (S : List (Term × Term)) {m : Nat} (hm : Ke + 5 ≤ m) :
-    ∃ c, ResC2 Ty TN c ∧ Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c ∧
+    ∃ c, ResC2 FunTop Ty TN c ∧ Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c ∧
       ∀ w, gdw Ty Nd exp c w ↔ gdw Ty Nd exp a w ∧ ¬gdw Ty Nd exp b w := by
   have hK := gc.hK
   have tt := fun (w : GW) => gden_term (E := Ty) (exp := exp) (term_notin gc) w.1
@@ -494,16 +494,16 @@ theorem tdn_opt_total : ∀ d, ∃ B Ke, d ≤ B ∧ ∀ S,
         (gdw (TDN Nd L N (B + 1)) Nd exp) Ke S :=
       fun S => optAt_lift gc₁ gc (fun h => tdn_succ h) (fun h => tdn_mono hB h) (ih S)
     have inty : ∀ {a}, TDN Nd L N d a → TDN Nd L N (B + 1) a := fun h => tdn_mono (by omega) h
-    have hX : ∀ {a}, TDN Nd L N (d + 1) a → XC2 Nd (TDN Nd L N d) TN a ∧ TDN Nd L N (B + 1) a :=
+    have hX : ∀ {a}, TDN Nd L N (d + 1) a → XC2 FunTop Nd (TDN Nd L N d) TN a ∧ TDN Nd L N (B + 1) a :=
       fun h => ⟨tdn_xc h, tdn_mono (by omega) h⟩
     have tn := fun (K : Nat) S => tn_optAt (V := GW) (den := gdw (TDN Nd L N (B + 1)) Nd exp)
       (fun w => gden_term (term_notin gc) w.1) (gdw_none gc) K S
-    have ui := union_level2 g no mfx cov (Ein := TDN Nd L N d) (Em := TN) (Tm := TN) (Ke := max Ke Kf)
-      (fun h => e0_tdn h) gc gc' (tdn_tyT g no (B + 1)) (fun h => tdn_succ h) (fun sU => tdn_map sU)
+    have ui := union_level2 g no mfx (Ein := TDN Nd L N d) (Em := TN) (Tm := TN) (Ke := max Ke Kf)
+      (fun h => e0_tdn h) gc gc' (class_optBase gc (tdn_tyT g no (B + 1)) cov) (fun h => tdn_succ h) (fun sU => tdn_map sU)
       (fun ef => tn_base gc ef) inty id (fun h => tn_tdn h) hX (fu.restrict id (Nat.le_max_right _ _))
       (fun S => (tn _ S).toU)
-    have ii := inter_level2 g no mfx cov (Ein := TDN Nd L N d) (Em := TN) (Tm := TN) (Ke := Ke)
-      (fun h => e0_tdn h) gc gc' (tdn_tyT g no (B + 1)) (fun h => tdn_succ h) (fun sU => tdn_map sU)
+    have ii := inter_level2 g no mfx (Ein := TDN Nd L N d) (Em := TN) (Tm := TN) (Ke := Ke)
+      (fun h => e0_tdn h) gc gc' (class_optBase gc (tdn_tyT g no (B + 1)) cov) (fun h => tdn_succ h) (fun sU => tdn_map sU)
       (fun ef => tn_base gc ef) inty id (fun h => tn_tdn h) tn_term tn_none hX
       (fun S => (ihL S).toI) (fun S => (tn _ S).toI)
     have dd := diff_levelN g no mfx cov gc gc' (by omega) ihL
@@ -518,18 +518,19 @@ end
 their map differences climb along the nested types whose map literals only hold the top and empty types. -/
 
 section
-variable {Nd L : List Term} {N K₀ : Nat} {exp : Term → Term} (g : GroupOk Nd L N K₀)
+variable {Fn : Term → Prop} {Nd L : List Term} {N K₀ c₀ : Nat} {exp : Term → Term} (g : GroupOk Nd L N K₀)
   (no : NodesOk FunTop Nd L N exp)
   (mfx : ∀ n ∈ Nd, exp n = .atom "term" ∨ ∃ X, exp n = .map X ∧ OMap Nd L N X) (cov : GroupCovers Nd)
-include g no mfx cov
+  (fo : FnOk Fn Nd L N exp c₀)
+include g no mfx cov fo
 
 /-- The leveled operations of the nested types whose map literals only hold the top and empty types: a family of
 classes, from the basic types and nodes up, whose optimized operations climb one class, for any number of levels, with
 their values in any class of types deep enough. -/
 theorem tdn_levels (M : Nat) : ∃ C₀ Kl, ∃ F : Nat → Term → Prop, (∀ {i a}, F i a → F (i + 1) a) ∧
     (∀ i, F i (.atom "term")) ∧ (∀ i, F i (.map [])) ∧ (∀ {a}, E0 Nd L N a → F 0 a) ∧
-    ∀ C, C₀ ≤ C → (∀ {i a}, F i a → TD FunTop Nd L N C a) ∧
-      ∀ S, LevelOpsC F GW (gdw (TD FunTop Nd L N C) Nd exp) Kl M S := by
+    ∀ C, C₀ ≤ C → (∀ {i a}, F i a → TD Fn Nd L N C a) ∧
+      ∀ S, LevelOpsC F GW (gdw (TD Fn Nd L N C) Nd exp) Kl M S := by
   have h := tdn_opt_total g no mfx cov
   let Bf : Nat → Nat := fun d => (h d).choose
   let Kf : Nat → Nat := fun d => (h d).choose_spec.choose
@@ -553,9 +554,9 @@ theorem tdn_levels (M : Nat) : ∃ C₀ Kl, ∃ F : Nat → Term → Prop, (∀ 
       rcases Nat.lt_succ_iff_lt_or_eq.mp lt with lt | rfl
       · exact Nat.le_trans (ih lt) (Nat.le_max_left _ _)
       · exact Nat.le_max_right _ _
-  refine ⟨lv M, km M, fun i => TDN Nd L N (lv (min i M)), fun {i a} h => tdn_mono (lv_mono (by omega)) h,
+  refine ⟨max (lv M) c₀, km M, fun i => TDN Nd L N (lv (min i M)), fun {i a} h => tdn_mono (lv_mono (by omega)) h,
     fun _ => tdn_term, fun _ => e0_tdn e0_none, fun h => e0_tdn h, fun C hC => ⟨fun h => ?_, fun S i hi => ?_⟩⟩
-  · exact td_mono (Nat.le_trans (lv_mono (Nat.min_le_right _ _)) hC) (tdn_td h)
+  · exact td_mono (Nat.le_trans (lv_mono (Nat.min_le_right _ _)) (by omega)) (td_monoF fo.ftop (tdn_td h))
   · have e₁ : min i M = i := Nat.min_eq_left (by omega)
     have e₂ : min (i + 1) M = i + 1 := Nat.min_eq_left (by omega)
     show OptDAt (TDN Nd L N (lv (min i M))) (TDN Nd L N (lv (min i M))) (TDN Nd L N (lv (min (i + 1) M))) GW _ _ S ∧
@@ -563,17 +564,18 @@ theorem tdn_levels (M : Nat) : ∃ C₀ Kl, ∃ F : Nat → Term → Prop, (∀ 
       OptUAt (TDN Nd L N (lv (min i M))) (TDN Nd L N (lv (min i M))) (TDN Nd L N (lv (min (i + 1) M))) GW _ _ S
     rw [e₁, e₂, lv_succ]
     obtain ⟨K₁, gc₁⟩ := tdn_gclass g no mfx (Bf (lv i))
-    obtain ⟨K₂, gc₂, -⟩ := gclass_depth g no C
-    have sub : ∀ {x}, TDN Nd L N (Bf (lv i)) x → TD FunTop Nd L N C x := fun h =>
-      td_mono (Nat.le_trans (by rw [← lv_succ]; exact lv_mono (show i + 1 ≤ M by omega)) hC) (tdn_td h)
+    obtain ⟨K₂, gc₂⟩ := fo.gc C (by omega)
+    have sub : ∀ {x}, TDN Nd L N (Bf (lv i)) x → TD Fn Nd L N C x := fun h =>
+      td_mono (Nat.le_trans (by rw [← lv_succ]; exact lv_mono (show i + 1 ≤ M by omega)) (by omega))
+        (td_monoF fo.ftop (tdn_td h))
     have oa := (optAt_den gc₁ gc₂ sub (fun h => tdn_mono (hle _) h) id (hops (lv i) S)).restrict id id id
       (km_le hi)
     exact ⟨oa.toD, oa.toI, oa.toU⟩
 
-omit g mfx cov in
+omit g mfx cov fo in
 /-- Depth-0 types under the deep invariant hold basic types and nodes, and their map fields have at most as many
 literals as the literals of the group, and one more. -/
-theorem tdh0_xcl {a : Term} (ha : TDH Nd L N 0 a) : XCL Nd (E0 Nd L N) (L.length + 1) a := by
+theorem tdh0_xcl {a : Term} (ha : TDHF Fn Nd L N 0 a) : XCL Fn Nd (E0 Nd L N) (L.length + 1) a := by
   refine ⟨td0_xc ha.1, fun M e z hz => ?_⟩
   subst e
   rcases td0_xc ha.1 with h | h | ⟨M', e, sM⟩
@@ -585,50 +587,53 @@ theorem tdh0_xcl {a : Term} (ha : TDH Nd L N 0 a) : XCL Nd (E0 Nd L N) (L.length
 /-- Optimized differences of the depth-0 types under the deep invariant (whose map literals may hold basic types and
 nodes) run at every seen set, from some call depth, and give types of some depth holding the difference of their
 values. -/
-theorem tdh0_opt_diff : ∃ B Ke, ∀ S,
-    OptDAt (TDH Nd L N 0) (TDH Nd L N 0) (TD FunTop Nd L N B) GW (gdw (TD FunTop Nd L N B) Nd exp) Ke S := by
-  obtain ⟨C₁, Kl, F, monoF, fT, fN, inF, lev⟩ := tdn_levels g no mfx cov (mapClimb (L.length + 1) (L.length + 1))
-  obtain ⟨B₀, Ke₀, h₀⟩ := opt_total g no mfx cov
+theorem tdh0_opt_diff : ∃ B Ke, c₀ ≤ B ∧ ∀ S,
+    OptDAt (TDHF Fn Nd L N 0) (TDHF Fn Nd L N 0) (TD Fn Nd L N B) GW (gdw (TD Fn Nd L N B) Nd exp) Ke S := by
+  obtain ⟨C₁, Kl, F, monoF, fT, fN, inF, lev⟩ := tdn_levels g no mfx cov fo (mapClimb (L.length + 1) (L.length + 1))
+  obtain ⟨B₀, Ke₀, hB₀, h₀⟩ := opt_totalF g no mfx fo cov
   let C := max C₁ B₀
   obtain ⟨incF, ops⟩ := lev C (Nat.le_max_left _ _)
-  obtain ⟨K₀', gc₀, -⟩ := gclass_depth g no B₀
-  obtain ⟨K, gc, -⟩ := gclass_depth g no C
-  obtain ⟨K', gc', -⟩ := gclass_depth g no (C + 1)
-  have oa : ∀ S, OptAt (E0 Nd L N) (E0 Nd L N) (TD FunTop Nd L N C) GW (gdw (TD FunTop Nd L N C) Nd exp) Ke₀ S :=
-    fun S => optAt_lift gc₀ gc (fun h => td_mono (Nat.le_max_right _ _) h) (fun h => e0_td h)
-      ((h₀ S).restrict (fun h => e0_om h) (fun h => e0_om h) id (Nat.le_refl _))
+  obtain ⟨K₀', gc₀⟩ := fo.gc B₀ hB₀
+  obtain ⟨K, gc⟩ := fo.gc C (by omega)
+  obtain ⟨K', gc'⟩ := fo.gc (C + 1) (by omega)
+  have oa : ∀ S, OptAt (E0 Nd L N) (E0 Nd L N) (TD Fn Nd L N C) GW (gdw (TD Fn Nd L N C) Nd exp) Ke₀ S :=
+    fun S => ((h₀ S).restrict (fun h => e0_om h) (fun h => e0_om h) id (Nat.le_refl _)).liftG gc₀ gc
+      (fun h => td_mono (Nat.le_max_right _ _) h) (fun h => e0_td h) (fun h => e0_td h)
   let Ke := max (max Ke₀ Kl) (K + 15)
-  refine ⟨C + 1, Ke + 5, fun S => ⟨fun {a b m} pa pb hm => ?_⟩⟩
-  have ef := (class_optBase gc (td_tyT g no C) cov).mono (Nat.le_max_right (max Ke₀ Kl) (K + 15))
+  refine ⟨C + 1, Ke + 5, by omega, fun S => ⟨fun {a b m} pa pb hm => ?_⟩⟩
+  have ef := (fo.ob g no (by omega) gc).mono (Nat.le_max_right (max Ke₀ Kl) (K + 15))
   have oa' := fun S => (oa S).restrict id id id
     (Nat.le_trans (Nat.le_max_left Ke₀ Kl) (Nat.le_max_left _ (K + 15)))
   have ops' := fun S => (ops S).fuel (Nat.le_trans (Nat.le_max_right Ke₀ Kl) (Nat.le_max_left _ (K + 15)))
-  have ty : ∀ {a}, TDH Nd L N 0 a → TD FunTop Nd L N C a := fun h => td_mono (Nat.zero_le _) h.1
+  have ty : ∀ {a}, TDHF Fn Nd L N 0 a → TD Fn Nd L N C a := fun h => td_mono (Nat.zero_le _) h.1
   obtain ⟨c, hc, -, run, sem⟩ := xcl_opt_diff g no mfx (Ein := E0 Nd L N) id gc ef (by omega) (fun h => e0_td h)
     incF monoF fT fN inF (Nat.le_refl _) oa' ops' (tdh0_xcl no pa) (tdh0_xcl no pb)
     (ty pa) (ty pb) S hm
-  have sub : ∀ {x}, TD FunTop Nd L N C x → TD FunTop Nd L N (C + 1) x := fun h => Or.inl h
+  have sub : ∀ {x}, TD Fn Nd L N C x → TD Fn Nd L N (C + 1) x := fun h => Or.inl h
   refine ⟨c, (resc_up gc gc' hc).1, run, fun w => ?_⟩
-  rw [(resc_up gc gc' hc).2, sem, gdw_transfer gc gc' sub (ty pa) w, gdw_transfer gc gc' sub (ty pb) w]
+  rw [(resc_up gc gc' hc).2, sem, gdw_transferA gc gc' sub (ty pa) w, gdw_transferA gc gc' sub (ty pb) w]
 
 /-- Optimized unions, intersections and differences of the depth-0 types under the deep invariant (the top type, the
 nodes, and maps whose tuple, list and map literals hold basic types and nodes) run at every seen set, from some call
 depth, and give types of some depth holding the union, intersection or difference of their values. -/
-theorem tdh0_opt_total : ∃ B Ke, ∀ S,
-    OptAt (TDH Nd L N 0) (TDH Nd L N 0) (TD FunTop Nd L N B) GW (gdw (TD FunTop Nd L N B) Nd exp) Ke S := by
-  obtain ⟨Bu, Ku, -, hu⟩ := td_opt_union g no mfx cov 0
-  obtain ⟨Bi, Ki, -, hi⟩ := td_opt_inter g no mfx cov 0
-  obtain ⟨Bd, Kd, hd⟩ := tdh0_opt_diff g no mfx cov
+theorem tdh0_opt_total : ∃ B Ke, c₀ ≤ B ∧ ∀ S,
+    OptAt (TDHF Fn Nd L N 0) (TDHF Fn Nd L N 0) (TD Fn Nd L N B) GW (gdw (TD Fn Nd L N B) Nd exp) Ke S := by
+  obtain ⟨Bu, Ku, hBu, hu⟩ := td_opt_union g no fo mfx cov 0
+  obtain ⟨Bi, Ki, hBi, hi⟩ := td_opt_inter g no mfx fo cov 0
+  obtain ⟨Bd, Kd, hBd, hd⟩ := tdh0_opt_diff g no mfx cov fo
   let B := max (max Bu Bi) Bd
-  obtain ⟨K, gc, -⟩ := gclass_depth g no B
-  obtain ⟨Ku', gcu, -⟩ := gclass_depth g no Bu
-  obtain ⟨Ki', gci, -⟩ := gclass_depth g no Bi
-  obtain ⟨Kd', gcd, -⟩ := gclass_depth g no Bd
-  have h0 : ∀ {a}, TDH Nd L N 0 a → TD FunTop Nd L N 0 a := fun h => h.1
-  refine ⟨B, max (max Ku Ki) Kd, fun S => OptAt.mk3 ?_ ?_ ?_⟩
-  · exact (optU_lift gcu gc (by omega) (fun h => td_mono (Nat.zero_le _) h) (hu S)).restrict h0 h0 id (by omega)
-  · exact (optI_lift gci gc (by omega) (fun h => td_mono (Nat.zero_le _) h) (hi S)).restrict h0 h0 id (by omega)
-  · exact (optD_lift gcd gc (by omega) (fun h => td_mono (Nat.zero_le _) h.1) (hd S)).restrict id id id (by omega)
+  obtain ⟨K, gc⟩ := fo.gc B (by omega)
+  obtain ⟨Ku', gcu⟩ := fo.gc Bu (by omega)
+  obtain ⟨Ki', gci⟩ := fo.gc Bi (by omega)
+  obtain ⟨Kd', gcd⟩ := fo.gc Bd hBd
+  have h0 : ∀ {a}, TDHF Fn Nd L N 0 a → TD Fn Nd L N 0 a := fun h => h.1
+  refine ⟨B, max (max Ku Ki) Kd, by omega, fun S => OptAt.mk3 ?_ ?_ ?_⟩
+  · exact ((hu S).liftG gcu gc (fun h => td_mono (by omega) h) (fun h => td_mono (Nat.zero_le _) h)).restrict h0 h0 id
+      (by omega)
+  · exact ((hi S).liftG gci gc (fun h => td_mono (by omega) h) (fun h => td_mono (Nat.zero_le _) h)).restrict h0 h0 id
+      (by omega)
+  · exact ((hd S).liftG gcd gc (fun h => td_mono (by omega) h) (fun h => td_mono (Nat.zero_le _) h.1)).restrict id id id
+      (by omega)
 
 end
 
@@ -639,78 +644,53 @@ hashed types of that depth up, whose optimized operations climb one class (as `t
 /-- Leveled operations above the hashed nested types of depth `d`: for any number of levels, a family of classes from
 the hashed types of depth `d` up, whose optimized operations climb one class, with their values in any class of types
 deep enough. -/
-def TDHLevels (Nd L : List Term) (N : Nat) (exp : Term → Term) (d : Nat) : Prop :=
+def TDHLevels (Fn : Term → Prop) (Nd L : List Term) (N : Nat) (exp : Term → Term) (d : Nat) : Prop :=
   ∀ M, ∃ C₀ Kl, ∃ F : Nat → Term → Prop, (∀ {i a}, F i a → F (i + 1) a) ∧
-    (∀ i, F i (.atom "term")) ∧ (∀ i, F i (.map [])) ∧ (∀ {a}, TDH Nd L N d a → F 0 a) ∧
-    ∀ C, C₀ ≤ C → (∀ {i a}, F i a → TD FunTop Nd L N C a) ∧
-      ∀ S, LevelOpsC F GW (gdw (TD FunTop Nd L N C) Nd exp) Kl M S
+    (∀ i, F i (.atom "term")) ∧ (∀ i, F i (.map [])) ∧ (∀ {a}, TDHF Fn Nd L N d a → F 0 a) ∧
+    ∀ C, C₀ ≤ C → (∀ {i a}, F i a → TD Fn Nd L N C a) ∧
+      ∀ S, LevelOpsC F GW (gdw (TD Fn Nd L N C) Nd exp) Kl M S
 
 section
-variable {Nd L : List Term} {N K₀ : Nat} {exp : Term → Term} (g : GroupOk Nd L N K₀)
+variable {Fn : Term → Prop} {Nd L : List Term} {N K₀ c₀ : Nat} {exp : Term → Term} (g : GroupOk Nd L N K₀)
   (no : NodesOk FunTop Nd L N exp)
   (mfx : ∀ n ∈ Nd, exp n = .atom "term" ∨ ∃ X, exp n = .map X ∧ OMap Nd L N X) (cov : GroupCovers Nd)
-include g no mfx cov
+  (fo : FnOk Fn Nd L N exp c₀)
+include g no mfx cov fo
 
 /-- Optimized unions, intersections and differences of the hashed nested types of every depth run at every seen set,
 from some call depth, and give types of some depth holding the union, intersection or difference of their values,
 given leveled operations above the hashed types of every depth. -/
-theorem tdh_opt_total_of (lev : ∀ d, TDHLevels Nd L N exp d) : ∀ d, ∃ B Ke, d ≤ B ∧ ∀ S,
-    OptAt (TDH Nd L N d) (TDH Nd L N d) (TD FunTop Nd L N B) GW (gdw (TD FunTop Nd L N B) Nd exp) Ke S
-  | 0 => let ⟨B, Ke, h⟩ := tdh0_opt_total g no mfx cov; ⟨B, Ke, Nat.zero_le _, h⟩
+theorem tdh_opt_total_of (lev : ∀ d, TDHLevels Fn Nd L N exp d) : ∀ d, ∃ B Ke, d ≤ B ∧ c₀ ≤ B ∧ ∀ S,
+    OptAt (TDHF Fn Nd L N d) (TDHF Fn Nd L N d) (TD Fn Nd L N B) GW (gdw (TD Fn Nd L N B) Nd exp) Ke S
+  | 0 => let ⟨B, Ke, hB, h⟩ := tdh0_opt_total g no mfx cov fo; ⟨B, Ke, Nat.zero_le _, hB, h⟩
   | d + 1 => by
-    obtain ⟨B, Ke, hB, ih⟩ := tdh_opt_total_of lev d
+    obtain ⟨B, Ke, hB, hcB, ih⟩ := tdh_opt_total_of lev d
     obtain ⟨C₀, Kl, F, monoF, fT, fN, inF, levF⟩ := lev d (mapClimb (L.length + 1) (L.length + 1))
     let C := max (max C₀ B) (d + 1)
     obtain ⟨incF, ops⟩ := levF C (by omega)
-    obtain ⟨Kd, gcd, -⟩ := gclass_depth g no d
-    obtain ⟨KB, gcB, -⟩ := gclass_depth g no B
-    obtain ⟨K, gc, -⟩ := gclass_depth g no C
-    obtain ⟨K', gc', -⟩ := gclass_depth g no (C + 1)
-    have oa : ∀ S, OptAt (TDH Nd L N d) (TDH Nd L N d) (TD FunTop Nd L N C) GW (gdw (TD FunTop Nd L N C) Nd exp)
+    obtain ⟨KB, gcB⟩ := fo.gc B hcB
+    obtain ⟨K, gc⟩ := fo.gc C (by omega)
+    obtain ⟨K', gc'⟩ := fo.gc (C + 1) (by omega)
+    have oa : ∀ S, OptAt (TDHF Fn Nd L N d) (TDHF Fn Nd L N d) (TD Fn Nd L N C) GW (gdw (TD Fn Nd L N C) Nd exp)
         (max Ke Kl) S :=
-      fun S => (optAt_lift gcB gc (fun h => td_mono (by omega) h) (fun h => td_mono hB h.1) (ih S)).restrict id id id
-        (Nat.le_max_left _ _)
-    have dd := diff_level_map g no mfx cov gcd gc gc' (by omega) incF monoF fT fN inF oa
+      fun S => ((ih S).liftG gcB gc (fun h => td_mono (by omega) h) (fun h => td_mono hB h.1)
+        (fun h => td_mono hB h.1)).restrict id id id (Nat.le_max_left _ _)
+    have dd := diff_level_map g no mfx fo (by omega : c₀ ≤ C) gc gc' (by omega) incF monoF fT fN inF oa
       (fun S => (ops S).fuel (Nat.le_max_right Ke Kl))
-    obtain ⟨Bu, Ku, hBu, hu⟩ := td_opt_union g no mfx cov (d + 1)
-    obtain ⟨Bi, Ki, hBi, hi⟩ := td_opt_inter g no mfx cov (d + 1)
+    obtain ⟨Bu, Ku, hBu, hu⟩ := td_opt_union g no fo mfx cov (d + 1)
+    obtain ⟨Bi, Ki, hBi, hi⟩ := td_opt_inter g no mfx fo cov (d + 1)
     let B' := max (max Bu Bi) (C + 1)
-    obtain ⟨K₂, gc₂, -⟩ := gclass_depth g no B'
-    obtain ⟨Ku', gcu, -⟩ := gclass_depth g no Bu
-    obtain ⟨Ki', gci, -⟩ := gclass_depth g no Bi
-    have h1 : ∀ {a}, TDH Nd L N (d + 1) a → TD FunTop Nd L N (d + 1) a := fun h => h.1
-    refine ⟨B', max (max Ku Ki) (max (max Ke Kl) (K + 15) + 5), by omega, fun S => OptAt.mk3 ?_ ?_ ?_⟩
-    · exact (optU_lift gcu gc₂ (by omega) (fun h => td_mono (by omega) h) (hu S)).restrict h1 h1 id (by omega)
-    · exact (optI_lift gci gc₂ (by omega) (fun h => td_mono (by omega) h) (hi S)).restrict h1 h1 id (by omega)
-    · exact (optD_lift gc' gc₂ (by omega) (fun h => td_mono (by omega) h.1) (dd S)).restrict id id id (by omega)
-
-end
-
-/-! Groups of contractive equations without function constructors. -/
-
-section
-variable {k : Int} {S : List (Term × Term)} {A : List Term} (env : EnvOk False S A) {n : Term} (hn : VarOf S n)
-include env hn
-
-/-- Contractive equations without function constructors, whose arguments compare equal only when equal: for any
-finitely many given terms, there is a deep invariant covering them under which the optimized unions, intersections
-and differences of the nested types over the group whose map literals only hold the top and empty types give such
-types again, at every depth, from some call depth, at every seen set; and those of the depth-0 types under the deep
-invariant (whose map literals may hold basic types and nodes) give types of some depth. -/
-theorem env_opt_zero (dis : ArgsDistinct A n) (extra : List Term) :
-    ∃ L N, (∀ t ∈ extra, HashD N (· ∈ L) t) ∧
-      (∀ d, ∃ B Ke, d ≤ B ∧ ∀ S',
-        OptAt (TDN (groupNodes k S A n) L N d) (TDN (groupNodes k S A n) L N d) (TDN (groupNodes k S A n) L N B) GW
-          (gdw (TDN (groupNodes k S A n) L N B) (groupNodes k S A n) nodeExp) Ke S') ∧
-      ∃ B Ke, ∀ S',
-        OptAt (TDH (groupNodes k S A n) L N 0) (TDH (groupNodes k S A n) L N 0)
-          (TD FunTop (groupNodes k S A n) L N B) GW
-          (gdw (TD FunTop (groupNodes k S A n) L N B) (groupNodes k S A n) nodeExp) Ke S' := by
-  obtain ⟨L, N, g, hx⟩ := group_ok_ext (k := k) env hn extra
-  have no := nodesOk_of env hn dis g
-  have mfx := group_mfx env hn g
-  have cov := env_covers (k := k) env hn
-  exact ⟨L, N, hx, tdn_opt_total g no mfx cov, tdh0_opt_total g no mfx cov⟩
+    obtain ⟨K₂, gc₂⟩ := fo.gc B' (by omega)
+    obtain ⟨Ku', gcu⟩ := fo.gc Bu (by omega)
+    obtain ⟨Ki', gci⟩ := fo.gc Bi (by omega)
+    have h1 : ∀ {a}, TDHF Fn Nd L N (d + 1) a → TD Fn Nd L N (d + 1) a := fun h => h.1
+    refine ⟨B', max (max Ku Ki) (max (max Ke Kl) (K + 15) + 5), by omega, by omega, fun S => OptAt.mk3 ?_ ?_ ?_⟩
+    · exact ((hu S).liftG gcu gc₂ (fun h => td_mono (by omega) h) (fun h => td_mono (by omega) h)).restrict h1 h1 id
+        (by omega)
+    · exact ((hi S).liftG gci gc₂ (fun h => td_mono (by omega) h) (fun h => td_mono (by omega) h)).restrict h1 h1 id
+        (by omega)
+    · exact ((dd S).liftG gc' gc₂ (fun h => td_mono (by omega) h) (fun h => td_mono (by omega) h.1)).restrict id id id
+        (by omega)
 
 end
 
