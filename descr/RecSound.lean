@@ -34,6 +34,99 @@ theorem funTop_class {E : Term → Prop} : FunClass E FunTop where
   top := rfl
   funA := fun {x} hx => by subst hx; exact funA_top
 
+
+/-- Walking the lines of a BDD, continuing each into `next`, answers true only when no point of the walked positives,
+outside the negations, satisfies both, when intersecting positives with literals is exact and the walk of `next` is
+sound. -/
+theorem walk_sound_next {W : Type} (dsp : Dispatcher) (kind S next : Term) (Inv L : Term → Prop) (Good : W → Prop)
+    (InP LitS : Term → W → Prop) (val : W → Term → Bool) (hval : ∀ w t, L t → (val w t = Bool.true ↔ LitS t w))
+    (inter : ∀ p t, Inv p → L t →
+      (Elixir.Module.Types.Descr.«bdd_line_intersection/4» dsp kind p t S = .ok (.atom "empty") ∧
+          ∀ w, Good w → InP p w → ¬LitS t w) ∨
+        ∃ p', Inv p' ∧ (∃ a b, p' = .tuple #[a, b]) ∧
+          Elixir.Module.Types.Descr.«bdd_line_intersection/4» dsp kind p t S = .ok p' ∧
+          ∀ w, Good w → (InP p' w ↔ InP p w ∧ LitS t w))
+    (hnext : ∀ pos negs, Inv pos → (∀ N ∈ negs, L N) → ∃ b : Bool,
+      Elixir.Module.Types.Descr.«bdd_lines_empty?/6» dsp kind pos (Term.list negs) (.atom "bdd_top") next S =
+        .ok (boolAtom b) ∧
+      (b = Bool.true → ∀ w, Good w → InP pos w → (∀ N ∈ negs, ¬LitS N w) → eval (val w) next = Bool.false)) :
+    ∀ (ok : Term → Prop) (x : Term), Bdd ok x → (∀ t, ok t → L t) → ∀ pos negs, Inv pos → (∀ N ∈ negs, L N) →
+      ∃ b : Bool, Elixir.Module.Types.Descr.«bdd_lines_empty?/6» dsp kind pos (Term.list negs) x next S =
+          .ok (boolAtom b) ∧
+        (b = Bool.true → ∀ w, Good w → InP pos w → (∀ N ∈ negs, ¬LitS N w) →
+          (eval (val w) x && eval (val w) next) = Bool.false) := by
+  refine Bdd.induction (P := fun ok x => (∀ t, ok t → L t) → ∀ pos negs, Inv pos → (∀ N ∈ negs, L N) →
+      ∃ b : Bool, Elixir.Module.Types.Descr.«bdd_lines_empty?/6» dsp kind pos (Term.list negs) x next S =
+          .ok (boolAtom b) ∧
+        (b = Bool.true → ∀ w, Good w → InP pos w → (∀ N ∈ negs, ¬LitS N w) →
+          (eval (val w) x && eval (val w) next) = Bool.false)) ?_ ?_ ?_ ?_
+  · intro ok _ pos negs hp hn
+    obtain ⟨b, run, sem⟩ := hnext pos negs hp hn
+    exact ⟨b, run, fun hb w g hw hneg => by simpa using sem hb w g hw hneg⟩
+  · intro ok _ pos negs _ _
+    exact ⟨Bool.true, lines_bot _ _ _ _ _ _, fun _ w _ _ _ => by simp⟩
+  · intro ok k x y okl lits pos negs hp hn
+    have hl := lits _ okl
+    rcases inter pos _ hp hl with ⟨empty, none⟩ | ⟨p', hp', ⟨a, b, rfl⟩, run, sem'⟩
+    · refine ⟨Bool.true, lines_leaf_next_empty _ _ _ _ _ _ _ _ _ empty, fun _ w g hw _ => ?_⟩
+      rw [eval_leaf]
+      cases e : val w (.tuple #[.integer k, x, y])
+      · rfl
+      · exact absurd ((hval w _ hl).mp e) (none w g hw)
+    · obtain ⟨b, run', sem⟩ := hnext _ negs hp' hn
+      refine ⟨b, by rw [lines_leaf_next_pos _ _ _ _ _ _ _ _ _ _ _ run]; exact run', fun hb w g hw hneg => ?_⟩
+      rw [eval_leaf]
+      cases e : val w (.tuple #[.integer k, x, y])
+      · rfl
+      · rw [sem hb w g ((sem' w g).mpr ⟨hw, (hval w _ hl).mp e⟩) hneg]; rfl
+  · intro ok h lit c u d isl okl hc hu hd ic iu idd lits pos negs hp hn
+    have hl := lits _ okl
+    have lits' : ∀ t, Above ok lit t → L t := fun t ht => lits t ht.1
+    have hn' : ∀ N ∈ lit :: negs, L N := fun N m => by
+      rcases List.mem_cons.mp m with rfl | m
+      · exact hl
+      · exact hn N m
+    obtain ⟨bd, rd, sd⟩ := idd lits' pos (lit :: negs) hp hn'
+    obtain ⟨bu, ru, su⟩ := iu lits' pos negs hp hn
+    rw [list_cons] at rd
+    have dPart : bd = Bool.true → ∀ w, Good w → InP pos w → (∀ N ∈ negs, ¬LitS N w) → val w lit = Bool.false →
+        (eval (val w) d && eval (val w) next) = Bool.false := fun hb w g hw hneg nl =>
+      sd hb w g hw fun N m => by
+        rcases List.mem_cons.mp m with rfl | m
+        · exact fun h => by rw [(hval w _ hl).mpr h] at nl; cases nl
+        · exact hneg N m
+    have fin : ∀ w, (val w lit = Bool.false → (eval (val w) d && eval (val w) next) = Bool.false) →
+        (val w lit = Bool.true → (eval (val w) c && eval (val w) next) = Bool.false) →
+        (eval (val w) u && eval (val w) next) = Bool.false →
+        (eval (val w) (.tuple #[.integer h, lit, c, u, d]) && eval (val w) next) = Bool.false := by
+      intro w a₁ a₂ a₃
+      rw [eval_node]
+      cases e : val w lit
+      · have a := a₁ e
+        revert a a₃
+        generalize eval (val w) c = C; generalize eval (val w) u = U; generalize eval (val w) d = Dd
+        generalize eval (val w) next = Nx
+        cases C <;> cases U <;> cases Dd <;> cases Nx <;> simp
+      · have a := a₂ e
+        revert a a₃
+        generalize eval (val w) c = C; generalize eval (val w) u = U; generalize eval (val w) d = Dd
+        generalize eval (val w) next = Nx
+        cases C <;> cases U <;> cases Dd <;> cases Nx <;> simp
+    rcases inter pos lit hp hl with ⟨empty, none⟩ | ⟨p2, hp2, ⟨a, b, rfl⟩, run, sem2⟩
+    · refine ⟨bd && bu, ?_, fun hb w g hw hneg => ?_⟩
+      · rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
+        cases bd <;> cases bu <;> simp [empty, rd, ru, Lynx.Except.andAlso, boolAtom]
+      · simp only [Bool.and_eq_true] at hb
+        exact fin w (dPart hb.1 w g hw hneg) (fun e => absurd ((hval w _ hl).mp e) (none w g hw))
+          (su hb.2 w g hw hneg)
+    · obtain ⟨bc, rc, sc⟩ := ic lits' _ negs hp2 hn
+      refine ⟨bd && bc && bu, ?_, fun hb w g hw hneg => ?_⟩
+      · rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
+        cases bd <;> cases bc <;> cases bu <;> simp [run, rd, rc, ru, Lynx.Except.andAlso, boolAtom]
+      · simp only [Bool.and_eq_true] at hb
+        exact fin w (dPart hb.1.1 w g hw hneg)
+          (fun e => sc hb.1.2 w g ((sem2 w g).mpr ⟨hw, (hval w _ hl).mp e⟩) hneg) (su hb.2 w g hw hneg)
+
 /-- The size of a value. -/
 noncomputable def sz (w : GW) : Nat := sizeOf w.1
 
