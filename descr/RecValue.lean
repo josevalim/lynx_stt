@@ -508,4 +508,87 @@ theorem valF_map (den : Term → B → Prop) (f : A → B) (g : List (FunSem.Row
 
 end
 
+
+/-! Well-formed values as the values of the group. -/
+
+/-- Well-formed values. -/
+abbrev GW : Type := {v : GVal // GVal.WF v}
+
+theorem wf_atm (t : Term) : GVal.WF (.atm t) := by
+  intro w h
+  cases h with
+  | refl => trivial
+  | step _ c => exact c.elim
+
+open Classical in
+/-- Values as well-formed values, the atom `nil` for the others. -/
+noncomputable def toW (x : GVal) : GW := if h : GVal.WF x then ⟨x, h⟩ else ⟨.atm .nil, wf_atm _⟩
+
+theorem toW_val {x : GVal} (h : GVal.WF x) : (toW x).1 = x := by simp [toW, h]
+
+section
+variable (E : Term → Prop) (Nd : List Term) (exp : Term → Term)
+
+/-- Types hold well-formed values as they hold values. -/
+def gdw (a : Term) (w : GW) : Prop := gden E Nd exp w.1 a
+
+/-- What the tail of an improper list cannot be: a list. -/
+def tlw (w : GW) : Prop := GVal.IsList w.1
+
+theorem agree_comp {v : GVal} (hv : GVal.WF v) {x : GVal} (c : GVal.Comp x v) (a : Term) :
+    gden E Nd exp x a ↔ gdw E Nd exp a (toW x) := by
+  rw [gdw, toW_val (hv.comp c)]
+
+/-- The point of a well-formed value, as a point of the next level over well-formed values. -/
+noncomputable def gptW (w : GW) : PtD E (gdw E Nd exp) (tlw) (FVal E (gdw E Nd exp)) :=
+  ⟨gpoint E (fun a x => gden E Nd exp x a) w.1, by
+    obtain ⟨v, hv⟩ := w
+    have lv := hv.local
+    have ag := fun {x : GVal} (c : GVal.Comp x v) (a : Term) => agree_comp E Nd exp hv c a
+    cases v with
+    | bit i =>
+      refine ⟨by simp [gpoint, names], resp_const _, fun _ => lv, ?_, ?_, ?_, ?_⟩ <;> simp [gpoint]
+    | atm t =>
+      refine ⟨by simp [gpoint, names], resp_const _, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [gpoint]
+    | tup vs =>
+      refine ⟨by simp [gpoint, names], valT_resp _, ?_, ?_, fun _ => ⟨vs.map toW, ?_⟩, ?_, ?_⟩ <;> simp [gpoint]
+      rw [valT_map, valT_congr fun x m t => ag m t]
+    | lst xs last =>
+      refine ⟨by simp [gpoint, names], valL_resp _, ?_, fun _ => ⟨⟨xs.map toW, toW last⟩, ?_, ?_⟩, ?_, ?_, ?_⟩
+      all_goals try simp [gpoint]
+      · refine ⟨by simpa using lv.1, ?_⟩
+        simp only [tlw, toW_val (hv.comp (show GVal.Comp last (.lst xs last) from Or.inr rfl))]
+        exact lv.2
+      · rw [valL_map, valL_congr (v := ⟨xs, last⟩) fun x m t => ag m t]
+    | mp fs =>
+      refine ⟨by simp [gpoint, names], valM_resp _, ?_, ?_, ?_, fun _ => ⟨fun k => (gmw fs k).map toW, ?_⟩, ?_⟩ <;>
+        simp [gpoint]
+      rw [valM_map, valM_congr fun k x e t => ag (gmw_comp e) t]
+    | fn n g =>
+      refine ⟨by simp [gpoint, names], valF_resp _, fun h => by simp [gpoint] at h, fun h => by simp [gpoint] at h,
+        fun h => by simp [gpoint] at h, fun h => by simp [gpoint] at h,
+        fun _ => ⟨n, g.map (rowMap toW), rfl, fun r mr => ?_, ?_⟩⟩
+      · obtain ⟨r', mr', rfl⟩ := List.mem_map.mp mr
+        have := lv r' mr'
+        have key : ∀ (l : List (Option GVal)) (k : Nat), l.map (Option.map toW) = List.replicate k none →
+            l = List.replicate k none := by
+          intro l; induction l with
+          | nil => intro k h; cases k <;> simp_all
+          | cons o os ih =>
+            intro k h; cases k with
+            | zero => simp at h
+            | succ k => simp [List.replicate_succ] at h ⊢; exact ⟨h.1, ih k h.2⟩
+        simp only [FunSem.ValidRow] at this
+        simp only [rowMap, FunSem.ValidRow, List.length_map, Option.map_eq_none_iff]
+        exact ⟨this.1, fun h => this.2 ⟨key _ _ h.1, h.2⟩⟩
+      · simp only [gpoint]
+        rw [valF_map, valF_congr fun r mr x m t => ag ⟨r, mr, m⟩ t]⟩
+
+/-- Well-formed values belong to maps as their points do. -/
+theorem gdw_denD {X : List (Term × Term)} (hn : Term.map X ∉ Nd) (w : GW) :
+    gdw E Nd exp (.map X) w ↔ denD (.map X) (gptW E Nd exp w) := by
+  rw [gdw, gden_map hn, denD_map]; rfl
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
