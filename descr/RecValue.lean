@@ -237,4 +237,32 @@ theorem gden_eq (v : GVal) (a : Term) :
 
 end
 
+
+section
+variable {E : Term → Prop} {Nd : List Term} {exp : Term → Term}
+
+theorem gunf_node {a : Term} (h : a ∈ Nd) : gunf Nd exp a = exp a := by simp [gunf, h]
+
+theorem gunf_other {a : Term} (h : a ∉ Nd) : gunf Nd exp a = a := by simp [gunf, h]
+
+/-- The top type holds every value, when it is not a node. -/
+theorem gden_term (hn : Term.atom "term" ∉ Nd) (v : GVal) : gden E Nd exp v (.atom "term") := by
+  rw [gden_eq]; exact Or.inl (gunf_other hn)
+
+/-- Nodes hold what their expansions hold, when expansions are not nodes. -/
+theorem gden_node {a : Term} (h : a ∈ Nd) (he : exp a ∉ Nd) (v : GVal) :
+    gden E Nd exp v a ↔ gden E Nd exp v (exp a) := by
+  rw [gden_eq, gden_eq]
+  simp only [dnPt, gunf_node h, gunf_other he]
+
+/-- Maps hold the values whose points their fields hold. -/
+theorem gden_map {X : List (Term × Term)} (hn : Term.map X ∉ Nd) (v : GVal) :
+    gden E Nd exp v (.map X) ↔ dn (gpoint E (fun a' w => gden E Nd exp w a') v).1
+      (mapLookup X (.atom (gpoint E (fun a' w => gden E Nd exp w a') v).1))
+      (gpoint E (fun a' w => gden E Nd exp w a') v).2 = Bool.true := by
+  rw [gden_eq]
+  simp [dnPt, gunf_other hn]
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
