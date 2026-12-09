@@ -961,4 +961,97 @@ theorem empty_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L
 
 end
 
+
+theorem edsub_node_term (d : Dispatcher) {k x y : Term} (Sm : Term) :
+    Elixir.Module.Types.Descr.«empty_difference_subtype?/3» d (.tuple #[k, x, y]) (.atom "term") Sm =
+      .ok (.atom "true") := by
+  rw [Elixir.Module.Types.Descr.«empty_difference_subtype?/3».eq_def]
+  simp [getMapKeys]
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+/-- The field of a difference keeps node hashes. -/
+theorem diff_hash {name : String} {x y w : Term}
+    (fx : FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) name x)
+    (fy : FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) name y)
+    (hx : HashD N (· ∈ L) x) (hy : HashD N (· ∈ L) y) {M : Nat} (hM : 1 ≤ M)
+    (run : Elixir.Module.Types.Descr.«bare_difference/3» (D M) (.atom name) x y = .ok w)
+    (kw : kept (.atom name, w) = Bool.true) : HashD N (· ∈ L) w := by
+  obtain ⟨r, rr, kr⟩ := (group_totOk g).fdiff name x y (fu_of g no fx hx) (fu_of g no fy hy)
+  obtain ⟨n, rfl⟩ : ∃ n, M = n + 1 := ⟨M - 1, by omega⟩
+  rw [rr n] at run; cases run
+  exact (kr kw).2.2
+
+/-- The field of an intersection keeps node hashes. -/
+theorem inter_hash {name : String} {x y w : Term}
+    (fx : FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) name x)
+    (fy : FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) name y)
+    (hx : HashD N (· ∈ L) x) (hy : HashD N (· ∈ L) y) {M : Nat} (hM : 1 ≤ M)
+    (run : Elixir.Module.Types.Descr.«bare_intersection/3» (D M) (.atom name) x y = .ok w)
+    (kw : kept (.atom name, w) = Bool.true) : HashD N (· ∈ L) w := by
+  obtain ⟨r, rr, kr⟩ := (group_totOk g).finter name x y (fu_of g no fx hx) (fu_of g no fy hy)
+  obtain ⟨n, rfl⟩ : ∃ n, M = n + 1 := ⟨M - 1, by omega⟩
+  rw [rr n] at run; cases run
+  exact (kr kw).2.2
+
+/-- Inclusion checks answer true on included semantic types, when the checks below the seen set are complete. -/
+theorem edsub_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K') {S : List (Term × Term)}
+    (hS : AllEmpty Nd L N exp S)
+    (IH : ∀ S', AllEmpty Nd L N exp S' → left (univ Nd L N) S' < left (univ Nd L N) S →
+      CompAt Nd L N exp (K' + 12) S')
+    {a b : Term} (ha : ELd FunTop Nd L N a) (hb : ELd FunTop Nd L N b) {M : Nat} (hM : K' + 16 ≤ M)
+    (incl : ∀ w, gdw (E0 Nd L N) Nd exp a w → gdw (E0 Nd L N) Nd exp b w) :
+    Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D M) a b (.map S) = .ok (.atom "true") := by
+  by_cases tb : b = .atom "term"
+  · subst tb
+    rcases ha.2 with rfl | mn | ⟨A, rfl, sA⟩
+    · exact edsub_term_right _ _ (Or.inl rfl)
+    · obtain ⟨k, x, S', e⟩ := no.shape a mn; rw [e]; exact edsub_node_term _ _
+    · exact edsub_term_right _ _ (Or.inr ⟨A, rfl, sA.static⟩)
+  obtain ⟨A, uA, sA, eA, hA⟩ := eld_unfH g no ha
+  obtain ⟨B, uB, sB, eB, hB⟩ := eld_unfH g no hb
+  rw [unf_edsub _ (uA M (by omega)) (uB M (by omega)) tb sA.static sB.static, edsub_walk _ A B _ sA.static]
+  refine iterator_subS (D M) B (.map S) (mapEntries A) fun e me => ?_
+  have hx := mapLookup_of_mem_mapEntries me
+  obtain ⟨name, -, key⟩ := sA.keys e.1 (by simp [hx])
+  rw [key] at hx ⊢
+  have fx := sA.fields name e.2 hx
+  have hxH := hashD_mapLookup (hashD_map.mp hA) hx
+  cases hy : mapLookup B (.atom name) with
+  | none =>
+    refine Or.inr ⟨hy, kind_comp g no hK ops dops jops hS IH fx hxH (fun w h => ?_) hM⟩
+    have := (eB w).mp (incl w ((eA w).mpr (keyDen_map g no hx h)))
+    rw [gdw_map_iff g no, (keyDen_kind no h).1, hy, dn_none] at this
+    cases this
+  | some y =>
+    have fy := sB.fields name y hy
+    have hyH := hashD_mapLookup (hashD_map.mp hB) hy
+    obtain ⟨w', run, k, sem⟩ := fieldC_diff (FV := FVal (E0 Nd L N) (gdw (E0 Nd L N) Nd exp)) (groupOps no 1)
+      no.fn.ops (m := M) (by omega) fx fy
+    refine Or.inl ⟨y, w', hy, run, ?_⟩
+    cases kw : kept (.atom name, w')
+    · rcases kept_of_ne kw with h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+    · refine Or.inr (Or.inr (kind_comp g no hK ops dops jops hS IH (k kw).1
+        (diff_hash g no fx fy hxH hyH (by omega) run kw) (fun v h => ?_) hM))
+      obtain ⟨hn, hd⟩ := keyDen_kind no h
+      have hs := sem (gptW (E0 Nd L N) Nd exp v).1.2 (by rw [← hn]; exact (gptW (E0 Nd L N) Nd exp v).2.2)
+      rw [keptO_true kw, hd] at hs
+      have dx : dn name (some e.2) (gptW (E0 Nd L N) Nd exp v).1.2 = Bool.true := by
+        cases h₁ : dn name (some e.2) (gptW (E0 Nd L N) Nd exp v).1.2
+        · rw [h₁] at hs; simp at hs
+        · rfl
+      have inA : gdw (E0 Nd L N) Nd exp a v := (eA v).mpr (by rw [gdw_map_iff g no, hn, hx]; exact dx)
+      have := (eB v).mp (incl v inA)
+      rw [gdw_map_iff g no, hn, hy] at this
+      rw [this] at hs
+      simp at hs
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
