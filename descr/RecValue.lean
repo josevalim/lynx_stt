@@ -1,0 +1,240 @@
+module
+
+public import Erlang.program
+public import MapKind
+public import RecGroup
+
+@[expose] public section
+
+namespace Elixir.STTDescrProofsTest.Nest
+open Lynx Lynx.Term BddProofs
+
+/-! Values of recursive types: finite trees of bitmap points, atoms, tuples, lists, maps, and functions given by
+finitely many rows. Types denote sets of values by recursion on the values; nodes denote what their expansions
+denote. -/
+
+inductive GVal where
+  | bit (i : Nat)
+  | atm (a : Term)
+  | tup (vs : List GVal)
+  | lst (xs : List GVal) (last : GVal)
+  | mp (fs : List (MKey × GVal))
+  | fn (n : Nat) (g : List (List (Option GVal) × Option GVal))
+
+namespace GVal
+
+/-- The values a value holds directly. -/
+def Comp (w v : GVal) : Prop :=
+  match v with
+  | .bit _ => False
+  | .atm _ => False
+  | .tup vs => w ∈ vs
+  | .lst xs last => w ∈ xs ∨ w = last
+  | .mp fs => ∃ k, (k, w) ∈ fs
+  | .fn _ g => ∃ r ∈ g, some w ∈ r.1 ∨ r.2 = some w
+
+theorem sizeOf_comp {w v : GVal} (h : Comp w v) : sizeOf w < sizeOf v := by
+  cases v with
+  | bit _ => exact h.elim
+  | atm _ => exact h.elim
+  | tup vs => have := List.sizeOf_lt_of_mem (show w ∈ vs from h); simp; omega
+  | lst xs last =>
+    rcases (show w ∈ xs ∨ w = last from h) with h | rfl
+    · have := List.sizeOf_lt_of_mem h; simp; omega
+    · simp; omega
+  | mp fs =>
+    obtain ⟨k, h⟩ := (show ∃ k, (k, w) ∈ fs from h)
+    have := List.sizeOf_lt_of_mem h; simp at this ⊢; omega
+  | fn n g =>
+    obtain ⟨r, mr, h⟩ := (show ∃ r ∈ g, some w ∈ r.1 ∨ r.2 = some w from h)
+    have hr := List.sizeOf_lt_of_mem mr
+    obtain ⟨as, o⟩ := r
+    rcases h with h | h
+    · have := List.sizeOf_lt_of_mem h; simp at this hr ⊢; omega
+    · simp at h; subst h; simp at hr ⊢; omega
+
+end GVal
+
+open Classical in
+/-- The map from keys to values of a map value. -/
+noncomputable def gmw (fs : List (MKey × GVal)) : MW GVal := fun k => (fs.find? fun e => decide (e.1 = k)).map Prod.snd
+
+section
+variable (E : Term → Prop) (Nd : List Term) (exp : Term → Term)
+
+open Classical in
+/-- What types unfold to: nodes of the group to their expansions. -/
+noncomputable def gunf (a : Term) : Term := if a ∈ Nd then exp a else a
+
+/-- A type holds a point of the field `name`. -/
+def dnPt (a : Term) (name : String) (p : Point) : Prop :=
+  gunf Nd exp a = .atom "term" ∨ ∃ X, gunf Nd exp a = .map X ∧ dn name (mapLookup X (.atom name)) p = Bool.true
+
+open Classical in
+/-- The point of a value, given what types its components belong to. -/
+noncomputable def gpoint (den : Term → GVal → Prop) : GVal → String × Point
+  | .bit i => ("bitmap", (i, .nil, fun _ => Bool.false))
+  | .atm t => ("atom", (0, t, fun _ => Bool.false))
+  | .tup vs => ("tuple", (0, .nil, valT E den vs))
+  | .lst xs last => ("list", (0, .nil, valL E den ⟨xs, last⟩))
+  | .mp fs => ("map", (0, .nil, valM E den (gmw fs)))
+  | .fn n g => ("fun", (0, .integer n, valF E den g))
+
+/-- Types a value belongs to, by recursion on the value: its components belong to types by the same definition. -/
+noncomputable def gden (v : GVal) (a : Term) : Prop :=
+  dnPt Nd exp a (gpoint E (fun a' w => ∃ _ : GVal.Comp w v, gden w a') v).1
+    (gpoint E (fun a' w => ∃ _ : GVal.Comp w v, gden w a') v).2
+termination_by sizeOf v
+decreasing_by all_goals (rename_i h; exact GVal.sizeOf_comp h)
+
+end
+
+
+/-! The semantics of literals use the membership of values only for the values they hold. -/
+
+section
+variable {V : Type} {E : Term → Prop} {den den' : Term → V → Prop}
+
+theorem inT_congr {c : Bool} : ∀ {l : List Term} {vs : List V}, (∀ w ∈ vs, ∀ t, den t w ↔ den' t w) →
+    (InT den c l vs ↔ InT den' c l vs)
+  | [], [], _ => Iff.rfl
+  | [], _ :: _, _ => Iff.rfl
+  | _ :: _, [], _ => Iff.rfl
+  | e :: es, x :: xs, h => by
+    simp only [InT]
+    rw [h x List.mem_cons_self e, inT_congr fun w m => h w (List.mem_cons_of_mem _ m)]
+
+theorem valT_congr {vs : List V} (h : ∀ w ∈ vs, ∀ t, den t w ↔ den' t w) : valT E den vs = valT E den' vs := by
+  funext t
+  simp only [valT, LitSem]
+  congr 1
+  apply propext
+  constructor <;> rintro ⟨t', c, tl, k, tag, l, e, hin⟩ <;>
+    exact ⟨t', c, tl, k, tag, l, e, by first | exact (inT_congr h).mp hin | exact (inT_congr h).mpr hin⟩
+
+theorem valL_congr {v : LV V} (h : ∀ w, (w ∈ v.xs ∨ w = v.last) → ∀ t, den t w ↔ den' t w) :
+    valL E den v = valL E den' v := by
+  funext t
+  simp only [valL, LLitSem]
+  congr 1
+  apply propext
+  constructor <;> rintro ⟨t', c, ll, k, a, b, e, hx, hl⟩
+  · exact ⟨t', c, ll, k, a, b, e, fun x m => (h x (Or.inl m) a).mp (hx x m), (h _ (Or.inr rfl) b).mp hl⟩
+  · exact ⟨t', c, ll, k, a, b, e, fun x m => (h x (Or.inl m) a).mpr (hx x m), (h _ (Or.inr rfl) b).mpr hl⟩
+
+theorem fieldSem_congr {f : Term} {o : Option V} (h : ∀ x, o = some x → ∀ t, den t x ↔ den' t x) :
+    FieldSem den f o ↔ FieldSem den' f o := by
+  simp only [FieldSem]
+  constructor <;> rintro ⟨t, opt, e, hn | ⟨x, ex, hx⟩⟩
+  · exact ⟨t, opt, e, Or.inl hn⟩
+  · exact ⟨t, opt, e, Or.inr ⟨x, ex, (h x ex t).mp hx⟩⟩
+  · exact ⟨t, opt, e, Or.inl hn⟩
+  · exact ⟨t, opt, e, Or.inr ⟨x, ex, (h x ex t).mpr hx⟩⟩
+
+theorem tagSem_congr {tag : Term} {kind : String} {o : Option V} (h : ∀ x, o = some x → ∀ t, den t x ↔ den' t x) :
+    TagSem den tag kind o ↔ TagSem den' tag kind o := by
+  unfold TagSem
+  split
+  · exact Iff.rfl
+  · exact fieldSem_congr h
+
+theorem fSem_congr {tag : Term} {l : List (Term × Term)} {s : String} {o : Option V}
+    (h : ∀ x, o = some x → ∀ t, den t x ↔ den' t x) : FSem den tag l s o ↔ FSem den' tag l s o := by
+  unfold FSem
+  split
+  · exact fieldSem_congr h
+  · exact tagSem_congr h
+
+theorem mSem_congr {tag : Term} {l : List (Term × Term)} {w : MW V}
+    (h : ∀ k x, w k = some x → ∀ t, den t x ↔ den' t x) : MSem den tag l w ↔ MSem den' tag l w := by
+  constructor <;> rintro ⟨ha, hd⟩
+  · exact ⟨fun s => (fSem_congr (h _)).mp (ha s), fun k i => (tagSem_congr (h _)).mp (hd k i)⟩
+  · exact ⟨fun s => (fSem_congr (h _)).mpr (ha s), fun k i => (tagSem_congr (h _)).mpr (hd k i)⟩
+
+theorem valM_congr {w : MW V} (h : ∀ k x, w k = some x → ∀ t, den t x ↔ den' t x) :
+    valM E den w = valM E den' w := by
+  funext t
+  simp only [valM, NSem]
+  congr 1
+  apply propext
+  constructor <;> rintro ⟨t', c, ml, k, tag, l, e, ms⟩
+  · exact ⟨t', c, ml, k, tag, l, e, (mSem_congr h).mp ms⟩
+  · exact ⟨t', c, ml, k, tag, l, e, (mSem_congr h).mpr ms⟩
+
+theorem opt_congr {flag : Bool} {a a' : V → Prop} {o : Option V} (h : ∀ x, o = some x → (a x ↔ a' x)) :
+    FunSem.Opt flag a o ↔ FunSem.Opt flag a' o := by
+  cases o with
+  | none => exact Iff.rfl
+  | some x => exact h x rfl
+
+theorem inDom_congr : ∀ {ts ts' : List (V → Prop)} {os : List (Option V)}, ts.length = ts'.length →
+    (∀ i (hi : i < ts.length) (hi' : i < ts'.length) x, os[i]? = some (some x) → (ts[i] x ↔ ts'[i] x)) →
+    (FunSem.InDom ts os ↔ FunSem.InDom ts' os)
+  | [], [], [], _, _ => Iff.rfl
+  | [], [], _ :: _, _, _ => Iff.rfl
+  | _ :: _, _ :: _, [], _, _ => Iff.rfl
+  | t :: ts, t' :: ts', o :: os, len, h => by
+    simp only [FunSem.InDom]
+    rw [opt_congr (fun x e => h 0 (by simp) (by simp) x (by simp [e])),
+      inDom_congr (by simpa using len) fun i hi hi' x e => h (i + 1) (by simpa using hi) (by simpa using hi') x (by simpa using e)]
+
+end
+
+
+section
+variable {V : Type} {E : Term → Prop} {den den' : Term → V → Prop}
+
+theorem allows_congr {args : List Term} {ret : Term} {r : FunSem.Row V}
+    (h : ∀ x, (some x ∈ r.1 ∨ r.2 = some x) → ∀ t, den t x ↔ den' t x) :
+    FunSem.Allows (args.map den, den ret) r ↔ FunSem.Allows (args.map den', den' ret) r := by
+  unfold FunSem.Allows
+  have dom : FunSem.InDom (args.map den) r.1 ↔ FunSem.InDom (args.map den') r.1 :=
+    inDom_congr (by simp) fun i hi hi' x e => by
+      simp only [List.getElem_map]
+      exact h x (Or.inl (List.mem_of_getElem? e)) _
+  rw [dom]
+  constructor <;> intro hh d <;> obtain ⟨y, ey, hy⟩ := hh d <;>
+    exact ⟨y, ey, by first | exact (h y (Or.inr ey) ret).mp hy | exact (h y (Or.inr ey) ret).mpr hy⟩
+
+theorem valF_congr {g : List (FunSem.Row V)}
+    (h : ∀ r ∈ g, ∀ x, (some x ∈ r.1 ∨ r.2 = some x) → ∀ t, den t x ↔ den' t x) :
+    valF E den g = valF E den' g := by
+  funext t
+  simp only [valF]
+  congr 1
+  apply propext
+  constructor <;> rintro ⟨k, args, ret, c, ha, hr, all⟩
+  · exact ⟨k, args, ret, c, ha, hr, fun r mr => (allows_congr (h r mr)).mp (all r mr)⟩
+  · exact ⟨k, args, ret, c, ha, hr, fun r mr => (allows_congr (h r mr)).mpr (all r mr)⟩
+
+end
+
+theorem gmw_comp {fs : List (MKey × GVal)} {k : MKey} {x : GVal} (h : gmw fs k = some x) : GVal.Comp x (.mp fs) := by
+  simp only [gmw, Option.map_eq_some_iff] at h
+  obtain ⟨e, he, rfl⟩ := h
+  exact ⟨e.1, by simpa using List.mem_of_find?_eq_some he⟩
+
+section
+variable (E : Term → Prop) (Nd : List Term) (exp : Term → Term)
+
+/-- Values belong to types as the points they make with their components do. -/
+theorem gden_eq (v : GVal) (a : Term) :
+    gden E Nd exp v a ↔ dnPt Nd exp a (gpoint E (fun a' w => gden E Nd exp w a') v).1
+      (gpoint E (fun a' w => gden E Nd exp w a') v).2 := by
+  rw [gden]
+  have same : gpoint E (fun a' w => ∃ _ : GVal.Comp w v, gden E Nd exp w a') v =
+      gpoint E (fun a' w => gden E Nd exp w a') v := by
+    have ag : ∀ w, GVal.Comp w v → ∀ t, (∃ _ : GVal.Comp w v, gden E Nd exp w t) ↔ gden E Nd exp w t :=
+      fun w c t => ⟨fun ⟨_, h⟩ => h, fun h => ⟨c, h⟩⟩
+    cases v with
+    | bit i => rfl
+    | atm t => rfl
+    | tup vs => simp only [gpoint]; rw [valT_congr fun w m => ag w m]
+    | lst xs last => simp only [gpoint]; rw [valL_congr (v := ⟨xs, last⟩) fun w m => ag w m]
+    | mp fs => simp only [gpoint]; rw [valM_congr fun k x e => ag x (gmw_comp e)]
+    | fn n g => simp only [gpoint]; rw [valF_congr fun r mr x m => ag x ⟨r, mr, m⟩]
+  rw [same]
+
+end
+
+end Elixir.STTDescrProofsTest.Nest
