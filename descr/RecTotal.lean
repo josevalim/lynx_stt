@@ -169,7 +169,8 @@ theorem domOkP (ops : ElemOk E K P) (dops : ElemDiff E K) (fops : ElemFun E K P)
 def KeysP (P : List (Term × Term) → Prop) (S : List (Term × Term)) (name : String) (x : Term) : Prop :=
   ((name = "tuple" ∨ name = "map" ∨ name = "list") → seenK S (.cons (.atom name) x) = Bool.false → ∀ S',
     Erlang.maps.«put/3» (.cons (.atom name) x) (.atom "true") (.map S) = .ok (.map S') → SeenP P S') ∧
-  ∀ k b, FunKey x k b → seenK S (.cons k b) = Bool.false → SeenP P (mapPut (.cons k b) (.atom "true") S)
+  (name = "fun" → ∀ k b, FunKey x k b → seenK S (.cons k b) = Bool.false →
+    SeenP P (mapPut (.cons k b) (.atom "true") S))
 
 /-- Fields of nested types decide their emptiness, at the seen sets their walks allow. -/
 theorem nfield_emptyP {J : Nat} (ops : ElemOk E K P) (dops : ElemDiff E K) (jops : ElemDisj E K P)
@@ -182,7 +183,7 @@ theorem nfield_emptyP {J : Nat} (ops : ElemOk E K P) (dops : ElemDiff E K) (jops
     · exact ⟨Bool.false, fun m _ => by dsimp only; rw [Elixir.Module.Types.Descr.«empty_key?/3».eq_def]; rfl⟩
     · exact ⟨Bool.false, fun m _ => by dsimp only; rw [Elixir.Module.Types.Descr.«empty_key?/3».eq_def]; rfl⟩
     · simp [topValue] at tx
-  · obtain ⟨b, hb⟩ := fun_total ops dops fops fj hJ dm hnone fx S hK.2
+  · obtain ⟨b, hb⟩ := fun_total ops dops fops fj hJ dm hnone fx S (hK.2 rfl)
     exact ⟨b, fun m hm => by dsimp only; unfold Elixir.Module.Types.Descr.«empty_key?/3»; exact hb m hm⟩
   · obtain ⟨b, hb⟩ := tuple_total ops dops S fx (hK.1 (Or.inl rfl))
     exact ⟨b, fun m hm => by dsimp only; unfold Elixir.Module.Types.Descr.«empty_key?/3»; exact hb m (by omega)⟩
@@ -419,7 +420,7 @@ theorem left_le_nil (U : List Term) (S : List (Term × Term)) : left U S ≤ lef
 /-- The keys the emptiness walks of the field `name` put in seen sets lie in the universe `U`. -/
 def FieldKeys (U : List Term) (name : String) (x : Term) : Prop :=
   ((name = "tuple" ∨ name = "map" ∨ name = "list") → .cons (.atom name) x ∈ U) ∧
-    ∀ k b, FunKey x k b → .cons k b ∈ U
+    (name = "fun" → ∀ k b, FunKey x k b → .cons k b ∈ U)
 
 /-- Fields of nested types whose walks put keys of the universe `U`. -/
 def FU (E : Term → Prop) (U : List Term) (G : String → Term → Prop) (name : String) (x : Term) : Prop :=
@@ -472,7 +473,7 @@ theorem Good.mono {E : Term → Prop} {Kd Kd' : Nat} {S : List (Term × Term)} (
 theorem fieldKeys_below {U : List Term} {S₀ : List (Term × Term)} {name : String} {x : Term}
     (hk : FieldKeys U name x) : KeysP (Below U S₀) S₀ name x :=
   ⟨fun nm fr S' put => below_fresh (hk.1 nm) fr put,
-    fun k b fk fr => below_fresh (hk.2 k b fk) fr (by simp [Erlang.maps.«put/3»])⟩
+    fun nf k b fk fr => below_fresh (hk.2 nf k b fk) fr (by simp [Erlang.maps.«put/3»])⟩
 
 /-- The induction step: what seen sets with fewer keys of `U` left decide, `S₀` decides too, a few call depths
 higher. -/
@@ -518,7 +519,7 @@ theorem good_step {E : Term → Prop} {U : List Term} {G : String → Term → P
         rcases nM.fields _ w h with ⟨-, -, -, n, -⟩ | ⟨-, f⟩ | ⟨e, -⟩ | ⟨e, -⟩ | ⟨e, -⟩
         · exact absurd rfl n
         · obtain ⟨fb, hfb⟩ := fun_total ops3 dops3 fops3 jops (Nat.le_refl _) dm T.none f S₀
-            (fieldKeys_below (kM _ _ h).1).2
+            ((fieldKeys_below (kM _ _ h).1).2 rfl)
           exact ⟨fb, fun w' hw' m hm => by cases hw'; exact hfb m (by omega)⟩
         all_goals simp at e
     have mapB : ∃ mb, ∀ w, mapLookup M (.atom "map") = some w → ∀ m, Kd + 6 + 2 ≤ m →

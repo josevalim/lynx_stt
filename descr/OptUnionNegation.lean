@@ -7055,7 +7055,8 @@ theorem fun_line_total {J : Nat} (ops : ElemOk E K P) (dops : ElemDiff E K) (fop
       simp [margs, leaf, h]
 
 /-- The keys `fun_empty?/2` puts in seen sets for a function field: an arity and its BDD. -/
-def FunKey (w k b : Term) : Prop := ∃ R, w = .tuple #[.atom "union", .map R] ∧ mapLookup R k = some b
+def FunKey (w k b : Term) : Prop := ∃ R, w = .tuple #[.atom "union", .map R] ∧ mapLookup R k = some b ∧
+  b ≠ .atom "bdd_top" ∧ b ≠ .atom "bdd_bot"
 
 /-- Function types of element types decide their emptiness at every call depth from `K + 5`. -/
 theorem fun_total {J : Nat} (ops : ElemOk E K P) (dops : ElemDiff E K) (fops : ElemFun E K P) (jops : ElemDisj E J P)
@@ -7088,8 +7089,33 @@ theorem fun_total {J : Nat} (ops : ElemOk E K P) (dops : ElemDiff E K) (fops : E
       obtain ⟨lb, hlb⟩ := all_uni (K + 4) "Elixir.Module.Types.Descr" "-fun_empty?/2-fun-0-"
         #[.map (mapPut (.cons e.1 e.2) (.atom "true") S)] lines (fun l ml => by
           obtain ⟨pos, negs, rfl, hp, hn⟩ := hlines l ml
-          haveI := hP e.1 e.2 ⟨R, rfl, mapLookup_of_mem_mapEntries me⟩ fresh
-          obtain ⟨b, hb⟩ := fun_line_total ops dops fops jops hJ dm hnone n (mapPut (.cons e.1 e.2) (.atom "true") S) pos negs hp hn
+          obtain ⟨b, hb⟩ : BoolAt (K + 3) (fun m => Elixir.Module.Types.Descr.«fun_line_empty?/3» (D m)
+              (Term.list pos) (Term.list negs) (.map (mapPut (.cons e.1 e.2) (.atom "true") S))) := by
+            by_cases tb : e.2 = .atom "bdd_top" ∨ e.2 = .atom "bdd_bot"
+            · have linj : ∀ (a b : List Term), Term.list a = Term.list b → a = b := by
+                intro a; induction a with
+                | nil => intro b h; cases b <;> simp_all [Term.list]
+                | cons x xs ih =>
+                  intro b h
+                  cases b with
+                  | nil => simp [Term.list] at h
+                  | cons y ys => simp only [Term.list, Term.cons.injEq] at h; rw [h.1, ih ys h.2]
+              have pn : pos = [] ∧ negs = [] := by
+                rcases tb with h | h <;> rw [h] at dnf <;>
+                  simp [Elixir.Module.Types.Descr.«bdd_to_dnf/4»] at dnf
+                · have e := linj lines [.tuple #[Term.list [], Term.list []]] dnf.symm
+                  subst e
+                  simp only [List.mem_singleton, Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at ml
+                  exact ⟨linj _ _ ml.1, linj _ _ ml.2⟩
+                · have e := linj lines [] dnf.symm
+                  subst e
+                  simp at ml
+              obtain ⟨rfl, rfl⟩ := pn
+              exact ⟨Bool.false, fun m _ => by
+                dsimp only; rw [Elixir.Module.Types.Descr.«fun_line_empty?/3».eq_def]; rfl⟩
+            · haveI := hP e.1 e.2 ⟨R, rfl, mapLookup_of_mem_mapEntries me, fun h => tb (Or.inl h),
+                fun h => tb (Or.inr h)⟩ fresh
+              exact fun_line_total ops dops fops jops hJ dm hnone n (mapPut (.cons e.1 e.2) (.atom "true") S) pos negs hp hn
           refine ⟨b, fun m hm => ?_⟩
           obtain ⟨m', rfl, hm'⟩ := succ_of_le hm
           have h := hb m' hm'
