@@ -5173,6 +5173,22 @@ structure OptAt (A B E : Term → Prop) (V : Type) (den : Term → V → Prop) (
   opt_diff : ∀ {a b m}, A a → B b → K ≤ m → ∃ c, E c ∧
     Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∧ ¬den b v
 
+/-- The optimized intersections of elements at the seen set `S` (the part of `OptAt` intersections need). -/
+structure OptIAt (A B E : Term → Prop) (V : Type) (den : Term → V → Prop) (K : Nat) (S : List (Term × Term)) : Prop where
+  opt_inter : ∀ {a b m}, A a → B b → K ≤ m → ∃ c, E c ∧
+    Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∧ den b v
+
+/-- The optimized unions of elements at the seen set `S` (the part of `OptAt` unions need). -/
+structure OptUAt (A B E : Term → Prop) (V : Type) (den : Term → V → Prop) (K : Nat) (S : List (Term × Term)) : Prop where
+  opt_union : ∀ {a b m}, A a → B b → K ≤ m → ∃ c, E c ∧
+    Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∨ den b v
+
+theorem OptAt.toI {A B E : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat} {S : List (Term × Term)}
+    (oa : OptAt A B E V den K S) : OptIAt A B E V den K S := ⟨oa.opt_inter⟩
+
+theorem OptAt.toU {A B E : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat} {S : List (Term × Term)}
+    (oa : OptAt A B E V den K S) : OptUAt A B E V den K S := ⟨oa.opt_union⟩
+
 /-- Element fusions of tuple literals: of a first element of `Ein` and a second of `E`, which fuse into an element of
 `E` holding the values of both, or give up. -/
 structure FuseAt (Ein E : Term → Prop) (V : Type) (den : Term → V → Prop) (K : Nat) : Prop where
@@ -5186,6 +5202,10 @@ def OptSeen (F : List (Term × Term) → Prop) (S : List (Term × Term)) (op : S
   ∀ a b S', P a → Q b →
     Elixir.Module.Types.Descr.«opt_bdd_seen/4» (.map S) (.atom op) a b = .ok (.tuple #[.atom "ok", .map S']) → F S'
 
+theorem OptSeen.mono {F G : List (Term × Term) → Prop} {S : List (Term × Term)} {op : String} {P Q : Term → Prop}
+    (oe : OptSeen F S op P Q) (h : ∀ S, F S → G S) : OptSeen G S op P Q :=
+  fun a b S' pa pb run => h S' (oe a b S' pa pb run)
+
 section
 variable {nd : Term} {E Ein : Term → Prop} {V : Type} {den : Term → V → Prop} {tl : V → Prop} {K : Nat}
 
@@ -5198,6 +5218,14 @@ theorem EF.optSeen (ef : EF nd E V den tl K) (S : List (Term × Term)) (op : Str
   fun _ _ S' _ _ _ => ef.optAt S'
 
 theorem EF.fuseAt (ef : EF nd E V den tl K) : FuseAt E E V den K := ⟨ef.fuse⟩
+
+theorem EF.optSeenI (ef : EF nd E V den tl K) (S : List (Term × Term)) (op : String) (P Q : Term → Prop) :
+    OptSeen (OptIAt E E E V den K) S op P Q :=
+  fun _ _ S' _ _ _ => (ef.optAt S').toI
+
+theorem EF.optSeenU (ef : EF nd E V den tl K) (S : List (Term × Term)) (op : String) (P Q : Term → Prop) :
+    OptSeen (OptUAt E E E V den K) S op P Q :=
+  fun _ _ S' _ _ _ => (ef.optAt S').toU
 
 /-- `EF` gives the facts the optimized operations need: plain operations without their literal heights, and checks
 exact at the empty seen set, which is safe at every height. -/
@@ -6282,7 +6310,7 @@ theorem EF.empty_pub (ef : EF nd E V den tl K) {a : Term} (ha : E a) :
       (b = Bool.true ↔ ∀ v, ¬den a v) := ef.optBase.empty_pub ha
 
 theorem opt_tuple_funG {n : Nat} (hn : K ≤ n + 1) {a b : Term} (ha : Ein a) (hb : Ein b)
-    (S : List (Term × Term)) (oa : OptAt Ein Ein E V den K S) :
+    (S : List (Term × Term)) (oa : OptIAt Ein Ein E V den K S) :
     ∃ c, E c ∧ (∀ v, den c v ↔ den a v ∧ den b v) ∧
       Lynx.Dispatcher.pure (D (n + 2)) (optTupleIFun (.map S)) #[a, b] = .ok c := by
   obtain ⟨c, hc, run, sem⟩ := oa.opt_inter ha hb hn
@@ -6292,7 +6320,7 @@ theorem opt_tuple_funG {n : Nat} (hn : K ≤ n + 1) {a b : Term} (ha : Ein a) (h
 
 /-- Element intersections that are never empty, or the `:empty` throw when one of them is. -/
 theorem zip_ne_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {n : Nat} (hn : K ≤ n + 1)
-    (S : List (Term × Term)) (oa : OptAt Ein Ein E V den K S) :
+    (S : List (Term × Term)) (oa : OptIAt Ein Ein E V den K S) :
     ∀ (l₁ : List Term), (∀ e ∈ l₁, Ein e) → ∀ (l₂ : List Term), (∀ e ∈ l₂, Ein e) → ∀ acc : List Term,
       (∃ r : List Term, Elixir.Module.Types.Descr.«zip_non_empty_intersection!/4» (D (n + 2)) (Term.list l₁)
           (Term.list l₂) (Term.list acc) (optTupleIFun (Term.map S)) = .ok (Term.list (acc.reverse ++ r)) ∧
@@ -6356,7 +6384,7 @@ theorem zip_ne_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {n : 
 theorem tuple_lit_inter_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {n : Nat} (hn : K ≤ n + 1)
     {t₁ t₂ : String} (g₁ : t₁ = "open" ∨ t₁ = "closed")
     (g₂ : t₂ = "open" ∨ t₂ = "closed") {l₁ l₂ : List Term} (h₁ : ∀ e ∈ l₁, Ein e) (h₂ : ∀ e ∈ l₂, Ein e)
-    (S : List (Term × Term)) (oa : OptAt Ein Ein E V den K S) :
+    (S : List (Term × Term)) (oa : OptIAt Ein Ein E V den K S) :
     (Elixir.Module.Types.Descr.«tuple_literal_intersection/5» (D (n + 2)) (.atom t₁) (Term.list l₁) (.atom t₂)
         (Term.list l₂) (optTupleIFun (.map S)) = .ok (.atom "empty") ∧
       ∀ v, InT den (t₁ == "closed") l₁ v → InT den (t₂ == "closed") l₂ v → False) ∨
@@ -6619,7 +6647,7 @@ theorem push_open (ef : OptBase E V den K) {m : Nat} (hm : K + 1 ≤ m) {H : Int
 
 /-- Optimized intersections of tuple literals hold the tuples of both. -/
 theorem opt_tuple_leaf_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {n : Nat} (hn : K ≤ n + 1)
-    {x y : Term} (hx : TLit Ein x) (hy : TLit Ein y) (S : List (Term × Term)) (oa : OptAt Ein Ein E V den K S) :
+    {x y : Term} (hx : TLit Ein x) (hy : TLit Ein y) (S : List (Term × Term)) (oa : OptIAt Ein Ein E V den K S) :
     ∃ r, Elixir.Module.Types.Descr.«opt_tuple_leaf_intersection/3» (D (n + 2)) x y (.map S) = .ok r ∧ Bdd (TLit E) r ∧
       ∀ v, denTF E den r v = (denTF E den x v && denTF E den y v) := by
   have hx₀ := TLit.mono (fun _ => inc) hx
@@ -6682,7 +6710,7 @@ theorem tlit_leaf {k : Int} {a b : Term} (h : TLit E (.tuple #[.integer k, a, b]
 theorem opt_tuple_leaves_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {P : Term → Prop}
     (hP : ∀ {t}, P t → TLit Ein t) {m : Nat} (hm : K + 2 ≤ m)
     {x y : Term} (px : P x) (py : P y) (S : List (Term × Term))
-    (oe : OptSeen (OptAt Ein Ein E V den K) S "tuple_intersection" P P) :
+    (oe : OptSeen (OptIAt Ein Ein E V den K) S "tuple_intersection" P P) :
     ∃ r, Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D m) x y (.map S) = .ok r ∧ Bdd (TLit E) r ∧
       ∀ v, eval (valT E den v) r = (valT E den v x && valT E den v y) := by
   have ox₀ : TLit Ein x := hP px
@@ -6726,7 +6754,7 @@ theorem closed_tuple_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a)
     (wb : Bdd P b) (S : List (Term × Term)) (f : Term)
     (hpure : ∀ n a, (D (n + 1)).pure f #[a, leaf] =
       Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D n) a leaf (.map S))
-    (oe : OptSeen (OptAt Ein Ein E V den K) S "tuple_intersection" P P) :
+    (oe : OptSeen (OptIAt Ein Ein E V den K) S "tuple_intersection" P P) :
     ∃ r, Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3» (D m) b leaf f = .ok r ∧ Bdd (TLit E) r ∧
       ∀ v, eval (valT E den v) r = (eval (valT E den v) b && valT E den v leaf) := by
   obtain ⟨n, rfl, hn⟩ := succ_of_le (show K + 2 + 1 ≤ m by omega)
@@ -6743,7 +6771,7 @@ theorem closed_tuple_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a)
 theorem opt_tuple_inter_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {P : Term → Prop}
     (hP : ∀ {t}, P t → TLit Ein t) {m : Nat} (hm : K + 3 ≤ m)
     {x y : Term} (fx₀ : OField P x) (fy₀ : OField P y) (S : List (Term × Term))
-    (oe : OptSeen (OptAt Ein Ein E V den K) S "tuple_intersection" P P) :
+    (oe : OptSeen (OptIAt Ein Ein E V den K) S "tuple_intersection" P P) :
     ∃ r, Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D m) x y (.map S) = .ok r ∧ TField E r ∧
       ∀ v, denTF E den r v = (denTF E den x v && denTF E den y v) := by
   have up : ∀ t, TLit Ein t → TLit E t := fun _ => TLit.mono fun _ => inc

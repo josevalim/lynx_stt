@@ -2189,9 +2189,9 @@ theorem store_len (a : String) {f : Term} (hf : FieldValue E f) :
 /-- Optimized unions of element types are their unions. -/
 def ElemFields (E : Term → Prop) (l : List (Term × Term)) : Prop := ∀ e ∈ l, ∃ (t : Term) (o : Bool), e.2 = .tuple #[t, boolAtom o] ∧ E t
 
-theorem field_opt_union_val {A B : Term → Prop} {m : Nat} (hm : K ≤ m) {f₁ f₂ : Term} {t₁ t₂ : Term} {o₁ o₂ : Bool}
+theorem field_opt_union_valU {A B : Term → Prop} {m : Nat} (hm : K ≤ m) {f₁ f₂ : Term} {t₁ t₂ : Term} {o₁ o₂ : Bool}
     (e₁ : f₁ = .tuple #[t₁, boolAtom o₁]) (e₂ : f₂ = .tuple #[t₂, boolAtom o₂]) (h₁ : A t₁) (h₂ : B t₂)
-    (S : List (Term × Term)) (oa : OptAt A B E V den K S) :
+    (S : List (Term × Term)) (oa : OptUAt A B E V den K S) :
     ∃ t, E t ∧ Elixir.Module.Types.Descr.«field_opt_union/3» (D m) f₁ f₂ (.map S) =
       .ok (.tuple #[t, boolAtom (o₁ || o₂)]) ∧
       ∀ o, FieldSem den (.tuple #[t, boolAtom (o₁ || o₂)]) o ↔ FieldSem den f₁ o ∨ FieldSem den f₂ o := by
@@ -2204,6 +2204,14 @@ theorem field_opt_union_val {A B : Term → Prop} {m : Nat} (hm : K ≤ m) {f₁
     cases o with
     | none => cases o₁ <;> cases o₂ <;> simp
     | some x => simp [sem x]
+
+theorem field_opt_union_val {A B : Term → Prop} {m : Nat} (hm : K ≤ m) {f₁ f₂ : Term} {t₁ t₂ : Term} {o₁ o₂ : Bool}
+    (e₁ : f₁ = .tuple #[t₁, boolAtom o₁]) (e₂ : f₂ = .tuple #[t₂, boolAtom o₂]) (h₁ : A t₁) (h₂ : B t₂)
+    (S : List (Term × Term)) (oa : OptAt A B E V den K S) :
+    ∃ t, E t ∧ Elixir.Module.Types.Descr.«field_opt_union/3» (D m) f₁ f₂ (.map S) =
+      .ok (.tuple #[t, boolAtom (o₁ || o₂)]) ∧
+      ∀ o, FieldSem den (.tuple #[t, boolAtom (o₁ || o₂)]) o ↔ FieldSem den f₁ o ∨ FieldSem den f₂ o :=
+  field_opt_union_valU hm e₁ e₂ h₁ h₂ S oa.toU
 
 /-- What `opt_map_union_strategy/5` finds for two literals of value maps, and what `opt_map_union/3` makes of it. -/
 def StratM (E : Term → Prop) (den : Term → V → Prop) (m : Nat) (S : List (Term × Term)) (t₁ t₂ : String) (l₁ l₂ : List (Term × Term)) (st : Term) : Prop :=
@@ -2226,7 +2234,7 @@ theorem fieldsTerm_eq_nil {l : List (Term × Term)} : fieldsTerm l = .nil ↔ l 
 theorem strat_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {m : Nat} (hm : K ≤ m) {sub : Term}
     (hsub : SubOk E den (D m) sub) {t₁ t₂ : String} (g₁ : t₁ = "open" ∨ t₁ = "closed")
     (g₂ : t₂ = "open" ∨ t₂ = "closed") {l₁ l₂ : List (Term × Term)} (s₁₀ : FieldsV Ein l₁) (s₂₀ : FieldsV Ein l₂)
-    (e₁ : ElemFields Ein l₁) (e₂ : ElemFields Ein l₂) (S : List (Term × Term)) (oa : OptAt Ein Ein E V den K S) :
+    (e₁ : ElemFields Ein l₁) (e₂ : ElemFields Ein l₂) (S : List (Term × Term)) (oa : OptUAt Ein Ein E V den K S) :
     ∃ st, Elixir.Module.Types.Descr.«opt_map_union_strategy/6» (D m) (fieldsTerm l₁) (fieldsTerm l₂) (.atom t₁)
       (.atom t₂) (.atom "all_equal") sub = .ok st ∧ StratM E den m S t₁ t₂ l₁ l₂ st := by
   have s₁ := FieldsV.mono (fun _ => inc) s₁₀
@@ -2243,7 +2251,7 @@ theorem strat_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {m : N
       obtain ⟨u₂, o₂, eu₂, hu₂⟩ := e₂ x₂ mx₂
       rw [ex₁] at eu₁
       rw [ex₂] at eu₂
-      obtain ⟨t, ht, runF, semF⟩ := field_opt_union_val (show K ≤ m by omega) eu₁ eu₂ hu₁ hu₂ S oa
+      obtain ⟨t, ht, runF, semF⟩ := field_opt_union_valU (show K ≤ m by omega) eu₁ eu₂ hu₁ hu₂ S oa
       obtain ⟨l', runS, sl', mem, look⟩ := store_val a ⟨t, o₁ || o₂, rfl, ht⟩ s₁
       obtain ⟨l'', runS', len⟩ := store_len a ⟨t, o₁ || o₂, rfl, ht⟩ s₁ (by rw [la₁]; rfl)
       have ll : l' = l'' := by rw [runS] at runS'; exact fieldsTerm_inj (Except.ok.inj runS')
@@ -2547,7 +2555,7 @@ theorem map_union_leaf_spec (ef : OptBase E V den K) {m : Nat} (hm : 2 ≤ m) {L
 the other at one key. -/
 theorem opt_map_union_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {m : Nat} (hm : K + 2 ≤ m)
     {x y : Term} (hx₀ : MField Ein x) (hy₀ : MField Ein y) (S : List (Term × Term))
-    (oe : OptSeen (OptAt Ein Ein E V den K) S "map_union" (MLit Ein) (MLit Ein)) :
+    (oe : OptSeen (OptUAt Ein Ein E V den K) S "map_union" (MLit Ein) (MLit Ein)) :
     ∃ r, Elixir.Module.Types.Descr.«opt_map_union/3» (D m) x y (.map S) = .ok r ∧ MField E r ∧
       (∀ ok : Term → Prop, MergeOk E ok → OField ok x → OField ok y → OField ok r) ∧
       ∀ w, denMF E den r w = (denMF E den x w || denMF E den y w) := by
@@ -2791,7 +2799,7 @@ theorem EF.msemZS (ef : EF nd E V den tl K) : ElemSemS E K V den (fun S => S = [
     subst this
     exact h (max (lh a) (lh b) + 1) (by omega) (by omega) (safeN_nil _)
 
-theorem opt_ifun (S : List (Term × Term)) (oa : OptAt Ein Ein E V den K S) :
+theorem opt_ifun (S : List (Term × Term)) (oa : OptIAt Ein Ein E V den K S) :
     IFunI Ein E den (K + 1) (optMapIFun (.map S)) := by
   intro m hm a b ha hb
   obtain ⟨n, rfl, hn⟩ := succ_of_le hm
@@ -3114,7 +3122,7 @@ theorem opt_map_inter_closed_rG {d : Dispatcher} {S : Term} {k : Term} {fo : Ter
 theorem leaf_inter (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (tin : Ein (.atom "term"))
     (nin : Ein (.map [])) {m : Nat} (hm : K + 2 ≤ m) {k₁ k₂ : Int} {a₁ b₁ a₂ b₂ : Term}
     (lx₀ : MLit Ein (.tuple #[.integer k₁, a₁, b₁])) (ly₀ : MLit Ein (.tuple #[.integer k₂, a₂, b₂]))
-    (S : List (Term × Term)) (oe : OptSeen (OptAt Ein Ein E V den K) S "map_intersection" (MLit Ein) (MLit Ein)) :
+    (S : List (Term × Term)) (oe : OptSeen (OptIAt Ein Ein E V den K) S "map_intersection" (MLit Ein) (MLit Ein)) :
     ∃ r, Elixir.Module.Types.Descr.«opt_map_intersection/3» (D m) (.tuple #[.integer k₁, a₁, b₁])
         (.tuple #[.integer k₂, a₂, b₂]) (.map S) = .ok r ∧ MField E r ∧
       ∀ w, denMF E den r w = (denMF E den (.tuple #[.integer k₁, a₁, b₁]) w &&
@@ -3213,7 +3221,7 @@ theorem closed_map_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (
     (hpure : ∀ n a, (D (n + 1)).pure f #[a, .tuple #[.integer k, .atom "closed", fieldsTerm l]] =
       Elixir.Module.Types.Descr.«opt_map_intersection/3» (D n) a (.tuple #[.integer k, .atom "closed", fieldsTerm l])
         (.map S))
-    (oe : OptSeen (OptAt Ein Ein E V den K) S "map_intersection" (MLit Ein) (MLit Ein)) :
+    (oe : OptSeen (OptIAt Ein Ein E V den K) S "map_intersection" (MLit Ein) (MLit Ein)) :
     ∃ r, Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3» (D m) b
         (.tuple #[.integer k, .atom "closed", fieldsTerm l]) f = .ok r ∧ Bdd (MLit E) r ∧
       ∀ w, eval (valM E den w) r = (eval (valM E den w) b && valM E den w (.tuple #[.integer k, .atom "closed", fieldsTerm l])) := by
@@ -3248,7 +3256,7 @@ theorem closed_map_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (
 theorem opt_map_inter_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (tin : Ein (.atom "term"))
     (nin : Ein (.map [])) {m : Nat} (hm : K + 3 ≤ m) {x y : Term} (fx : MField Ein x)
     (fy : MField Ein y) (S : List (Term × Term))
-    (oe : OptSeen (OptAt Ein Ein E V den K) S "map_intersection" (MLit Ein) (MLit Ein)) :
+    (oe : OptSeen (OptIAt Ein Ein E V den K) S "map_intersection" (MLit Ein) (MLit Ein)) :
     ∃ r, Elixir.Module.Types.Descr.«opt_map_intersection/3» (D m) x y (.map S) = .ok r ∧ MField E r ∧
       ∀ w, denMF E den r w = (denMF E den x w && denMF E den y w) := by
   have up : ∀ t, MLit Ein t → MLit E t := fun _ => MLit.mono fun _ => inc
@@ -6355,7 +6363,7 @@ theorem map_field_diff {x y : Term} (fx : MField E x) (fy : MField E y) :
 /-- F4: optimized unions of map fields. -/
 theorem map_field_opt_union (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {m : Nat} (hm : K + 2 ≤ m)
     {x y : Term} (fx : MField Ein x) (fy : MField Ein y) (S : List (Term × Term))
-    (oe : OptSeen (OptAt Ein Ein E V den K) S "map_union" (MLit Ein) (MLit Ein)) :
+    (oe : OptSeen (OptUAt Ein Ein E V den K) S "map_union" (MLit Ein) (MLit Ein)) :
     ∃ r, Elixir.Module.Types.Descr.«opt_union/4» (D m) (.atom "map") x y (.map S) = .ok r ∧ MField E r ∧
       ∀ w, denMF E den r w = (denMF E den x w || denMF E den y w) := by
   obtain ⟨r, run, fr, -, sem⟩ := opt_map_union_sem ef inc hm fx fy S oe
@@ -6364,7 +6372,7 @@ theorem map_field_opt_union (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E
 /-- F4: optimized intersections of map fields. -/
 theorem map_field_opt_inter (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (tin : Ein (.atom "term"))
     (nin : Ein (.map [])) {m : Nat} (hm : K + 3 ≤ m) {x y : Term} (fx : MField Ein x) (fy : MField Ein y)
-    (S : List (Term × Term)) (oe : OptSeen (OptAt Ein Ein E V den K) S "map_intersection" (MLit Ein) (MLit Ein)) :
+    (S : List (Term × Term)) (oe : OptSeen (OptIAt Ein Ein E V den K) S "map_intersection" (MLit Ein) (MLit Ein)) :
     ∃ r, Elixir.Module.Types.Descr.«opt_intersection/4» (D m) (.atom "map") x y (.map S) = .ok r ∧ MField E r ∧
       ∀ w, denMF E den r w = (denMF E den x w && denMF E den y w) := by
   obtain ⟨r, run, fr, sem⟩ := opt_map_inter_val ef inc tin nin hm fx fy S oe

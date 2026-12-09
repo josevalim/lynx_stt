@@ -2054,7 +2054,7 @@ theorem tupleKind (ef : EF nd E V den tl K) : KindOk (K + 3) "tuple" (TField E) 
       fun p ⟨v, hv⟩ => by rw [dn_tupleT hv, dn_tupleT hv, dn_tupleT hv, sem]⟩
   opt_inter := by
     intro x y S m fx fy hm
-    obtain ⟨w, run, fw, sem⟩ := opt_tuple_inter_val ef.optBase id id hm fx fy S (ef.optSeen _ _ _ _)
+    obtain ⟨w, run, fw, sem⟩ := opt_tuple_inter_val ef.optBase id id hm fx fy S (ef.optSeenI _ _ _ _)
     refine ⟨w, by simpa [Elixir.Module.Types.Descr.«opt_intersection/4»] using run, fun _ => fw, fun p ⟨v, hv⟩ => ?_⟩
     cases k : kept (.atom "tuple", w)
     · rw [keptO_false k, dn_none, dn_tupleT hv, dn_tupleT hv, ← sem,
@@ -2970,7 +2970,7 @@ theorem nl_llit_val (ef : OptBase E V den K) {k : Int} {a b : Term} (ha : E a) (
 /-- Optimized intersections of list literals hold the lists of both. -/
 theorem nl_leaf_inter (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {m : Nat} (hm : K + 1 ≤ m)
     {k₁ k₂ : Int} {a₁ b₁ a₂ b₂ : Term} (ha₁' : Ein a₁) (hb₁' : Ein b₁) (ha₂' : Ein a₂) (hb₂' : Ein b₂)
-    (S : List (Term × Term)) (oa : OptAt Ein Ein E V den K S) :
+    (S : List (Term × Term)) (oa : OptIAt Ein Ein E V den K S) :
     ∃ r, Elixir.Module.Types.Descr.«opt_list_leaf_intersection/3» (D m) (.tuple #[.integer k₁, a₁, b₁])
         (.tuple #[.integer k₂, a₂, b₂]) (.map S) = .ok r ∧ LF E r ∧
       ∀ v : LV V, v.xs ≠ [] → dL E den r v =
@@ -3162,7 +3162,7 @@ theorem nl_oi_leaves_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a)
     (hP : ∀ {t}, P t → LLit Ein t) {m : Nat} (hm : K + 1 ≤ m)
     {x y : Term} (px : Bdd P x) (py : Bdd P y)
     (lx : ∃ k a b, x = .tuple #[k, a, b]) (ly : ∃ k a b, y = .tuple #[k, a, b]) (nx : NoTopL x) (ny : NoTopL y)
-    (S : List (Term × Term)) (oe : OptSeen (OptAt Ein Ein E V den K) S "list_intersection" P P) :
+    (S : List (Term × Term)) (oe : OptSeen (OptIAt Ein Ein E V den K) S "list_intersection" P P) :
     ∃ r, Elixir.Module.Types.Descr.«opt_list_intersection/3» (D m) x y (.map S) = .ok r ∧ LF E r ∧
       ∀ v, ListVal tl v → dL E den r v = (dL E den x v && dL E den y v) := by
   have wx₀ : LF Ein x := px.mono fun _ h => hP h
@@ -3200,7 +3200,7 @@ theorem nl_oi_closed (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {P 
     (pl : Bdd P leaf) (ll : ∃ k a c, leaf = .tuple #[k, a, c]) (nl : NoTopL leaf) (S : List (Term × Term)) (f : Term)
     (hpure : ∀ n a, (D (n + 1)).pure f #[a, leaf] =
       Elixir.Module.Types.Descr.«opt_list_intersection/3» (D n) a leaf (.map S))
-    (oe : OptSeen (OptAt Ein Ein E V den K) S "list_intersection" P P) :
+    (oe : OptSeen (OptIAt Ein Ein E V den K) S "list_intersection" P P) :
     ∃ r, Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3» (D m) b leaf f = .ok r ∧ LF E r ∧
       ∀ v, ListVal tl v → dL E den r v = (dL E den b v && dL E den leaf v) := by
   have wl₀ : LF Ein leaf := pl.mono fun _ h => hP h
@@ -3240,7 +3240,7 @@ theorem nl_oi_closed (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {P 
 theorem nl_opt_inter (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {P : Term → Prop}
     (hP : ∀ {t}, P t → LLit Ein t) {m : Nat} (hm : K + 2 ≤ m)
     {x y : Term} (px : Bdd P x) (py : Bdd P y) (S : List (Term × Term))
-    (oe : OptSeen (OptAt Ein Ein E V den K) S "list_intersection" P P) :
+    (oe : OptSeen (OptIAt Ein Ein E V den K) S "list_intersection" P P) :
     ∃ r, Elixir.Module.Types.Descr.«opt_intersection/4» (D m) (.atom "list") x y (.map S) = .ok r ∧ LF E r ∧
       ∀ v, ListVal tl v → dL E den r v = (dL E den x v && dL E den y v) := by
   have wx₀ : LF Ein x := px.mono fun _ h => hP h
@@ -3599,7 +3599,7 @@ theorem listKind (ef : EF nd E V den tl K) : KindOk (K + 2) "list" (LF E) (ValLN
       rw [dn_listL ef.base fw hv, dn_listL ef.base fx hv, dn_listL ef.base fy hv, sem]⟩
   opt_inter := by
     intro x y S m fx fy hm
-    obtain ⟨w, run, fw, sem⟩ := nl_opt_inter ef.optBase id id (m := m) (by omega) fx fy S (ef.optSeen _ _ _ _)
+    obtain ⟨w, run, fw, sem⟩ := nl_opt_inter ef.optBase id id (m := m) (by omega) fx fy S (ef.optSeenI _ _ _ _)
     refine ⟨w, run, fun _ => fw, fun p ⟨v, lv, hv⟩ => ?_⟩
     cases k : kept (.atom "list", w)
     · rw [keptO_false k, dn_none, dn_listL ef.base fx hv, dn_listL ef.base fy hv, ← sem v lv,

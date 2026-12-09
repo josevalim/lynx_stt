@@ -55,11 +55,11 @@ theorem mapKind (ef : EF nd E V den tl K) : KindOk (K + 4) "map" (MField E) (Val
     · rw [keptO_true k, dn_mapW hw, dn_mapW hw, dn_mapW hw, sem]
   opt_union := by
     intro x y S m fx fy hm
-    obtain ⟨r, run, fr, sem⟩ := map_field_opt_union ef.optBase id (m := m) (by omega) fx fy S (ef.optSeen _ _ _ _)
+    obtain ⟨r, run, fr, sem⟩ := map_field_opt_union ef.optBase id (m := m) (by omega) fx fy S (ef.optSeenU _ _ _ _)
     exact ⟨r, run, fr, fun p ⟨w, hw⟩ => by rw [dn_mapW hw, dn_mapW hw, dn_mapW hw, sem]⟩
   opt_inter := by
     intro x y S m fx fy hm
-    obtain ⟨r, run, fr, sem⟩ := map_field_opt_inter ef.optBase id ef.term ef.none (m := m) (by omega) fx fy S (ef.optSeen _ _ _ _)
+    obtain ⟨r, run, fr, sem⟩ := map_field_opt_inter ef.optBase id ef.term ef.none (m := m) (by omega) fx fy S (ef.optSeenI _ _ _ _)
     refine ⟨r, run, fun _ => fr, fun p ⟨w, hw⟩ => ?_⟩
     cases k : kept (.atom "map", r)
     · rw [keptO_false k, dn_none, dn_mapW hw, dn_mapW hw, ← sem,

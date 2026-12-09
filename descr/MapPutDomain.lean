@@ -2730,7 +2730,7 @@ theorem mapsD_union (ef : EF nd E V den tl K) {m : Nat} (hm : K + 2 ≤ m) {L R 
   obtain ⟨U, run, look, keysU⟩ := opt_union_lookup m L R (.map []) (mapsD_static hL) (mapsD_static hR)
     fun q x y hx hy => by
       have := hL.1 q (by simp [hx]); subst this
-      obtain ⟨u, ru, -, -⟩ := map_field_opt_union (den := den) (oe := ef.optSeen _ _ _ _) ef.optBase id hm (hL.2.1 x hx) (hR.2.1 y hy) []
+      obtain ⟨u, ru, -, -⟩ := map_field_opt_union (den := den) (oe := ef.optSeenU _ _ _ _) ef.optBase id hm (hL.2.1 x hx) (hR.2.1 y hy) []
       exact ⟨u, ru⟩
   refine ⟨U, by simpa [Elixir.Module.Types.Descr.«opt_union/2»] using run, fun q hq => ?_, ?_, fun w => ?_⟩
   · rcases keysU q hq with h | h
@@ -2747,7 +2747,7 @@ theorem mapsD_union (ef : EF nd E V den tl K) {m : Nat} (hm : K + 2 ≤ m) {L R 
       cases hy : mapLookup R (.atom "map") with
       | none => rw [l₁ hy, hx] at hc; cases hc; exact hL.2.1 _ hx
       | some y =>
-        obtain ⟨u, ru, fu, -⟩ := map_field_opt_union (den := den) (oe := ef.optSeen _ _ _ _) ef.optBase id hm (hL.2.1 x hx) (hR.2.1 y hy) []
+        obtain ⟨u, ru, fu, -⟩ := map_field_opt_union (den := den) (oe := ef.optSeenU _ _ _ _) ef.optBase id hm (hL.2.1 x hx) (hR.2.1 y hy) []
         rw [l₃ x y u hx hy ru] at hc; cases hc; exact fu
   · obtain ⟨l₁, l₂, l₃⟩ := look "map"
     show _ ↔ S₁ w ∨ S₂ w
@@ -2761,7 +2761,7 @@ theorem mapsD_union (ef : EF nd E V den tl K) {m : Nat} (hm : K + 2 ≤ m) {L R 
       cases hy : mapLookup R (.atom "map") with
       | none => simp [l₁ hy, hx]
       | some y =>
-        obtain ⟨u, ru, fu, su⟩ := map_field_opt_union (den := den) (oe := ef.optSeen _ _ _ _) ef.optBase id hm (hL.2.1 x hx) (hR.2.1 y hy) []
+        obtain ⟨u, ru, fu, su⟩ := map_field_opt_union (den := den) (oe := ef.optSeenU _ _ _ _) ef.optBase id hm (hL.2.1 x hx) (hR.2.1 y hy) []
         simp [l₃ x y u hx hy ru, su]
 
 

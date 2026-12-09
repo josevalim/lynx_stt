@@ -227,7 +227,7 @@ theorem mftop_opt_union {x y : Term} (fx : MFTop x) (fy : MFTop y) (S : List (Te
     ∃ r, Elixir.Module.Types.Descr.«opt_map_union/3» (D m) x y (.map S) = .ok r ∧ MField Ty r ∧
       ∀ w, denMF Ty (gdw Ty Nd exp) r w = (denMF Ty (gdw Ty Nd exp) x w || denMF Ty (gdw Ty Nd exp) y w) := by
   obtain ⟨r, run, fr, -, sem⟩ := opt_map_union_sem (tn_base gc ef) id hm (mftop_tn fx) (mftop_tn fy) S
-    (tn_seen gc S _ _ _)
+    ((tn_seen gc S _ _ _).mono fun _ h => h.toU)
   refine ⟨r, run, tn_up gc fr, fun w => ?_⟩
   rw [← tn_tr gc fr, ← tn_tr gc (mftop_tn fx), ← tn_tr gc (mftop_tn fy), sem]
 
@@ -237,7 +237,7 @@ theorem mftop_opt_inter {x y : Term} (fx : MFTop x) (fy : MFTop y) (S : List (Te
     ∃ r, Elixir.Module.Types.Descr.«opt_map_intersection/3» (D m) x y (.map S) = .ok r ∧ MField Ty r ∧
       ∀ w, denMF Ty (gdw Ty Nd exp) r w = (denMF Ty (gdw Ty Nd exp) x w && denMF Ty (gdw Ty Nd exp) y w) := by
   obtain ⟨r, run, fr, sem⟩ := opt_map_inter_val (tn_base gc ef) id tn_term tn_none hm (mftop_tn fx) (mftop_tn fy) S
-    (tn_seen gc S _ _ _)
+    ((tn_seen gc S _ _ _).mono fun _ h => h.toI)
   refine ⟨r, run, tn_up gc fr, fun w => ?_⟩
   rw [← tn_tr gc fr, ← tn_tr gc (mftop_tn fx), ← tn_tr gc (mftop_tn fy), sem]
 
@@ -486,7 +486,7 @@ theorem gf_opt_inter {name : String} {x y : Term} (fx : GF Nd L N name x) (fy : 
   · have wx := fieldC_list (gf_up e0ty fx)
     have wy := fieldC_list (gf_up e0ty fy)
     obtain ⟨w, run, fw, sem⟩ := nl_opt_inter ef e0ty (P := PL Nd L N) (fun h => h.1) (m := m) (by omega)
-      (fieldC_list fx) (fieldC_list fy) S (ih_seen IH (by simp [optOps]) fun h => h.2)
+      (fieldC_list fx) (fieldC_list fy) S ((ih_seen IH (by simp [optOps]) fun h => h.2).mono fun _ h => h.toI)
     refine ⟨w, run, fun _ => Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, fw⟩))), fun p ok => ?_⟩
     obtain ⟨v, lv, hv⟩ := ok.2.2.1 rfl
     cases k : kept (.atom "list", w)
@@ -495,7 +495,7 @@ theorem gf_opt_inter {name : String} {x y : Term} (fx : GF Nd L N name x) (fy : 
     · rw [keptO_true k, dn_listL (tyBase gc) fw hv, dn_listL (tyBase gc) wx hv, dn_listL (tyBase gc) wy hv,
         sem v lv]
   · obtain ⟨w, run, fw, sem⟩ := opt_tuple_inter_val ef e0ty (P := PT Nd L N) (fun h => h.1) hm
-      (fieldC_tuple fx) (fieldC_tuple fy) S (ih_seen IH (by simp [optOps]) fun h => h.2)
+      (fieldC_tuple fx) (fieldC_tuple fy) S ((ih_seen IH (by simp [optOps]) fun h => h.2).mono fun _ h => h.toI)
     refine ⟨w, by simpa [Elixir.Module.Types.Descr.«opt_intersection/4»] using run,
       fun _ => Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, fw⟩)))), fun p ok => ?_⟩
     obtain ⟨v, hv⟩ := ok.2.2.2.1 rfl

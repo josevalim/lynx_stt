@@ -4169,7 +4169,7 @@ theorem munion_list (ef : EF nd E V den tl K) {m : Nat} (hm : K + 2 ≤ m) {ok :
   | b₁ :: b₂ :: Bs, hB => by
     obtain ⟨f₁, o₁⟩ := hB b₁ (by simp)
     obtain ⟨f₂, o₂⟩ := hB b₂ (by simp)
-    obtain ⟨c, rc, fc, kc, sc⟩ := opt_map_union_sem (den := den) ef.optBase id hm f₁ f₂ [] (ef.optSeen _ _ _ _)
+    obtain ⟨c, rc, fc, kc, sc⟩ := opt_map_union_sem (den := den) ef.optBase id hm f₁ f₂ [] (ef.optSeenU _ _ _ _)
     obtain ⟨Cs, rCs, len, -, hCs, sCs⟩ := munion_list ef hm mok Bs fun b mb => hB b (by simp [mb])
     refine ⟨c :: Cs, ?_, by simp; omega, fun _ => by simp; omega, fun c' mc => ?_, fun w => ?_⟩
     · rw [Elixir.Module.Types.Descr.«map_union_pairs/1».eq_def]
