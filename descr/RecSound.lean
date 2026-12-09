@@ -502,4 +502,145 @@ theorem list_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd Nd L N) K'
 
 end
 
+
+theorem mapLitV_mono {E E' : Term → Prop} (h : ∀ e, E e → E' e) {t : Term} (ht : MapLitV E t) : MapLitV E' t := by
+  obtain ⟨k, tag, l, rfl, g, sl⟩ := ht
+  refine ⟨k, tag, l, rfl, ?_, fun e me => ⟨(sl.1 e me).1, ?_⟩, sl.2⟩
+  · rcases g with rfl | rfl | ⟨dl, rfl, dv⟩
+    · exact Or.inl rfl
+    · exact Or.inr (Or.inl rfl)
+    · exact Or.inr (Or.inr ⟨dl, rfl, fun e me => ⟨(dv.1 e me).1, h _ (dv.1 e me).2⟩, dv.2⟩)
+  · obtain ⟨u, o, he, hu⟩ := (sl.1 e me).2
+    exact ⟨u, o, he, h _ hu⟩
+
+theorem point_map {Nd L : List Term} {N : Nat} {exp : Term → Term} {w : GW}
+    (h : (gptW (E0 Nd L N) Nd exp w).1.1 = "map") :
+    ∃ fs, w.1 = .mp fs ∧
+      (gptW (E0 Nd L N) Nd exp w).1.2.2.2 = valM (E0 Nd L N) (fun a y => gden (E0 Nd L N) Nd exp y a) (gmw fs) := by
+  obtain ⟨v, hv⟩ := w
+  cases v <;> simp [gptW, gpoint] at h ⊢
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K) (no : NodesOk Nd L N exp)
+include g no
+
+/-- The plain operations on well-formed values, with emptiness sound under no seen set. -/
+theorem semGW {K' : Nat} (hK : K + 3 ≤ K') :
+    ElemSound (ELd Nd L N) K' GW (gdw (E0 Nd L N) Nd exp) (fun _ => False) where
+  term := fun w => gden_term (term_notin no) w.1
+  inter := fun {a b c m} ha hb hm run w => by
+    obtain ⟨c', -, run', sem⟩ := eld_inter g no ha hb
+    rw [run' m (by omega)] at run; cases run
+    exact sem w
+  diff := fun {a b c m} ha hb hm run w => by
+    obtain ⟨c', -, run', sem⟩ := eld_diff g no ha hb
+    rw [run' m (by omega)] at run; cases run
+    exact sem w
+  resp := fun he he' c d => gdw_resp no he he' c _ d
+  sound := fun _ h => h.elim
+
+/-- The components of a map value, below its size, evaluate the literals of the group as the map does. -/
+theorem map_lift {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd Nd L N) K') (dops : ElemDiff (ELd Nd L N) K')
+    {w : GW} {fs : List (MKey × GVal)} (hv : w.1 = .mp fs) :
+    ∃ v' : MW (GWB (sz w)),
+      valM (E0 Nd L N) (fun a y => gden (E0 Nd L N) Nd exp y a) (gmw fs) =
+        valM (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) (fun k => (gmw fs k).map toW) ∧ ∀ t, MapLitV (E0 Nd L N) t →
+      valM (ELd Nd L N) (fun a y => gdw (E0 Nd L N) Nd exp a y.1) v' t =
+        valM (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) (fun k => (gmw fs k).map toW) t := by
+  have comp : ∀ k y, y ∈ gmw fs k → GVal.Comp y (.mp fs) := fun k y h => gmw_comp h
+  have wf : ∀ k y, y ∈ gmw fs k → GVal.WF y := fun k y h => w.2.comp (by rw [hv]; exact comp k y h)
+  have small : ∀ k y, y ∈ gmw fs k → sz (toW y) < sz w := fun k y h => by
+    simp only [sz, toW_val (wf k y h), hv]
+    exact GVal.sizeOf_comp (comp k y h)
+  let v' : MW (GWB (sz w)) := fun k => (gmw fs k).attach.map fun y => ⟨toW y.1, small k y.1 y.2⟩
+  have e₂ : valM (E0 Nd L N) (fun a y => gden (E0 Nd L N) Nd exp y a) (gmw fs) =
+      valM (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) (fun k => (gmw fs k).map toW) := by
+    rw [valM_map]
+    exact valM_congr fun k y e a => by rw [gdw, toW_val (wf k y e)]
+  refine ⟨v', e₂, fun t ht => ?_⟩
+  have e₁ : valM (ELd Nd L N) (fun a y => gdw (E0 Nd L N) Nd exp a y.1) v' =
+      valM (ELd Nd L N) (gdw (E0 Nd L N) Nd exp) (fun k => (gmw fs k).map toW) := by
+    have h := valM_map (E := ELd Nd L N) (gdw (E0 Nd L N) Nd exp) Subtype.val v'
+    have ex : (fun k => (v' k).map Subtype.val) = fun k => (gmw fs k).map toW := by
+      funext k
+      simp only [v', Option.map_map]
+      have : ∀ (o : Option GVal) (f : {y // y ∈ o} → GWB (sz w)), (∀ y, (f y).1 = toW y.1) →
+          Option.map (Subtype.val ∘ f) o.attach = Option.map toW o := by
+        intro o f hf
+        cases o <;> simp [hf]
+      exact this (gmw fs k) _ fun y => rfl
+    rw [ex] at h
+    exact h.symm
+  rw [e₁]
+  have sGW := semGW g no hK
+  cases h₁ : valM (ELd Nd L N) (gdw (E0 Nd L N) Nd exp) (fun k => (gmw fs k).map toW) t <;>
+    cases h₂ : valM (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) (fun k => (gmw fs k).map toW) t <;> try rfl
+  · exfalso
+    simp only [valM, decide_eq_true_eq] at h₂
+    obtain ⟨t', c, lt', hn⟩ := h₂
+    have : valM (ELd Nd L N) (gdw (E0 Nd L N) Nd exp) (fun k => (gmw fs k).map toW) t = Bool.true := by
+      simp only [valM, decide_eq_true_eq]
+      exact ⟨t', c, mapLitV_mono (fun e he => e0_eld he) lt', hn⟩
+    rw [h₁] at this; cases this
+  · exfalso
+    have hn := valM_lit ops dops sGW (mapLitV_mono (fun e he => e0_eld he) ht) h₁
+    rw [valM_true ht hn] at h₂; cases h₂
+
+end
+
+
+theorem map_walk_top_leaf (m : Nat) (k : Int) (S : Term) :
+    Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D (m + 1)) (.atom "map") (.tuple #[.atom "open", .nil]) .nil
+      (.tuple #[.integer k, .atom "open", .nil]) (.atom "bdd_top") S = .ok (.atom "false") := by
+  have merge : ∀ (mod name : String) (caps : Array Term),
+      Erlang.orddict.«merge/3» (D (m + 1)) (.function false mod name 3 caps) .nil .nil = .ok .nil := by
+    intro mod name caps; rw [Erlang.orddict.«merge/3».eq_def]; simp [Erlang.erlang.«is_function/2»]
+  simp [Elixir.Module.Types.Descr.«bdd_lines_empty?/6», Elixir.Module.Types.Descr.«bdd_line_empty?/4»,
+    Elixir.Module.Types.Descr.«bdd_line_intersection/4», Elixir.Module.Types.Descr.«map_line_intersection/3»,
+    Elixir.Module.Types.Descr.«map_literal_intersection/6», boolAtom, merge, init_open_nil]
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K) (no : NodesOk Nd L N exp)
+include g no
+
+/-- A map walk under a seen set without the key of its field, whose keys hold no values smaller than a map of the
+field below the sizes the checks are sound for, answers false. -/
+theorem map_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd Nd L N) K') (dops : ElemDiff (ELd Nd L N) K')
+    (jops : ElemDisj (ELd Nd L N) K')
+    (IH : ∀ s < n, SoundAt Nd L N exp K' s) {x : Term} (fx : MField (E0 Nd L N) x) {S : List (Term × Term)}
+    (fresh : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "map") x) e.1)
+      (.cons (.atom "map") x) e.1 = .eq)) = Bool.false)
+    {t : Nat} (gS : GoodB Nd L N exp S t) {w : GW} (hw : keyDen Nd L N exp (.cons (.atom "map") x) w)
+    (le : sz w ≤ t) (lt : sz w < n) {m : Nat} (hm : K' + 4 ≤ m) :
+    Elixir.Module.Types.Descr.«map_empty?/2» (D m) x (.map S) = .ok (.atom "false") := by
+  obtain ⟨w₁, h₁, le₁, min₁⟩ := exists_min hw
+  have gk : GKey Nd L N (.cons (.atom "map") x) := Or.inr ⟨"map", x, rfl, Or.inr (Or.inr (Or.inr (Or.inr
+    (Or.inr ⟨rfl, fx⟩))))⟩
+  have gS₂ := goodB_put no gS (Nat.le_trans le₁ le) gk fun w' h' => min₁ w' h'
+  have lift : ∀ t, MLit (E0 Nd L N) t → MapLitV (ELd Nd L N) t := fun t ht =>
+    mapLitV_mono (fun e he => e0_eld he) ht.1
+  have field : MapField (ELd Nd L N) x := fx.imp id fun wx => wx.mono fun t ht => mlit_ok ⟨lift t ht, ht.2⟩
+  obtain ⟨b, run⟩ := map_total ops dops jops S field
+  cases b
+  · exact run m (by omega)
+  exfalso
+  have r := run m (by omega)
+  dsimp only at r
+  rw [map_empty_step fresh] at r
+  obtain ⟨hn, hd⟩ := keyDen_kind g no h₁
+  obtain ⟨fs, hv, hρ⟩ := point_map hn
+  rcases fx with ⟨k, rfl⟩ | wx
+  · obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
+    rw [map_walk_top_leaf] at r; simp [boolAtom] at r
+  obtain ⟨v', e₂, agree⟩ := map_lift g no hK ops dops hv
+  have sem := soundB g no hK (IH (sz w₁) (by omega))
+  have unsat := map_bdd_sound ops dops sem jops (m := m) hm _ gS₂ wx lift _ []
+    ⟨.atom "open", [], rfl, Or.inl rfl, by simp [FieldsV]⟩ (by simp) (by simpa [boolAtom, Term.list, fieldsTerm] using r) v'
+    (inPosM_iff.mpr ⟨fun s => fsem_nil.mpr (Or.inl rfl), fun k i => Or.inl rfl⟩) (by simp)
+  rw [dn_map, hρ, e₂, denO_bdd mlit_not wx, eval_ext wx (ρ := valM (ELd Nd L N)
+    (fun a y => gdw (E0 Nd L N) Nd exp a y.1) v') fun t ht => (agree t ht.1).symm, unsat] at hd
+  cases hd
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
