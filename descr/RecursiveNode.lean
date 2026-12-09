@@ -1842,6 +1842,43 @@ structure ElemSem (E : Term → Prop) (K : Nat) (V : Type) (den : Term → V →
     Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (boolAtom b) → (b = Bool.true ↔ ∀ v, ¬den a v)
   inhabited : Nonempty V
 
+/-- Element types whose emptiness checks are sound: they answer true only for types holding no values `V`. -/
+structure ElemSound (E : Term → Prop) (K : Nat) (V : Type) (den : Term → V → Prop) (Safe : List (Term × Term) → Prop) :
+    Prop extends ElemSemOps E K V den where
+  sound : ∀ {a : Term} {S : List (Term × Term)} {m : Nat}, E a → Safe S → K ≤ m →
+    Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (.atom "true") → ∀ v, ¬den a v
+  inhabited : Nonempty V
+
+/-- Element types whose emptiness checks are complete: they answer false only for types holding values `V`. -/
+structure ElemComplete (E : Term → Prop) (K : Nat) (V : Type) (den : Term → V → Prop)
+    (Safe : List (Term × Term) → Prop) : Prop extends ElemSemOps E K V den where
+  complete : ∀ {a : Term} {S : List (Term × Term)} {m : Nat}, E a → Safe S → K ≤ m →
+    Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (.atom "false") → ∃ v, den a v
+
+theorem ElemSem.sound {E : Term → Prop} {K : Nat} {V : Type} {den : Term → V → Prop}
+    {Safe : List (Term × Term) → Prop} (sem : ElemSem E K V den Safe) : ElemSound E K V den Safe :=
+  ⟨sem.toElemSemOps, fun ha hS hm run => (sem.empty (b := Bool.true) ha hS hm run).mp rfl, sem.inhabited⟩
+
+theorem ElemSem.complete {E : Term → Prop} {K : Nat} {V : Type} {den : Term → V → Prop}
+    {Safe : List (Term × Term) → Prop} (sem : ElemSem E K V den Safe) : ElemComplete E K V den Safe :=
+  ⟨sem.toElemSemOps, fun ha hS hm run => Classical.byContradiction fun h =>
+    absurd ((sem.empty (b := Bool.false) ha hS hm run).mpr fun v hv => h ⟨v, hv⟩) (by decide)⟩
+
+instance {E : Term → Prop} {K : Nat} {V : Type} {den : Term → V → Prop} {Safe : List (Term × Term) → Prop} :
+    CoeOut (ElemSem E K V den Safe) (ElemSemOps E K V den) := ⟨ElemSem.toElemSemOps⟩
+
+instance {E : Term → Prop} {K : Nat} {V : Type} {den : Term → V → Prop} {Safe : List (Term × Term) → Prop} :
+    CoeOut (ElemSound E K V den Safe) (ElemSemOps E K V den) := ⟨ElemSound.toElemSemOps⟩
+
+instance {E : Term → Prop} {K : Nat} {V : Type} {den : Term → V → Prop} {Safe : List (Term × Term) → Prop} :
+    CoeOut (ElemComplete E K V den Safe) (ElemSemOps E K V den) := ⟨ElemComplete.toElemSemOps⟩
+
+instance {E : Term → Prop} {K : Nat} {V : Type} {den : Term → V → Prop} {Safe : List (Term × Term) → Prop} :
+    Coe (ElemSem E K V den Safe) (ElemSound E K V den Safe) := ⟨ElemSem.sound⟩
+
+instance {E : Term → Prop} {K : Nat} {V : Type} {den : Term → V → Prop} {Safe : List (Term × Term) → Prop} :
+    Coe (ElemSem E K V den Safe) (ElemComplete E K V den Safe) := ⟨ElemSem.complete⟩
+
 /-- Element types whose `empty_difference_subtype?/3` also decides inclusion under safe seen sets. -/
 structure ElemSemS (E : Term → Prop) (K : Nat) (V : Type) (den : Term → V → Prop) (Safe : List (Term × Term) → Prop) :
     Prop extends ElemSem E K V den Safe where
@@ -2293,7 +2330,7 @@ theorem InT.iff_open {c : Bool} : ∀ {l : List Term} {v : List V},
     · rintro ⟨⟨hx, h⟩, len⟩; exact ⟨hx, ih.mpr ⟨h, len⟩⟩
 
 /-- Element-wise intersections of the elements of two tuples hold the values of both, past the shorter one too. -/
-theorem zip_sem (ops : ElemOk E K) (sem : ElemSem E K V den Safe) {m : Nat} (hm : K + 1 ≤ m) :
+theorem zip_sem (ops : ElemOk E K) (sem : ElemSemOps E K V den) {m : Nat} (hm : K + 1 ≤ m) :
     ∀ (l₁ : List Term), (∀ e ∈ l₁, E e) → ∀ (l₂ : List Term), (∀ e ∈ l₂, E e) → ∀ acc : List Term,
       ∃ r : List Term, Elixir.Module.Types.Descr.«zip_intersection/4» (D m) (Term.list l₁) (Term.list l₂)
           (Term.list acc) (.function false "Elixir.Module.Types.Descr" "bare_intersection" 2 #[]) =
@@ -2351,7 +2388,7 @@ theorem inPos_iff {tag : String} {l : List Term} {v : List V} :
   · intro h; exact ⟨tag, l, rfl, h⟩
 
 /-- Intersecting a tuple line with a literal keeps the values of both. -/
-theorem inter_sem (ops : ElemOk E K) (sem : ElemSem E K V den Safe) {m : Nat} (hm : K + 1 ≤ m) {pos lit : Term}
+theorem inter_sem (ops : ElemOk E K) (sem : ElemSemOps E K V den) {m : Nat} (hm : K + 1 ≤ m) {pos lit : Term}
     (hp : TuplePos E pos) (hl : TupleLit E lit) (seen : Term) :
     (Elixir.Module.Types.Descr.«tuple_line_intersection/3» (D m) pos lit seen = .ok (.atom "empty") ∧
         ∀ v, InPos den pos v → ¬LitSem den lit v) ∨
@@ -2447,13 +2484,13 @@ theorem valT_litR {E : Term → Prop} {V : Type} {den : Term → V → Prop} (re
   subst et
   exact ⟨k, tag, l, rfl, list_compare_inTR resp hl hl' el hv⟩
 
-theorem valT_lit (sem : ElemSem E K V den Safe) {v : List V} {t : Term} (ht : TupleLit E t) (h : valT E den v t = Bool.true) :
+theorem valT_lit (sem : ElemSemOps E K V den) {v : List V} {t : Term} (ht : TupleLit E t) (h : valT E den v t = Bool.true) :
     LitSem den t v := valT_litR (E := E) (den := den) (fun _ _ _ => sem.resp) ht h
 
 theorem valT_iffR {E : Term → Prop} {V : Type} {den : Term → V → Prop} (resp : ∀ (e e' : Term) (v : V), E e → E e' → compare (fuel e e') e e' = .eq → den e' v → den e v) {v : List V} {t : Term} (ht : TupleLit E t) :
     valT E den v t = Bool.true ↔ LitSem den t v := ⟨valT_litR resp ht, valT_true ht⟩
 
-theorem valT_iff (sem : ElemSem E K V den Safe) {v : List V} {t : Term} (ht : TupleLit E t) :
+theorem valT_iff (sem : ElemSemOps E K V den) {v : List V} {t : Term} (ht : TupleLit E t) :
     valT E den v t = Bool.true ↔ LitSem den t v := ⟨valT_lit sem ht, valT_true ht⟩
 
 /-- A line whose values its negations cover is empty, whether some element is empty or not. -/
@@ -2512,7 +2549,7 @@ theorem tuple_bdd_val (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E 
   · intro ok k x y okl okLit pos negs hp lits g
     have hl := okLit _ okl
     rw [lines_leaf, line_inter_tuple]
-    rcases inter_sem ops sem hm hp hl.1 (.map S) with ⟨empty, -⟩ | ⟨pos', run, hp', sem'⟩
+    rcases inter_sem ops sem.toElemSemOps hm hp hl.1 (.map S) with ⟨empty, -⟩ | ⟨pos', run, hp', sem'⟩
     · simp [empty]
     obtain ⟨tag, l, rfl, gt, el⟩ := hp'
     simp [run, line_empty_tuple]
@@ -2534,7 +2571,7 @@ theorem tuple_bdd_val (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E 
       have nl : valT E den v lit = Bool.false := by
         cases e : valT E den v lit
         · rfl
-        · exact absurd (valT_lit sem hl.1 e) (nn lit List.mem_cons_self)
+        · exact absurd (valT_lit sem.toElemSemOps hl.1 e) (nn lit List.mem_cons_self)
       have := g v hv fun N mN => nn N (List.mem_cons_of_mem _ mN)
       simp only [eval_node, nl] at this
       simp at this
@@ -2549,7 +2586,7 @@ theorem tuple_bdd_val (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E 
     obtain ⟨tag, l, rfl, gt, el⟩ := hp
     rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
     simp only [line_inter_tuple]
-    rcases inter_sem ops sem hm ⟨tag, l, rfl, gt, el⟩ hl.1 (.map S) with ⟨empty, -⟩ | ⟨pos2, run, hp2, sem2⟩
+    rcases inter_sem ops sem.toElemSemOps hm ⟨tag, l, rfl, gt, el⟩ hl.1 (.map S) with ⟨empty, -⟩ | ⟨pos2, run, hp2, sem2⟩
     · simp [empty, dPart, uPart, Lynx.Except.andAlso]
     have cRes := ic okLit' pos2 negs hp2 lits fun v hv nn => by
       obtain ⟨hpos, hlit⟩ := (sem2 v).mp hv

@@ -3707,17 +3707,17 @@ theorem dnf_tuple (ops : ElemOk E K) (sem : ElemSem E K V den Safe) {m : Nat} (h
     rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]; simp
   · intro ok k x y okl okLit acc pos negs hp lits
     have hl := okLit _ okl
-    rcases inter_sem ops sem hm hp hl.1 (.map []) with ⟨empty, none⟩ | ⟨pos', run, hp', sem'⟩
+    rcases inter_sem ops sem.toElemSemOps hm hp hl.1 (.map []) with ⟨empty, none⟩ | ⟨pos', run, hp', sem'⟩
     · refine ⟨[], ?_, by simp, fun v => ?_⟩
       · rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]; simp [line_inter_tuple, empty]
       · simp only [List.not_mem_nil, false_and, exists_false, false_iff, not_and, eval_leaf]
         intro hv _ e
-        exact none v hv (valT_lit sem hl.1 e)
+        exact none v hv (valT_lit sem.toElemSemOps hl.1 e)
     obtain ⟨tag, l, rfl, gt, el⟩ := hp'
     refine ⟨[.tuple #[.atom tag, Term.list l, Term.list negs]], ?_, ?_, fun v => ?_⟩
     · rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]; simp [line_inter_tuple, run, Term.list]
     · intro L mL; simp at mL; subst mL; exact ⟨tag, l, negs, rfl, gt, el, lits⟩
-    · simp only [List.mem_singleton, exists_eq_left, inLine_iff, eval_leaf, valT_iff sem hl.1]
+    · simp only [List.mem_singleton, exists_eq_left, inLine_iff, eval_leaf, valT_iff sem.toElemSemOps hl.1]
       rw [← inPos_iff, sem' v]
       exact ⟨fun ⟨⟨a, b⟩, c⟩ => ⟨a, c, b⟩, fun ⟨a, c, b⟩ => ⟨⟨a, b⟩, c⟩⟩
   · intro ok h lit c u d leaf okl hc hu hd ic iu idd okLit acc pos negs hp lits
@@ -3735,7 +3735,7 @@ theorem dnf_tuple (ops : ElemOk E K) (sem : ElemSem E K V den Safe) {m : Nat} (h
             Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6» (D m) (.atom "tuple") (Term.list (Lu ++ acc)) (.tuple #[.atom tag2, Term.list l2]) (Term.list negs) c (.map []) = .ok (Term.list (Lc ++ (Lu ++ acc)))) ∧ (∀ L ∈ Lc, TLine E L) ∧
           ∀ v, (∃ L ∈ Lc, InLine den L v) ↔
             (InPos den pos v ∧ LitSem den lit v ∧ (∀ N ∈ negs, ¬LitSem den N v) ∧ eval (valT E den v) c = Bool.true) := by
-      rcases inter_sem ops sem hm hp hl.1 (.map []) with ⟨empty, none⟩ | ⟨pos2, run, hp2, sem2⟩
+      rcases inter_sem ops sem.toElemSemOps hm hp hl.1 (.map []) with ⟨empty, none⟩ | ⟨pos2, run, hp2, sem2⟩
       · exact ⟨[], Or.inl ⟨empty, rfl⟩, by simp, fun v => by
           simp only [List.not_mem_nil, false_and, exists_false, false_iff, not_and]
           exact fun hv hlit => absurd hlit (none v hv)⟩
@@ -3778,7 +3778,7 @@ theorem dnf_tuple (ops : ElemOk E K) (sem : ElemSem E K V den Safe) {m : Nat} (h
       · have e : valT E den v lit = Bool.false := by
           cases h' : valT E den v lit
           · rfl
-          · exact absurd (valT_lit sem hl.1 h') hlit
+          · exact absurd (valT_lit sem.toElemSemOps hl.1 h') hlit
         simp [e, hlit]
         exact ⟨fun h => h.elim (fun ⟨a, b, c⟩ => ⟨a, b, Or.inr c⟩) (fun ⟨a, b, c⟩ => ⟨a, b, Or.inl c⟩),
           fun ⟨a, b, c⟩ => c.elim (fun c => Or.inr ⟨a, b, c⟩) (fun c => Or.inl ⟨a, b, c⟩)⟩
@@ -3827,7 +3827,7 @@ theorem line_keep (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E K V 
       obtain ⟨n, rfl, hn⟩ := succ_of_le (show K + 1 + 1 ≤ m by omega)
       obtain ⟨v, hvL⟩ := ex
       obtain ⟨hv, hn'⟩ := inLine_iff.mp hvL
-      have f := line_false ops dops sem (m := n) (by omega) [] hS negs lits (tag == "closed") l el v hv hn'
+      have f := line_false ops dops sem.sound (m := n) (by omega) [] hS negs lits (tag == "closed") l el v hv hn'
       rw [Erlang.program.«Elixir.Module.Types.Descr:-tuple_bdd_to_dnf_with_negations/1-fun-0-/2».pure]
       rcases gt with rfl | rfl <;>
         simp_all [Elixir.Module.Types.Descr.«-tuple_bdd_to_dnf_with_negations/1-fun-0-/2»,
@@ -4922,7 +4922,7 @@ theorem pos_size (ef : EF nd E V den tl K) (n : Nat) {ok : Term → Prop} {r : T
         by_cases h : n ≤ l.length <;> simp [length_list, boolAtom, h]
       · simp only [decide_eq_true_eq] at h
         rw [eval_leaf, e] at hv
-        have := (lit_sem (valT_lit ef.semR ⟨k', tag, l, rfl, gt, el⟩ hv)).length_le
+        have := (lit_sem (valT_lit ef.semR.toElemSemOps ⟨k', tag, l, rfl, gt, el⟩ hv)).length_le
         omega
     · exact ⟨Bool.true, by rfl, fun _ v _ hg => hg rfl⟩
   · intro ok h lit c u d leaf okl hc hu hd ic iu idd okLit g
@@ -4946,7 +4946,7 @@ theorem pos_size (ef : EF nd E V den tl K) (n : Nat) {ok : Term → Prop} {r : T
         rcases hv with (⟨hlit, hcv⟩ | huv) | ⟨-, hdv⟩
         · refine sc hb.1.2 v hcv fun hg => ?_
           simp only [decide_eq_true_eq] at hg
-          have := (lit_sem (valT_lit ef.semR ⟨k', tag, l, rfl, gt, el⟩ hlit)).length_le
+          have := (lit_sem (valT_lit ef.semR.toElemSemOps ⟨k', tag, l, rfl, gt, el⟩ hlit)).length_le
           omega
         · exact su hb.1.1 v huv (by simp)
         · exact sd hb.2 v hdv (by simp)

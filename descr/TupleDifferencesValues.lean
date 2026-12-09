@@ -390,15 +390,15 @@ open Lynx Lynx.Term BddProofs
 section
 variable {E : Term → Prop} {K : Nat} {V : Type} {den : Term → V → Prop} {Safe : List (Term × Term) → Prop}
 
-theorem full_of_val (ops : ElemOk E K) (sem : ElemSem E K V den Safe) {S : List (Term × Term)} (hS : Safe S)
+theorem full_of_val (ops : ElemOk E K) (sem : ElemSound E K V den Safe) {S : List (Term × Term)} (hS : Safe S)
     {e : Term} (he : E e) {y : V} (hy : den e y) : Full E K S e := by
   obtain ⟨b, run⟩ := ops.empty he S
   refine ⟨he, fun m hm => ?_⟩
   cases b
   · simpa [boolAtom] using run m hm
-  · exact absurd hy ((sem.empty he hS hm (run m hm)).mp rfl y)
+  · exact absurd hy (sem.sound he hS hm (by simpa [boolAtom] using run m hm) y)
 
-theorem full_of_inT (ops : ElemOk E K) (sem : ElemSem E K V den Safe) {S : List (Term × Term)} (hS : Safe S)
+theorem full_of_inT (ops : ElemOk E K) (sem : ElemSound E K V den Safe) {S : List (Term × Term)} (hS : Safe S)
     {c : Bool} : ∀ {l : List Term} {v : List V}, (∀ e ∈ l, E e) → InT den c l v → ∀ e ∈ l, Full E K S e
   | [], _, _, _ => by simp
   | _ :: _, [], _, h => h.elim
@@ -462,14 +462,14 @@ theorem sizes_false (d : Dispatcher) (l : List Term) (m' : Nat) (rest S : Term)
     simp [Int.compare_eq_lt, lt, fill_list l i le, hb, next]
     cases b <;> rfl
 
-theorem empty_false_of_val (ops : ElemOk E K) (sem : ElemSem E K V den Safe) {S : List (Term × Term)} (hS : Safe S)
+theorem empty_false_of_val (ops : ElemOk E K) (sem : ElemSound E K V den Safe) {S : List (Term × Term)} (hS : Safe S)
     {m : Nat} (hm : K ≤ m) {e : Term} (he : E e) {y : V} (hy : den e y) :
     Elixir.Module.Types.Descr.«empty_seen?/2» (D m) e (.map S) = .ok (.atom "false") :=
   (full_of_val ops sem hS he hy).2 m hm
 
 /-- `tuple_elements_empty?/7` answers false when a tuple of the line, outside the remaining negations, escapes the
 negated literal at one of the positions it checks, given the meets `tuple_elements_meets/4` computed alongside. -/
-theorem elements_false (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E K V den Safe) {m : Nat} (hm : K ≤ m)
+theorem elements_false (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSound E K V den Safe) {m : Nat} (hm : K ≤ m)
     (S : List (Term × Term)) (hS : Safe S) (c : Bool) (negs : List Term)
     (line : ∀ l : List Term, (∀ e ∈ l, E e) → ∀ v, InT den c l v → (∀ N ∈ negs, ¬LitSem den N v) →
       Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4» (D m) (.atom (if c then "closed" else "open")) (Term.list l)
@@ -583,7 +583,7 @@ theorem arity_false (d : Dispatcher) (n m' : Nat) (l : List Term) (ntag : String
     cases b <;> simp [Erlang.erlang.«==/2», Lynx.Except.orElse, sizes, Lynx.Except.andAlso, fill, line, boolAtom]
 
 /-- Tuple lines answer false when a tuple of values of the line escapes their negations. -/
-theorem line_false (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E K V den Safe) {m : Nat} (hm : K ≤ m)
+theorem line_false (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSound E K V den Safe) {m : Nat} (hm : K ≤ m)
     (S : List (Term × Term)) (hS : Safe S) :
     ∀ negs : List Term, (∀ t ∈ negs, TupleLit E t) → ∀ (c : Bool) (l : List Term), (∀ e ∈ l, E e) →
       ∀ v, InT den c l v → (∀ N ∈ negs, ¬LitSem den N v) →
@@ -728,7 +728,7 @@ theorem elements_check2 (ops : ElemOk E K) (S : List (Term × Term)) (l : List T
     exact ⟨e, me, fun m' h => by rw [hres e me m' h, he]; rfl⟩
 
 /-- Checked tuple lines answer false when a tuple of values of the line escapes their negations. -/
-theorem line_seen_false (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E K V den Safe) {m : Nat}
+theorem line_seen_false (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSound E K V den Safe) {m : Nat}
     (hm : K + 1 ≤ m) (S : List (Term × Term)) (hS : Safe S) {tag : String} {l : List Term} (g : tag = "open" ∨ tag = "closed")
     (el : ∀ e ∈ l, E e) {negs : List Term} (lits : ∀ t ∈ negs, TupleLit E t) (v : List V)
     (hv : InT den (tag == "closed") l v) (hneg : ∀ N ∈ negs, ¬LitSem den N v) :
@@ -756,7 +756,7 @@ theorem line_seen_false (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem 
     rcases g with rfl | rfl <;> simpa using this
 
 /-- Tuple BDD walks answer false when a tuple of values along the path, outside the negations, satisfies the BDD. -/
-theorem tuple_bdd_false (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E K V den Safe) {m : Nat}
+theorem tuple_bdd_false (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSound E K V den Safe) {m : Nat}
     (hm : K + 1 ≤ m) (S : List (Term × Term)) (hS : Safe S) {ok : Term → Prop} {r : Term} (wr : Bdd ok r) :
     (∀ t, ok t → TupleOk E t) → ∀ pos negs, TuplePos E pos → (∀ t ∈ negs, TupleLit E t) → ∀ v, InPos den pos v →
       (∀ N ∈ negs, ¬LitSem den N v) → eval (valT E den v) r = Bool.true →
@@ -775,9 +775,9 @@ theorem tuple_bdd_false (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem 
   · intro ok k x y okl okLit pos negs hp lits v hv hneg h
     have hl := okLit _ okl
     rw [eval_leaf] at h
-    have hlit := (valT_iff sem hl.1).mp h
+    have hlit := (valT_iff sem.toElemSemOps hl.1).mp h
     rw [lines_leaf, line_inter_tuple]
-    rcases inter_sem ops sem hm hp hl.1 (.map S) with ⟨_, empty⟩ | ⟨pos', run, hp', sem'⟩
+    rcases inter_sem ops sem.toElemSemOps hm hp hl.1 (.map S) with ⟨_, empty⟩ | ⟨pos', run, hp', sem'⟩
     · exact absurd hlit (empty v hv)
     obtain ⟨tag, l, rfl, gt, el⟩ := hp'
     simp [run, line_empty_tuple]
@@ -796,19 +796,19 @@ theorem tuple_bdd_false (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem 
     rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
     simp only [line_inter_tuple]
     simp only [eval_node] at hev
-    rcases inter_sem ops sem hm hp hl.1 (.map S) with ⟨empty, notLit⟩ | ⟨pos2, run, hp2, sem2⟩
+    rcases inter_sem ops sem.toElemSemOps hm hp hl.1 (.map S) with ⟨empty, notLit⟩ | ⟨pos2, run, hp2, sem2⟩
     · -- the literal meets nothing on the path
       have nl : valT E den v lit = Bool.false := by
         cases e : valT E den v lit
         · rfl
-        · exact absurd ((valT_iff sem hl.1).mp e) (notLit v hv)
+        · exact absurd ((valT_iff sem.toElemSemOps hl.1).mp e) (notLit v hv)
       simp only [nl, Bool.false_and, Bool.false_or, Bool.not_false, Bool.true_and] at hev
       rcases Bool.or_eq_true_iff.mp hev with hu' | hd'
       · have r := iu okLit' pos negs hp lits v hv hneg hu'
         cases bd <;> simp [empty, dPart, r, Lynx.Except.andAlso, boolAtom]
       · have r := idd okLit' pos (lit :: negs) hp lits' v hv (fun N m => by
           rcases List.mem_cons.mp m with rfl | m
-          · exact fun h => by rw [(valT_iff sem hl.1).mpr h] at nl; cases nl
+          · exact fun h => by rw [(valT_iff sem.toElemSemOps hl.1).mpr h] at nl; cases nl
           · exact hneg N m) hd'
         rw [list_cons] at r
         simp [r, Lynx.Except.andAlso]
@@ -819,7 +819,7 @@ theorem tuple_bdd_false (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem 
     by_cases hlv : valT E den v lit = Bool.true
     · simp only [hlv, Bool.true_and, Bool.not_true, Bool.false_and, Bool.or_false] at hev
       rcases Bool.or_eq_true_iff.mp hev with hc' | hu'
-      · have r := ic okLit' _ negs hp2 lits v ((sem2 v).mpr ⟨hv, (valT_iff sem hl.1).mp hlv⟩) hneg hc'
+      · have r := ic okLit' _ negs hp2 lits v ((sem2 v).mpr ⟨hv, (valT_iff sem.toElemSemOps hl.1).mp hlv⟩) hneg hc'
         cases bd <;> cases bu <;> simp [run, dPart, r, Lynx.Except.andAlso, boolAtom]
       · have r := iu okLit' pos negs hp lits v hv hneg hu'
         cases bd <;> cases bc <;> simp [run, dPart, cPart, r, Lynx.Except.andAlso, boolAtom]
@@ -830,7 +830,7 @@ theorem tuple_bdd_false (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem 
         cases bd <;> cases bc <;> simp [run, dPart, cPart, r, Lynx.Except.andAlso, boolAtom]
       · have r := idd okLit' pos (lit :: negs) hp lits' v hv (fun N m => by
           rcases List.mem_cons.mp m with rfl | m
-          · exact fun h => by rw [(valT_iff sem hl.1).mpr h] at hlv; cases hlv
+          · exact fun h => by rw [(valT_iff sem.toElemSemOps hl.1).mpr h] at hlv; cases hlv
           · exact hneg N m) hd'
         rw [list_cons] at r
         simp [r, Lynx.Except.andAlso]
@@ -1203,8 +1203,8 @@ theorem walk_exact {C : Term → Prop} {Safe : List (Term × Term) → Prop} (ef
   have wx' := bdd_lh_le wx (fun _ h => h) M le
   have agree : ∀ v, eval (valT C den v) x = eval (valT E den v) x := fun v =>
     eval_ext wx' fun t ht => by
-      have h₁ := valT_iff sem (okLit t ht).1 (v := v)
-      have h₂ := valT_iff ef.semR ht.1.1.1 (v := v)
+      have h₁ := valT_iff sem.toElemSemOps (okLit t ht).1 (v := v)
+      have h₂ := valT_iff ef.semR.toElemSemOps ht.1.1.1 (v := v)
       cases e₁ : valT C den v t <;> cases e₂ : valT E den v t <;> simp_all
   have pos : TuplePos C (.tuple #[.atom "open", .nil]) := ⟨"open", [], rfl, Or.inl rfl, by simp⟩
   constructor
@@ -1213,7 +1213,7 @@ theorem walk_exact {C : Term → Prop} {Safe : List (Term × Term) → Prop} (ef
     cases e : denTF E den x v
     · rfl
     · exfalso
-      have f := tuple_bdd_false ops dops sem (Nat.le_refl _) _ hS' wx' okLit _ [] pos (by simp) v
+      have f := tuple_bdd_false ops dops sem.sound (Nat.le_refl _) _ hS' wx' okLit _ [] pos (by simp) v
         ⟨"open", [], rfl, InT.open_nil v⟩ (by simp) (by rw [agree, ← denTF_bdd wx]; exact e)
       simp only [Term.list] at f
       rw [f] at run
@@ -1802,13 +1802,13 @@ theorem tuple_walk_exact {C : Term → Prop} {Safe : List (Term × Term) → Pro
           ∀ v : List V, True → (InPos den p' v ↔ InPos den p v ∧ LitSem den t v) := by
     intro p t hp ht
     rw [line_inter_tuple]
-    rcases inter_sem ops sem hm hp ht (.map S) with ⟨run, none⟩ | ⟨p', run, hp', sem'⟩
+    rcases inter_sem ops sem.toElemSemOps hm hp ht (.map S) with ⟨run, none⟩ | ⟨p', run, hp', sem'⟩
     · exact Or.inl ⟨run, fun v _ => none v⟩
     · refine Or.inr ⟨p', hp', ?_, run, fun v _ => sem' v⟩
       obtain ⟨tag, l, rfl, -⟩ := hp'
       exact ⟨_, _, rfl⟩
   have hval : ∀ (v : List V) t, TupleLit C t → (valT C den v t = Bool.true ↔ LitSem den t v) :=
-    fun v t ht => valT_iff sem ht
+    fun v t ht => valT_iff sem.toElemSemOps ht
   have line : ∀ pos negs, TuplePos C pos → (∀ N ∈ negs, TupleLit C N) → ∃ b : Bool,
       Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "tuple") pos (Term.list negs) (.atom "bdd_top")
         (.atom "bdd_top") (.map S) = .ok (boolAtom b) ∧
@@ -1826,7 +1826,7 @@ theorem tuple_walk_exact {C : Term → Prop} {Safe : List (Term × Term) → Pro
     · obtain ⟨v, hv, hneg⟩ : ∃ v, InT den (tag == "closed") l v ∧ ∀ N ∈ negs, ¬LitSem den N v := by
         refine Classical.byContradiction fun h => cover fun v hv => Classical.byContradiction fun h' => h ⟨v, hv, ?_⟩
         exact fun N mN hN => h' ⟨N, mN, hN⟩
-      refine ⟨Bool.false, line_seen_false ops dops sem hm S hS g el hn v hv hneg, ?_⟩
+      refine ⟨Bool.false, line_seen_false ops dops sem.sound hm S hS g el hn v hv hneg, ?_⟩
       simp only [Bool.false_eq_true, false_iff]
       intro h
       have := h v trivial (inPos_iff.mpr hv) hneg
@@ -1973,8 +1973,8 @@ theorem tuple_disj_exact (ef : EF nd E V den tl K) {x y : Term} (fx : TField E x
         eval (valT C den v) z = denTF E den z v := fun fz bz v => by
       rw [denTF_eval fz]
       exact eval_ext bz fun t ht => by
-        have h₁ := valT_iff sem' ht.2 (v := v)
-        have h₂ := valT_iff ef.semR ht.1 (v := v)
+        have h₁ := valT_iff sem'.toElemSemOps ht.2 (v := v)
+        have h₂ := valT_iff ef.semR.toElemSemOps ht.1 (v := v)
         cases e₁ : valT C den v t <;> cases e₂ : valT E den v t <;> simp_all
     simp only [agree fx bx, agree fy bY]
   by_cases two : 2 ≤ max (lh x) (lh y)
