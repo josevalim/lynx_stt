@@ -1249,7 +1249,7 @@ theorem tlit_els (ef : EF nd E V den tl K) {t : Term} (ht : TLit E t) {k : Int} 
     simp only [List.mem_cons, List.mem_nil_iff, or_false] at mx
     rcases mx with rfl | rfl
     · exact Or.inl rfl
-    · exact Or.inr (ef.node hx ⟨r, a, rfl⟩)
+    · exact Or.inr (ef.node hx ⟨r, _, a, rfl⟩)
 
 /-- Literals of element types exactly equal to an expansion literal of `nd` are expansion literals of `nd`. -/
 theorem lit_of_exact (ef : EF nd E V den tl K) {l l' : Term} (hl : PureLit nd l) (hl' : TLit E l')
@@ -1280,7 +1280,7 @@ theorem lit_of_exact (ef : EF nd E V den tl K) {l l' : Term} (hl : PureLit nd l)
   | [r', m', g'], ex =>
     rw [(int_exact ex.1).mp rfl, var_exact ex.2.1 (show varT = .tuple ⟨[.atom "var", .atom "t"]⟩ from rfl)] at el ⊢
     obtain ⟨S', rfl⟩ := map_exact ex.2.2.1
-    exact ⟨_, ef.node (el _ (by simp [varT])) ⟨_, _, rfl⟩, rfl⟩
+    exact ⟨_, ef.node (el _ (by simp [varT])) ⟨_, _, _, rfl⟩, rfl⟩
   | [], ex | [_], ex | [_, _], ex | _ :: _ :: _ :: _ :: _, ex => simp [ExactL] at ex
 
 /-- Pure tuple fields are exactly equal only to pure tuple fields, among tuple fields of element types. -/
@@ -2378,15 +2378,15 @@ theorem nl_lh_leaf {k : Int} {a b : Term} (ha : a = .atom "term" ∨ (∃ X, a =
     (hb : b = .atom "term" ∨ (∃ X, b = .map X) ∨ IsNode b)
     (nt : ¬(k = 46675407 ∧ a = .atom "term" ∧ b = .atom "term")) :
     lh (.tuple #[.integer k, a, b]) = max (lh a) (lh b) + 1 :=
-  lh_leaf _ _ _ (fun h => by rcases hb with rfl | ⟨X, rfl⟩ | ⟨r, st, rfl⟩ <;> simp at h)
+  lh_leaf _ _ _ (fun h => by rcases hb with rfl | ⟨X, rfl⟩ | ⟨r, x', st, rfl⟩ <;> simp at h)
     (fun ⟨e, ea, eb⟩ => nt ⟨by simpa using e, ea, eb⟩)
-    (by rintro ⟨-, r, x, rfl⟩; rcases hb with h | ⟨X, h⟩ | ⟨r', st, h⟩ <;> simp at h)
-    (by rintro ⟨r, x, -, h, -⟩; rcases ha with h' | ⟨X, h'⟩ | ⟨r', st, h'⟩ <;> rw [h'] at h <;> simp [varT] at h)
+    (by rintro ⟨-, r, x, rfl⟩; rcases hb with h | ⟨X, h⟩ | ⟨r', x'', st, h⟩ <;> simp at h)
+    (by rintro ⟨r, x, -, h, -⟩; rcases ha with h' | ⟨X, h'⟩ | ⟨r', x'', st, h'⟩ <;> rw [h'] at h <;> simp [varT] at h)
 
 theorem nl_lh_node {h k : Int} {a b c u d : Term} (ha : a = .atom "term" ∨ (∃ X, a = .map X) ∨ IsNode a) :
     lh (.tuple #[.integer h, .tuple #[.integer k, a, b], c, u, d]) =
       max (max (lh a) (lh b) + 1) (max (lh c) (max (lh u) (lh d))) :=
-  lh_node _ _ _ _ _ _ _ (by rcases ha with rfl | ⟨X, rfl⟩ | ⟨r, st, rfl⟩ <;> simp [litZ])
+  lh_node _ _ _ _ _ _ _ (by rcases ha with rfl | ⟨X, rfl⟩ | ⟨r, x', st, rfl⟩ <;> simp [litZ])
 
 theorem nl_lh_node_le {h k : Int} {a b c u d : Term} :
     lh (.tuple #[.integer h, .tuple #[.integer k, a, b], c, u, d]) ≤
@@ -2914,7 +2914,7 @@ theorem nl_empty1 (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) {t : Term} 
   obtain ⟨b, run, exact⟩ := ef.empty [] ht
   have iff := exact (lh t + 1) (Nat.lt_succ_self _) (safeN_nil _)
   refine ⟨b, ?_, iff⟩
-  rcases ef.static ht with rfl | ⟨X, rfl, -⟩ | ⟨r₀, st₀, g₀, rfl⟩
+  rcases ef.static ht with rfl | ⟨X, rfl, -⟩ | ⟨r₀, x₀, st₀, rfl⟩
   · have : b = Bool.false := by
       cases b
       · rfl
@@ -2927,7 +2927,7 @@ theorem nl_empty1 (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) {t : Term} 
 theorem nl_leaf_new (ef : EF nd E V den tl K) {a b : Term} (ha : E a) (hb : E b) :
     ∃ k : Int, Elixir.Module.Types.Descr.«bdd_leaf_new/2» a b = .ok (.tuple #[.integer k, a, b]) := by
   obtain ⟨hash, hrun, -⟩ := Erlang.erlang.phash2_range (.cons a b)
-  rcases ef.static ha with rfl | ⟨A, rfl, -⟩ | ⟨r₀, st₀, g₀, rfl⟩ <;>
+  rcases ef.static ha with rfl | ⟨A, rfl, -⟩ | ⟨r₀, x₀, st₀, rfl⟩ <;>
     rcases ef.static hb with rfl | ⟨B, rfl, -⟩ | ⟨r₁, st₁, g₁, rfl⟩
   all_goals
     exact ⟨hash, by

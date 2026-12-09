@@ -6262,8 +6262,8 @@ theorem replace_list (l : List Term) (i : Nat) (v : Term) (h : i < l.length) :
     have nlt : compare (i : Int) 0 ≠ .lt := fun e => by have := Int.compare_eq_lt.mp e; omega
     simp [nlt]
 
-/-- Terms of the shape of recursive nodes, `{key, {:var, :t}, equations}`. -/
-def IsNode (e : Term) : Prop := ∃ (k : Int) (S : List (Term × Term)), e = .tuple #[.integer k, varT, .map S]
+/-- Terms of the shape of recursive nodes, `{key, term, equations}`. -/
+def IsNode (e : Term) : Prop := ∃ (k : Int) (x : Term) (S : List (Term × Term)), e = .tuple #[.integer k, x, .map S]
 
 /-- Static types: the top type, maps without a dynamic part, or recursive nodes. -/
 def Static (e : Term) : Prop :=
@@ -6275,10 +6275,10 @@ def StaticG (e : Term) : Prop :=
     ∃ (k : Int) (a : Term) (S : List (Term × Term)), e = .tuple #[.integer k, a, .map S]
 
 theorem Static.g {e : Term} (h : Static e) : StaticG e := by
-  rcases h with h | h | ⟨k, S, rfl⟩
+  rcases h with h | h | ⟨k, x, S, rfl⟩
   · exact Or.inl h
   · exact Or.inr (Or.inl h)
-  · exact Or.inr (Or.inr ⟨k, _, S, rfl⟩)
+  · exact Or.inr (Or.inr ⟨k, x, S, rfl⟩)
 
 theorem split_staticG {e : Term} (h : StaticG e) :
     Elixir.Module.Types.Descr.«split_dynamic/1» e = .ok (.tuple #[e, e, .atom "false"]) := by

@@ -5326,7 +5326,7 @@ theorem felem (ef : EF nd E V den tl K)
   empty1 := fun ha m hm => by rw [empty1_static (ef.static ha.1)]; exact ef.empty0 ha hm
   union := fun ha hb => let ⟨c, hc, run, sem, h⟩ := ef.union ha.1 hb.1; ⟨c, ⟨hc, h H ha.2 hb.2⟩, run, sem⟩
   neg := fun {a} ha => by
-    rcases ef.static ha.1 with rfl | ⟨X, rfl, -⟩ | ⟨r, st, rfl⟩
+    rcases ef.static ha.1 with rfl | ⟨X, rfl, -⟩ | ⟨r, x', st, rfl⟩
     · refine ⟨.map [], ⟨ef.none, by rw [lh_nil_map]; omega⟩, fun m _ => by
         unfold Elixir.Module.Types.Descr.«bare_negation/1»; rfl, fun v => ?_⟩
       exact ⟨fun d => absurd d (ef.den_none v), fun d => absurd (ef.den_term v) d⟩
@@ -7037,7 +7037,7 @@ theorem static_map_of (ef : EF nd E V den tl K) {b : Term} (hb : DEN nd E b) :
   intro X e
   subst e
   rcases hb with hb | hb
-  · rcases ef.static hb with h | ⟨Y, h, sY⟩ | ⟨r, st, h⟩
+  · rcases ef.static hb with h | ⟨Y, h, sY⟩ | ⟨r, x, st, h⟩
     · cases h
     · cases h; exact sY
     · cases h
@@ -7257,7 +7257,7 @@ theorem addNode (ef : EF nd E V den tl K) (h : NodeOk nd E) :
   static := fun {a} ha => by
     rcases ha with ha | ha
     · exact ef.static ha
-    · exact Or.inr (Or.inr ⟨_, _, ha.eq⟩)
+    · exact Or.inr (Or.inr ⟨_, _, _, ha.eq⟩)
   node := fun {a} ha hn => by
     rcases ha with ha | ha
     · exact ef.node ha hn

@@ -1268,7 +1268,7 @@ theorem pureFun (t : Term) : ElemFun (Pure t) 10 := by
   refine ⟨fun {a} ha => ?_, fun {a b} ha hb => ?_, fun {a b} ha hb _ => ?_, fun {a b} ha hb _ => ?_⟩
   · rcases ha with rfl | ha | ⟨A, rfl, pA⟩
     · exact Or.inl rfl
-    · exact (show Static a from Or.inr (Or.inr ⟨_, _, ha.eq⟩)).g
+    · exact (show Static a from Or.inr (Or.inr ⟨_, _, _, ha.eq⟩)).g
     · exact Or.inr (Or.inl ⟨A, rfl, pA.static⟩)
   · -- Unions.
     rcases ha with rfl | ha' | ⟨A, rfl, pA⟩
@@ -1542,7 +1542,7 @@ theorem addFun (hC : ∀ {a}, C a → a = .atom "term" ∨ ∃ X, a = .map X ∧
   refine ⟨fun {a} ha => ?_, fun {a b} ha hb => ?_, fun {a b} ha hb _ => ?_, fun {a b} ha hb _ => ?_⟩
   · rcases ha with ha | ha
     · exact fops.static ha
-    · exact (show Static a from Or.inr (Or.inr ⟨_, _, ha.eq⟩)).g
+    · exact (show Static a from Or.inr (Or.inr ⟨_, _, _, ha.eq⟩)).g
   · -- Unions.
     by_cases at' : a = .atom "term"
     · subst at'; exact ⟨_, Or.inl ops.term, fun m _ => union_term_l _ _⟩
@@ -5639,7 +5639,7 @@ theorem fuse_elements_sem (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) (n 
               simp [Erlang.erlang.«=:=/2», same]
               simp only [Term.list] at rev
               have nf : Term.compareExact (Term.fuel f (.atom "false")) f (.atom "false") ≠ .eq ∧ Term.compareExact (Term.fuel f (.atom "nil")) f (.atom "nil") ≠ .eq := by
-                rcases ef.static hu with rfl | ⟨X, rfl, -⟩ | ⟨r₀, st₀, g₀, rfl⟩ <;> simp
+                rcases ef.static hu with rfl | ⟨X, rfl, -⟩ | ⟨r₀, x₀, st₀, rfl⟩ <;> simp
               simp [tails, rf, nf.1, nf.2, rev]
             · simp only [List.mem_append, List.mem_reverse, List.mem_cons] at m
               rcases m with m | rfl | m
@@ -6024,7 +6024,7 @@ theorem opt_tuple_union_sem (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) {
         rcases out with rfl | ⟨hf, sf⟩
         · exact ⟨u₀, hu₀, su₀, Or.inl ⟨rfl, rfl⟩⟩
         · have nf : Term.compareExact (Term.fuel f (.atom "false")) f (.atom "false") ≠ .eq ∧ Term.compareExact (Term.fuel f (.atom "nil")) f (.atom "nil") ≠ .eq := by
-            rcases ef.static hf with rfl | ⟨X, rfl, -⟩ | ⟨r₀, st₀, g₀, rfl⟩ <;> simp
+            rcases ef.static hf with rfl | ⟨X, rfl, -⟩ | ⟨r₀, x₀, st₀, rfl⟩ <;> simp
           exact ⟨f, hf, sf, Or.inr ⟨rfl, nf⟩⟩
       have elems : ∀ e ∈ a₁ ++ u :: b₁, E e := by
         intro e me
@@ -6100,7 +6100,7 @@ theorem EF.empty_pub (ef : EF nd E V den tl K) {a : Term} (ha : E a) :
       (b = Bool.true ↔ ∀ v, ¬den a v) := by
   obtain ⟨b, run, ex⟩ := ef.empty [] ha
   have exact := ex (lh a + 1) (by omega) (safeN_nil _)
-  rcases ef.static ha with rfl | ⟨X, rfl, -⟩ | ⟨r₀, st₀, g₀, rfl⟩
+  rcases ef.static ha with rfl | ⟨X, rfl, -⟩ | ⟨r₀, x₀, st₀, rfl⟩
   · refine ⟨Bool.false, fun m _ => rfl, ?_⟩
     obtain ⟨v⟩ := ef.inhabited
     exact ⟨fun h => absurd h (by decide), fun h => absurd (ef.den_term v) (h v)⟩

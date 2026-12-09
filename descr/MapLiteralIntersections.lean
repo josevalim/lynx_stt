@@ -3271,7 +3271,7 @@ theorem one_field (_ef : EF nd E V den tl K) {H : Int} {a : String} {c : Term} {
 theorem EF.empty1 (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) {c : Term} (hc : E c) :
     ∃ b : Bool, Elixir.Module.Types.Descr.«empty?/1» (D m) c = .ok (boolAtom b) ∧ (b = Bool.true ↔ ∀ v, ¬den c v) := by
   obtain ⟨b, run, sem⟩ := ef.empty [] hc
-  rcases ef.static hc with rfl | ⟨C, rfl, -⟩ | ⟨r₀, st₀, rfl⟩
+  rcases ef.static hc with rfl | ⟨C, rfl, -⟩ | ⟨r₀, x₀, st₀, rfl⟩
   · refine ⟨Bool.false, by simp [Elixir.Module.Types.Descr.«empty?/1», boolAtom], ?_⟩
     obtain ⟨v⟩ := ef.inhabited
     simp only [Bool.false_eq_true, false_iff]
@@ -3279,7 +3279,7 @@ theorem EF.empty1 (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) {c : Term} 
   · exact ⟨b, by simpa [Elixir.Module.Types.Descr.«empty?/1»] using run m hm,
       sem (lh (.map C) + 1) (Nat.lt_succ_self _) (safeN_nil _)⟩
   · exact ⟨b, by simpa [Elixir.Module.Types.Descr.«empty?/1»] using run m hm,
-      sem (lh (.tuple #[.integer r₀, varT, .map st₀]) + 1) (Nat.lt_succ_self _) (safeN_nil _)⟩
+      sem (lh (.tuple #[.integer r₀, x₀, .map st₀]) + 1) (Nat.lt_succ_self _) (safeN_nil _)⟩
 
 theorem fieldSem_compl {t c : Term} {o : Bool} (sem : ∀ v, den c v ↔ ¬den t v) (x : Option V) :
     FieldSem den (.tuple #[c, boolAtom (!o)]) x ↔ ¬FieldSem den (.tuple #[t, boolAtom o]) x := by
