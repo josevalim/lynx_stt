@@ -276,26 +276,6 @@ theorem rexpand_node_expC {k : Int} {S : List (Term × Term)} {A : List Term} (e
 
 /-! From `ExpC` types over the arguments to semantic types of the group. -/
 
-section
-variable {E E' : Term → Prop} (h : ∀ e, E e → E' e)
-include h
-
-theorem DomsV.mono {dl : List (Term × Term)} (hd : DomsV E dl) : DomsV E' dl :=
-  ⟨fun e me => ⟨(hd.1 e me).1, h _ (hd.1 e me).2⟩, hd.2⟩
-
-theorem TagV.mono {tag : Term} (ht : TagV E tag) : TagV E' tag := by
-  rcases ht with e | e | ⟨dl, e, hd⟩
-  · exact Or.inl e
-  · exact Or.inr (Or.inl e)
-  · exact Or.inr (Or.inr ⟨dl, e, DomsV.mono h hd⟩)
-
-theorem FieldsV.mono {l : List (Term × Term)} (hl : FieldsV E l) : FieldsV E' l :=
-  ⟨fun e me => ⟨(hl.1 e me).1, fieldValue_mono h (hl.1 e me).2⟩, hl.2⟩
-
-theorem MapLitV.mono {t : Term} (ht : MapLitV E t) : MapLitV E' t :=
-  let ⟨k, tag, l, e, tv, fv⟩ := ht; ⟨k, tag, l, e, TagV.mono h tv, FieldsV.mono h fv⟩
-
-end
 
 theorem nfield_list_bdd {E : Term → Prop} {w : Term} (h : NField E "list" w) : Bdd (LLit E) w := by
   rcases h with ⟨-, -, n, -⟩ | ⟨e, -⟩ | ⟨e, -⟩ | ⟨e, -⟩ | ⟨-, b⟩
@@ -391,12 +371,11 @@ theorem equations_exact {k : Int} {S : List (Term × Term)} {A : List Term} (env
     (hn : VarOf S n) (dis : ArgsDistinct A n) :
     ∃ L N K, ELd FunTop (groupNodes k S A n) L N (.tuple #[.integer k, .tuple #[.atom "var", n], .map S]) ∧
       ElemSemS (ELd FunTop (groupNodes k S A n) L N) K GW
-        (gdw (E0 (groupNodes k S A n) L N) (groupNodes k S A n) nodeExp) (· = []) ∧
+        (gdw (ELd FunTop (groupNodes k S A n) L N) (groupNodes k S A n) nodeExp) (· = []) ∧
       ElemDisjSem (ELd FunTop (groupNodes k S A n) L N) K GW
-        (gdw (E0 (groupNodes k S A n) L N) (groupNodes k S A n) nodeExp) (· = []) := by
+        (gdw (ELd FunTop (groupNodes k S A n) L N) (groupNodes k S A n) nodeExp) (· = []) := by
   obtain ⟨L, N, g, no⟩ := group_nodesOk (k := k) env hn dis
-  obtain ⟨K', hK, ops, dops, jops⟩ := eld_ops g no
-  exact ⟨L, N, K' + 12, ⟨(g.nodes _ root_mem).2.2.1, Or.inr (Or.inl root_mem)⟩,
-    group_exact_nil g no hK ops dops jops⟩
+  obtain ⟨K', gc⟩ := gclass0 g no
+  exact ⟨L, N, K' + 15, gc.node _ root_mem, group_exact_nil gc (group_univ g no)⟩
 
 end Elixir.STTDescrProofsTest.Nest

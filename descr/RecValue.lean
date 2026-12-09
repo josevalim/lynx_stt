@@ -2,7 +2,7 @@ module
 
 public import Erlang.program
 public import MapKind
-public import RecGroup
+public import RecNest
 
 @[expose] public section
 

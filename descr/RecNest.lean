@@ -1,7 +1,7 @@
 module
 
 public import Erlang.program
-public import RecNodes
+public import RecGroup
 
 @[expose] public section
 
