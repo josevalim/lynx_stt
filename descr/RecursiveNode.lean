@@ -1825,19 +1825,22 @@ end Elixir.STTDescrProofsTest
 namespace Elixir.STTDescrProofsTest
 open Lynx Lynx.Term BddProofs
 
-/-- Element types denote sets of values `V`: they intersect and subtract as sets, and are empty exactly when
-they denote nothing, at every call depth from `K`. -/
-structure ElemSem (E : Term → Prop) (K : Nat) (V : Type) (den : Term → V → Prop) (Safe : List (Term × Term) → Prop) :
-    Prop where
+/-- The semantics of the plain operations on element types `E` of values `V`. -/
+structure ElemSemOps (E : Term → Prop) (K : Nat) (V : Type) (den : Term → V → Prop) : Prop where
   term : ∀ v, den (.atom "term") v
   inter : ∀ {a b c : Term} {m : Nat}, E a → E b → K ≤ m →
     Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c → ∀ v, den c v ↔ den a v ∧ den b v
   diff : ∀ {a b c : Term} {m : Nat}, E a → E b → K ≤ m →
     Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c → ∀ v, den c v ↔ den a v ∧ ¬den b v
+  resp : ∀ {e e' : Term} {v : V}, E e → E e' → compare (fuel e e') e e' = .eq → den e' v → den e v
+
+/-- Element types denote sets of values `V`: they intersect and subtract as sets, and are empty exactly when
+they denote nothing, at every call depth from `K`. -/
+structure ElemSem (E : Term → Prop) (K : Nat) (V : Type) (den : Term → V → Prop) (Safe : List (Term × Term) → Prop) :
+    Prop extends ElemSemOps E K V den where
   empty : ∀ {a : Term} {S : List (Term × Term)} {m : Nat} {b : Bool}, E a → Safe S → K ≤ m →
     Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (boolAtom b) → (b = Bool.true ↔ ∀ v, ¬den a v)
   inhabited : Nonempty V
-  resp : ∀ {e e' : Term} {v : V}, E e → E e' → compare (fuel e e') e e' = .eq → den e' v → den e v
 
 /-- Element types whose `empty_difference_subtype?/3` also decides inclusion under safe seen sets. -/
 structure ElemSemS (E : Term → Prop) (K : Nat) (V : Type) (den : Term → V → Prop) (Safe : List (Term × Term) → Prop) :
@@ -3001,8 +3004,8 @@ theorem denF_sub {a b : Term} {S : List (Term × Term)} {m : Nat} {s : Bool} (ha
     cases s <;> simp_all [boolAtom]
 
 theorem flatSem : ElemSem LElem 2 FV denF SafeF :=
-  ⟨denF_term, fun ha hb hm run => denF_inter ha hb hm run, fun ha hb hm run => denF_diff ha hb hm run,
-    fun ha hS _ run => denF_empty ha hS run, ⟨.bit 0⟩, fun he he' h d => denF_resp he he' h d⟩
+  ⟨⟨denF_term, fun ha hb hm run => denF_inter ha hb hm run, fun ha hb hm run => denF_diff ha hb hm run,
+    fun he he' h d => denF_resp he he' h d⟩, fun ha hS _ run => denF_empty ha hS run, ⟨.bit 0⟩⟩
 
 theorem flatSemS : ElemSemS LElem 2 FV denF SafeF :=
   { flatSem with sub := fun ha hb hS _ run => denF_sub ha hb hS run }
