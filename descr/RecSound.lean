@@ -281,4 +281,225 @@ theorem tuple_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd Nd L N) K
 
 end
 
+
+theorem lookup_noList (M : List (Term × Term)) (name : String) :
+    mapLookup (noList M) (.atom name) = if name = "list" then Option.none else mapLookup M (.atom name) := by
+  simp only [noList, mapLookup_remove]
+  by_cases h : name = "list"
+  · subst h; simp [compareExact_eq_atom]
+  · have : Term.compareExact (Term.fuel (.atom name) (.atom "list")) (.atom name) (.atom "list") ≠ .eq := by
+      intro c; exact h (by simpa using (compareExact_eq_atom _ _).mp c)
+    simp [this, h]
+
+theorem tailTerm_top {name : String} (m : name ∈ names) (nl : name ≠ "list") :
+    ∃ t, mapLookup tailTerm (.atom name) = some t ∧ TopAt name t := by
+  rcases names_mem m with rfl | rfl | rfl | rfl | rfl | rfl
+  · exact ⟨.integer 255, by simp [mapLookup, List.find?, tailTerm, equalExact_eq_decide], by simp [TopAt]⟩
+  · exact ⟨.tuple #[.atom "negation", .map []], by simp [mapLookup, List.find?, tailTerm, equalExact_eq_decide],
+      by simp [TopAt]⟩
+  · exact ⟨.tuple #[.atom "negation", .map []], by simp [mapLookup, List.find?, tailTerm, equalExact_eq_decide],
+      by simp [TopAt]⟩
+  · exact absurd rfl nl
+  · exact ⟨.tuple #[.integer 61102469, .atom "open", .nil],
+      by simp [mapLookup, List.find?, tailTerm, equalExact_eq_decide], by simp [TopAt]⟩
+  · exact ⟨.tuple #[.integer 61102469, .atom "open", .nil],
+      by simp [mapLookup, List.find?, tailTerm, equalExact_eq_decide], by simp [TopAt]⟩
+
+theorem tailTerm_list : mapLookup tailTerm (.atom "list") = Option.none := by
+  simp [mapLookup, List.find?, tailTerm, equalExact_eq_decide]
+
+theorem tailTerm_keys {q : Term} (h : (mapLookup tailTerm q).isSome) : ∃ name ∈ names, q = .atom name := by
+  have k : ∀ s, s ∈ names → Term.equalExact (Term.fuel q (.atom s)) q (.atom s) = Bool.true →
+      ∃ name ∈ names, q = .atom name := fun s ms e =>
+    ⟨s, ms, (compareExact_eq_atom _ _).mp (by simpa [equalExact_eq_decide] using e)⟩
+  simp only [mapLookup, List.find?, tailTerm] at h
+  repeat' split at h
+  all_goals first
+    | (simp at h; done)
+    | (rename_i e; exact k "bitmap" (by simp [names]) e)
+    | (rename_i e; exact k "tuple" (by simp [names]) e)
+    | (rename_i e; exact k "fun" (by simp [names]) e)
+    | (rename_i e; exact k "map" (by simp [names]) e)
+    | (rename_i e; exact k "atom" (by simp [names]) e)
+
+
+theorem unf_det {d : Dispatcher} {a : Term} {A B : List (Term × Term)} (hA : Unf d a A) (hB : Unf d a B) : A = B := by
+  rcases hA with ⟨rfl, tA⟩ | rfl | ⟨⟨x, y, z, rfl⟩, r, ra, rr⟩
+  · rcases hB with ⟨-, tB⟩ | h | ⟨⟨x, y, z, h⟩, -⟩
+    · rw [tA] at tB; cases tB; rfl
+    · cases h
+    · cases h
+  · rcases hB with ⟨h, -⟩ | h | ⟨⟨x, y, z, h⟩, -⟩
+    · cases h
+    · cases h; rfl
+    · cases h
+  · rcases hB with ⟨h, -⟩ | h | ⟨-, r', rb, rr'⟩
+    · cases h
+    · cases h
+    · rw [ra] at rb; cases rb
+      rcases rr with ⟨rfl, tA⟩ | rfl <;> rcases rr' with ⟨h, tB⟩ | h
+      · rw [tA] at tB; cases tB; rfl
+      · cases h
+      · cases h
+      · cases h; rfl
+
+theorem tlw_iff {E : Term → Prop} {Nd : List Term} {exp : Term → Term} (w : GW) :
+    tlw w ↔ (gptW E Nd exp w).1.1 = "list" := by
+  obtain ⟨v, hv⟩ := w
+  cases v <;> simp [tlw, GVal.IsList, gptW, gpoint]
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K) (no : NodesOk Nd L N exp)
+include g no
+
+/-- The tails of the semantic types of a group: the semantic types holding their values that are not lists. -/
+theorem eld_tail {e : Term} (he : ELd Nd L N e) :
+    ∃ e', (∀ m, 3 ≤ m → Elixir.Module.Types.Descr.«list_tail_unfold/1» (D m) e = .ok e') ∧ ELd Nd L N e' ∧
+      ∀ w, gdw (E0 Nd L N) Nd exp e' w ↔ gdw (E0 Nd L N) Nd exp e w ∧ ¬tlw w := by
+  by_cases te : e = .atom "term"
+  · subst te
+    obtain ⟨T, run, look⟩ := tail_term_lookup
+    have tops : ∀ name x, mapLookup T (.atom name) = some x → name ∈ names ∧ name ≠ "list" ∧ TopAt name x := by
+      intro name x h
+      rw [look] at h
+      obtain ⟨name', m', e'⟩ := tailTerm_keys (by rw [h]; rfl)
+      have en : name = name' := by simpa using e'
+      subst en
+      have nl : name ≠ "list" := fun e => by subst e; rw [tailTerm_list] at h; cases h
+      obtain ⟨t, ht, top⟩ := tailTerm_top m' nl
+      rw [ht] at h; cases h
+      exact ⟨m', nl, top⟩
+    refine ⟨.map T, fun m _ => run _, ⟨g.tail T run, Or.inr (Or.inr ⟨T, rfl, ⟨fun q h => ?_, fun name x h => ?_⟩⟩)⟩,
+      fun w => ?_⟩
+    · rw [look] at h; exact tailTerm_keys h
+    · exact (topAt_fieldC (FV := FVal (E0 Nd L N) (gdw (E0 Nd L N) Nd exp)) (Fn := FunA (E0 Nd L N)) (groupOps no 0) funA_top
+        (tops name x h).2.2).1
+    · rw [gdw_map_iff g no, tlw_iff (E := E0 Nd L N) (Nd := Nd) (exp := exp)]
+      have tt := gden_term (E := E0 Nd L N) (exp := exp) (term_notin no) w.1
+      have pt := (gptW (E0 Nd L N) Nd exp w).2
+      by_cases nl : (gptW (E0 Nd L N) Nd exp w).1.1 = "list"
+      · rw [nl, look, tailTerm_list, dn_none]
+        simp
+      · obtain ⟨t, ht, top⟩ := tailTerm_top pt.1 nl
+        rw [look, ht, (topAt_fieldC (FV := FVal (E0 Nd L N) (gdw (E0 Nd L N) Nd exp)) (Fn := FunA (E0 Nd L N)) (groupOps no 0) funA_top
+          top).2.2 _ pt.2]
+        exact ⟨fun _ => ⟨tt, nl⟩, fun _ => rfl⟩
+  obtain ⟨A, uA, sA, eA⟩ := eld_unf no he te
+  obtain ⟨A', uA', -, hA⟩ := unfEL g (eld_el he) te
+  obtain rfl := unf_det (uA 3 (Nat.le_refl _)) (uA' 3 (Nat.le_refl _))
+  refine ⟨.map (noList A), fun m hm => ?_, ⟨hashD_map.mpr ((hashD_map.mp hA).sub fun _ me => (List.mem_filter.mp me).1),
+    Or.inr (Or.inr ⟨_, rfl, DescrC.congr (Y := noList A) ⟨fun q h => sA.keys q (by rw [noList_lookup _ _ h] at h; exact h),
+      fun name x h => sA.fields name x (by rw [noList_lookup _ _ (by rw [h]; rfl)] at h; exact h)⟩ fun _ => rfl⟩)⟩,
+    fun w => ?_⟩
+  · rcases uA m hm with ⟨rfl, -⟩ | rfl | ⟨⟨x, y, z, rfl⟩, r, ra, rr⟩
+    · exact absurd rfl te
+    · exact tail_map _ _
+    · rw [Elixir.Module.Types.Descr.«list_tail_unfold/1».eq_def]
+      rcases rr with ⟨rfl, ta⟩ | rfl <;>
+        simp [*, unfold_map, unfold_term, Erlang.maps.«remove/2», noList]
+  · rw [eA, gdw_map_iff g no, gdw_map_iff g no, tlw_iff (E := E0 Nd L N) (Nd := Nd) (exp := exp), lookup_noList]
+    by_cases nl : (gptW (E0 Nd L N) Nd exp w).1.1 = "list"
+    · rw [if_pos nl, dn_none]; simp [nl]
+    · rw [if_neg nl]; simp [nl]
+
+end
+
+
+theorem point_list {Nd L : List Term} {N : Nat} {exp : Term → Term} {w : GW}
+    (h : (gptW (E0 Nd L N) Nd exp w).1.1 = "list") :
+    ∃ xs last, w.1 = .lst xs last ∧
+      (gptW (E0 Nd L N) Nd exp w).1.2.2.2 = valL (E0 Nd L N) (fun a y => gden (E0 Nd L N) Nd exp y a) ⟨xs, last⟩ := by
+  obtain ⟨v, hv⟩ := w
+  cases v <;> simp [gptW, gpoint] at h ⊢
+  exact ⟨_, _, ⟨rfl, rfl⟩, rfl⟩
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K) (no : NodesOk Nd L N exp)
+include g no
+
+/-- The tails of the semantic types of a group over the values below a size. -/
+theorem tailB (s : Nat) :
+    TailSem (ELd Nd L N) (fun a (w : GWB s) => gdw (E0 Nd L N) Nd exp a w.1) (fun w => tlw w.1) :=
+  ⟨fun he => let ⟨e', run, he', sem⟩ := eld_tail g no he; ⟨e', run, he', fun w => sem w.1⟩⟩
+
+/-- The components of a list value, below its size, evaluate the literals of the group as the list does. -/
+theorem list_lift {w : GW} {xs : List GVal} {last : GVal} (hv : w.1 = .lst xs last) :
+    ∃ v' : LV (GWB (sz w)), v'.xs ≠ [] ∧ ¬tlw v'.last.1 ∧
+      valL (E0 Nd L N) (fun a y => gden (E0 Nd L N) Nd exp y a) ⟨xs, last⟩ =
+        valL (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) ⟨xs.map toW, toW last⟩ ∧ ∀ t, LLit (E0 Nd L N) t →
+      valL (ELd Nd L N) (fun a y => gdw (E0 Nd L N) Nd exp a y.1) v' t =
+        valL (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) ⟨xs.map toW, toW last⟩ t := by
+  have lv := w.2.local
+  rw [hv] at lv
+  have comp : ∀ y, (y ∈ xs ∨ y = last) → GVal.Comp y (.lst xs last) := fun y h => h
+  have wf : ∀ y, (y ∈ xs ∨ y = last) → GVal.WF y := fun y h => w.2.comp (by rw [hv]; exact comp y h)
+  have small : ∀ y, (y ∈ xs ∨ y = last) → sz (toW y) < sz w := fun y h => by
+    simp only [sz, toW_val (wf y h), hv]
+    exact GVal.sizeOf_comp (comp y h)
+  let v' : LV (GWB (sz w)) := ⟨xs.attach.map fun y => ⟨toW y.1, small y.1 (Or.inl y.2)⟩,
+    ⟨toW last, small last (Or.inr rfl)⟩⟩
+  have e₂ : valL (E0 Nd L N) (fun a y => gden (E0 Nd L N) Nd exp y a) ⟨xs, last⟩ =
+      valL (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) ⟨xs.map toW, toW last⟩ := by
+    rw [valL_map]
+    exact valL_congr fun y my a => by rw [gdw, toW_val (wf y my)]
+  refine ⟨v', by simpa [v'] using lv.1, by simpa [v', tlw, toW_val (wf last (Or.inr rfl))] using lv.2, e₂,
+    fun t ht => ?_⟩
+  have e₁ : valL (ELd Nd L N) (fun a y => gdw (E0 Nd L N) Nd exp a y.1) v' =
+      valL (ELd Nd L N) (gdw (E0 Nd L N) Nd exp) ⟨xs.map toW, toW last⟩ := by
+    have h := valL_map (E := ELd Nd L N) (gdw (E0 Nd L N) Nd exp) Subtype.val v'.xs v'.last
+    have ex : v'.xs.map Subtype.val = xs.map toW := by
+      simp [v', List.map_map]
+    rw [ex] at h
+    exact h.symm
+  rw [e₁]
+  have resp : ∀ (e e' : Term) (y : GW), ELd Nd L N e → ELd Nd L N e' → Term.compare (Term.fuel e e') e e' = .eq →
+      gdw (E0 Nd L N) Nd exp e' y → gdw (E0 Nd L N) Nd exp e y := fun e e' y he he' c d => gdw_resp no he he' c y d
+  have ht' : LLit (ELd Nd L N) t := by
+    obtain ⟨k, a, b, rfl, ha, hb⟩ := ht
+    exact ⟨k, a, b, rfl, e0_eld ha, e0_eld hb⟩
+  have i₁ := valL_iffR resp ht' (v := ⟨xs.map toW, toW last⟩)
+  have i₂ := valL_iffR (E := E0 Nd L N) (fun e e' y he he' c d => resp e e' y (e0_eld he) (e0_eld he') c d) ht
+    (v := ⟨xs.map toW, toW last⟩)
+  cases h₁ : valL (ELd Nd L N) (gdw (E0 Nd L N) Nd exp) ⟨xs.map toW, toW last⟩ t <;>
+    cases h₂ : valL (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) ⟨xs.map toW, toW last⟩ t <;> simp_all
+
+end
+
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K) (no : NodesOk Nd L N exp)
+include g no
+
+/-- A list walk under a seen set without the key of its field, whose keys hold no values smaller than a list of the
+field below the sizes the checks are sound for, answers false. -/
+theorem list_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd Nd L N) K') (dops : ElemDiff (ELd Nd L N) K')
+    (IH : ∀ s < n, SoundAt Nd L N exp K' s) {x : Term} (fx : LF (E0 Nd L N) x) {S : List (Term × Term)}
+    (fresh : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "list") x) e.1)
+      (.cons (.atom "list") x) e.1 = .eq)) = Bool.false)
+    {t : Nat} (gS : GoodB Nd L N exp S t) {w : GW} (hw : keyDen Nd L N exp (.cons (.atom "list") x) w)
+    (le : sz w ≤ t) (lt : sz w < n) {m : Nat} (hm : K' + 2 ≤ m) :
+    Elixir.Module.Types.Descr.«list_empty?/2» (D m) x (.map S) = .ok (.atom "false") := by
+  obtain ⟨w₁, h₁, le₁, min₁⟩ := exists_min hw
+  have gk : GKey Nd L N (.cons (.atom "list") x) := Or.inr ⟨"list", x, rfl, Or.inr (Or.inr (Or.inr (Or.inl
+    ⟨rfl, fx⟩)))⟩
+  have gS₂ := goodB_put no gS (Nat.le_trans le₁ le) gk fun w' h' => min₁ w' h'
+  obtain ⟨hn, hd⟩ := keyDen_kind g no h₁
+  obtain ⟨xs, last, hv, hρ⟩ := point_list hn
+  obtain ⟨v', ne, ntl, e₂, agree⟩ := list_lift g no hv
+  have wx : Bdd (LLit (ELd Nd L N)) x := fx.mono fun t ht => by
+    obtain ⟨k, a, b, rfl, ha, hb⟩ := ht
+    exact ⟨k, a, b, rfl, e0_eld ha, e0_eld hb⟩
+  have sem := soundB g no hK (IH (sz w₁) (by omega))
+  have tail := tailB g no (sz w₁)
+  obtain ⟨b, run⟩ := list_total ops dops tail.ok S wx
+  cases b
+  · exact run m hm
+  · exfalso
+    have f := nl_list_sound ops dops sem tail (m := m) hm wx S fresh gS₂ (run m hm) v' ne ntl
+    rw [dn_listL (e0Base no) fx (hρ.trans e₂), dL, eval_ext fx (ρ := valL (ELd Nd L N)
+      (fun a y => gdw (E0 Nd L N) Nd exp a y.1) v') fun t ht => (agree t ht).symm, f] at hd
+    cases hd
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
