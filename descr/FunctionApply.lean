@@ -284,7 +284,8 @@ theorem bdd_sat_lines {E₀ : Term → Prop} (cg : DenCongr E₀ den) (hE : ∀ 
     {L : Term → Prop} (hL : ∀ t, L t → FunLit E n t) {b : Term} (wb : Bdd L b) :
     ∃ ls : List (List (Term × List Term × Term) × List (Term × List Term × Term)),
       Elixir.Module.Types.Descr.«bdd_to_dnf/1» b = .ok (Term.list (ls.map encL)) ∧
-      (∀ l ∈ ls, PosOk E n l.1 ∧ PosOk E n l.2) ∧
+      (∀ l ∈ ls, PosOk E n l.1 ∧ PosOk E n l.2 ∧ (∀ p ∈ l.1, L (.tuple #[p.1, Term.list p.2.1, p.2.2])) ∧
+        ∀ p ∈ l.2, L (.tuple #[p.1, Term.list p.2.1, p.2.2])) ∧
       ∀ g : List (FunSem.Row V), eval (valF E₀ den g) b = Bool.true ↔ ∃ l ∈ ls,
         (∀ p ∈ semP den l.1, ∀ r ∈ g, FunSem.Allows p r) ∧ ∀ q ∈ semP den l.2, ¬∀ r ∈ g, FunSem.Allows q r := by
   obtain ⟨lines, run, hlines⟩ := dnf_lines wb L (fun _ h => h) [] [] [] (by simp) (by simp) (by simp)
@@ -296,7 +297,7 @@ theorem bdd_sat_lines {E₀ : Term → Prop} (cg : DenCongr E₀ den) (hE : ∀ 
   have e₂ := list_inj (Except.ok.inj run₂)
   rw [← e₁] at sat
   rw [← e₂] at cover
-  refine ⟨ls, by simpa [Elixir.Module.Types.Descr.«bdd_to_dnf/1»] using run, fun l ml => ⟨(hls l ml).1, (hls l ml).2.1⟩,
+  refine ⟨ls, by simpa [Elixir.Module.Types.Descr.«bdd_to_dnf/1»] using run, fun l ml => hls l ml,
     fun g => ⟨fun h => ?_, fun ⟨l, ml, hl⟩ => ?_⟩⟩
   · obtain ⟨t, mt, lt⟩ := cover _ (by simp) (by simp) h
     obtain ⟨l, ml, rfl⟩ := List.mem_map.mp mt
@@ -318,6 +319,10 @@ end
 
 section
 variable {V : Type} {E Dm : Term → Prop} {den : Term → V → Prop} {dden : Term → List V → Prop} {K : Nat}
+
+/-- Arrows whose lists of arguments, and of as many empty types, satisfy `A`. -/
+def ArgsOf (A : List Term → Prop) (t : Term) : Prop :=
+  ∀ k args ret, t = .tuple #[k, Term.list args, ret] → A args ∧ A (args.map fun _ => .map [])
 
 /-- Whether a line of arrows is not empty. -/
 noncomputable def liveB (den : Term → V → Prop) (n : Nat) (x : Term) : Bool :=
@@ -349,17 +354,21 @@ theorem topA_ok (fe : FunElem E den K (.map [])) (k : Int) (n : Nat) : PosOk E n
 /-- `fun_bdd_to_pos_dnf/2` on BDDs other than the top one: the positive arrows of the non-empty lines, or the top
 arrow for lines without any, without the single arrows other lines contain. Each function of the BDD is in one of
 them, and each comes from a non-empty line of the BDD, whose functions the BDD holds. -/
-theorem pos_dnf_run (fe : FunElem E den K (.map [])) (fd : FunDom Dm E den dden K (.map [])) {E₀ : Term → Prop}
+theorem pos_dnf_run {Args : List Term → Prop} (fe : FunElem E den K (.map []))
+    (fd : FunDom Dm E den dden K (.map []) Args) {E₀ : Term → Prop}
     (cg : DenCongr E₀ den) (hE : ∀ a, E a → E₀ a) {n : Nat} {L : Term → Prop} (hL : ∀ t, L t → FunLit E n t)
-    {b : Term} (wb : Bdd L b) (ntop : b ≠ .atom "bdd_top") :
+    {b : Term} (wb : Bdd L b) (ntop : b ≠ .atom "bdd_top")
+    (hLA : ∀ t, L t → ArgsOf Args t := by intros; exact fun _ _ _ _ => ⟨trivial, trivial⟩)
+    (hTop : Args (List.replicate n (.map [])) := by trivial) :
     ∃ Q : List (List (Term × List Term × Term)),
       (∀ m, K + 5 ≤ m → Elixir.Module.Types.Descr.«fun_bdd_to_pos_dnf/2» (D m) (.integer n) b =
         .ok (Term.list (Q.map encP))) ∧ (∀ q ∈ Q, PosOk E n q) ∧ (∀ q ∈ Q, q ≠ []) ∧
       (∀ g : List (FunSem.Row V), (∀ r ∈ g, FunSem.ValidRow n r) → eval (valF E₀ den g) b = Bool.true →
         ∃ q ∈ Q, ∀ p ∈ semP den q, ∀ r ∈ g, FunSem.Allows p r) ∧
-      ∀ q ∈ Q, ∃ N, PosOk E n N ∧ ¬FunSem.LineEmpty n (semP den q) (semP den N) ∧
+      (∀ q ∈ Q, ∃ N, PosOk E n N ∧ ¬FunSem.LineEmpty n (semP den q) (semP den N) ∧
         ∀ g : List (FunSem.Row V), (∀ p ∈ semP den q, ∀ r ∈ g, FunSem.Allows p r) →
-          (∀ q' ∈ semP den N, ¬∀ r ∈ g, FunSem.Allows q' r) → eval (valF E₀ den g) b = Bool.true := by
+          (∀ q' ∈ semP den N, ¬∀ r ∈ g, FunSem.Allows q' r) → eval (valF E₀ den g) b = Bool.true) ∧
+      ∀ q ∈ Q, ∀ p ∈ q, Args p.2.1 := by
   obtain ⟨ls, dnf, hls, sem⟩ := bdd_sat_lines cg hE hL wb
   obtain ⟨k, leaf⟩ := leaf_fun (List.replicate n (.map []))
   let kept := ls.filter fun l => liveB den n (encL l)
@@ -398,7 +407,9 @@ theorem pos_dnf_run (fe : FunElem E den K (.map [])) (fd : FunDom Dm E den dden 
     rw [filter_list _ _ _ _ (liveB den n) _ fun x mx => ?_, List.filter_map]
     · rfl
     obtain ⟨l, ml, rfl⟩ := List.mem_map.mp mx
-    obtain ⟨b', rb, sb⟩ := fun_line_sem fe fd n l.1 l.2 (hls l ml).1 (hls l ml).2
+    obtain ⟨b', rb, sb⟩ := fun_line_sem fe fd n l.1 l.2 (hls l ml).1 (hls l ml).2.1
+      (fun p mp => (hLA _ ((hls l ml).2.2.1 p mp) _ _ _ rfl).1) (fun p mp => (hLA _ ((hls l ml).2.2.2 p mp) _ _ _ rfl).1)
+      (fun p mp => (hLA _ ((hls l ml).2.2.2 p mp) _ _ _ rfl).2)
     rw [Erlang.program.«Elixir.Module.Types.Descr:-fun_bdd_to_dnf/1-fun-0-/1».pure]
     have e : liveB den n (encL l) = !b' := by
       unfold liveB
@@ -410,7 +421,21 @@ theorem pos_dnf_run (fe : FunElem E den K (.map [])) (fd : FunDom Dm E den dden 
     simp only [Elixir.Module.Types.Descr.«-fun_bdd_to_dnf/1-fun-0-/1», Elixir.Module.Types.Descr.«fun_line_empty?/2»]
     rw [rb m hm, e]
     cases b' <;> rfl
-  refine ⟨out, fun m hm => ?_, fun q mq => ?_, fun q mq => ?_, fun g vg hg => ?_, fun q mq => ?_⟩
+  refine ⟨out, fun m hm => ?_, fun q mq => ?_, fun q mq => ?_, fun g vg hg => ?_, fun q mq => ?_,
+    fun q mq p mp => ?_⟩
+  rotate_right
+  · rcases from' q mq with h | h
+    · obtain ⟨l, ml, rfl⟩ := List.mem_map.mp h
+      cases h' : l.1 with
+      | nil =>
+        rw [h'] at mp
+        simp only [posOf, topA, List.mem_singleton] at mp
+        subst mp
+        exact hTop
+      | cons p' P' =>
+        rw [h', posOf_cons, ← h'] at mp
+        exact (hLA _ ((hls l (hkept l ml).1).2.2.1 p mp) _ _ _ rfl).1
+    · simp at h
   · obtain ⟨m', rfl, hm'⟩ := succ_of_le hm
     rw [Elixir.Module.Types.Descr.«fun_bdd_to_pos_dnf/2».eq_def]
     split
@@ -458,7 +483,7 @@ theorem pos_dnf_run (fe : FunElem E den K (.map [])) (fd : FunDom Dm E den dden 
   · rcases from' q mq with h | h
     · obtain ⟨l, ml, rfl⟩ := List.mem_map.mp h
       obtain ⟨ml', lv⟩ := hkept l ml
-      refine ⟨l.2, (hls l ml').2, ?_, fun g allP noN => (sem g).mpr ⟨l, ml', ?_, noN⟩⟩
+      refine ⟨l.2, (hls l ml').2.1, ?_, fun g allP noN => (sem g).mpr ⟨l, ml', ?_, noN⟩⟩
       · cases h : l.1 with
         | nil =>
           rw [h] at lv
@@ -489,9 +514,11 @@ noncomputable def deadB (E₀ : Term → Prop) (den : Term → V → Prop) (n : 
   bp (∀ g : List (FunSem.Row V), (∀ r ∈ g, FunSem.ValidRow n r) → eval (valF E₀ den g) b = Bool.false)
 
 /-- The lines of a BDD of arrows are all empty exactly when it holds no function. -/
-theorem bdd_dead_run (fe : FunElem E den K (.map [])) (fd : FunDom Dm E den dden K (.map [])) {E₀ : Term → Prop}
+theorem bdd_dead_run {Args : List Term → Prop} (fe : FunElem E den K (.map []))
+    (fd : FunDom Dm E den dden K (.map []) Args) {E₀ : Term → Prop}
     (cg : DenCongr E₀ den) (hE : ∀ a, E a → E₀ a) {n : Nat} {L : Term → Prop} (hL : ∀ t, L t → FunLit E n t)
-    {b : Term} (wb : Bdd L b) {m : Nat} (hm : K + 3 ≤ m) :
+    {b : Term} (wb : Bdd L b) {m : Nat} (hm : K + 3 ≤ m)
+    (hLA : ∀ t, L t → ArgsOf Args t := by intros; exact fun _ _ _ _ => ⟨trivial, trivial⟩) :
     ∃ lines, Elixir.Module.Types.Descr.«bdd_to_dnf/1» b = .ok lines ∧
       Erlang.lists.«all/2» (D (m + 1)) (.function false "Elixir.Module.Types.Descr" "-bdds_non_empty_arities/1-fun-0-" 1 #[])
         lines = .ok (boolAtom (deadB E₀ den n b)) := by
@@ -500,7 +527,9 @@ theorem bdd_dead_run (fe : FunElem E den K (.map [])) (fd : FunDom Dm E den dden
     x = encL l ∧ FunSem.LineEmpty n (semP den l.1) (semP den l.2))
   have all := all_list (D (m + 1)) _ _ _ res (ls.map encL) fun x mx => by
     obtain ⟨l, ml, rfl⟩ := List.mem_map.mp mx
-    obtain ⟨b', rb, sb⟩ := fun_line_sem fe fd n l.1 l.2 (hls l ml).1 (hls l ml).2
+    obtain ⟨b', rb, sb⟩ := fun_line_sem fe fd n l.1 l.2 (hls l ml).1 (hls l ml).2.1
+      (fun p mp => (hLA _ ((hls l ml).2.2.1 p mp) _ _ _ rfl).1) (fun p mp => (hLA _ ((hls l ml).2.2.2 p mp) _ _ _ rfl).1)
+      (fun p mp => (hLA _ ((hls l ml).2.2.2 p mp) _ _ _ rfl).2)
     rw [Erlang.program.«Elixir.Module.Types.Descr:-bdds_non_empty_arities/1-fun-0-/1».pure]
     simp only [Elixir.Module.Types.Descr.«-bdds_non_empty_arities/1-fun-0-/1»,
       Elixir.Module.Types.Descr.«fun_line_empty?/2»]
@@ -530,13 +559,15 @@ theorem bdd_dead_run (fe : FunElem E den K (.map [])) (fd : FunDom Dm E den dden
       exact absurd sat ((lineEmpty_iff_none n _ _).mp le g vg)
 
 /-- Maps from arities to BDDs of arrows of that arity. -/
-def ArityBdds (E : Term → Prop) (R : List (Term × Term)) : Prop :=
-  ∀ q v, mapLookup R q = some v → ∃ n : Nat, q = .integer n ∧ ∃ L : Term → Prop, (∀ t, L t → FunLit E n t) ∧ Bdd L v
+def ArityBdds (E : Term → Prop) (R : List (Term × Term)) (A : List Term → Prop := fun _ => True) : Prop :=
+  ∀ q v, mapLookup R q = some v → ∃ n : Nat, q = .integer n ∧ ∃ L : Term → Prop,
+    (∀ t, L t → FunLit E n t ∧ ArgsOf A t) ∧ Bdd L v
 
 /-- `bdds_non_empty_arities/1` finds no arity exactly when no arity holds a function. -/
-theorem nonempty_arities_run (fe : FunElem E den K (.map [])) (fd : FunDom Dm E den dden K (.map []))
+theorem nonempty_arities_run {Args : List Term → Prop} (fe : FunElem E den K (.map []))
+    (fd : FunDom Dm E den dden K (.map []) Args)
     {E₀ : Term → Prop} (cg : DenCongr E₀ den) (hE : ∀ a, E a → E₀ a) {R : List (Term × Term)}
-    (hR : ArityBdds E R) :
+    (hR : ArityBdds E R Args) :
     ∃ l : List Term, (∀ m, K + 5 ≤ m →
       Elixir.Module.Types.Descr.«bdds_non_empty_arities/1» (D m) (.map R) = .ok (Term.list l)) ∧
       (l = [] ↔ ∀ (n : Nat) (g : List (FunSem.Row V)), (∀ r ∈ g, FunSem.ValidRow n r) →
@@ -553,7 +584,7 @@ theorem nonempty_arities_run (fe : FunElem E den K (.map [])) (fd : FunDom Dm E 
         #[.tuple #[e.1, e.2]] = .ok (fmAns (o (.tuple #[e.1, e.2]))) := by
     intro e me m hm
     obtain ⟨n, hn, L, hL, wb⟩ := hR e.1 e.2 (mapLookup_of_mem_mapEntries me)
-    obtain ⟨lines, dnf, run⟩ := bdd_dead_run fe fd cg hE hL wb hm
+    obtain ⟨lines, dnf, run⟩ := bdd_dead_run fe fd cg hE (fun t ht => (hL t ht).1) wb hm (fun t ht => (hL t ht).2)
     have hd : dead (.tuple #[e.1, e.2]) ↔ deadB E₀ den n e.2 = Bool.true := by
       constructor
       · rintro ⟨e', me', h, d⟩
@@ -621,17 +652,17 @@ def NDom (Dm : Term → Prop) (t : Term) : Prop := t = .atom "term" ∨ Dm t
 def nden (dden : Term → List V → Prop) (t : Term) (x : List V) : Prop := t = .atom "term" ∨ dden t x
 
 /-- The fold of `fun_normalize/2` intersects the domains of the lines, and gathers the lines in reverse. -/
-theorem domain_fold (fd : FunDom Dm E den dden K (.map [])) {n : Nat} :
-    ∀ (Q : List (List (Term × List Term × Term))), (∀ q ∈ Q, PosOk E n q) →
+theorem domain_fold {Args : List Term → Prop} (fd : FunDom Dm E den dden K (.map []) Args) {n : Nat} :
+    ∀ (Q : List (List (Term × List Term × Term))), (∀ q ∈ Q, PosOk E n q) → (∀ q ∈ Q, ∀ p ∈ q, Args p.2.1) →
       ∀ (dom₀ : Term) (acc : List (List (Term × List Term × Term))), NDom Dm dom₀ →
       ∃ dom, NDom Dm dom ∧ (Q ≠ [] → Dm dom) ∧ (∀ m, K + 2 ≤ m → Erlang.lists.«foldl_1/3» (D m)
           (.function false "Elixir.Module.Types.Descr" "-fun_normalize/2-fun-0-" 2 #[])
           (.tuple #[dom₀, Term.list (acc.map encP)]) (Term.list (Q.map encP)) =
             .ok (.tuple #[dom, Term.list ((Q.reverse ++ acc).map encP)])) ∧
         ∀ x, nden dden dom x ↔ nden dden dom₀ x ∧ ∀ q ∈ Q, ∃ p ∈ semP den q, FunSem.InDomR p.1 x
-  | [], _, dom₀, acc, h₀ => ⟨dom₀, h₀, fun h => absurd rfl h, fun m _ => by simp [Erlang.lists.«foldl_1/3», Term.list], fun x => by simp⟩
-  | q :: Q, hQ, dom₀, acc, h₀ => by
-    obtain ⟨fdom, hfd, rfd, sfd⟩ := fetch_domain_sem fd n q (hQ q List.mem_cons_self)
+  | [], _, _, dom₀, acc, h₀ => ⟨dom₀, h₀, fun h => absurd rfl h, fun m _ => by simp [Erlang.lists.«foldl_1/3», Term.list], fun x => by simp⟩
+  | q :: Q, hQ, hQA, dom₀, acc, h₀ => by
+    obtain ⟨fdom, hfd, rfd, sfd⟩ := fetch_domain_sem fd n q (hQ q List.mem_cons_self) (hQA q List.mem_cons_self)
     obtain ⟨dom₁, h₁, run₁, sem₁⟩ : ∃ dom₁, NDom Dm dom₁ ∧ (∀ m, K ≤ m →
         Elixir.Module.Types.Descr.«bare_intersection/2» (D m) dom₀ fdom = .ok dom₁) ∧
         ∀ x, nden dden dom₁ x ↔ nden dden dom₀ x ∧ dden fdom x := by
@@ -649,7 +680,8 @@ theorem domain_fold (fd : FunDom Dm E den dden K (.map [])) {n : Nat} :
           obtain ⟨X, rfl⟩ := fd.isMap ht; cases e
         simp only [nden, nt hc, nt h₀, false_or]
         exact sc x
-    obtain ⟨dom, hd, hne, run, sem⟩ := domain_fold fd Q (fun q' mq => hQ q' (List.mem_cons_of_mem _ mq)) dom₁ (q :: acc) h₁
+    obtain ⟨dom, hd, hne, run, sem⟩ := domain_fold fd Q (fun q' mq => hQ q' (List.mem_cons_of_mem _ mq))
+      (fun q' mq => hQA q' (List.mem_cons_of_mem _ mq)) dom₁ (q :: acc) h₁
     have hdm : Dm dom := by
       cases Q with
       | nil =>
@@ -718,8 +750,8 @@ theorem lookup_drop (n : Int) (R : List (Term × Term)) (q : Term) :
       (if q = .integer n then none else mapLookup R q : Option Term) :=
   lookup_drop_key (.integer n) (integer_compareExact_eq n) (fun x => compareExact_eq_integer x n) R q
 
-theorem arityBdds_drop {R : List (Term × Term)} (h : ArityBdds E R) (n : Int) :
-    ArityBdds E (R.filter fun e => !decide (Term.compareExact (Term.fuel (.integer n) e.1) (.integer n) e.1 = .eq)) := by
+theorem arityBdds_drop {R : List (Term × Term)} {A : List Term → Prop} (h : ArityBdds E R A) (n : Int) :
+    ArityBdds E (R.filter fun e => !decide (Term.compareExact (Term.fuel (.integer n) e.1) (.integer n) e.1 = .eq)) A := by
   intro q v hv
   classical
   rw [lookup_drop] at hv
@@ -740,18 +772,23 @@ structure NormOk (E E₀ : Term → Prop) (den : Term → V → Prop) (n : Nat) 
       (∀ q' ∈ semP den N, ¬∀ r ∈ g, FunSem.Allows q' r) → eval (valF E₀ den g) b = Bool.true
 
 /-- `fun_bdd_to_pos_dnf/2` on the lines of a BDD of arrows. -/
-theorem pos_dnf_norm (fe : FunElem E den K (.map [])) (fd : FunDom Dm E den dden K (.map [])) {E₀ : Term → Prop}
+theorem pos_dnf_norm {Args : List Term → Prop} (fe : FunElem E den K (.map []))
+    (fd : FunDom Dm E den dden K (.map []) Args) {E₀ : Term → Prop}
     (cg : DenCongr E₀ den) (hE : ∀ a, E a → E₀ a) {n : Nat} {L : Term → Prop} (hL : ∀ t, L t → FunLit E n t)
-    {b : Term} (wb : Bdd L b) :
+    {b : Term} (wb : Bdd L b)
+    (hLA : ∀ t, L t → ArgsOf Args t := by intros; exact fun _ _ _ _ => ⟨trivial, trivial⟩)
+    (hTop : Args (List.replicate n (.map [])) := by trivial) :
     ∃ Q, (∀ m, K + 5 ≤ m → Elixir.Module.Types.Descr.«fun_bdd_to_pos_dnf/2» (D m) (.integer n) b =
-      .ok (Term.list (Q.map encP))) ∧ NormOk E E₀ den n b Q := by
+      .ok (Term.list (Q.map encP))) ∧ NormOk E E₀ den n b Q ∧ ∀ q ∈ Q, ∀ p ∈ q, Args p.2.1 := by
   by_cases top : b = .atom "bdd_top"
   · subst top
     obtain ⟨k, leaf⟩ := leaf_fun (List.replicate n (.map []))
     let a : Term × List Term × Term := (.integer k, List.replicate n (.map []), .atom "term")
     have semT : semP den [a] = [FunSem.top n] := semP_top fe k n
     refine ⟨[[a]], fun m _ => ?_, ⟨fun q mq => ?_, fun q mq => by rw [List.mem_singleton.mp mq]; simp, fun g vg _ => ⟨[a], List.mem_singleton_self _, ?_⟩,
-      fun q mq => ⟨[], by simp [PosOk], ?_, fun g _ _ => eval_top _⟩⟩⟩
+      fun q mq => ⟨[], by simp [PosOk], ?_, fun g _ _ => eval_top _⟩⟩, fun q mq p mp => ?_⟩
+    rotate_right
+    · rw [List.mem_singleton.mp mq] at mp; rw [List.mem_singleton.mp mp]; exact hTop
     · rw [Elixir.Module.Types.Descr.«fun_bdd_to_pos_dnf/2».eq_def]
       simp [dup_nat, leaf, encP, Term.list, a]
     · rw [List.mem_singleton.mp mq]
@@ -765,8 +802,8 @@ theorem pos_dnf_norm (fe : FunElem E den K (.map [])) (fd : FunDom Dm E den dden
     · rw [List.mem_singleton.mp mq, semT]
       simp only [semP, List.map_nil]
       exact fun h => FunSem.lineEmpty_nil n ((FunSem.lineEmpty_top n []).mpr h)
-  · obtain ⟨Q, run, pos, ne, cover, live⟩ := pos_dnf_run fe fd cg hE hL wb top
-    exact ⟨Q, run, ⟨pos, ne, cover, live⟩⟩
+  · obtain ⟨Q, run, pos, ne, cover, live, args⟩ := pos_dnf_run fe fd cg hE hL wb top hLA hTop
+    exact ⟨Q, run, ⟨pos, ne, cover, live⟩, args⟩
 
 theorem foldl3_of_1 (d : Dispatcher) (mo nm : String) (caps : Array Term) (acc r : Term) (l : List Term)
     (h : Erlang.lists.«foldl_1/3» d (.function false mo nm 2 caps) acc (Term.list l) = .ok r) :
@@ -782,9 +819,11 @@ theorem foldl3_of_1 (d : Dispatcher) (mo nm : String) (caps : Array Term) (acc r
 
 /-- `fun_normalize/2` on a union of arities, at the arity `n`: the domain and lines of the BDD of `n` when it holds
 functions, or else `:badfun` exactly when no arity holds functions, and `:badarity` otherwise. -/
-theorem normalize_union (fe : FunElem E den K (.map [])) (fd : FunDom Dm E den dden K (.map []))
+theorem normalize_union {Args : List Term → Prop} (fe : FunElem E den K (.map []))
+    (fd : FunDom Dm E den dden K (.map []) Args)
     {E₀ : Term → Prop} (cg : DenCongr E₀ den) (hE : ∀ a, E a → E₀ a) {X R : List (Term × Term)}
-    (hX : mapLookup X (.atom "fun") = some (.tuple #[.atom "union", .map R])) (hR : ArityBdds E R) (n : Nat) :
+    (hX : mapLookup X (.atom "fun") = some (.tuple #[.atom "union", .map R])) (hR : ArityBdds E R Args) (n : Nat)
+    (hTop : Args (List.replicate n (.map [])) := by trivial) :
     ∃ res, (∀ m, K + 8 ≤ m → Elixir.Module.Types.Descr.«fun_normalize/2» (D m) (.map X) (.integer n) = .ok res) ∧
       ((∃ b dom Q, mapLookup R (.integer n) = some b ∧ NormOk E E₀ den n b Q ∧ Q ≠ [] ∧ Dm dom ∧
           (∀ x, dden dom x ↔ ∀ q ∈ Q, ∃ p ∈ semP den q, FunSem.InDomR p.1 x) ∧
@@ -803,7 +842,7 @@ theorem normalize_union (fe : FunElem E den K (.map [])) (fd : FunDom Dm E den d
     intro ρ; simp [evalR, rest, lookup_drop, -integer_compareExact_eq]
   -- What `bdds_non_empty_arities/1` answers on the other arities, once the arity `n` holds no function.
   have others : ∀ (dead : ∀ g : List (FunSem.Row V), (∀ r ∈ g, FunSem.ValidRow n r) →
-      evalR R (.integer n) (valF E₀ den g) = Bool.false) (R' : List (Term × Term)), ArityBdds E R' →
+      evalR R (.integer n) (valF E₀ den g) = Bool.false) (R' : List (Term × Term)), ArityBdds E R' Args →
       (∀ (a : Nat) ρ, a ≠ n → evalR R' (.integer a) ρ = evalR R (.integer a) ρ) →
       (∀ ρ, evalR R' (.integer n) ρ = Bool.false ∨ evalR R' (.integer n) ρ = evalR R (.integer n) ρ) →
       ∃ res, (∀ m, K + 5 ≤ m → (do
@@ -882,8 +921,8 @@ theorem normalize_union (fe : FunElem E den K (.map [])) (fd : FunDom Dm E den d
     obtain ⟨n', hn', L, hL, wb⟩ := hR _ _ hl
     simp only [Term.integer.injEq] at hn'
     obtain rfl : n = n' := by omega
-    obtain ⟨Q, rQ, nQ⟩ := pos_dnf_norm fe fd cg hE hL wb
-    obtain ⟨dom, -, hdom, rdom, sdom⟩ := domain_fold fd Q nQ.pos (.atom "term") [] (Or.inl rfl)
+    obtain ⟨Q, rQ, nQ, qA⟩ := pos_dnf_norm fe fd cg hE (fun t ht => (hL t ht).1) wb (fun t ht => (hL t ht).2) hTop
+    obtain ⟨dom, -, hdom, rdom, sdom⟩ := domain_fold fd Q nQ.pos qA (.atom "term") [] (Or.inl rfl)
     have fold : ∀ m, K + 2 ≤ m → Erlang.lists.«foldl/3» (D m)
         (.function false "Elixir.Module.Types.Descr" "-fun_normalize/2-fun-0-" 2 #[])
         (.tuple #[.atom "term", .nil]) (Term.list (Q.map encP)) =
@@ -1244,9 +1283,11 @@ theorem normOk_live {E₀ : Term → Prop} {n : Nat} {b : Term} {Q : List (List 
 /-- `fun_normalize_both/3` on a static union of arities, at the arity `n`: the domain and lines of the BDD of `n`
 when it holds functions and no other arity does, or else neither `{:ok, _}` nor `{:ok, _, _, _}`, and `:badfun`
 exactly when no arity holds functions. -/
-theorem normalize_both_union (fe : FunElem E den K (.map [])) (fd : FunDom Dm E den dden K (.map []))
+theorem normalize_both_union {Args : List Term → Prop} (fe : FunElem E den K (.map []))
+    (fd : FunDom Dm E den dden K (.map []) Args)
     {E₀ : Term → Prop} (cg : DenCongr E₀ den) (hE : ∀ a, E a → E₀ a) {X R : List (Term × Term)}
-    (hX : mapLookup X (.atom "fun") = some (.tuple #[.atom "union", .map R])) (hR : ArityBdds E R) (n : Nat) :
+    (hX : mapLookup X (.atom "fun") = some (.tuple #[.atom "union", .map R])) (hR : ArityBdds E R Args) (n : Nat)
+    (hTop : Args (List.replicate n (.map [])) := by trivial) :
     ∃ nb, (∀ m, K + 8 ≤ m →
         Elixir.Module.Types.Descr.«fun_normalize_both/3» (D m) (.map X) (.atom "nil") (.integer n) = .ok nb) ∧
       ((∃ b dom Q, mapLookup R (.integer n) = some b ∧ NormOk E E₀ den n b Q ∧ Q ≠ [] ∧ Dm dom ∧
@@ -1262,7 +1303,7 @@ theorem normalize_both_union (fe : FunElem E den K (.map [])) (fd : FunDom Dm E 
             ∃ (a : Nat) (g : List (FunSem.Row V)), (∀ r ∈ g, FunSem.ValidRow a r) ∧ a ≠ n ∧
               evalR R (.integer a) (valF E₀ den g) = Bool.true))) := by
   classical
-  obtain ⟨res, run, cs⟩ := normalize_union fe fd cg hE hX hR n
+  obtain ⟨res, run, cs⟩ := normalize_union fe fd cg hE hX hR n hTop
   rcases cs with ⟨b, dom, Q, hb, nQ, ne, hdom, sdom, rfl⟩ | ⟨dead, bf, sh⟩
   · let rest := R.filter fun e => !decide (Term.compareExact (Term.fuel (.integer n) e.1) (.integer n) e.1 = .eq)
     obtain ⟨l, rl, sl⟩ := nonempty_arities_run fe fd cg hE (arityBdds_drop hR n)
@@ -1512,7 +1553,8 @@ theorem arityBdds_of {X R : List (Term × Term)}
     (kR : NatKeys R) : ArityBdds (level t n).E R := by
   intro q v hv
   obtain ⟨a, ha⟩ := kR q (by rw [hv]; rfl)
-  exact ⟨a, ha, LitB (level t n).E v a, fun x hx => funLit_mono (fun e he => he.1) hx, litB_of (bR q v hv) ha⟩
+  exact ⟨a, ha, LitB (level t n).E v a, fun x hx => ⟨funLit_mono (fun e he => he.1) hx, fun _ _ _ _ => ⟨trivial, trivial⟩⟩,
+    litB_of (bR q v hv) ha⟩
 
 /-- What a successful static application of a static map of functions establishes: the map holds no other point,
 its functions have the arity of the arguments, and the arrow from the arguments to the result holds them. -/

@@ -10928,7 +10928,7 @@ defmodule STTDescrProofsTest do
     law(fun_apply_subtype(fun, args, static?, depth, node),
       requires:
         arrows_static?(fun, {depth + 1, node}) and arguments?(args, {depth, node}) and
-          (depth?(depth) and tuple_list_node?(node)) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           match?({:ok, _}, Descr.fun_apply(fun, args, static?)),
       ensures: Descr.subtype?(fun, Descr.fun(args, elem(Descr.fun_apply(fun, args, static?), 1))),
       proof: ~LEAN"""
@@ -10942,8 +10942,36 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.2
+      rotate_left
+      -- Any recursive node: the function and the arguments are types with arrows of the node's group, whose
+      -- function checks are exact.
+      · rw [Erlang.erlang.«+/2_integers»] at hp
+        cases hp
+        have hf : «arrows_static?/2» «fun» (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using checked.1.1.1
+        obtain ⟨l, rfl, hl⟩ := Nest.arguments_ok checked.1.1.2
+        obtain ⟨B, law⟩ := Nest.group_apply_subtype_law canonical_node rn d (by assumption) hf
+          (canon_list canonical_args) hl «static?»
+        refine ⟨max bound B, fun depth deep => ?_⟩
+        obtain ⟨hb, hB⟩ := Nat.max_le.mp deep
+        have requires := requires depth hb
+        simp only [Lynx.apply_eq, «fun_apply_subtype:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at requires
+        obtain ⟨-, hok⟩ := requires
+        obtain ⟨r, run⟩ : ∃ r, Elixir.Module.Types.Descr.«fun_apply/3» (D depth) «fun» (Lynx.Term.list l) «static?» =
+            .ok (.tuple #[.atom "ok", r]) := by
+          cases h : Elixir.Module.Types.Descr.«fun_apply/3» (D depth) «fun» (Lynx.Term.list l) «static?» with
+          | error err => rw [h] at hok; cases hok
+          | ok v =>
+            rw [h, Lynx.Except.ok_bind] at hok
+            split at hok
+            · exact ⟨_, rfl⟩
+            · simp at hok
+        obtain ⟨F, rF, sub⟩ := law depth hB r run
+        simp only [Lynx.apply_eq, «fun_apply_subtype:ensures/5»]
+        simp [run, Erlang.erlang.«element/2», rF, sub, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
@@ -10972,7 +11000,7 @@ defmodule STTDescrProofsTest do
     law(fun_apply_arity(fun, args, static?, depth, node),
       requires:
         arrows_static?(fun, {depth + 1, node}) and arguments?(args, {depth, node}) and
-          (depth?(depth) and tuple_list_node?(node)) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           match?({:ok, _}, Descr.fun_apply(fun, args, static?)),
       ensures: Descr.subtype?(fun, Descr.fun(length(args))),
       proof: ~LEAN"""
@@ -10986,8 +11014,36 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.2
+      rotate_left
+      -- Any recursive node: the function and the arguments are types with arrows of the node's group, whose
+      -- function checks are exact.
+      · rw [Erlang.erlang.«+/2_integers»] at hp
+        cases hp
+        have hf : «arrows_static?/2» «fun» (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using checked.1.1.1
+        obtain ⟨l, rfl, hl⟩ := Nest.arguments_ok checked.1.1.2
+        obtain ⟨B, law⟩ := Nest.group_apply_arity_law canonical_node rn d (by assumption) hf
+          (canon_list canonical_args) hl «static?»
+        refine ⟨max bound B, fun depth deep => ?_⟩
+        obtain ⟨hb, hB⟩ := Nat.max_le.mp deep
+        have requires := requires depth hb
+        simp only [Lynx.apply_eq, «fun_apply_arity:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at requires
+        obtain ⟨-, hok⟩ := requires
+        obtain ⟨r, run⟩ : ∃ r, Elixir.Module.Types.Descr.«fun_apply/3» (D depth) «fun» (Lynx.Term.list l) «static?» =
+            .ok (.tuple #[.atom "ok", r]) := by
+          cases h : Elixir.Module.Types.Descr.«fun_apply/3» (D depth) «fun» (Lynx.Term.list l) «static?» with
+          | error err => rw [h] at hok; cases hok
+          | ok v =>
+            rw [h, Lynx.Except.ok_bind] at hok
+            split at hok
+            · exact ⟨_, rfl⟩
+            · simp at hok
+        have top := law depth hB r run
+        simp only [Lynx.apply_eq, «fun_apply_arity:ensures/5»]
+        simp [length_list, fun_arity_run, top, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
@@ -11016,7 +11072,7 @@ defmodule STTDescrProofsTest do
     law(fun_apply_domain(fun, args, static?, depth, node),
       requires:
         arrows_static?(fun, {depth + 1, node}) and arguments?(args, {depth, node}) and
-          (depth?(depth) and tuple_list_node?(node)) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           inhabited?(args) and not Descr.empty?(fun) and
           Descr.subtype?(fun, Descr.fun(args, Descr.term())),
       ensures: match?({:ok, _}, Descr.fun_apply(fun, args, static?)),
@@ -11031,8 +11087,27 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.2
+      rotate_left
+      -- Any recursive node: the function and the arguments are types with arrows of the node's group, whose
+      -- function checks are exact.
+      · rw [Erlang.erlang.«+/2_integers»] at hp
+        cases hp
+        have hf : «arrows_static?/2» «fun» (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using checked.1.1.1.1.1
+        obtain ⟨l, rfl, hl⟩ := Nest.arguments_ok checked.1.1.1.1.2
+        obtain ⟨B, law⟩ := Nest.group_apply_domain_law canonical_node rn d (by assumption) hf
+          (canon_list canonical_args) hl «static?»
+        refine ⟨max bound B, fun depth deep => ?_⟩
+        obtain ⟨hb, hB⟩ := Nat.max_le.mp deep
+        have requires := requires depth hb
+        simp only [Lynx.apply_eq, «fun_apply_domain:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at requires
+        obtain ⟨⟨⟨-, inh⟩, ne⟩, sub⟩ := requires
+        obtain ⟨r, run⟩ := law depth hB inh ne sub
+        simp only [Lynx.apply_eq, «fun_apply_domain:ensures/5»]
+        simp [run, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
@@ -11052,7 +11127,7 @@ defmodule STTDescrProofsTest do
     law(fun_apply_badfun(fun, args, static?, depth, node),
       requires:
         arrows_static?(fun, {depth + 1, node}) and arguments?(args, {depth, node}) and
-          (depth?(depth) and tuple_list_node?(node)) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           inhabited?(args) and (Descr.empty?(fun) or not Descr.subtype?(fun, Descr.fun())),
       ensures: Descr.fun_apply(fun, args, static?) == :badfun,
       proof: ~LEAN"""
@@ -11066,8 +11141,27 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.2
+      rotate_left
+      -- Any recursive node: the function and the arguments are types with arrows of the node's group, whose
+      -- function checks are exact.
+      · rw [Erlang.erlang.«+/2_integers»] at hp
+        cases hp
+        have hf : «arrows_static?/2» «fun» (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using checked.1.1.1.1
+        obtain ⟨l, rfl, hl⟩ := Nest.arguments_ok checked.1.1.1.2
+        obtain ⟨B, law⟩ := Nest.group_apply_badfun_law canonical_node rn d (by assumption) hf
+          (canon_list canonical_args) hl «static?»
+        refine ⟨max bound B, fun depth deep => ?_⟩
+        obtain ⟨hb, hB⟩ := Nat.max_le.mp deep
+        have requires := requires depth hb
+        simp only [Lynx.apply_eq, «fun_apply_badfun:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at requires
+        obtain ⟨⟨-, inh⟩, bad⟩ := requires
+        have run := law depth hB inh bad
+        simp only [Lynx.apply_eq, «fun_apply_badfun:ensures/5»]
+        simp [run, Erlang.erlang.«==/2», Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
@@ -11088,7 +11182,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(fun, {depth + 1, node}) and gradual_arguments?(args, {depth, node}) and
           is_boolean(static?) and
-          arrows_static?(g, {depth + 1, node}) and arguments?(ss, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and
+          arrows_static?(g, {depth + 1, node}) and arguments?(ss, {depth, node}) and (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           materializes?(g, fun) and all_materialize?(ss, args) and
           match?({:ok, _}, Descr.fun_apply(fun, args, static?)) and
           match?({:ok, _}, Descr.fun_apply(g, ss, static?)),
@@ -11108,8 +11202,41 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.1.2
+      rotate_left
+      -- Any recursive node: the function and the arguments are gradual types with arrows of the node's group,
+      -- whose function checks are exact.
+      · obtain ⟨B, law⟩ := Nest.group_apply_sound_law canonical_node rn d (fn := «fun») (args := args) (g := g) (ss := ss) (by assumption) (by assumption)
+          (by assumption) (by assumption) «static?»
+        refine ⟨max bound B, fun depth deep => ?_⟩
+        obtain ⟨hb, hB⟩ := Nat.max_le.mp deep
+        have requires := requires depth hb
+        simp only [Lynx.apply_eq, «fun_apply_sound:requires/7», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at requires
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hf, ha⟩, hs⟩, hg⟩, hss⟩, -⟩, mg⟩, mss⟩, ok₁⟩, ok₂⟩ := requires
+        obtain ⟨r₁, run₁⟩ : ∃ r, Elixir.Module.Types.Descr.«fun_apply/3» (D depth) «fun» args «static?» =
+            .ok (.tuple #[.atom "ok", r]) := by
+          cases h : Elixir.Module.Types.Descr.«fun_apply/3» (D depth) «fun» args «static?» with
+          | error err => rw [h] at ok₁; cases ok₁
+          | ok v =>
+            rw [h, Lynx.Except.ok_bind] at ok₁
+            split at ok₁
+            · exact ⟨_, rfl⟩
+            · simp at ok₁
+        obtain ⟨r₂, run₂⟩ : ∃ r, Elixir.Module.Types.Descr.«fun_apply/3» (D depth) g ss «static?» =
+            .ok (.tuple #[.atom "ok", r]) := by
+          cases h : Elixir.Module.Types.Descr.«fun_apply/3» (D depth) g ss «static?» with
+          | error err => rw [h] at ok₂; cases ok₂
+          | ok v =>
+            rw [h, Lynx.Except.ok_bind] at ok₂
+            split at ok₂
+            · exact ⟨_, rfl⟩
+            · simp at ok₂
+        obtain ⟨u₁, ub₁, sub⟩ := law depth hB (by simpa using hf) ha (Nest.boolean_mode hs) (by simpa using hg) hss
+          mg mss r₁ r₂ run₁ run₂
+        simp only [Lynx.apply_eq, «fun_apply_sound:ensures/7»]
+        simp [run₁, run₂, Erlang.erlang.«element/2», ub₁, sub, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
@@ -11181,7 +11308,7 @@ defmodule STTDescrProofsTest do
     law(fun_apply_upper(fun, args, others, static?, depth, node),
       requires:
         arrows_gradual?(fun, {depth + 1, node}) and gradual_arguments?(args, {depth, node}) and
-          gradual_arguments?(others, {depth, node}) and is_boolean(static?) and (depth?(depth) and tuple_list_node?(node)) and
+          gradual_arguments?(others, {depth, node}) and is_boolean(static?) and (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           uppers_in?(args, others) and match?({:ok, _}, Descr.fun_apply(fun, args, static?)) and
           match?({:ok, _}, Descr.fun_apply(fun, others, static?)),
       ensures:
@@ -11200,8 +11327,41 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.2
+      rotate_left
+      -- Any recursive node: the function and the arguments are gradual types with arrows of the node's group,
+      -- whose function checks are exact.
+      · obtain ⟨B, law⟩ := Nest.group_apply_upper_law canonical_node rn d (fn := «fun») (args := args) (others := others) (by assumption) (by assumption)
+          (by assumption) «static?»
+        refine ⟨max bound B, fun depth deep => ?_⟩
+        obtain ⟨hb, hB⟩ := Nat.max_le.mp deep
+        have requires := requires depth hb
+        simp only [Lynx.apply_eq, «fun_apply_upper:requires/6», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at requires
+        obtain ⟨⟨⟨⟨⟨⟨⟨hf, ha⟩, ho⟩, hs⟩, -⟩, hu⟩, ok₁⟩, ok₂⟩ := requires
+        obtain ⟨r₁, run₁⟩ : ∃ r, Elixir.Module.Types.Descr.«fun_apply/3» (D depth) «fun» args «static?» =
+            .ok (.tuple #[.atom "ok", r]) := by
+          cases h : Elixir.Module.Types.Descr.«fun_apply/3» (D depth) «fun» args «static?» with
+          | error err => rw [h] at ok₁; cases ok₁
+          | ok v =>
+            rw [h, Lynx.Except.ok_bind] at ok₁
+            split at ok₁
+            · exact ⟨_, rfl⟩
+            · simp at ok₁
+        obtain ⟨r₂, run₂⟩ : ∃ r, Elixir.Module.Types.Descr.«fun_apply/3» (D depth) «fun» others «static?» =
+            .ok (.tuple #[.atom "ok", r]) := by
+          cases h : Elixir.Module.Types.Descr.«fun_apply/3» (D depth) «fun» others «static?» with
+          | error err => rw [h] at ok₂; cases ok₂
+          | ok v =>
+            rw [h, Lynx.Except.ok_bind] at ok₂
+            split at ok₂
+            · exact ⟨_, rfl⟩
+            · simp at ok₂
+        obtain ⟨u₁, u₂, ub₁, ub₂, sub⟩ := law depth hB (by simpa using hf) ha ho (Nest.boolean_mode hs) hu r₁ r₂
+          run₁ run₂
+        simp only [Lynx.apply_eq, «fun_apply_upper:ensures/6»]
+        simp [run₁, run₂, Erlang.erlang.«element/2», ub₁, ub₂, sub, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
@@ -11263,7 +11423,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(fun, {depth + 1, node}) and gradual_arguments?(args, {depth, node}) and
           arrows_gradual?(fun2, {depth + 1, node}) and gradual_arguments?(args2, {depth, node}) and
-          (depth?(depth) and tuple_list_node?(node)) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           precise?(fun, fun2) and all_precise?(args, args2) and
           match?({:ok, _}, Descr.fun_apply(fun, args, false)),
       ensures:
@@ -11282,8 +11442,31 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.2
+      rotate_left
+      -- Any recursive node: the function and the arguments are gradual types with arrows of the node's group,
+      -- whose function checks are exact.
+      · obtain ⟨B, law⟩ := Nest.group_apply_precise_law canonical_node rn d (fn := «fun») (args := args) (fn₂ := fun2) (args₂ := args2) (by assumption) (by assumption)
+          (by assumption) (by assumption)
+        refine ⟨max bound B, fun depth deep => ?_⟩
+        obtain ⟨hb, hB⟩ := Nat.max_le.mp deep
+        have requires := requires depth hb
+        simp only [Lynx.apply_eq, «fun_apply_precise:requires/6», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at requires
+        obtain ⟨⟨⟨⟨⟨⟨⟨hf, ha⟩, hf₂⟩, ha₂⟩, -⟩, pf⟩, pa⟩, ok₁⟩ := requires
+        obtain ⟨r₁, run₁⟩ : ∃ r, Elixir.Module.Types.Descr.«fun_apply/3» (D depth) «fun» args (.atom "false") =
+            .ok (.tuple #[.atom "ok", r]) := by
+          cases h : Elixir.Module.Types.Descr.«fun_apply/3» (D depth) «fun» args (.atom "false") with
+          | error err => rw [h] at ok₁; cases ok₁
+          | ok v =>
+            rw [h, Lynx.Except.ok_bind] at ok₁
+            split at ok₁
+            · exact ⟨_, rfl⟩
+            · simp at ok₁
+        obtain ⟨r₂, e₂, prec⟩ := law depth hB (by simpa using hf) ha (by simpa using hf₂) ha₂ pf pa r₁ run₁
+        simp only [Lynx.apply_eq, «fun_apply_precise:ensures/6»]
+        simp [run₁, e₂, Erlang.erlang.«element/2», prec, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
@@ -11345,7 +11528,7 @@ defmodule STTDescrProofsTest do
     law(fun_apply_modes(fun, args, depth, node),
       requires:
         arrows_gradual?(fun, {depth + 1, node}) and gradual_arguments?(args, {depth, node}) and
-          (depth?(depth) and tuple_list_node?(node)) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           (match?({:ok, _}, Descr.fun_apply(fun, args, true)) or
              match?({:ok, _}, Descr.fun_apply(fun, args, false))),
       ensures:
@@ -11366,8 +11549,38 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.2
+      rotate_left
+      -- Any recursive node: the function and the arguments are gradual types with arrows of the node's group,
+      -- whose function checks are exact.
+      · obtain ⟨B, law⟩ := Nest.group_apply_modes_law canonical_node rn d (fn := «fun») (args := args) (by assumption) (by assumption)
+        refine ⟨max bound B, fun depth deep => ?_⟩
+        obtain ⟨hb, hB⟩ := Nat.max_le.mp deep
+        have requires := requires depth hb
+        simp only [Lynx.apply_eq, «fun_apply_modes:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at requires
+        obtain ⟨⟨⟨hf, ha⟩, -⟩, hok⟩ := requires
+        rcases law depth hB (by simpa using hf) ha with ⟨r₁, r₂, u₁, u₂, e₁, e₂, ub₁, ub₂, eq⟩ | ⟨F₁, F₂⟩
+        · simp only [Lynx.apply_eq, «fun_apply_modes:ensures/4»]
+          simp [e₁, e₂, ub₁, ub₂, eq, Lynx.Term.true]
+        · exfalso
+          generalize Elixir.Module.Types.Descr.«fun_apply/3» (D depth) «fun» args (.atom "true") = x₁ at F₁ hok
+          generalize Elixir.Module.Types.Descr.«fun_apply/3» (D depth) «fun» args (.atom "false") = x₂ at F₂ hok
+          cases x₁ with
+          | error err => simp at hok
+          | ok v₁ =>
+            simp only [Lynx.Except.ok_bind] at hok
+            split at hok
+            · exact F₁ _ rfl
+            · simp only [pure, Except.pure, Lynx.Except.ok_bind] at hok
+              cases x₂ with
+              | error err => simp at hok
+              | ok v₂ =>
+                simp only [Lynx.Except.ok_bind] at hok
+                split at hok
+                · exact F₂ _ rfl
+                · simp at hok
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
