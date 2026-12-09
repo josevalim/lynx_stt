@@ -1268,7 +1268,7 @@ theorem pureFun (t : Term) : ElemFun (Pure t) 10 := by
   refine ⟨fun {a} ha => ?_, fun {a b} ha hb => ?_, fun {a b} ha hb _ => ?_, fun {a b} ha hb _ => ?_⟩
   · rcases ha with rfl | ha | ⟨A, rfl, pA⟩
     · exact Or.inl rfl
-    · exact Or.inr (Or.inr ⟨_, _, ha.eq⟩)
+    · exact (show Static a from Or.inr (Or.inr ⟨_, _, ha.eq⟩)).g
     · exact Or.inr (Or.inl ⟨A, rfl, pA.static⟩)
   · -- Unions.
     rcases ha with rfl | ha' | ⟨A, rfl, pA⟩
@@ -1542,7 +1542,7 @@ theorem addFun (hC : ∀ {a}, C a → a = .atom "term" ∨ ∃ X, a = .map X ∧
   refine ⟨fun {a} ha => ?_, fun {a b} ha hb => ?_, fun {a b} ha hb _ => ?_, fun {a b} ha hb _ => ?_⟩
   · rcases ha with ha | ha
     · exact fops.static ha
-    · exact Or.inr (Or.inr ⟨_, _, ha.eq⟩)
+    · exact (show Static a from Or.inr (Or.inr ⟨_, _, ha.eq⟩)).g
   · -- Unions.
     by_cases at' : a = .atom "term"
     · subst at'; exact ⟨_, Or.inl ops.term, fun m _ => union_term_l _ _⟩

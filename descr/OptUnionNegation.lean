@@ -6269,6 +6269,25 @@ def IsNode (e : Term) : Prop := ∃ (k : Int) (S : List (Term × Term)), e = .tu
 def Static (e : Term) : Prop :=
   e = .atom "term" ∨ (∃ X, e = .map X ∧ mapLookup X (.atom "dynamic") = Option.none) ∨ IsNode e
 
+/-- Static types of any recursive group: the top type, maps without a dynamic part, or nodes `{key, term, equations}`. -/
+def StaticG (e : Term) : Prop :=
+  e = .atom "term" ∨ (∃ X, e = .map X ∧ mapLookup X (.atom "dynamic") = Option.none) ∨
+    ∃ (k : Int) (a : Term) (S : List (Term × Term)), e = .tuple #[.integer k, a, .map S]
+
+theorem Static.g {e : Term} (h : Static e) : StaticG e := by
+  rcases h with h | h | ⟨k, S, rfl⟩
+  · exact Or.inl h
+  · exact Or.inr (Or.inl h)
+  · exact Or.inr (Or.inr ⟨k, _, S, rfl⟩)
+
+theorem split_staticG {e : Term} (h : StaticG e) :
+    Elixir.Module.Types.Descr.«split_dynamic/1» e = .ok (.tuple #[e, e, .atom "false"]) := by
+  rcases h with rfl | ⟨X, rfl, sX⟩ | ⟨k, a, S, rfl⟩
+  · rfl
+  · unfold Elixir.Module.Types.Descr.«split_dynamic/1»
+    simp [getMapKeys_single, sX]
+  · rfl
+
 theorem split_static {e : Term} (h : Static e) :
     Elixir.Module.Types.Descr.«split_dynamic/1» e = .ok (.tuple #[e, e, .atom "false"]) := by
   rcases h with rfl | ⟨X, rfl, sX⟩ | ⟨r, st, g, rfl⟩
@@ -6277,7 +6296,7 @@ theorem split_static {e : Term} (h : Static e) :
     simp [getMapKeys_single, sX]
   · rfl
 
-theorem descr_fields (l : List Term) (hl : ∀ e ∈ l, Static e) :
+theorem descr_fieldsG (l : List Term) (hl : ∀ e ∈ l, StaticG e) :
     ∀ (acc dacc : List Term) (se : Bool), ∃ se' : Bool,
       Elixir.Module.Types.Descr.«tuple_descr_fields/5» (Term.list l) (Term.list acc) (Term.list dacc)
         (.atom "false") (boolAtom se) =
@@ -6295,7 +6314,14 @@ theorem descr_fields (l : List Term) (hl : ∀ e ∈ l, Static e) :
     rw [Elixir.Module.Types.Descr.«tuple_descr_fields/5».eq_def]
     simp only [Term.list] at run ⊢
     cases se <;> cases hd : (Term.compare (Term.fuel x (.map [])) x (.map []) == .eq) <;>
-      simp_all [split_static hx, Lynx.Except.orElse, boolAtom]
+      simp_all [split_staticG hx, Lynx.Except.orElse, boolAtom]
+
+theorem descr_fields (l : List Term) (hl : ∀ e ∈ l, Static e) :
+    ∀ (acc dacc : List Term) (se : Bool), ∃ se' : Bool,
+      Elixir.Module.Types.Descr.«tuple_descr_fields/5» (Term.list l) (Term.list acc) (Term.list dacc)
+        (.atom "false") (boolAtom se) =
+      .ok (Term.tuple #[Term.list (l.reverse ++ acc), Term.list (l.reverse ++ dacc), Term.atom "false", boolAtom se']) :=
+  descr_fieldsG l fun e me => (hl e me).g
 
 theorem bsl27 (x : Int) : Erlang.erlang.«bsl/2» (.integer x) (.integer 27) = .ok (.integer (x <<< (27 : Nat))) := rfl
 
@@ -6326,10 +6352,10 @@ theorem leaf_fun (args : List Term) : ∃ k : Int,
     Erlang.erlang.«is_list/1», Term.list]
 
 /-- The domain of arguments: the closed tuple of them. -/
-theorem args_domain (l : List Term) (hl : ∀ e ∈ l, Static e) : ∃ k : Int,
+theorem args_domainG (l : List Term) (hl : ∀ e ∈ l, StaticG e) : ∃ k : Int,
     Elixir.Module.Types.Descr.«args_to_domain/1» (Term.list l) =
       .ok (.map [(.atom "tuple", .tuple #[.integer k, .atom "closed", Term.list l])]) := by
-  obtain ⟨se, run⟩ := descr_fields l hl [] [] Bool.false
+  obtain ⟨se, run⟩ := descr_fieldsG l hl [] [] Bool.false
   obtain ⟨k, leaf⟩ := leaf_closed l
   refine ⟨k, ?_⟩
   have rev : Erlang.lists.«reverse/1» (Term.list l.reverse) = .ok (Term.list l) := by
@@ -6340,10 +6366,15 @@ theorem args_domain (l : List Term) (hl : ∀ e ∈ l, Static e) : ∃ k : Int,
     Elixir.Module.Types.Descr.«tuple_descr/2», Elixir.Module.Types.Descr.«tuple_descr_static/2»,
     Elixir.Module.Types.Descr.«tuple_new/2», Term.list]
 
+theorem args_domain (l : List Term) (hl : ∀ e ∈ l, Static e) : ∃ k : Int,
+    Elixir.Module.Types.Descr.«args_to_domain/1» (Term.list l) =
+      .ok (.map [(.atom "tuple", .tuple #[.integer k, .atom "closed", Term.list l])]) :=
+  args_domainG l fun e me => (hl e me).g
+
 /-- Element types that also unite into element types, decide subtyping and disjointness, and are static,
 with the same results at every call depth from `K`. -/
 structure ElemFun (E : Term → Prop) (K : Nat) (P : List (Term × Term) → Prop := fun _ => True) : Prop where
-  static : ∀ {a}, E a → Static a
+  static : ∀ {a}, E a → StaticG a
   union : ∀ {a b}, E a → E b → ∃ c, E c ∧ ∀ m, K ≤ m →
     Elixir.Module.Types.Descr.«bare_union/2» (D m) a b = .ok c
   sub : ∀ {a b}, E a → E b → ∀ [SeenP P []], BoolAt K (fun m => Elixir.Module.Types.Descr.«subtype?/2» (D m) a b)
@@ -6906,7 +6937,7 @@ theorem domains_total {J : Nat} (ops : ElemOk E K P) (jops : ElemDisj E J P) (hJ
 theorem negation_total (ops : ElemOk E K P) (dops : ElemDiff E K) (fops : ElemFun E K P) (hnone : E (.map []))
     {ret : Term} (hret : E ret) :
     ∃ neg, E neg ∧ ∀ m, K ≤ m → Elixir.Module.Types.Descr.«bare_negation/1» (D m) ret = .ok neg := by
-  rcases fops.static hret with rfl | ⟨X, rfl, -⟩ | ⟨r, st, g, rfl⟩
+  rcases fops.static hret with rfl | ⟨X, rfl, -⟩ | ⟨r, a, st, rfl⟩
   · exact ⟨.map [], hnone, fun m _ => by unfold Elixir.Module.Types.Descr.«bare_negation/1»; rfl⟩
   all_goals
     obtain ⟨c, hc, rc⟩ := dops.diff ops.term hret
@@ -7023,11 +7054,14 @@ theorem fun_line_total {J : Nat} (ops : ElemOk E K P) (dops : ElemDiff E K) (fop
       simp only [Term.list] at h ⊢
       simp [margs, leaf, h]
 
+/-- The keys `fun_empty?/2` puts in seen sets for a function field: an arity and its BDD. -/
+def FunKey (w k b : Term) : Prop := ∃ R, w = .tuple #[.atom "union", .map R] ∧ mapLookup R k = some b
+
 /-- Function types of element types decide their emptiness at every call depth from `K + 5`. -/
 theorem fun_total {J : Nat} (ops : ElemOk E K P) (dops : ElemDiff E K) (fops : ElemFun E K P) (jops : ElemDisj E J P)
     (hJ : J + 3 ≤ K) (dm : DomOk Dm E K P)
     (hnone : E (.map [])) {w : Term} (fw : FField E w) (S : List (Term × Term))
-    (hP : ∀ k b, S.any (fun s => decide (Term.compareExact (Term.fuel (.cons k b) s.1) (.cons k b) s.1 = .eq)) =
+    (hP : ∀ k b, FunKey w k b → S.any (fun s => decide (Term.compareExact (Term.fuel (.cons k b) s.1) (.cons k b) s.1 = .eq)) =
       Bool.false → SeenP P (mapPut (.cons k b) (.atom "true") S) := by intros; exact inferInstance) :
     BoolAt (K + 5) (fun m => Elixir.Module.Types.Descr.«fun_empty?/2» (D m) w (.map S)) := by
   obtain ⟨p, R, rfl, bR⟩ := fw
@@ -7054,7 +7088,7 @@ theorem fun_total {J : Nat} (ops : ElemOk E K P) (dops : ElemDiff E K) (fops : E
       obtain ⟨lb, hlb⟩ := all_uni (K + 4) "Elixir.Module.Types.Descr" "-fun_empty?/2-fun-0-"
         #[.map (mapPut (.cons e.1 e.2) (.atom "true") S)] lines (fun l ml => by
           obtain ⟨pos, negs, rfl, hp, hn⟩ := hlines l ml
-          haveI := hP e.1 e.2 fresh
+          haveI := hP e.1 e.2 ⟨R, rfl, mapLookup_of_mem_mapEntries me⟩ fresh
           obtain ⟨b, hb⟩ := fun_line_total ops dops fops jops hJ dm hnone n (mapPut (.cons e.1 e.2) (.atom "true") S) pos negs hp hn
           refine ⟨b, fun m hm => ?_⟩
           obtain ⟨m', rfl, hm'⟩ := succ_of_le hm
@@ -8510,7 +8544,7 @@ theorem domOk (ops : ElemOk E K) (dops : ElemDiff E K) (fops : ElemFun E K) (hno
   refine ⟨fun l hl => ?_, ⟨[], rfl, ⟨fun q h => by simp [mapLookup] at h, fun name w h => by simp [mapLookup] at h⟩,
     fun q h => by simp [mapLookup] at h⟩, fun ⟨X, e, _⟩ => ⟨X, e⟩, fun {a b} ha hb => ?_, fun {a b} ha hb => ?_,
     fun {a b} ha hb => ?_, fun {a} ha S _ => ?_, fun {a b} ha hb S _ => ?_⟩
-  · obtain ⟨k, run⟩ := args_domain l fun e me => fops.static (hl e me)
+  · obtain ⟨k, run⟩ := args_domainG l fun e me => fops.static (hl e me)
     have look : ∀ q, mapLookup [(Term.atom "tuple", Term.tuple #[.integer k, .atom "closed", Term.list l])] q =
         if compareExact (fuel q (.atom "tuple")) q (.atom "tuple") = .eq then some (.tuple #[.integer k, .atom "closed", Term.list l])
         else Option.none := by
