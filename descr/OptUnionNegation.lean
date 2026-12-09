@@ -8276,7 +8276,7 @@ theorem nest_empty (ops : ElemOk E K P) (dops : ElemDiff E K) (_hnone : E (.map 
       Elixir.Module.Types.Descr.«fun_empty?/2» (D m) w (.map S) = .ok (boolAtom fb))
     (mapB : ∃ mb, ∀ w, mapLookup M (.atom "map") = some w → ∀ m, K + 2 ≤ m →
       Elixir.Module.Types.Descr.«map_empty?/2» (D m) w (.map S) = .ok (boolAtom mb))
-    (hExt : ∀ (name : String) w, mapLookup M (.atom name) = some w →
+    (hExt : ∀ (name : String) w, (name = "tuple" ∨ name = "list") → mapLookup M (.atom name) = some w →
       S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom name) w) e.1) (.cons (.atom name) w) e.1 = .eq)) =
         Bool.false → ∀ S', Erlang.maps.«put/3» (.cons (.atom name) w) (.atom "true") (.map S) = .ok (.map S') →
           SeenP P S' := by intros; exact inferInstance) :
@@ -8295,7 +8295,7 @@ theorem nest_empty (ops : ElemOk E K P) (dops : ElemDiff E K) (_hnone : E (.map 
       · simp at e
       · simp at e
       · simp at e
-      · obtain ⟨lb, hlb⟩ := list_total ops dops tail S f (fun fr S' hp => hExt "list" w h fr S' hp)
+      · obtain ⟨lb, hlb⟩ := list_total ops dops tail S f (fun fr S' hp => hExt "list" w (Or.inr rfl) h fr S' hp)
         exact ⟨lb, fun w' hw' m hm => by cases hw'; exact hlb m hm⟩
   have tupleB : ∃ tb, ∀ w, mapLookup M (.atom "tuple") = some w → ∀ m, K + 2 ≤ m →
       Elixir.Module.Types.Descr.«tuple_empty?/2» (D m) w (.map S) = .ok (boolAtom tb) := by
@@ -8305,7 +8305,7 @@ theorem nest_empty (ops : ElemOk E K P) (dops : ElemDiff E K) (_hnone : E (.map 
       rcases nM.fields _ w h with ⟨e, -, -, -, -⟩ | ⟨e, -⟩ | ⟨-, f⟩ | ⟨e, -⟩ | ⟨e, -⟩
       · exact absurd rfl e
       · simp at e
-      · obtain ⟨tb, htb⟩ := tuple_total ops dops S f (fun fr S' hp => hExt "tuple" w h fr S' hp)
+      · obtain ⟨tb, htb⟩ := tuple_total ops dops S f (fun fr S' hp => hExt "tuple" w (Or.inl rfl) h fr S' hp)
         exact ⟨tb, fun w' hw' m hm => by cases hw'; exact htb m (by omega)⟩
       · simp at e
       · simp at e
