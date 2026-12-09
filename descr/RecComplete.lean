@@ -302,4 +302,72 @@ theorem exactAt {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N)
 
 end
 
+
+theorem tuple_empty_seen {d : Dispatcher} {x : Term} {S : List (Term × Term)}
+    (seen : seenK S (.cons (.atom "tuple") x) = Bool.true) :
+    Elixir.Module.Types.Descr.«tuple_empty?/2» d x (.map S) = .ok (.atom "true") := by
+  simp only [seenK] at seen
+  unfold Elixir.Module.Types.Descr.«tuple_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
+  simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», seen, Term.true]
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+/-- A tuple field without values is found empty, when the checks below the seen set are complete. -/
+theorem tuple_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K') {S : List (Term × Term)}
+    (hS : AllEmpty Nd L N exp S)
+    (IH : ∀ S', AllEmpty Nd L N exp S' → left (univ Nd L N) S' < left (univ Nd L N) S →
+      CompAt Nd L N exp (K' + 12) S')
+    {x : Term} (fx : TField (E0 Nd L N) x) (hU : .cons (.atom "tuple") x ∈ univ Nd L N)
+    (none : ∀ w, ¬keyDen Nd L N exp (.cons (.atom "tuple") x) w) {m : Nat} (hm : K' + 13 ≤ m) :
+    Elixir.Module.Types.Descr.«tuple_empty?/2» (D m) x (.map S) = .ok (.atom "true") := by
+  cases seen : seenK S (.cons (.atom "tuple") x)
+  case true => exact tuple_empty_seen seen
+  have gk : GKey FunTop Nd L N (.cons (.atom "tuple") x) :=
+    Or.inr (Or.inl ⟨"tuple", x, rfl, Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, fx⟩))))⟩)
+  have put : Erlang.maps.«put/3» (.cons (.atom "tuple") x) (.atom "true") (.map S) =
+      .ok (.map (S ++ [(.cons (.atom "tuple") x, .atom "true")])) := by
+    simp [Erlang.maps.«put/3», mapPut_fresh seen]
+  have hS₂ := allEmpty_put no hS gk none
+  obtain ⟨semS, -⟩ := exactAt g no hK ops dops jops hS₂ (IH _ hS₂ (put_left hU seen put))
+  rw [tuple_empty_step seen]
+  have nv : ∀ v : List GW, eval (valT (ELd FunTop Nd L N) (gdw (E0 Nd L N) Nd exp) v) x = Bool.false := by
+    intro v
+    cases e : eval (valT (ELd FunTop Nd L N) (gdw (E0 Nd L N) Nd exp) v) x
+    · rfl
+    · exfalso
+      refine none (gwTup v) (Or.inr (Or.inl ⟨"tuple", x, rfl, by rw [gptW_tup], ?_⟩))
+      rw [gptW_tup, dn_tuple]
+      rcases fx with ⟨k, rfl⟩ | wx
+      · exact denO_top _ _
+      · rw [denO_bdd tlit_not wx]
+        rw [← e]
+        refine eval_ext wx fun t ht => ?_
+        have resp : ∀ (a a' : Term) (y : GW), ELd FunTop Nd L N a → ELd FunTop Nd L N a' →
+            Term.compare (Term.fuel a a') a a' = .eq → gdw (E0 Nd L N) Nd exp a' y → gdw (E0 Nd L N) Nd exp a y :=
+          fun a a' y ha ha' c d => gdw_resp no ha ha' c y d
+        have ht' : TupleLit (ELd FunTop Nd L N) t := by
+          obtain ⟨⟨⟨k, tag, l, rfl, gt, el⟩, -⟩, -⟩ := ht
+          exact ⟨k, tag, l, rfl, gt, fun e me => e0_eld (el e me)⟩
+        have i₁ := valT_iffR resp ht' (v := v)
+        have i₂ := valT_iffR (E := E0 Nd L N) (fun a a' y ha ha' c d => resp a a' y (e0_eld ha) (e0_eld ha') c d)
+          ht.1.1 (v := v)
+        cases h₁ : valT (ELd FunTop Nd L N) (gdw (E0 Nd L N) Nd exp) v t <;>
+          cases h₂ : valT (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) v t <;> simp_all
+  rcases fx with ⟨k, rfl⟩ | wx
+  · exfalso
+    have := nv []
+    rw [eval_leaf, vT_top] at this; cases this
+  have okLit : ∀ t, TLit (E0 Nd L N) t → TupleOk (ELd FunTop Nd L N) t := fun t ht => by
+    obtain ⟨⟨⟨k, tag, l, rfl, gt, el⟩, nt⟩, -⟩ := ht
+    exact ⟨⟨k, tag, l, rfl, gt, fun e me => e0_eld (el e me)⟩, nt⟩
+  have := tuple_bdd_val (ops.mono (by omega)) (dops.mono (by omega)) semS.toElemSem (m := m) (by omega) _ rfl wx okLit
+    _ [] ⟨"open", [], rfl, Or.inl rfl, by simp⟩ (by simp) fun v _ _ => nv v
+  simpa [Term.list] using this
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
