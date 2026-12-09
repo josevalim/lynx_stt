@@ -13,6 +13,20 @@ each tower gives the next one (`tower_step`), and the hashed nested types of dep
 classes give the leveled operations above the hashed types of every depth (`tdh_levels`), hence the optimized
 operations of the hashed nested types of every depth, differences included (`tdh_opt_total`, `env_opt_all`). -/
 
+/-- Maps with the same lookups as a map of three element classes are maps of those classes. -/
+theorem xcl3_lookup_congr {Fn : Term → Prop} {Nd : List Term} {Et El Em : Term → Prop} {H : Nat}
+    (hn : ∀ X : List (Term × Term), Term.map X ∉ Nd) {A B : List (Term × Term)} (h : XCL3 Fn Nd Et El Em H (.map B))
+    (e : ∀ q, mapLookup A q = mapLookup B q) : XCL3 Fn Nd Et El Em H (.map A) := by
+  rcases h with h | h | ⟨M, h, sM⟩
+  · cases h
+  · exact absurd h (hn B)
+  · cases h; exact Or.inr (Or.inr ⟨A, rfl, sM.congr e⟩)
+
+/-- Under a deep invariant, the group's nodes are not maps. -/
+theorem group_map_notin {Nd L : List Term} {N K₀ : Nat} (g : GroupOk Nd L N K₀) (X : List (Term × Term)) :
+    Term.map X ∉ Nd := fun m => by
+  obtain ⟨x, y, z, e⟩ := (g.nodes _ m).1; cases e
+
 section
 variable {Fn : Term → Prop} {Nd L : List Term} {N K₀ c₀ : Nat} {exp : Term → Term} (g : GroupOk Nd L N K₀)
   (no : NodesOk FunTop Nd L N exp)
@@ -59,7 +73,8 @@ elements of a class `Q` inside the tower's first class, with at most as many map
 more. -/
 theorem tower_step {G : Nat → Term → Prop} (tw : Tw Fn Nd L N exp G) {Q : Term → Prop} {C₁ : Nat}
     (qG : ∀ {a}, Q a → G 0 a) (qT : ∀ {a}, Q a → TD Fn Nd L N C₁ a) :
-    ∃ G', Tw Fn Nd L N exp G' ∧ ∀ {a}, XCL Fn Nd Q (L.length + 1) a → G' 0 a := by
+    ∃ G', Tw Fn Nd L N exp G' ∧ (∀ {a}, XCL Fn Nd Q (L.length + 1) a → G' 0 a) ∧
+      ∀ i {A B : List (Term × Term)}, G' i (.map B) → (∀ q, mapLookup A q = mapLookup B q) → G' i (.map A) := by
   obtain ⟨cd, hcd⟩ := tw.dep 0
   let Inv : Nat × Nat × Nat → Prop := fun p => L.length + 1 ≤ p.2.1 ∧ c₀ ≤ p.2.2 ∧ ∀ {a}, G p.1 a → TD Fn Nd L N p.2.2 a
   have hs : ∀ p : Nat × Nat × Nat, ∃ q : Nat × Nat × Nat, ∃ C₀ Ke : Nat, Inv p → Inv q ∧ p.1 + 1 ≤ q.1 ∧
@@ -97,7 +112,7 @@ theorem tower_step {G : Nat → Term → Prop} (tw : Tw Fn Nd L N exp G) {Q : Te
       fun C hC S => by
         show OptAt _ _ (XT Fn Nd L N G (sq (i + 1)).1 (sq (i + 1)).2.1 (sq (i + 1)).2.2) GW _ _ S
         rw [sq_succ]; exact (step i).2.2.2.2 C hC S⟩
-    bi := fun i => ?_ }, fun {a} h => ?_⟩
+    bi := fun i => ?_ }, fun {a} h => ?_, fun i {A B} h e => xcl3_lookup_congr (group_map_notin g) h e⟩
   · show XT Fn Nd L N G (sq (i + 1)).1 (sq (i + 1)).2.1 (sq (i + 1)).2.2 a
     rw [sq_succ]
     obtain ⟨-, l₁, l₂, l₃, -⟩ := step i
@@ -121,21 +136,22 @@ theorem tower_step {G : Nat → Term → Prop} (tw : Tw Fn Nd L N exp G) {Q : Te
   · exact xcl_xcl3 (fun h => td_mono (show C₁ ≤ max (max C₁ cd) c₀ by omega) (qT h)) qG qG h
 
 /-- The hashed nested types of every depth start a tower. -/
-theorem tdh_towers : ∀ d, ∃ G, Tw Fn Nd L N exp G ∧ ∀ {a}, TDHF Fn Nd L N d a → G 0 a
+theorem tdh_towers : ∀ d, ∃ G, Tw Fn Nd L N exp G ∧ (∀ {a}, TDHF Fn Nd L N d a → G 0 a) ∧
+    ∀ i {A B : List (Term × Term)}, G i (.map B) → (∀ q, mapLookup A q = mapLookup B q) → G i (.map A)
   | 0 => by
     obtain ⟨G, tw⟩ := tdn_tower g no mfx cov fo
-    obtain ⟨G', tw', h⟩ := tower_step g no mfx cov fo tw (Q := E0 Nd L N) (C₁ := 0) (fun h => tw.e0 0 h)
+    obtain ⟨G', tw', h, cg⟩ := tower_step g no mfx cov fo tw (Q := E0 Nd L N) (C₁ := 0) (fun h => tw.e0 0 h)
       (fun h => e0_td h)
-    exact ⟨G', tw', fun ha => h (tdh0_xcl no ha)⟩
+    exact ⟨G', tw', fun ha => h (tdh0_xcl no ha), cg⟩
   | d + 1 => by
-    obtain ⟨G, tw, hd⟩ := tdh_towers d
-    obtain ⟨G', tw', h⟩ := tower_step g no mfx cov fo tw (Q := TDHF Fn Nd L N d) (C₁ := d) hd (fun h => h.1)
-    exact ⟨G', tw', fun ha => h (tdh_xcl no ha)⟩
+    obtain ⟨G, tw, hd, -⟩ := tdh_towers d
+    obtain ⟨G', tw', h, cg⟩ := tower_step g no mfx cov fo tw (Q := TDHF Fn Nd L N d) (C₁ := d) hd (fun h => h.1)
+    exact ⟨G', tw', fun ha => h (tdh_xcl no ha), cg⟩
 
 /-- Leveled operations above the hashed nested types of every depth. -/
 theorem tdh_levels : ∀ d, TDHLevels Fn Nd L N exp d := by
   intro d M
-  obtain ⟨G, tw, hd⟩ := tdh_towers g no mfx cov fo d
+  obtain ⟨G, tw, hd, -⟩ := tdh_towers g no mfx cov fo d
   obtain ⟨C₀, Kd, lev⟩ := tw.levels 0 M
   obtain ⟨cM, hcM⟩ := tw.dep (0 + M)
   refine ⟨max C₀ cM, Kd, fun i => G (0 + min i M), fun h => tw.le (by omega) h, fun _ => tw.term _,

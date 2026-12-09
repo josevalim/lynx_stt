@@ -539,6 +539,11 @@ end
 theorem rmDyn_staticGO (X : List (Term × Term)) : mapLookup (rmDyn X) (.atom "dynamic") = none := by
   rw [lookup_rmDyn]; simp
 
+theorem rb_noneGO {R : Term → Prop} (rn : R (.map [])) : R (lower (.map [])) ∧ R (upper (.map [])) := by
+  have e : lower (.map []) = .map [] := lower_static (X := []) rfl
+  have e' : upper (.map []) = .map [] := upper_static (X := []) rfl
+  rw [e, e']; exact ⟨rn, rn⟩
+
 section
 variable {Fn : Term → Prop} {Nd : List Term} {Ty : Term → Prop} {K : Nat} (sp : SPkg Fn Nd Ty nodeExp K)
 include sp
@@ -586,22 +591,24 @@ theorem GGT.up_stat {a : Term} (ga : GGT Nd Ty a) :
 /-- Putting a dynamic part that includes the static one. -/
 theorem g_put_dynT {sp' dp : Term} (hs : Ty sp') (hd : Ty dp)
     (ss : sp' = .atom "term" ∨ ∃ S, sp' = .map S) (sd : dp = .atom "term" ∨ ∃ B, dp = .map B)
-    (inv : TSub Nd Ty sp' dp) :
-    ∃ c, Elixir.Module.Types.Descr.«put_dynamic/2» sp' dp = .ok c ∧ GGT Nd Ty c ∧
+    (inv : TSub Nd Ty sp' dp) {R : Term → Prop} (rs : R sp') (rd : R dp) (rt : R (.atom "term"))
+    (rn : R (.map [])) :
+    ∃ c, Elixir.Module.Types.Descr.«put_dynamic/2» sp' dp = .ok c ∧ GGT Nd Ty c ∧ (R (lower c) ∧ R (upper c)) ∧
       (∀ w, TDen Nd Ty (lower c) w ↔ TDen Nd Ty sp' w) ∧ (∀ w, TDen Nd Ty (upper c) w ↔ TDen Nd Ty dp w) := by
   have tt := fun w => (tyBase sp.gc).den_term w
   rcases ss with rfl | ⟨S, rfl⟩
-  · exact ⟨_, by unfold Elixir.Module.Types.Descr.«put_dynamic/2»; rfl, ggT_term sp, fun w => Iff.rfl,
+  · exact ⟨_, by unfold Elixir.Module.Types.Descr.«put_dynamic/2»; rfl, ggT_term sp, ⟨rt, rt⟩, fun w => Iff.rfl,
       fun w => ⟨fun _ => inv w (tt w), fun _ => tt w⟩⟩
   have st := g_staticT sp hs S rfl
   have gS : GGT Nd Ty (.map S) := Or.inl ⟨hs, Or.inr ⟨S, rfl, st⟩⟩
   by_cases e₁ : Term.compare (Term.fuel (.map S) dp) (.map S) dp = .eq
-  · refine ⟨_, ?_, gS, fun w => by rw [lower_static st], fun w => by rw [upper_static st]; exact g_respT sp hs hd e₁ w⟩
+  · refine ⟨_, ?_, gS, by rw [lower_static st, upper_static st]; exact ⟨rs, rs⟩, fun w => by rw [lower_static st],
+      fun w => by rw [upper_static st]; exact g_respT sp hs hd e₁ w⟩
     unfold Elixir.Module.Types.Descr.«put_dynamic/2»
     simp [Erlang.erlang.«==/2», e₁]
   by_cases e₂ : Term.compare (Term.fuel dp (.map [])) dp (.map []) = .eq
   · have none : ∀ w, ¬TDen Nd Ty dp w := fun w h => gdw_none sp.gc w ((g_respT sp hd sp.gc.ops.none e₂ w).mp h)
-    refine ⟨_, ?_, ggT_none sp,
+    refine ⟨_, ?_, ggT_none sp, rb_noneGO rn,
       fun w => ⟨fun h => absurd h (gdw_none sp.gc w), fun h => absurd (inv w h) (none w)⟩,
       fun w => ⟨fun h => absurd h (gdw_none sp.gc w), fun h => absurd h (none w)⟩⟩
     unfold Elixir.Module.Types.Descr.«put_dynamic/2»
@@ -610,6 +617,7 @@ theorem g_put_dynT {sp' dp : Term} (hs : Ty sp') (hd : Ty dp)
     rw [mapLookup_append, st]; simp [mapLookup]
   have eS : rmDyn (S ++ [(.atom "dynamic", dp)]) = S := by rw [rmDyn_append_dyn, rmDyn_static st]
   refine ⟨_, ?_, Or.inr ⟨_, dp, rfl, hD, by rw [eS]; exact hs, hd, by rw [eS]; exact inv, sd⟩,
+    ⟨by simp only [lower]; rw [eS]; exact rs, by rw [upper_dyn hD]; exact rd⟩,
     fun w => by simp only [lower]; rw [eS], fun w => by rw [upper_dyn hD]⟩
   unfold Elixir.Module.Types.Descr.«put_dynamic/2»
   simp [Erlang.erlang.«==/2», e₁, e₂, Erlang.maps.«put/3», mapPut_of_lookup_none st]
@@ -641,27 +649,29 @@ theorem opt_diff_term_rGO (d : Dispatcher) (a S : Term) :
 
 section
 variable {Fn : Term → Prop} {Nd : List Term} {Ty : Term → Prop} {K : Nat} (sp : SPkg Fn Nd Ty nodeExp K)
-  {E : Term → Prop} {Ke : Nat} (eT : ∀ {a}, E a → Ty a)
-  (oa : OptAt E E Ty GW (gdw Ty Nd nodeExp) Ke [])
-include sp eT oa
+  {E R : Term → Prop} {Ke : Nat} (eR : ∀ {a}, E a → R a) (rT : ∀ {a}, R a → Ty a)
+  (oa : OptAt E E R GW (gdw Ty Nd nodeExp) Ke []) (rt : R (.atom "term")) (rn : R (.map []))
+include sp eR rT oa rt rn
 
 /-- Optimized differences of gradual types over a class subtract the upper bound of the second type from the lower
-bound of the first, and the lower bound of the second from the upper bound of the first. -/
-theorem ggT_opt_diff {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : E (lower a)) (eua : E (upper a))
+bound of the first, and the lower bound of the second from the upper bound of the first; with the bounds of the inputs
+in `E`, the bounds of the result are in the result class `R` of the operations of `E`. -/
+theorem ggR_opt_diff {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : E (lower a)) (eua : E (upper a))
     (elb : E (lower b)) (eub : E (upper b)) {m : Nat} (hm : Ke + 2 ≤ m) :
     ∃ c, Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map []) = .ok c ∧ GGT Nd Ty c ∧
+      (R (lower c) ∧ R (upper c)) ∧
       (∀ w, TDen Nd Ty (lower c) w ↔ TDen Nd Ty (lower a) w ∧ ¬TDen Nd Ty (upper b) w) ∧
       (∀ w, TDen Nd Ty (upper c) w ↔ TDen Nd Ty (upper a) w ∧ ¬TDen Nd Ty (lower b) w) := by
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 2 := ⟨m - 2, by omega⟩
   have tt := fun w => (tyBase sp.gc).den_term w
   have nn := fun w => gdw_none sp.gc w
   rcases gb.shape with rfl | ⟨Y, rfl⟩
-  · exact ⟨_, opt_diff_term_rGO _ _ _, ggT_none sp,
+  · exact ⟨_, opt_diff_term_rGO _ _ _, ggT_none sp, rb_noneGO rn,
       fun w => ⟨fun h => absurd h (nn w), fun h => absurd (tt w) h.2⟩,
       fun w => ⟨fun h => absurd h (nn w), fun h => absurd (tt w) h.2⟩⟩
   by_cases nY : Y = []
   · subst nY
-    exact ⟨a, opt_diff_nil_r _ _ _, ga, fun w => ⟨fun h => ⟨h, nn w⟩, And.left⟩,
+    exact ⟨a, opt_diff_nil_r _ _ _, ga, ⟨eR ela, eR eua⟩, fun w => ⟨fun h => ⟨h, nn w⟩, And.left⟩,
       fun w => ⟨fun h => ⟨h, nn w⟩, And.left⟩⟩
   by_cases st : (a = .atom "term" ∨ ∃ X, a = .map X ∧ mapLookup X (.atom "dynamic") = none) ∧
       mapLookup Y (.atom "dynamic") = none
@@ -675,12 +685,12 @@ theorem ggT_opt_diff {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : E
     have sc : c = .atom "term" ∨ ∃ C, c = .map C := by
       rw [opt_diff_static_runGO _ _ nY st.1 st.2] at run
       exact ddiff_mapGO (k := k + 1) (st.1.imp id fun ⟨X, e, _⟩ => ⟨X, e⟩) (Or.inr ⟨Y, rfl⟩) run
-    have sc' := statT sp hc sc
+    have sc' := statT sp (rT hc) sc
     have lc : lower c = c ∧ upper c = c := by
       rcases sc' with rfl | ⟨C, rfl, sC⟩
       · exact ⟨rfl, rfl⟩
       · exact ⟨lower_static sC, upper_static sC⟩
-    refine ⟨c, run, Or.inl ⟨hc, sc'⟩, fun w => ?_, fun w => ?_⟩
+    refine ⟨c, run, Or.inl ⟨rT hc, sc'⟩, by rw [lc.1, lc.2]; exact ⟨hc, hc⟩, fun w => ?_, fun w => ?_⟩
     · rw [lc.1, la.1, upper_static st.2]; exact sem w
     · rw [lc.2, la.2, lower_static st.2]; exact sem w
   have g : (∃ X, a = .map X ∧ (mapLookup X (.atom "dynamic")).isSome) ∨ (mapLookup Y (.atom "dynamic")).isSome := by
@@ -705,12 +715,12 @@ theorem ggT_opt_diff {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : E
   rw [opt_diff_static_anyGO _ _ (GGT.lo_stat sp ga) (GGT.up_stat sp gb)] at rsq
   have shp : ∀ {x : Term}, (x = .atom "term" ∨ ∃ X, x = .map X ∧ mapLookup X (.atom "dynamic") = none) →
       x = .atom "term" ∨ ∃ X, x = .map X := fun h => h.imp id fun ⟨X, e, _⟩ => ⟨X, e⟩
-  obtain ⟨c, rc, gc, lc, uc⟩ := g_put_dynT sp hsq hdp
+  obtain ⟨c, rc, gc, bc, lc, uc⟩ := g_put_dynT sp (rT hsq) (rT hdp)
     (ddiff_mapGO (k := k + 1) (shp (GGT.lo_stat sp ga)) (shp (GGT.up_stat sp gb)) rsq)
-    (ddiff_mapGO (k := k + 1) (shp (GGT.up_stat sp ga)) (shp (GGT.lo_stat sp gb)) rdp) fun w h => by
+    (ddiff_mapGO (k := k + 1) (shp (GGT.up_stat sp ga)) (shp (GGT.lo_stat sp gb)) rdp) (fun w h => by
       have h' := (ssq w).mp h
-      exact (sdp w).mpr ⟨ga.inv w h'.1, fun h'' => h'.2 (gb.inv w h'')⟩
-  refine ⟨c, ?_, gc, fun w => (lc w).trans (ssq w), fun w => (uc w).trans (sdp w)⟩
+      exact (sdp w).mpr ⟨ga.inv w h'.1, fun h'' => h'.2 (gb.inv w h'')⟩) hsq hdp rt rn
+  refine ⟨c, ?_, gc, bc, fun w => (lc w).trans (ssq w), fun w => (uc w).trans (sdp w)⟩
   rw [opt_diff_run_grad _ _ nY ga.shape g]
   show (do
       let dp ← Elixir.Module.Types.Descr.«dynamic_difference/3» (D (k + 2)) (upper a) (lower (.map Y))
@@ -722,22 +732,49 @@ theorem ggT_opt_diff {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : E
   simpa using rc
 
 /-- Optimized negations of gradual types over a class negate both bounds, crossing them. -/
-theorem ggT_opt_neg {a : Term} (ga : GGT Nd Ty a) (ela : E (lower a)) (eua : E (upper a)) (et : E (.atom "term"))
+theorem ggR_opt_neg {a : Term} (ga : GGT Nd Ty a) (ela : E (lower a)) (eua : E (upper a)) (et : E (.atom "term"))
     {m : Nat} (hm : Ke + 2 ≤ m) :
-    ∃ c, Elixir.Module.Types.Descr.«opt_negation/1» (D m) a = .ok c ∧ GGT Nd Ty c ∧
+    ∃ c, Elixir.Module.Types.Descr.«opt_negation/1» (D m) a = .ok c ∧ GGT Nd Ty c ∧ (R (lower c) ∧ R (upper c)) ∧
       (∀ w, TDen Nd Ty (lower c) w ↔ ¬TDen Nd Ty (upper a) w) ∧
       (∀ w, TDen Nd Ty (upper c) w ↔ ¬TDen Nd Ty (lower a) w) := by
   have tt := fun w => (tyBase sp.gc).den_term w
   rcases ga.shape with rfl | ⟨X, rfl⟩
-  · refine ⟨_, ?_, ggT_none sp,
+  · refine ⟨_, ?_, ggT_none sp, rb_noneGO rn,
       fun w => ⟨fun h => absurd h (gdw_none sp.gc w), fun h => absurd (tt w) h⟩,
       fun w => ⟨fun h => absurd h (gdw_none sp.gc w), fun h => absurd (tt w) h⟩⟩
     rw [Elixir.Module.Types.Descr.«opt_negation/1».eq_def]; rfl
-  obtain ⟨c, run, gc, lc, uc⟩ := ggT_opt_diff sp eT oa (ggT_term sp) ga et et ela eua hm
-  refine ⟨c, ?_, gc, fun w => (lc w).trans ⟨fun h => h.2, fun h => ⟨tt w, h⟩⟩,
+  obtain ⟨c, run, gc, bc, lc, uc⟩ := ggR_opt_diff sp eR rT oa rt rn (ggT_term sp) ga et et ela eua hm
+  refine ⟨c, ?_, gc, bc, fun w => (lc w).trans ⟨fun h => h.2, fun h => ⟨tt w, h⟩⟩,
     fun w => (uc w).trans ⟨fun h => h.2, fun h => ⟨tt w, h⟩⟩⟩
   rw [Elixir.Module.Types.Descr.«opt_negation/1».eq_def]
   simpa [Elixir.Module.Types.Descr.«opt_difference/2», Elixir.Module.Types.Descr.«term/0», unfold_map] using run
+
+end
+
+section
+variable {Fn : Term → Prop} {Nd : List Term} {Ty : Term → Prop} {K : Nat} (sp : SPkg Fn Nd Ty nodeExp K)
+  {E : Term → Prop} {Ke : Nat} (eT : ∀ {a}, E a → Ty a)
+  (oa : OptAt E E Ty GW (gdw Ty Nd nodeExp) Ke [])
+include sp eT oa
+
+/-- Optimized differences of gradual types over a class subtract the upper bound of the second type from the lower
+bound of the first, and the lower bound of the second from the upper bound of the first. -/
+theorem ggT_opt_diff {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : E (lower a)) (eua : E (upper a))
+    (elb : E (lower b)) (eub : E (upper b)) {m : Nat} (hm : Ke + 2 ≤ m) :
+    ∃ c, Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map []) = .ok c ∧ GGT Nd Ty c ∧
+      (∀ w, TDen Nd Ty (lower c) w ↔ TDen Nd Ty (lower a) w ∧ ¬TDen Nd Ty (upper b) w) ∧
+      (∀ w, TDen Nd Ty (upper c) w ↔ TDen Nd Ty (upper a) w ∧ ¬TDen Nd Ty (lower b) w) :=
+  let ⟨c, run, gc, _, lo, up⟩ := ggR_opt_diff sp eT (fun h => h) oa sp.gc.ops.term sp.gc.ops.none ga gb ela eua elb eub hm
+  ⟨c, run, gc, lo, up⟩
+
+/-- Optimized negations of gradual types over a class negate both bounds, crossing them. -/
+theorem ggT_opt_neg {a : Term} (ga : GGT Nd Ty a) (ela : E (lower a)) (eua : E (upper a)) (et : E (.atom "term"))
+    {m : Nat} (hm : Ke + 2 ≤ m) :
+    ∃ c, Elixir.Module.Types.Descr.«opt_negation/1» (D m) a = .ok c ∧ GGT Nd Ty c ∧
+      (∀ w, TDen Nd Ty (lower c) w ↔ ¬TDen Nd Ty (upper a) w) ∧
+      (∀ w, TDen Nd Ty (upper c) w ↔ ¬TDen Nd Ty (lower a) w) :=
+  let ⟨c, run, gc, _, lo, up⟩ := ggR_opt_neg sp eT (fun h => h) oa sp.gc.ops.term sp.gc.ops.none ga ela eua et hm
+  ⟨c, run, gc, lo, up⟩
 
 end
 
@@ -762,110 +799,114 @@ theorem keysT {A : List (Term × Term)} (h : Ty (.map A)) : ∀ q, (mapLookup A 
   · exact absurd mn (map_notin sp.gc A)
   · cases e; obtain ⟨n, -, e⟩ := sM.keys q hq; exact ⟨n, e⟩
 
-variable {E : Term → Prop} {Ke : Nat} (eT : ∀ {a}, E a → Ty a)
-  (oa : OptAt E E Ty GW (gdw Ty Nd nodeExp) Ke [])
-  (tcong : ∀ {A B : List (Term × Term)}, Ty (.map B) → (∀ q, mapLookup A q = mapLookup B q) → Ty (.map A))
-include eT oa
+variable {E R : Term → Prop} {Ke : Nat} (eR : ∀ {a}, E a → R a) (rT : ∀ {a}, R a → Ty a)
+  (oa : OptAt E E R GW (gdw Ty Nd nodeExp) Ke [])
+  (rcong : ∀ {A B : List (Term × Term)}, R (.map B) → (∀ q, mapLookup A q = mapLookup B q) → R (.map A))
+  (rt : R (.atom "term"))
+include eR rT oa
 
 /-- The merge of static maps of `E` with the optimized unions of their fields, from call depth `Ke`: its lookups
-are those of a type of the class holding the union of their values. -/
+are those of a type of `R` holding the union of their values. -/
 theorem static_unionT {A B : List (Term × Term)} (hA : E (.map A)) (hB : E (.map B))
     (sA : mapLookup A (.atom "dynamic") = none) (sB : mapLookup B (.atom "dynamic") = none) {k : Nat}
     (hk : Ke ≤ k + 1) :
     ∃ Us, MergeR (fun q x y => Elixir.Module.Types.Descr.«opt_union/4» (D k) q x y (.map [])) A B Us ∧
-      Ty (.map Us) ∧ (∀ w, TDen Nd Ty (.map Us) w ↔ TDen Nd Ty (.map A) w ∨ TDen Nd Ty (.map B) w) ∧
+      R (.map Us) ∧ (∀ w, TDen Nd Ty (.map Us) w ↔ TDen Nd Ty (.map A) w ∨ TDen Nd Ty (.map B) w) ∧
       ∀ q x y, mapLookup A q = some x → mapLookup B q = some y →
         ∃ u, Elixir.Module.Types.Descr.«opt_union/4» (D k) q x y (.map []) = .ok u := by
   have nn := fun w => gdw_none sp.gc w
   by_cases nA : A = []
   · subst nA
-    exact ⟨B, mergeR_nil_lGO B, eT hB, fun w => ⟨Or.inr, fun h => h.elim (fun h => absurd h (nn w)) id⟩,
+    exact ⟨B, mergeR_nil_lGO B, eR hB, fun w => ⟨Or.inr, fun h => h.elim (fun h => absurd h (nn w)) id⟩,
       fun q x y h => by simp [mapLookup] at h⟩
   by_cases nB : B = []
   · subst nB
-    exact ⟨A, mergeR_nil_rGO A, eT hA, fun w => ⟨Or.inl, fun h => h.elim id (fun h => absurd h (nn w))⟩,
+    exact ⟨A, mergeR_nil_rGO A, eR hA, fun w => ⟨Or.inl, fun h => h.elim id (fun h => absurd h (nn w))⟩,
       fun q x y _ h => by simp [mapLookup] at h⟩
   obtain ⟨c, hc, run, sem⟩ := oa.opt_union hA hB (m := k + 1) hk
   rw [opt_union_static_runGO _ _ nA nB sA sB] at run
-  have calls₁ := merge_callsGO run (keysT sp (eT hB))
+  have calls₁ := merge_callsGO run (keysT sp (rT <| eR hB))
   have calls : ∀ q x y, mapLookup A q = some x → mapLookup B q = some y →
       ∃ u, Elixir.Module.Types.Descr.«opt_union/4» (D k) q x y (.map []) = .ok u := fun q x y hx hy => by
     obtain ⟨u, hu⟩ := calls₁ q x y hx hy
     exact ⟨u, by rw [← ouF_callGO]; exact hu⟩
   obtain ⟨U, rU, lU⟩ := merge_gen (D (k + 1)) "Elixir.Module.Types.Descr" "-opt_union/3-anonymous-0-" #[.map []]
     (fun q x y => Elixir.Module.Types.Descr.«opt_union/4» (D k) q x y (.map [])) (fun q x y => ouF_callGO k _ q x y)
-    A B (keysT sp (eT hB)) calls
+    A B (keysT sp (rT <| eR hB)) calls
   have e := run.symm.trans rU
   cases e
   exact ⟨U, lU, hc, sem, calls⟩
 
-include tcong in
+include rcong rt in
 /-- Unions of the dynamic parts, as `opt_union/4` takes them. -/
 theorem dyn_unionT {x y : Term} (hx : E x) (hy : E y) (sx : x = .atom "term" ∨ ∃ X, x = .map X)
     (sy : y = .atom "term" ∨ ∃ Y, y = .map Y) {k : Nat} (hk : Ke ≤ k + 1) :
-    ∃ u, Elixir.Module.Types.Descr.«dynamic_union/3» (D (k + 1)) x y (ouDGO (.map [])) = .ok u ∧ Ty u ∧
+    ∃ u, Elixir.Module.Types.Descr.«dynamic_union/3» (D (k + 1)) x y (ouDGO (.map [])) = .ok u ∧ R u ∧
       (u = .atom "term" ∨ ∃ U, u = .map U) ∧ ∀ w, TDen Nd Ty u w ↔ TDen Nd Ty x w ∨ TDen Nd Ty y w := by
   have tt := fun w => (tyBase sp.gc).den_term w
   rcases sx with rfl | ⟨X, rfl⟩
-  · exact ⟨_, dyn_union_term_l _ _ _, sp.gc.ops.term, Or.inl rfl, fun w => ⟨fun _ => Or.inl (tt w), fun _ => tt w⟩⟩
+  · exact ⟨_, dyn_union_term_l _ _ _, rt, Or.inl rfl, fun w => ⟨fun _ => Or.inl (tt w), fun _ => tt w⟩⟩
   rcases sy with rfl | ⟨Y, rfl⟩
-  · exact ⟨_, dyn_union_term_r _ _ _, sp.gc.ops.term, Or.inl rfl, fun w => ⟨fun _ => Or.inr (tt w), fun _ => tt w⟩⟩
-  have sX := g_staticT sp (eT hx) X rfl
-  have sY := g_staticT sp (eT hy) Y rfl
-  obtain ⟨Us, mU, tU, semU, calls⟩ := static_unionT sp eT oa hx hy sX sY (k := k) hk
+  · exact ⟨_, dyn_union_term_r _ _ _, rt, Or.inl rfl, fun w => ⟨fun _ => Or.inr (tt w), fun _ => tt w⟩⟩
+  have sX := g_staticT sp (rT <| eR hx) X rfl
+  have sY := g_staticT sp (rT <| eR hy) Y rfl
+  obtain ⟨Us, mU, tU, semU, calls⟩ := static_unionT sp eR rT oa hx hy sX sY (k := k) hk
   obtain ⟨V, rV, lV⟩ := merge_gen (D (k + 1)) "Elixir.Module.Types.Descr" "-opt_union/4-fun-0-" #[.map []]
     (fun q x y => Elixir.Module.Types.Descr.«opt_union/4» (D k) q x y (.map [])) (fun q x y => ouD_callGO k _ q x y)
-    X Y (keysT sp (eT hy)) calls
+    X Y (keysT sp (rT <| eR hy)) calls
   have look : ∀ q, mapLookup V q = mapLookup Us q := mergeR_lookup lV mU calls
-  refine ⟨_, by rw [dyn_union_maps]; exact rV, tcong tU look, Or.inr ⟨V, rfl⟩, fun w => ?_⟩
+  refine ⟨_, by rw [dyn_union_maps]; exact rV, rcong tU look, Or.inr ⟨V, rfl⟩, fun w => ?_⟩
   exact (gdw_lookup_congr sp.gc look w).trans (semU w)
 
-include tcong in
-/-- Optimized unions of gradual types over a class unite both bounds. -/
-theorem ggT_opt_union {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : E (lower a)) (eua : E (upper a))
+include rcong rt in
+/-- Optimized unions of gradual types over a class unite both bounds; with the bounds of the inputs in `E`, the bounds
+of the result are in the result class `R` of the operations of `E`. -/
+theorem ggR_opt_union {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : E (lower a)) (eua : E (upper a))
     (elb : E (lower b)) (eub : E (upper b)) {m : Nat} (hm : Ke + 2 ≤ m) :
     ∃ c, Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map []) = .ok c ∧ GGT Nd Ty c ∧
+      (R (lower c) ∧ R (upper c)) ∧
       (∀ w, TDen Nd Ty (lower c) w ↔ TDen Nd Ty (lower a) w ∨ TDen Nd Ty (lower b) w) ∧
       (∀ w, TDen Nd Ty (upper c) w ↔ TDen Nd Ty (upper a) w ∨ TDen Nd Ty (upper b) w) := by
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 2 := ⟨m - 2, by omega⟩
   have tt := fun w => (tyBase sp.gc).den_term w
   have nn := fun w => gdw_none sp.gc w
   rcases ga.shape with rfl | ⟨X, rfl⟩
-  · exact ⟨_, opt_union_term_left _ _ _, ggT_term sp, fun w => ⟨fun _ => Or.inl (tt w), fun _ => tt w⟩,
+  · exact ⟨_, opt_union_term_left _ _ _, ggT_term sp, ⟨rt, rt⟩, fun w => ⟨fun _ => Or.inl (tt w), fun _ => tt w⟩,
       fun w => ⟨fun _ => Or.inl (tt w), fun _ => tt w⟩⟩
   rcases gb.shape with rfl | ⟨Y, rfl⟩
-  · exact ⟨_, opt_union_term_r _ _ _, ggT_term sp, fun w => ⟨fun _ => Or.inr (tt w), fun _ => tt w⟩,
+  · exact ⟨_, opt_union_term_r _ _ _, ggT_term sp, ⟨rt, rt⟩, fun w => ⟨fun _ => Or.inr (tt w), fun _ => tt w⟩,
       fun w => ⟨fun _ => Or.inr (tt w), fun _ => tt w⟩⟩
   by_cases nX : X = []
   · subst nX
-    exact ⟨_, opt_union_nil_l _ _ _, gb, fun w => ⟨Or.inr, fun h => h.elim (fun h => absurd h (nn w)) id⟩,
+    exact ⟨_, opt_union_nil_l _ _ _, gb, ⟨eR elb, eR eub⟩, fun w => ⟨Or.inr, fun h => h.elim (fun h => absurd h (nn w)) id⟩,
       fun w => ⟨Or.inr, fun h => h.elim (fun h => absurd h (nn w)) id⟩⟩
   by_cases nY : Y = []
   · subst nY
-    exact ⟨_, opt_union_nil_r _ _ _, ga, fun w => ⟨Or.inl, fun h => h.elim id (fun h => absurd h (nn w))⟩,
+    exact ⟨_, opt_union_nil_r _ _ _, ga, ⟨eR ela, eR eua⟩, fun w => ⟨Or.inl, fun h => h.elim id (fun h => absurd h (nn w))⟩,
       fun w => ⟨Or.inl, fun h => h.elim id (fun h => absurd h (nn w))⟩⟩
   by_cases st : mapLookup X (.atom "dynamic") = none ∧ mapLookup Y (.atom "dynamic") = none
   · have eX : E (.map X) := by rw [← lower_static st.1]; exact ela
     have eY : E (.map Y) := by rw [← lower_static st.2]; exact elb
-    obtain ⟨Us, -, tU, semU, calls⟩ := static_unionT sp eT oa eX eY st.1 st.2 (k := k + 1) (by omega)
+    obtain ⟨Us, -, tU, semU, calls⟩ := static_unionT sp eR rT oa eX eY st.1 st.2 (k := k + 1) (by omega)
     obtain ⟨c, hc, run, sem⟩ := oa.opt_union eX eY (m := k + 2) (by omega)
     obtain ⟨U, rU, -⟩ := merge_gen (D (k + 2)) "Elixir.Module.Types.Descr" "-opt_union/3-anonymous-0-" #[.map []]
       (fun q x y => Elixir.Module.Types.Descr.«opt_union/4» (D (k + 1)) q x y (.map []))
-      (fun q x y => ouF_callGO (k + 1) _ q x y) X Y (keysT sp (eT eY)) calls
+      (fun q x y => ouF_callGO (k + 1) _ q x y) X Y (keysT sp (rT <| eR eY)) calls
     rw [opt_union_static_runGO _ _ nX nY st.1 st.2] at run
     have e := run.symm.trans rU
     cases e
-    have sU := g_staticT sp hc U rfl
+    have sU := g_staticT sp (rT hc) U rfl
     rw [lower_static st.1, lower_static st.2, upper_static st.1, upper_static st.2]
-    exact ⟨_, by rw [opt_union_static_runGO _ _ nX nY st.1 st.2]; exact rU, Or.inl ⟨hc, Or.inr ⟨U, rfl, sU⟩⟩,
+    exact ⟨_, by rw [opt_union_static_runGO _ _ nX nY st.1 st.2]; exact rU, Or.inl ⟨rT hc, Or.inr ⟨U, rfl, sU⟩⟩,
+      by rw [lower_static sU, upper_static sU]; exact ⟨hc, hc⟩,
       by rw [lower_static sU]; exact sem, by rw [upper_static sU]; exact sem⟩
   have g : (mapLookup X (.atom "dynamic")).isSome ∨ (mapLookup Y (.atom "dynamic")).isSome := by
     cases hX : mapLookup X (.atom "dynamic") <;> cases hY : mapLookup Y (.atom "dynamic") <;> simp_all
   have hlX : E (.map (rmDyn X)) := ela
   have hlY : E (.map (rmDyn Y)) := elb
-  obtain ⟨Us, mU, tU, semU, calls⟩ := static_unionT sp eT oa hlX hlY (rmDyn_staticGO X) (rmDyn_staticGO Y)
+  obtain ⟨Us, mU, tU, semU, calls⟩ := static_unionT sp eR rT oa hlX hlY (rmDyn_staticGO X) (rmDyn_staticGO Y)
     (k := k + 1) (by omega)
-  obtain ⟨Du, rDu, tDu, shDu, semDu⟩ := dyn_unionT sp eT oa tcong eua eub (GGT.up_shape ga) (GGT.up_shape gb)
+  obtain ⟨Du, rDu, tDu, shDu, semDu⟩ := dyn_unionT sp eR rT oa rcong rt eua eub (GGT.up_shape ga) (GGT.up_shape gb)
     (k := k) (by omega)
   have callsA : ∀ q x y, mapLookup (alignT X) q = some x → mapLookup (alignT Y) q = some y →
       ∃ u, Elixir.Module.Types.Descr.«opt_union/4» (D (k + 1)) q x y (.map []) = .ok u := by
@@ -880,7 +921,7 @@ theorem ggT_opt_union {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : 
     intro q h
     by_cases e : compareExact (fuel q (.atom "dynamic")) q (.atom "dynamic") = .eq
     · exact ⟨"dynamic", (compareExact_eq_atom q _).mp e⟩
-    · rw [align_lookup Y e] at h; exact keysT sp (eT hlY) q h
+    · rw [align_lookup Y e] at h; exact keysT sp (rT <| eR hlY) q h
   obtain ⟨U, rU, lU⟩ := merge_gen (D (k + 2)) "Elixir.Module.Types.Descr" "-opt_union/3-anonymous-0-" #[.map []]
     (fun q x y => Elixir.Module.Types.Descr.«opt_union/4» (D (k + 1)) q x y (.map []))
     (fun q x y => ouF_callGO (k + 1) _ q x y) (alignT X) (alignT Y) keysY callsA
@@ -890,7 +931,7 @@ theorem ggT_opt_union {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : 
     have m₁ := mergeR_rmDyn lU
     rw [rmDyn_alignT, rmDyn_alignT] at m₁
     exact mergeR_lookup m₁ mU calls
-  have tL := tcong tU lookL
+  have tL := rcong tU lookL
   have eL : ∀ w, TDen Nd Ty (.map (rmDyn U)) w ↔ TDen Nd Ty (.map Us) w := gdw_lookup_congr sp.gc lookL
   have dU : mapLookup U (.atom "dynamic") = some Du :=
     (lU _).2.2 _ _ _ (align_dyn X) (align_dyn Y) (by rw [opt_union_dyn]; exact rDu)
@@ -899,9 +940,28 @@ theorem ggT_opt_union {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : 
   have up : ∀ w, TDen Nd Ty (upper (.map U)) w ↔
       TDen Nd Ty (upper (.map X)) w ∨ TDen Nd Ty (upper (.map Y)) w := fun w => by
     rw [upper_dyn dU]; exact semDu w
-  refine ⟨_, run, Or.inr ⟨U, Du, rfl, dU, tL, tDu, fun w h => ?_, shDu⟩, lo, up⟩
+  refine ⟨_, run, Or.inr ⟨U, Du, rfl, dU, rT tL, rT tDu, fun w h => ?_, shDu⟩, ⟨tL, by rw [upper_dyn dU]; exact tDu⟩,
+    lo, up⟩
   have := (up w).mpr (((lo w).mp h).imp (ga.inv w) (gb.inv w))
   rwa [upper_dyn dU] at this
+
+end
+
+section
+variable {Fn : Term → Prop} {Nd : List Term} {Ty : Term → Prop} {K : Nat} (sp : SPkg Fn Nd Ty nodeExp K)
+  {E : Term → Prop} {Ke : Nat} (eT : ∀ {a}, E a → Ty a)
+  (oa : OptAt E E Ty GW (gdw Ty Nd nodeExp) Ke [])
+  (tcong : ∀ {A B : List (Term × Term)}, Ty (.map B) → (∀ q, mapLookup A q = mapLookup B q) → Ty (.map A))
+include sp eT oa tcong
+
+/-- Optimized unions of gradual types over a class unite both bounds. -/
+theorem ggT_opt_union {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : E (lower a)) (eua : E (upper a))
+    (elb : E (lower b)) (eub : E (upper b)) {m : Nat} (hm : Ke + 2 ≤ m) :
+    ∃ c, Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map []) = .ok c ∧ GGT Nd Ty c ∧
+      (∀ w, TDen Nd Ty (lower c) w ↔ TDen Nd Ty (lower a) w ∨ TDen Nd Ty (lower b) w) ∧
+      (∀ w, TDen Nd Ty (upper c) w ↔ TDen Nd Ty (upper a) w ∨ TDen Nd Ty (upper b) w) :=
+  let ⟨c, run, gc, _, lo, up⟩ := ggR_opt_union sp eT (fun h => h) oa tcong sp.gc.ops.term ga gb ela eua elb eub hm
+  ⟨c, run, gc, lo, up⟩
 
 end
 
@@ -934,10 +994,10 @@ theorem dyn_inter_mapsGO (d : Dispatcher) (A B : List (Term × Term)) (f : Term)
 
 section
 variable {Fn : Term → Prop} {Nd : List Term} {Ty : Term → Prop} {K : Nat} (sp : SPkg Fn Nd Ty nodeExp K)
-  {E : Term → Prop} {Ke : Nat} (eT : ∀ {a}, E a → Ty a)
-  (oa : OptAt E E Ty GW (gdw Ty Nd nodeExp) Ke [])
-  (tcong : ∀ {A B : List (Term × Term)}, Ty (.map B) → (∀ q, mapLookup A q = mapLookup B q) → Ty (.map A))
-include sp eT oa
+  {E R : Term → Prop} {Ke : Nat} (eR : ∀ {a}, E a → R a) (rT : ∀ {a}, R a → Ty a)
+  (oa : OptAt E E R GW (gdw Ty Nd nodeExp) Ke [])
+  (rcong : ∀ {A B : List (Term × Term)}, R (.map B) → (∀ q, mapLookup A q = mapLookup B q) → R (.map A))
+include sp eR rT oa
 
 /-- The intersection of static maps of `E` with the optimized intersections of their fields. -/
 theorem static_interT {A B : List (Term × Term)} (hA : E (.map A)) (hB : E (.map B))
@@ -946,19 +1006,19 @@ theorem static_interT {A B : List (Term × Term)} (hA : E (.map A)) (hB : E (.ma
     ∃ I, Elixir.Module.Types.Descr.«symmetrical_intersection/3» (D (k + 1)) (.map A) (.map B) (oiFGO (.map [])) =
         .ok (.map I) ∧
       InterR (fun q x y => Elixir.Module.Types.Descr.«opt_intersection/4» (D k) q x y (.map [])) A B I ∧
-      Ty (.map I) ∧ (∀ w, TDen Nd Ty (.map I) w ↔ TDen Nd Ty (.map A) w ∧ TDen Nd Ty (.map B) w) ∧
+      R (.map I) ∧ (∀ w, TDen Nd Ty (.map I) w ↔ TDen Nd Ty (.map A) w ∧ TDen Nd Ty (.map B) w) ∧
       ∀ q x y, mapLookup A q = some x → mapLookup B q = some y →
         ∃ u, Elixir.Module.Types.Descr.«opt_intersection/4» (D k) q x y (.map []) = .ok u := by
   obtain ⟨c, hc, run, sem⟩ := oa.opt_inter hA hB (m := k + 1) hk
   rw [opt_inter_static_runGO _ _ sA sB] at run
-  have calls₁ := inter_callsGO run (keysT sp (eT hA))
+  have calls₁ := inter_callsGO run (keysT sp (rT <| eR hA))
   have calls : ∀ q x y, mapLookup A q = some x → mapLookup B q = some y →
       ∃ u, Elixir.Module.Types.Descr.«opt_intersection/4» (D k) q x y (.map []) = .ok u := fun q x y hx hy => by
     obtain ⟨u, hu⟩ := calls₁ q x y hx hy
     exact ⟨u, by rw [← oiF_callGO]; exact hu⟩
   obtain ⟨I, rI, lI⟩ := intersect_gen k "Elixir.Module.Types.Descr" "-opt_intersection/3-anonymous-0-" #[.map []]
     (fun q x y => Elixir.Module.Types.Descr.«opt_intersection/4» (D k) q x y (.map []))
-    (fun q x y => oiF_callGO k _ q x y) A B (keysT sp (eT hA)) calls
+    (fun q x y => oiF_callGO k _ q x y) A B (keysT sp (rT <| eR hA)) calls
   have e := run.symm.trans rI
   cases e
   exact ⟨I, rI, lI, hc, sem, calls⟩
@@ -966,52 +1026,55 @@ theorem static_interT {A B : List (Term × Term)} (hA : E (.map A)) (hB : E (.ma
 /-- Intersections of the dynamic parts, as `opt_intersection/4` takes them. -/
 theorem dyn_interT {x y : Term} (hx : E x) (hy : E y) (sx : x = .atom "term" ∨ ∃ X, x = .map X)
     (sy : y = .atom "term" ∨ ∃ Y, y = .map Y) {k : Nat} (hk : Ke ≤ k + 1) :
-    ∃ u, Elixir.Module.Types.Descr.«dynamic_intersection/3» (D (k + 1)) x y (oiDGO (.map [])) = .ok u ∧ Ty u ∧
+    ∃ u, Elixir.Module.Types.Descr.«dynamic_intersection/3» (D (k + 1)) x y (oiDGO (.map [])) = .ok u ∧ R u ∧
       (u = .atom "term" ∨ ∃ U, u = .map U) ∧ ∀ w, TDen Nd Ty u w ↔ TDen Nd Ty x w ∧ TDen Nd Ty y w := by
   have tt := fun w => (tyBase sp.gc).den_term w
   rcases sx with rfl | ⟨X, rfl⟩
-  · exact ⟨_, dyn_inter_term_lGO _ _ _, eT hy, sy, fun w => ⟨fun h => ⟨tt w, h⟩, And.right⟩⟩
+  · exact ⟨_, dyn_inter_term_lGO _ _ _, eR hy, sy, fun w => ⟨fun h => ⟨tt w, h⟩, And.right⟩⟩
   rcases sy with rfl | ⟨Y, rfl⟩
-  · exact ⟨_, dyn_inter_term_rGO _ _ _, eT hx, Or.inr ⟨X, rfl⟩, fun w => ⟨fun h => ⟨h, tt w⟩, And.left⟩⟩
-  have sX := g_staticT sp (eT hx) X rfl
-  have sY := g_staticT sp (eT hy) Y rfl
-  obtain ⟨I, rI, -, tI, semI, -⟩ := static_interT sp eT oa hx hy sX sY (k := k) hk
+  · exact ⟨_, dyn_inter_term_rGO _ _ _, eR hx, Or.inr ⟨X, rfl⟩, fun w => ⟨fun h => ⟨h, tt w⟩, And.left⟩⟩
+  have sX := g_staticT sp (rT <| eR hx) X rfl
+  have sY := g_staticT sp (rT <| eR hy) Y rfl
+  obtain ⟨I, rI, -, tI, semI, -⟩ := static_interT sp eR rT oa hx hy sX sY (k := k) hk
   refine ⟨_, ?_, tI, Or.inr ⟨I, rfl⟩, semI⟩
   rw [dyn_inter_mapsGO, ← rI]
   exact inter_detGO ⟨_, _, _, _, rfl⟩ ⟨_, _, _, _, rfl⟩ (fun e _ v _ => by rw [oiD_callGO, oiF_callGO])
     (fun _ => rfl)
 
-include tcong in
-/-- Optimized intersections of gradual types over a class intersect both bounds. -/
-theorem ggT_opt_inter {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : E (lower a)) (eua : E (upper a))
+include rcong in
+/-- Optimized intersections of gradual types over a class intersect both bounds; with the bounds of the inputs in `E`,
+the bounds of the result are in the result class `R` of the operations of `E`. -/
+theorem ggR_opt_inter {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : E (lower a)) (eua : E (upper a))
     (elb : E (lower b)) (eub : E (upper b)) {m : Nat} (hm : Ke + 2 ≤ m) :
     ∃ c, Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map []) = .ok c ∧ GGT Nd Ty c ∧
+      (R (lower c) ∧ R (upper c)) ∧
       (∀ w, TDen Nd Ty (lower c) w ↔ TDen Nd Ty (lower a) w ∧ TDen Nd Ty (lower b) w) ∧
       (∀ w, TDen Nd Ty (upper c) w ↔ TDen Nd Ty (upper a) w ∧ TDen Nd Ty (upper b) w) := by
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 2 := ⟨m - 2, by omega⟩
   have tt := fun w => (tyBase sp.gc).den_term w
   have nn := fun w => gdw_none sp.gc w
   rcases ga.shape with rfl | ⟨X, rfl⟩
-  · refine ⟨b, by unfold Elixir.Module.Types.Descr.«opt_intersection/3»; rfl, gb,
+  · refine ⟨b, by unfold Elixir.Module.Types.Descr.«opt_intersection/3»; rfl, gb, ⟨eR elb, eR eub⟩,
       fun w => ⟨fun h => ⟨tt w, h⟩, And.right⟩, fun w => ⟨fun h => ⟨tt w, h⟩, And.right⟩⟩
   rcases gb.shape with rfl | ⟨Y, rfl⟩
-  · refine ⟨_, by unfold Elixir.Module.Types.Descr.«opt_intersection/3»; rfl, ga,
+  · refine ⟨_, by unfold Elixir.Module.Types.Descr.«opt_intersection/3»; rfl, ga, ⟨eR ela, eR eua⟩,
       fun w => ⟨fun h => ⟨h, tt w⟩, And.left⟩, fun w => ⟨fun h => ⟨h, tt w⟩, And.left⟩⟩
   by_cases st : mapLookup X (.atom "dynamic") = none ∧ mapLookup Y (.atom "dynamic") = none
   · have eX : E (.map X) := by rw [← lower_static st.1]; exact ela
     have eY : E (.map Y) := by rw [← lower_static st.2]; exact elb
-    obtain ⟨I, rI, -, hI, sem, -⟩ := static_interT sp eT oa eX eY st.1 st.2 (k := k + 1) (by omega)
-    have sI := g_staticT sp hI I rfl
+    obtain ⟨I, rI, -, hI, sem, -⟩ := static_interT sp eR rT oa eX eY st.1 st.2 (k := k + 1) (by omega)
+    have sI := g_staticT sp (rT hI) I rfl
     rw [lower_static st.1, lower_static st.2, upper_static st.1, upper_static st.2]
-    exact ⟨_, by rw [opt_inter_static_runGO _ _ st.1 st.2]; exact rI, Or.inl ⟨hI, Or.inr ⟨I, rfl, sI⟩⟩,
+    exact ⟨_, by rw [opt_inter_static_runGO _ _ st.1 st.2]; exact rI, Or.inl ⟨rT hI, Or.inr ⟨I, rfl, sI⟩⟩,
+      by rw [lower_static sI, upper_static sI]; exact ⟨hI, hI⟩,
       by rw [lower_static sI]; exact sem, by rw [upper_static sI]; exact sem⟩
   have g : (mapLookup X (.atom "dynamic")).isSome ∨ (mapLookup Y (.atom "dynamic")).isSome := by
     cases hX : mapLookup X (.atom "dynamic") <;> cases hY : mapLookup Y (.atom "dynamic") <;> simp_all
   have hlX : E (.map (rmDyn X)) := ela
   have hlY : E (.map (rmDyn Y)) := elb
-  obtain ⟨Il, -, lIl, tIl, sIl, calls⟩ := static_interT sp eT oa hlX hlY (rmDyn_staticGO X) (rmDyn_staticGO Y)
+  obtain ⟨Il, -, lIl, tIl, sIl, calls⟩ := static_interT sp eR rT oa hlX hlY (rmDyn_staticGO X) (rmDyn_staticGO Y)
     (k := k + 1) (by omega)
-  obtain ⟨Di, rDi, hDi, shDi, sDi⟩ := dyn_interT sp eT oa eua eub (GGT.up_shape ga) (GGT.up_shape gb)
+  obtain ⟨Di, rDi, hDi, shDi, sDi⟩ := dyn_interT sp eR rT oa eua eub (GGT.up_shape ga) (GGT.up_shape gb)
     (k := k) (by omega)
   have callsA : ∀ q x y, mapLookup (alignT X) q = some x → mapLookup (alignT Y) q = some y →
       ∃ u, Elixir.Module.Types.Descr.«opt_intersection/4» (D (k + 1)) q x y (.map []) = .ok u := by
@@ -1026,7 +1089,7 @@ theorem ggT_opt_inter {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : 
     intro q h
     by_cases e : compareExact (fuel q (.atom "dynamic")) q (.atom "dynamic") = .eq
     · exact ⟨"dynamic", (compareExact_eq_atom q _).mp e⟩
-    · rw [align_lookup X e] at h; exact keysT sp (eT hlX) q h
+    · rw [align_lookup X e] at h; exact keysT sp (rT <| eR hlX) q h
   obtain ⟨I, rI, lI⟩ := intersect_gen (k + 1) "Elixir.Module.Types.Descr" "-opt_intersection/3-anonymous-0-"
     #[.map []] (fun q x y => Elixir.Module.Types.Descr.«opt_intersection/4» (D (k + 1)) q x y (.map []))
     (fun q x y => oiF_callGO (k + 1) _ q x y) (alignT X) (alignT Y) keysX callsA
@@ -1036,7 +1099,7 @@ theorem ggT_opt_inter {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : 
     have m₁ := interR_rmDyn lI
     rw [rmDyn_alignT, rmDyn_alignT] at m₁
     exact interR_lookup m₁ lIl calls
-  have tL := tcong tIl lookL
+  have tL := rcong tIl lookL
   have eL : ∀ w, TDen Nd Ty (.map (rmDyn I)) w ↔ TDen Nd Ty (.map Il) w := gdw_lookup_congr sp.gc lookL
   have lo : ∀ w, TDen Nd Ty (lower (.map I)) w ↔
       TDen Nd Ty (lower (.map X)) w ∧ TDen Nd Ty (lower (.map Y)) w := fun w => (eL w).trans (sIl w)
@@ -1048,7 +1111,9 @@ theorem ggT_opt_inter {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : 
       nn w ((sDi w).mpr h)
     have lo' := lo
     rw [lower_static none] at lo'
-    refine ⟨_, run, Or.inl ⟨by rw [← rmDyn_static none]; exact tL, Or.inr ⟨I, rfl, none⟩⟩, lo, fun w => ?_⟩
+    have tI : R (.map I) := by rw [← rmDyn_static none]; exact tL
+    refine ⟨_, run, Or.inl ⟨rT tI, Or.inr ⟨I, rfl, none⟩⟩, ⟨tL, by rw [upper_static none]; exact tI⟩, lo,
+      fun w => ?_⟩
     rw [upper_static none, lo']
     exact ⟨fun h => absurd ⟨ga.inv w h.1, gb.inv w h.2⟩ (empty w), fun h => absurd h (empty w)⟩
   · have kD : dynZero Di = Di := by
@@ -1063,9 +1128,28 @@ theorem ggT_opt_inter {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : 
     have up : ∀ w, TDen Nd Ty (upper (.map I)) w ↔
         TDen Nd Ty (upper (.map X)) w ∧ TDen Nd Ty (upper (.map Y)) w := fun w => by
       rw [upper_dyn hD]; exact sDi w
-    refine ⟨_, run, Or.inr ⟨I, Di, rfl, hD, tL, hDi, fun w h => ?_, shDi⟩, lo, up⟩
+    refine ⟨_, run, Or.inr ⟨I, Di, rfl, hD, rT tL, rT hDi, fun w h => ?_, shDi⟩,
+      ⟨tL, by rw [upper_dyn hD]; exact hDi⟩, lo, up⟩
     have := (up w).mpr (((lo w).mp h).imp (ga.inv w) (gb.inv w))
     rwa [upper_dyn hD] at this
+
+end
+
+section
+variable {Fn : Term → Prop} {Nd : List Term} {Ty : Term → Prop} {K : Nat} (sp : SPkg Fn Nd Ty nodeExp K)
+  {E : Term → Prop} {Ke : Nat} (eT : ∀ {a}, E a → Ty a)
+  (oa : OptAt E E Ty GW (gdw Ty Nd nodeExp) Ke [])
+  (tcong : ∀ {A B : List (Term × Term)}, Ty (.map B) → (∀ q, mapLookup A q = mapLookup B q) → Ty (.map A))
+include sp eT oa tcong
+
+/-- Optimized intersections of gradual types over a class intersect both bounds. -/
+theorem ggT_opt_inter {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : E (lower a)) (eua : E (upper a))
+    (elb : E (lower b)) (eub : E (upper b)) {m : Nat} (hm : Ke + 2 ≤ m) :
+    ∃ c, Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map []) = .ok c ∧ GGT Nd Ty c ∧
+      (∀ w, TDen Nd Ty (lower c) w ↔ TDen Nd Ty (lower a) w ∧ TDen Nd Ty (lower b) w) ∧
+      (∀ w, TDen Nd Ty (upper c) w ↔ TDen Nd Ty (upper a) w ∧ TDen Nd Ty (upper b) w) :=
+  let ⟨c, run, gc, _, lo, up⟩ := ggR_opt_inter sp eT (fun h => h) oa tcong ga gb ela eua elb eub hm
+  ⟨c, run, gc, lo, up⟩
 
 end
 
