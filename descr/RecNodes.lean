@@ -327,17 +327,16 @@ theorem nodeExp_spec {nd r : Term} (h : ∀ m, 3 ≤ m → Elixir.Module.Types.D
 
 /-- Contractive equations without function constructors, whose arguments compare equal only when equal, give a
 group whose nodes satisfy what its semantics needs. -/
-theorem group_nodesOk {k : Int} {S : List (Term × Term)} {A : List Term} (env : EnvOk False S A) {n : Term}
-    (hn : VarOf S n) (dis : ArgsDistinct A n) :
-    ∃ L N, GroupOk (groupNodes k S A n) L N 3 ∧ NodesOk FunTop (groupNodes k S A n) L N nodeExp := by
-  obtain ⟨L, N, g⟩ := group_ok (k := k) env hn
+theorem nodesOk_of {k : Int} {S : List (Term × Term)} {A : List Term} (env : EnvOk False S A) {n : Term}
+    (hn : VarOf S n) (dis : ArgsDistinct A n) {L : List Term} {N : Nat} (g : GroupOk (groupNodes k S A n) L N 3) :
+    NodesOk FunTop (groupNodes k S A n) L N nodeExp := by
   have syn : ∀ a ∈ groupArgs A n, Syn (VarOf S) A False Bool.true a := by
     intro a ma
     rcases List.mem_cons.mp ma with rfl | ma
     · exact .var _ hn
     · exact env.2.1 a (List.mem_filter.mp ma).1
-  refine ⟨L, N, g, ⟨funTop_class, fun nd mnd => ?_, fun nd mnd nd' mnd' c => ?_, fun nd mnd => ?_,
-    fun nd mnd m hm => ?_⟩⟩
+  refine ⟨funTop_class, fun nd mnd => ?_, fun nd mnd nd' mnd' c => ?_, fun nd mnd => ?_,
+    fun nd mnd m hm => ?_⟩
   · obtain ⟨a, -, rfl⟩ := List.mem_map.mp mnd
     exact ⟨k, a, S, rfl⟩
   · obtain ⟨a, ma, rfl⟩ := List.mem_map.mp mnd
@@ -363,6 +362,13 @@ theorem group_nodesOk {k : Int} {S : List (Term × Term)} {A : List Term} (env :
   · obtain ⟨-, -, -, r, run, -, -⟩ := g.nodes nd mnd
     rw [nodeExp_spec run]
     exact run m hm
+
+
+theorem group_nodesOk {k : Int} {S : List (Term × Term)} {A : List Term} (env : EnvOk False S A) {n : Term}
+    (hn : VarOf S n) (dis : ArgsDistinct A n) :
+    ∃ L N, GroupOk (groupNodes k S A n) L N 3 ∧ NodesOk FunTop (groupNodes k S A n) L N nodeExp :=
+  let ⟨L, N, g⟩ := group_ok (k := k) env hn
+  ⟨L, N, g, nodesOk_of env hn dis g⟩
 
 /-- Contractive equations without function constructors, whose arguments compare equal only when equal: from some
 call depth, at the empty seen set, emptiness, subtyping and disjointness checks on the types over the group (the root
