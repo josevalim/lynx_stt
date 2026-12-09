@@ -265,4 +265,72 @@ theorem gden_map {X : List (Term × Term)} (hn : Term.map X ∉ Nd) (v : GVal) :
 
 end
 
+
+/-! Well-formed values: bitmap indices below 8, lists with elements whose last value is not a list, and functions whose
+rows have their arity. Such values make points of the next level over their components. -/
+
+namespace GVal
+
+/-- Lists cannot end in a list: the tail of an improper list. -/
+def IsList : GVal → Prop
+  | .lst _ _ => True
+  | _ => False
+
+/-- The conditions of one value. -/
+def Local : GVal → Prop
+  | .bit i => i < 8
+  | .atm _ => True
+  | .tup _ => True
+  | .lst xs last => xs ≠ [] ∧ ¬IsList last
+  | .mp _ => True
+  | .fn n g => ∀ r ∈ g, FunSem.ValidRow n r
+
+/-- Components at any depth, the value included. -/
+inductive Sub : GVal → GVal → Prop
+  | refl (v : GVal) : Sub v v
+  | step {u w v : GVal} : Sub u w → Comp w v → Sub u v
+
+theorem Sub.trans {u w v : GVal} (h₁ : Sub u w) (h₂ : Sub w v) : Sub u v := by
+  induction h₂ with
+  | refl => exact h₁
+  | step _ c ih => exact .step ih c
+
+/-- Values whose components, at any depth, satisfy their conditions. -/
+def WF (v : GVal) : Prop := ∀ w, Sub w v → Local w
+
+theorem WF.local {v : GVal} (h : WF v) : Local v := h v (.refl v)
+
+theorem WF.comp {w v : GVal} (h : WF v) (c : Comp w v) : WF w :=
+  fun u r => h u (.step r c)
+
+end GVal
+
+section
+variable (E : Term → Prop) (Nd : List Term) (exp : Term → Term)
+
+/-- The point of a well-formed value, as a point of the next level over the group. -/
+noncomputable def gpt (v : GVal) (lv : GVal.Local v) :
+    PtD E (fun a w => gden E Nd exp w a) GVal.IsList (FVal E (fun a w => gden E Nd exp w a)) :=
+  ⟨gpoint E (fun a w => gden E Nd exp w a) v, by
+    cases v with
+    | bit i =>
+      refine ⟨by simp [gpoint, names], resp_const _, fun _ => lv, ?_, ?_, ?_, ?_⟩ <;> simp [gpoint]
+    | atm t =>
+      refine ⟨by simp [gpoint, names], resp_const _, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [gpoint]
+    | tup vs =>
+      refine ⟨by simp [gpoint, names], valT_resp _, ?_, ?_, fun _ => ⟨vs, rfl⟩, ?_, ?_⟩ <;> simp [gpoint]
+    | lst xs last =>
+      refine ⟨by simp [gpoint, names], valL_resp _, ?_, fun _ => ⟨⟨xs, last⟩, lv, rfl⟩, ?_, ?_, ?_⟩ <;> simp [gpoint]
+    | mp fs =>
+      refine ⟨by simp [gpoint, names], valM_resp _, ?_, ?_, ?_, fun _ => ⟨gmw fs, rfl⟩, ?_⟩ <;> simp [gpoint]
+    | fn n g =>
+      refine ⟨by simp [gpoint, names], valF_resp _, ?_, ?_, ?_, ?_, fun _ => ⟨n, g, rfl, lv, rfl⟩⟩ <;> simp [gpoint]⟩
+
+/-- Well-formed values belong to the maps whose fields hold their points, as points of the next level. -/
+theorem gden_denD {X : List (Term × Term)} (hn : Term.map X ∉ Nd) (v : GVal) (lv : GVal.Local v) :
+    gden E Nd exp v (.map X) ↔ denD (.map X) (gpt E Nd exp v lv) := by
+  rw [gden_map hn, denD_map]; rfl
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
