@@ -82,7 +82,8 @@
 #     Updating and deleting static keys of gradual maps with static values gives, as lower bound,
 #     the update of the lower bound, whenever both succeed.
 #   * Recursive types, as Descr nodes wherever types nest: the node of any contractive group of
-#     equations over basic types, lists, and tuples. Most laws are so far proved for the
+#     equations over basic types, lists, and tuples. The transitivity of subtyping and equality
+#     as mutual subtyping hold for every such node; the other laws are so far proved for the
 #     recursive tuple t = nil or {term(), t} only, and require it of their node.
 #
 # Function types are modeled as sets of functions, whose arguments and returns are nested
@@ -1534,7 +1535,8 @@ defmodule STTDescrProofsTest do
     law(subtype_transitive(left, middle, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(middle, {depth, node}) and
-          arrows_gradual?(right, {depth, node}) and (depth?(depth) and tuple_list_node?(node)),
+          arrows_gradual?(right, {depth, node}) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))),
       ensures:
         not (Descr.subtype?(left, middle) and Descr.subtype?(middle, right)) or
           Descr.subtype?(left, right),
@@ -1543,8 +1545,33 @@ defmodule STTDescrProofsTest do
       -- precondition from its own bound.
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
-      simp only [Lynx.apply_eq, «subtype_transitive:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
+      simp only [Lynx.apply_eq, «subtype_transitive:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+        Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.2
+      rotate_left
+      -- Any recursive node: the inputs are gradual types of the node's group, where subtyping is exact.
+      · obtain ⟨Nd, L, N, K, pk, gg⟩ := Nest.group_inputs canonical_node rn d [left, middle, right]
+        refine ⟨max bound K, fun depth deep => ?_⟩
+        obtain ⟨hb, hK⟩ := Nat.max_le.mp deep
+        have requires := requires depth hb
+        simp only [Lynx.apply_eq, «subtype_transitive:requires/5», Lynx.Term.true,
+          Lynx.Except.andAlso_eq_true] at requires
+        replace requires := requires.1
+        have ga := gg left (by simp) canonical_left depth hK requires.1.1
+        have gb := gg middle (by simp) canonical_middle depth hK requires.1.2
+        have gc := gg right (by simp) canonical_right depth hK requires.2
+        rw [Lynx.apply_eq, «subtype_transitive:ensures/5», Nest.gg_sub pk ga gb canonical_left canonical_middle hK,
+          Nest.gg_sub pk gb gc canonical_middle canonical_right hK, Nest.gg_sub pk ga gc canonical_left canonical_right hK]
+        by_cases h₁ : Nest.GSub Nd L N (d + 1) (Nest.lower left) (Nest.lower middle) ∧
+            Nest.GSub Nd L N (d + 1) (Nest.upper left) (Nest.upper middle)
+        · by_cases h₂ : Nest.GSub Nd L N (d + 1) (Nest.lower middle) (Nest.lower right) ∧
+              Nest.GSub Nd L N (d + 1) (Nest.upper middle) (Nest.upper right)
+          · have h₃ : Nest.GSub Nd L N (d + 1) (Nest.lower left) (Nest.lower right) ∧
+                Nest.GSub Nd L N (d + 1) (Nest.upper left) (Nest.upper right) :=
+              ⟨fun v h => h₂.1 v (h₁.1 v h), fun v h => h₂.2 v (h₁.2 v h)⟩
+            simp [Nest.bp_true.mpr h₁, Nest.bp_true.mpr h₂, Nest.bp_true.mpr h₃, boolAtom, Lynx.Except.andAlso]
+          · simp [Nest.bp_true.mpr h₁, Nest.bp_false.mpr h₂, boolAtom, Lynx.Except.andAlso]
+        · simp [Nest.bp_false.mpr h₁, boolAtom, Lynx.Except.andAlso]
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1575,7 +1602,7 @@ defmodule STTDescrProofsTest do
     law(equal_subtype(left, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
-          (depth?(depth) and tuple_list_node?(node)),
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))),
       ensures:
         Descr.equal?(left, right) == (Descr.subtype?(left, right) and Descr.subtype?(right, left)),
       proof: ~LEAN"""
@@ -1583,8 +1610,23 @@ defmodule STTDescrProofsTest do
       -- precondition from its own bound.
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
-      simp only [Lynx.apply_eq, «equal_subtype:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
+      simp only [Lynx.apply_eq, «equal_subtype:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+        Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.2
+      rotate_left
+      -- Any recursive node: the inputs are gradual types of the node's group, where equality and subtyping are exact.
+      · obtain ⟨Nd, L, N, K, pk, gg⟩ := Nest.group_inputs canonical_node rn d [left, right]
+        refine ⟨max bound K, fun depth deep => ?_⟩
+        obtain ⟨hb, hK⟩ := Nat.max_le.mp deep
+        have requires := requires depth hb
+        simp only [Lynx.apply_eq, «equal_subtype:requires/4», Lynx.Term.true,
+          Lynx.Except.andAlso_eq_true] at requires
+        replace requires := requires.1
+        have ga := gg left (by simp) canonical_left depth hK requires.1
+        have gb := gg right (by simp) canonical_right depth hK requires.2
+        obtain ⟨s₁, s₂, r₁, r₂, r₃⟩ := Nest.gg_equal_runs pk ga gb canonical_left canonical_right hK
+        simp only [Lynx.apply_eq, «equal_subtype:ensures/4»]
+        cases s₁ <;> cases s₂ <;> simp [r₁, r₂, r₃, boolAtom, Lynx.Except.andAlso, Erlang.erlang.«==/2», Lynx.Term.true]
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
