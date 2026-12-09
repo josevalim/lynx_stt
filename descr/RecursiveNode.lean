@@ -2351,26 +2351,26 @@ theorem InT.iff_open {c : Bool} : ∀ {l : List Term} {v : List V},
     · rintro ⟨hx, h⟩; exact ⟨⟨hx, (ih.mp h).1⟩, (ih.mp h).2⟩
     · rintro ⟨⟨hx, h⟩, len⟩; exact ⟨hx, ih.mpr ⟨h, len⟩⟩
 
-/-- Element-wise intersections of the elements of two tuples hold the values of both, past the shorter one too. -/
-theorem zip_sem (ops : ElemOk E K) (sem : ElemSemOps E K V den) {m : Nat} (hm : K + 1 ≤ m) :
+/-- Element-wise intersections of the elements of two tuples hold the values of both, past the shorter one too, at
+every call depth. -/
+theorem zip_semU (ops : ElemOk E K) (sem : ElemSemOps E K V den) :
     ∀ (l₁ : List Term), (∀ e ∈ l₁, E e) → ∀ (l₂ : List Term), (∀ e ∈ l₂, E e) → ∀ acc : List Term,
-      ∃ r : List Term, Elixir.Module.Types.Descr.«zip_intersection/4» (D m) (Term.list l₁) (Term.list l₂)
-          (Term.list acc) (.function false "Elixir.Module.Types.Descr" "bare_intersection" 2 #[]) =
-          .ok (Term.list (acc.reverse ++ r)) ∧ (∀ e ∈ r, E e) ∧ r.length = max l₁.length l₂.length ∧
+      ∃ r : List Term, (∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«zip_intersection/4» (D m) (Term.list l₁)
+          (Term.list l₂) (Term.list acc) (.function false "Elixir.Module.Types.Descr" "bare_intersection" 2 #[]) =
+          .ok (Term.list (acc.reverse ++ r))) ∧ (∀ e ∈ r, E e) ∧ r.length = max l₁.length l₂.length ∧
         ∀ v, InT den Bool.false r v ↔ InT den Bool.false l₁ v ∧ InT den Bool.false l₂ v := by
-  obtain ⟨n, rfl, hn⟩ := succ_of_le hm
   intro l₁
   induction l₁ with
   | nil =>
     intro _ l₂ h₂ acc
-    refine ⟨l₂, ?_, h₂, by simp, fun v => by simp [InT.open_nil]⟩
+    refine ⟨l₂, fun m _ => ?_, h₂, by simp, fun v => by simp [InT.open_nil]⟩
     unfold Elixir.Module.Types.Descr.«zip_intersection/4»
     exact reverse_list acc l₂
   | cons x xs ih =>
     intro h₁ l₂ h₂ acc
     cases l₂ with
     | nil =>
-      refine ⟨x :: xs, ?_, h₁, by simp, fun v => by simp [InT.open_nil]⟩
+      refine ⟨x :: xs, fun m _ => ?_, h₁, by simp, fun v => by simp [InT.open_nil]⟩
       unfold Elixir.Module.Types.Descr.«zip_intersection/4»
       exact reverse_list acc (x :: xs)
     | cons y ys =>
@@ -2379,19 +2379,30 @@ theorem zip_sem (ops : ElemOk E K) (sem : ElemSemOps E K V den) {m : Nat} (hm : 
       obtain ⟨e, he, run⟩ := ops.inter hx hy
       obtain ⟨r, runr, hr, len, semr⟩ := ih (fun e me => h₁ e (List.mem_cons_of_mem _ me)) ys
         (fun e me => h₂ e (List.mem_cons_of_mem _ me)) (e :: acc)
-      refine ⟨e :: r, ?_, fun e' me => ?_, by simp [len], fun v => ?_⟩
-      · unfold Elixir.Module.Types.Descr.«zip_intersection/4»
+      refine ⟨e :: r, fun m hm => ?_, fun e' me => ?_, by simp [len], fun v => ?_⟩
+      · obtain ⟨n, rfl, hn⟩ := succ_of_le hm
+        unfold Elixir.Module.Types.Descr.«zip_intersection/4»
         simp [run n hn]
-        simpa using runr
+        simpa using runr (n + 1) hm
       · rcases List.mem_cons.mp me with rfl | me
         · exact he
         · exact hr e' me
-      · have de := sem.inter hx hy hn (run n hn)
+      · have de := sem.inter hx hy (Nat.le_refl K) (run K (Nat.le_refl K))
         cases v with
         | nil => simp [InT]
         | cons z v =>
           simp only [InT, semr v, de z]
           exact ⟨fun ⟨⟨a, b⟩, c, d⟩ => ⟨⟨a, c⟩, b, d⟩, fun ⟨⟨a, c⟩, b, d⟩ => ⟨⟨a, b⟩, c, d⟩⟩
+
+/-- Element-wise intersections of the elements of two tuples hold the values of both, past the shorter one too. -/
+theorem zip_sem (ops : ElemOk E K) (sem : ElemSemOps E K V den) {m : Nat} (hm : K + 1 ≤ m) :
+    ∀ (l₁ : List Term), (∀ e ∈ l₁, E e) → ∀ (l₂ : List Term), (∀ e ∈ l₂, E e) → ∀ acc : List Term,
+      ∃ r : List Term, Elixir.Module.Types.Descr.«zip_intersection/4» (D m) (Term.list l₁) (Term.list l₂)
+          (Term.list acc) (.function false "Elixir.Module.Types.Descr" "bare_intersection" 2 #[]) =
+          .ok (Term.list (acc.reverse ++ r)) ∧ (∀ e ∈ r, E e) ∧ r.length = max l₁.length l₂.length ∧
+        ∀ v, InT den Bool.false r v ↔ InT den Bool.false l₁ v ∧ InT den Bool.false l₂ v := fun l₁ h₁ l₂ h₂ acc =>
+  let ⟨r, run, rest⟩ := zip_semU ops sem l₁ h₁ l₂ h₂ acc
+  ⟨r, run m hm, rest⟩
 
 /-- The values of a tuple line. -/
 def InPos (den : Term → V → Prop) (pos : Term) (v : List V) : Prop :=
@@ -2410,24 +2421,25 @@ theorem inPos_iff {tag : String} {l : List Term} {v : List V} :
   · intro h; exact ⟨tag, l, rfl, h⟩
 
 /-- Intersecting a tuple line with a literal keeps the values of both. -/
-theorem inter_sem (ops : ElemOk E K) (sem : ElemSemOps E K V den) {m : Nat} (hm : K + 1 ≤ m) {pos lit : Term}
+theorem inter_semU (ops : ElemOk E K) (sem : ElemSemOps E K V den) {pos lit : Term}
     (hp : TuplePos E pos) (hl : TupleLit E lit) (seen : Term) :
-    (Elixir.Module.Types.Descr.«tuple_line_intersection/3» (D m) pos lit seen = .ok (.atom "empty") ∧
+    ((∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«tuple_line_intersection/3» (D m) pos lit seen = .ok (.atom "empty")) ∧
         ∀ v, InPos den pos v → ¬LitSem den lit v) ∨
-      ∃ pos', Elixir.Module.Types.Descr.«tuple_line_intersection/3» (D m) pos lit seen = .ok pos' ∧
+      ∃ pos', (∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«tuple_line_intersection/3» (D m) pos lit seen = .ok pos') ∧
         TuplePos E pos' ∧ ∀ v, InPos den pos' v ↔ InPos den pos v ∧ LitSem den lit v := by
   obtain ⟨t₁, l₁, rfl, g₁, e₁⟩ := hp
   obtain ⟨k, t₂, l₂, rfl, g₂, e₂⟩ := hl
   obtain ⟨v, hv, disj⟩ := strategy_spec t₁ t₂ g₁ g₂ l₁.length l₂.length
-  obtain ⟨r, zip, hr, len, semr⟩ := zip_sem ops sem hm l₁ e₁ l₂ e₂ []
+  obtain ⟨r, zip, hr, len, semr⟩ := zip_semU ops sem l₁ e₁ l₂ e₂ []
   simp only [List.reverse_nil, List.nil_append] at zip
   have litIff : ∀ w, LitSem den (.tuple #[.integer k, .atom t₂, Term.list l₂]) w ↔ InT den (t₂ == "closed") l₂ w :=
     fun w => ⟨lit_sem, fun h => ⟨k, t₂, l₂, rfl, h⟩⟩
-  unfold Elixir.Module.Types.Descr.«tuple_line_intersection/3»
-  simp only [length_list, Lynx.Except.ok_bind, hv]
   by_cases d : Disj t₁ t₂ l₁.length l₂.length
   · left
-    refine ⟨by rw [disj.mpr d]; rfl, fun w hw hlw => ?_⟩
+    refine ⟨fun m hm => ?_, fun w hw hlw => ?_⟩
+    · unfold Elixir.Module.Types.Descr.«tuple_line_intersection/3»
+      simp only [length_list, Lynx.Except.ok_bind, hv]
+      rw [disj.mpr d]; rfl
     rw [inPos_iff, InT.iff_open] at hw
     rw [litIff, InT.iff_open] at hlw
     rcases d with ⟨rfl, rfl, ne⟩ | ⟨rfl, rfl, lt⟩ | ⟨rfl, rfl, lt⟩
@@ -2437,12 +2449,15 @@ theorem inter_sem (ops : ElemOk E K) (sem : ElemSemOps E K V den) {m : Nat} (hm 
   right
   have nv : v ≠ .atom "disjoint" := fun e => d (disj.mp e)
   let tag : String := if t₁ = "open" ∧ t₂ = "open" then "open" else "closed"
-  refine ⟨.tuple #[.atom tag, Term.list r], ?_, ⟨tag, r, rfl, by simp only [tag]; split <;> simp, hr⟩, fun w => ?_⟩
-  · split
-    · exact absurd rfl nv
-    · simp only [Term.list] at zip
-      by_cases o₁ : t₁ = "open" <;> by_cases o₂ : t₂ = "open" <;>
-        simp [tag, o₁, o₂, Erlang.erlang.«==/2», Lynx.Except.andAlso, zip]
+  refine ⟨.tuple #[.atom tag, Term.list r], fun m hm => ?_, ⟨tag, r, rfl, by simp only [tag]; split <;> simp, hr⟩,
+    fun w => ?_⟩
+  · unfold Elixir.Module.Types.Descr.«tuple_line_intersection/3»
+    simp only [length_list, Lynx.Except.ok_bind, hv]
+    have zip := zip m hm
+    simp only [Term.list] at zip
+    try (split; · exact absurd rfl nv)
+    by_cases o₁ : t₁ = "open" <;> by_cases o₂ : t₂ = "open" <;>
+      simp [tag, o₁, o₂, Erlang.erlang.«==/2», Lynx.Except.andAlso, zip]
   rw [inPos_iff, inPos_iff, litIff, InT.iff_open, InT.iff_open (l := l₁), InT.iff_open (l := l₂), semr w]
   have nd : ¬Disj t₁ t₂ l₁.length l₂.length := d
   simp only [Disj, not_or, not_and] at nd
@@ -2451,6 +2466,15 @@ theorem inter_sem (ops : ElemOk E K) (sem : ElemSemOps E K V den) {m : Nat} (hm 
     | (rw [Nat.max_eq_right nd]; exact ⟨fun ⟨⟨a, b⟩, c⟩ => ⟨a, b, c⟩, fun ⟨a, b, c⟩ => ⟨⟨a, b⟩, c⟩⟩)
     | (rw [Nat.max_eq_left nd]; exact ⟨fun ⟨⟨a, b⟩, c⟩ => ⟨⟨a, c⟩, b⟩, fun ⟨⟨a, c⟩, b⟩ => ⟨⟨a, b⟩, c⟩⟩)
     | (rw [nd, Nat.max_self]; exact ⟨fun ⟨⟨a, b⟩, c⟩ => ⟨⟨a, c⟩, b, c⟩, fun ⟨⟨a, c⟩, b, _⟩ => ⟨⟨a, b⟩, c⟩⟩)
+
+/-- Intersecting a tuple line with a literal keeps the values of both, at a call depth. -/
+theorem inter_sem (ops : ElemOk E K) (sem : ElemSemOps E K V den) {m : Nat} (hm : K + 1 ≤ m) {pos lit : Term}
+    (hp : TuplePos E pos) (hl : TupleLit E lit) (seen : Term) :
+    (Elixir.Module.Types.Descr.«tuple_line_intersection/3» (D m) pos lit seen = .ok (.atom "empty") ∧
+        ∀ v, InPos den pos v → ¬LitSem den lit v) ∨
+      ∃ pos', Elixir.Module.Types.Descr.«tuple_line_intersection/3» (D m) pos lit seen = .ok pos' ∧
+        TuplePos E pos' ∧ ∀ v, InPos den pos' v ↔ InPos den pos v ∧ LitSem den lit v :=
+  (inter_semU ops sem hp hl seen).imp (fun ⟨run, h⟩ => ⟨run m hm, h⟩) fun ⟨p, run, h⟩ => ⟨p, run m hm, h⟩
 
 theorem list_compare_inTR {c : Bool} {E : Term → Prop} {V : Type} {den : Term → V → Prop} (resp : ∀ (e e' : Term) (v : V), E e → E e' → compare (fuel e e') e e' = .eq → den e' v → den e v) : ∀ {l l' : List Term} {v : List V},
     (∀ e ∈ l, E e) → (∀ e ∈ l', E e) → compare (fuel (Term.list l) (Term.list l')) (Term.list l) (Term.list l') = .eq → InT den c l' v → InT den c l v

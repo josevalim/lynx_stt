@@ -7430,7 +7430,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_static?(left, {depth + 1, node}) and arrows_static?(right, {depth + 1, node}) and
           arrows_static?(small, {depth, node}) and arrows_static?(large, {depth, node}) and
-          (depth?(depth) and tuple_list_node?(node)) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           is_integer(index) and Descr.subtype?(left, right) and Descr.subtype?(small, large) and
           is_map(Descr.tuple_insert_at(left, index, small)) and
           is_map(Descr.tuple_insert_at(right, index, large)),
@@ -7450,8 +7450,49 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.1.1.2
+      rotate_left
+      -- Any recursive node: the tuples and the values are types with arrows of the node's group.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hl, hr⟩, hs⟩, hg⟩, -⟩, hi⟩, -⟩, -⟩, -⟩, -⟩ := checked
+        have hl : «arrows_static?/2» left (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using hl
+        have hr : «arrows_static?/2» right (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using hr
+        obtain ⟨z, rfl⟩ : ∃ z : Int, index = .integer z := by
+          cases index <;> simp [Erlang.erlang.«is_integer/1»] at hi
+          exact ⟨_, rfl⟩
+        obtain ⟨K, run⟩ := Nest.g_tuple_insert_subtype canonical_node rn d canonical_left canonical_right
+          canonical_small canonical_large hl hr hs hg z
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «tuple_insert_subtype:requires/7», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+        obtain ⟨⟨⟨⟨-, hsub⟩, hsubv⟩, hmapL⟩, hmapR⟩ := r
+        obtain ⟨YL, runL⟩ : ∃ Y, Elixir.Module.Types.Descr.«tuple_insert_at/3»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') left (.integer z) small = .ok (.map Y) := by
+          cases h : Elixir.Module.Types.Descr.«tuple_insert_at/3»
+              (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') left (.integer z) small with
+          | error _ => rw [h] at hmapL; cases hmapL
+          | ok r =>
+            rw [h, Lynx.Except.ok_bind] at hmapL
+            cases r <;> simp [Erlang.erlang.«is_map/1»] at hmapL
+            exact ⟨_, rfl⟩
+        obtain ⟨YR, runR⟩ : ∃ Y, Elixir.Module.Types.Descr.«tuple_insert_at/3»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') right (.integer z) large = .ok (.map Y) := by
+          cases h : Elixir.Module.Types.Descr.«tuple_insert_at/3»
+              (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') right (.integer z) large with
+          | error _ => rw [h] at hmapR; cases hmapR
+          | ok r =>
+            rw [h, Lynx.Except.ok_bind] at hmapR
+            cases r <;> simp [Erlang.erlang.«is_map/1»] at hmapR
+            exact ⟨_, rfl⟩
+        obtain ⟨YL', YR', rL, rR, sub⟩ := run depth' hm hsub hsubv ⟨YL, runL⟩ ⟨YR, runR⟩
+        simp only [Lynx.apply_eq, «tuple_insert_subtype:ensures/7»]
+        simp [rL, rR, sub, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩

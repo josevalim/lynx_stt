@@ -2901,7 +2901,7 @@ theorem values_cases {X : List (Term × Term)} (hX : DE (level t n).E (.map X)) 
           · rw [tt, denTF_top]
             simp only [List.mem_singleton, exists_eq_left, iff_true]
             exact ⟨"open", [], rfl, InT.open_nil w⟩
-        · obtain ⟨P, rP, tP, sP⟩ := no_negs (den := (level t n).den) ef (n := k + 1) (by rw [level_K] at hm ⊢; omega) wb
+        · obtain ⟨P, rP, tP, sP⟩ := no_negs (den := (level t n).den) ef.optBase (n := k + 1) (by rw [level_K] at hm ⊢; omega) wb
           exact ⟨P, rP, tP, fun w => by rw [sP, tt, denTF_bdd wb]⟩
       obtain ⟨r, hr, rr, sr⟩ := values_pieces ef (n := k + 2) (by rw [level_K] at hm ⊢; omega) P tP
       refine ⟨r, ?_, Or.inr ⟨ok, hr, P, tP, sP, sr⟩⟩

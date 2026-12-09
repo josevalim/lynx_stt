@@ -4458,8 +4458,8 @@ theorem ins_any {X : List (Term × Term)} (hX : DE (level t n).E (.map X))
       rw [hb] at hb'; cases hb'
   | some b =>
     have fb : TField (level t n).E b := fieldC_tuple (sX.fields "tuple" b hb)
-    obtain ⟨res, rres⟩ := insert_static_ok (den := (level t n).den) (level t n).lef (n := k) (by omega) hb fb hx i
-    obtain ⟨b', rfl, tb', sb'⟩ := insert_static (den := (level t n).den) (level t n).lef (n := k) (by omega) hb fb hx i rres
+    obtain ⟨res, rres⟩ := insert_static_ok (den := (level t n).den) (level t n).lef.optBase (n := k) (by omega) hb fb hx i
+    obtain ⟨b', rfl, tb', sb'⟩ := insert_static (den := (level t n).den) (level t n).lef.optBase (n := k) (by omega) hb fb hx i rres
     have tt : ∀ w, TT t n X w ↔ denTF (level t n).E (level t n).den b w = Bool.true := fun w => by simp [TT, hb]
     have ttY : ∀ w, TT t n (mapPut (.atom "tuple") b' X) w ↔ denTF (level t n).E (level t n).den b' w = Bool.true :=
       fun w => by simp [TT, lookup_put]
@@ -4740,7 +4740,7 @@ theorem ins_static_shape {X : List (Term × Term)} (hX : DE (level t n).E (.map 
       simp [boolAtom, Lynx.Except.andAlso, Erlang.erlang.«/=/2», pure, Except.pure] at run
     all_goals first
       | (subst run; simp)
-      | (obtain ⟨b', e, -, -⟩ := insert_static (den := (level t n).den) (level t n).lef (n := k) (by omega) hb fb hx i run
+      | (obtain ⟨b', e, -, -⟩ := insert_static (den := (level t n).den) (level t n).lef.optBase (n := k) (by omega) hb fb hx i run
          exact Or.inr (Or.inr ⟨_, e⟩))
 
 /-- `tuple_insert_at_checked/3` on a static or gradual type gives an index error, a tuple error, or a map. -/
@@ -5333,7 +5333,7 @@ theorem proc_vals {b : Term} (fb : TField (level t n).E b) {m : Nat} (hm : (leve
       · rw [denTF_top]
         simp only [List.mem_singleton, exists_eq_left, iff_true]
         exact ⟨"open", [], rfl, InT.open_nil w⟩
-    · obtain ⟨P, rP, tP, sP⟩ := no_negs (den := (level t n).den) ef (n := k + 1) (by rw [level_K] at hm ⊢; omega) wb
+    · obtain ⟨P, rP, tP, sP⟩ := no_negs (den := (level t n).den) ef.optBase (n := k + 1) (by rw [level_K] at hm ⊢; omega) wb
       exact ⟨P, rP, tP, fun w => by rw [sP, denTF_bdd wb]⟩
   obtain ⟨r, hr, rr, sr⟩ := values_pieces ef (n := k + 2) (by rw [level_K] at hm ⊢; omega) P tP
   refine ⟨r, hr, ?_, fun y => (sr y).trans (piece_vals tP sP y)⟩

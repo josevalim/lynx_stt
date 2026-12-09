@@ -4325,41 +4325,42 @@ theorem inLine_iff {tag : String} {l negs : List Term} {v : List V} :
     exact ⟨h, hn⟩
   · intro h; exact ⟨tag, l, negs, rfl, h⟩
 
-/-- `tuple_bdd_to_dnf/4` lists the lines of a BDD: the values of the path through it, outside its negations. -/
-theorem dnf_tuple (ops : ElemOk E K) (sem : ElemSem E K V den Safe) {m : Nat} (hm : K + 1 ≤ m) {ok : Term → Prop}
+/-- `tuple_bdd_to_dnf/4` lists the lines of a BDD: the values of the path through it, outside its negations, the
+same lines at every call depth. -/
+theorem dnf_tupleU (ops : ElemOk E K) (sem : ElemSem E K V den Safe) {ok : Term → Prop}
     {r : Term} (wr : Bdd ok r) (okT : ∀ t, ok t → TupleOk E t) :
     ∀ (acc : List Term) (pos : Term) (negs : List Term), TuplePos E pos → (∀ t ∈ negs, TupleLit E t) →
-      ∃ lines : List Term, Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6» (D m) (.atom "tuple") (Term.list acc) pos (Term.list negs) r (.map []) =
-          .ok (Term.list (lines ++ acc)) ∧ (∀ L ∈ lines, TLine E L) ∧
+      ∃ lines : List Term, (∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6» (D m) (.atom "tuple")
+          (Term.list acc) pos (Term.list negs) r (.map []) = .ok (Term.list (lines ++ acc))) ∧ (∀ L ∈ lines, TLine E L) ∧
         ∀ v, (∃ L ∈ lines, InLine den L v) ↔
           (InPos den pos v ∧ (∀ N ∈ negs, ¬LitSem den N v) ∧ eval (valT E den v) r = Bool.true) := by
   refine Bdd.induction (P := fun ok r => (∀ t, ok t → TupleOk E t) →
     ∀ (acc : List Term) (pos : Term) (negs : List Term), TuplePos E pos → (∀ t ∈ negs, TupleLit E t) →
-      ∃ lines : List Term, Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6» (D m) (.atom "tuple") (Term.list acc) pos (Term.list negs) r (.map []) =
-          .ok (Term.list (lines ++ acc)) ∧ (∀ L ∈ lines, TLine E L) ∧
+      ∃ lines : List Term, (∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6» (D m) (.atom "tuple")
+          (Term.list acc) pos (Term.list negs) r (.map []) = .ok (Term.list (lines ++ acc))) ∧ (∀ L ∈ lines, TLine E L) ∧
         ∀ v, (∃ L ∈ lines, InLine den L v) ↔
           (InPos den pos v ∧ (∀ N ∈ negs, ¬LitSem den N v) ∧ eval (valT E den v) r = Bool.true))
     ?_ ?_ ?_ ?_ ok r wr okT
   · intro ok _ acc pos negs hp lits
     obtain ⟨tag, l, rfl, gt, el⟩ := hp
-    refine ⟨[.tuple #[.atom tag, Term.list l, Term.list negs]], ?_, ?_, fun v => ?_⟩
+    refine ⟨[.tuple #[.atom tag, Term.list l, Term.list negs]], fun m _ => ?_, ?_, fun v => ?_⟩
     · rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]; simp [Term.list]
     · intro L mL; simp at mL; subst mL; exact ⟨tag, l, negs, rfl, gt, el, lits⟩
     · simp [inLine_iff, inPos_iff]
   · intro ok _ acc pos negs _ _
-    refine ⟨[], ?_, by simp, fun v => by simp⟩
+    refine ⟨[], fun m _ => ?_, by simp, fun v => by simp⟩
     rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]; simp
   · intro ok k x y okl okLit acc pos negs hp lits
     have hl := okLit _ okl
-    rcases inter_sem ops sem.toElemSemOps hm hp hl.1 (.map []) with ⟨empty, none⟩ | ⟨pos', run, hp', sem'⟩
-    · refine ⟨[], ?_, by simp, fun v => ?_⟩
-      · rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]; simp [line_inter_tuple, empty]
+    rcases inter_semU ops sem.toElemSemOps hp hl.1 (.map []) with ⟨empty, none⟩ | ⟨pos', run, hp', sem'⟩
+    · refine ⟨[], fun m hm => ?_, by simp, fun v => ?_⟩
+      · rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]; simp [line_inter_tuple, empty m hm]
       · simp only [List.not_mem_nil, false_and, exists_false, false_iff, not_and, eval_leaf]
         intro hv _ e
         exact none v hv (valT_lit sem.toElemSemOps hl.1 e)
     obtain ⟨tag, l, rfl, gt, el⟩ := hp'
-    refine ⟨[.tuple #[.atom tag, Term.list l, Term.list negs]], ?_, ?_, fun v => ?_⟩
-    · rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]; simp [line_inter_tuple, run, Term.list]
+    refine ⟨[.tuple #[.atom tag, Term.list l, Term.list negs]], fun m hm => ?_, ?_, fun v => ?_⟩
+    · rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]; simp [line_inter_tuple, run m hm, Term.list]
     · intro L mL; simp at mL; subst mL; exact ⟨tag, l, negs, rfl, gt, el, lits⟩
     · simp only [List.mem_singleton, exists_eq_left, inLine_iff, eval_leaf, valT_iff sem.toElemSemOps hl.1]
       rw [← inPos_iff, sem' v]
@@ -4373,30 +4374,34 @@ theorem dnf_tuple (ops : ElemOk E K) (sem : ElemSem E K V den Safe) {m : Nat} (h
       · exact hl.1
       · exact lits t mt
     obtain ⟨Lc, runC, tc, sc⟩ : ∃ Lc,
-        ((Elixir.Module.Types.Descr.«tuple_line_intersection/3» (D m) pos lit (.map []) = .ok (.atom "empty") ∧ Lc = []) ∨
-          ∃ tag2 l2, Elixir.Module.Types.Descr.«tuple_line_intersection/3» (D m) pos lit (.map []) =
+        (((∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«tuple_line_intersection/3» (D m) pos lit (.map []) =
+            .ok (.atom "empty")) ∧ Lc = []) ∨
+          ∃ tag2 l2, ∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«tuple_line_intersection/3» (D m) pos lit (.map []) =
               .ok (.tuple #[.atom tag2, Term.list l2]) ∧
-            Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6» (D m) (.atom "tuple") (Term.list (Lu ++ acc)) (.tuple #[.atom tag2, Term.list l2]) (Term.list negs) c (.map []) = .ok (Term.list (Lc ++ (Lu ++ acc)))) ∧ (∀ L ∈ Lc, TLine E L) ∧
+            Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6» (D m) (.atom "tuple") (Term.list (Lu ++ acc))
+              (.tuple #[.atom tag2, Term.list l2]) (Term.list negs) c (.map []) = .ok (Term.list (Lc ++ (Lu ++ acc)))) ∧
+          (∀ L ∈ Lc, TLine E L) ∧
           ∀ v, (∃ L ∈ Lc, InLine den L v) ↔
             (InPos den pos v ∧ LitSem den lit v ∧ (∀ N ∈ negs, ¬LitSem den N v) ∧ eval (valT E den v) c = Bool.true) := by
-      rcases inter_sem ops sem.toElemSemOps hm hp hl.1 (.map []) with ⟨empty, none⟩ | ⟨pos2, run, hp2, sem2⟩
+      rcases inter_semU ops sem.toElemSemOps hp hl.1 (.map []) with ⟨empty, none⟩ | ⟨pos2, run, hp2, sem2⟩
       · exact ⟨[], Or.inl ⟨empty, rfl⟩, by simp, fun v => by
           simp only [List.not_mem_nil, false_and, exists_false, false_iff, not_and]
           exact fun hv hlit => absurd hlit (none v hv)⟩
       obtain ⟨Lc, rc, tc, sc⟩ := ic okLit' (Lu ++ acc) pos2 negs hp2 lits
       obtain ⟨tag2, l2, rfl, -⟩ := hp2
-      refine ⟨Lc, Or.inr ⟨tag2, l2, run, rc⟩, tc, fun v => ?_⟩
+      refine ⟨Lc, Or.inr ⟨tag2, l2, fun m hm => ⟨run m hm, rc m hm⟩⟩, tc, fun v => ?_⟩
       rw [sc v, sem2 v]
       exact ⟨fun ⟨⟨a, b⟩, c, d⟩ => ⟨a, b, c, d⟩, fun ⟨a, b, c, d⟩ => ⟨⟨a, b⟩, c, d⟩⟩
     obtain ⟨Ld, rd, td, sd⟩ := idd okLit' (Lc ++ (Lu ++ acc)) pos (lit :: negs) hp lits'
-    rw [list_cons] at rd
-    refine ⟨Ld ++ Lc ++ Lu, ?_, ?_, fun v => ?_⟩
-    · rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]
+    refine ⟨Ld ++ Lc ++ Lu, fun m hm => ?_, ?_, fun v => ?_⟩
+    · have rd := rd m hm
+      rw [list_cons] at rd
+      rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]
       obtain ⟨tag, l, rfl, -⟩ := hp
-      rcases runC with ⟨e, rfl⟩ | ⟨tag2, l2, e, rc⟩
+      rcases runC with ⟨e, rfl⟩ | ⟨tag2, l2, e⟩
       · simp only [List.nil_append] at rd
-        simp [line_inter_tuple, ru, e, rd]
-      · simp [line_inter_tuple, ru, e, rc, rd]
+        simp [line_inter_tuple, ru m hm, e m hm, rd]
+      · simp [line_inter_tuple, ru m hm, (e m hm).1, (e m hm).2, rd]
     · intro L mL
       simp only [List.mem_append] at mL
       rcases mL with (mL | mL) | mL
@@ -4426,6 +4431,18 @@ theorem dnf_tuple (ops : ElemOk E K) (sem : ElemSem E K V den Safe) {m : Nat} (h
         simp [e, hlit]
         exact ⟨fun h => h.elim (fun ⟨a, b, c⟩ => ⟨a, b, Or.inr c⟩) (fun ⟨a, b, c⟩ => ⟨a, b, Or.inl c⟩),
           fun ⟨a, b, c⟩ => c.elim (fun c => Or.inr ⟨a, b, c⟩) (fun c => Or.inl ⟨a, b, c⟩)⟩
+
+/-- `tuple_bdd_to_dnf/4` lists the lines of a BDD: the values of the path through it, outside its negations. -/
+theorem dnf_tuple (ops : ElemOk E K) (sem : ElemSem E K V den Safe) {m : Nat} (hm : K + 1 ≤ m) {ok : Term → Prop}
+    {r : Term} (wr : Bdd ok r) (okT : ∀ t, ok t → TupleOk E t) :
+    ∀ (acc : List Term) (pos : Term) (negs : List Term), TuplePos E pos → (∀ t ∈ negs, TupleLit E t) →
+      ∃ lines : List Term, Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6» (D m) (.atom "tuple") (Term.list acc) pos (Term.list negs) r (.map []) =
+          .ok (Term.list (lines ++ acc)) ∧ (∀ L ∈ lines, TLine E L) ∧
+        ∀ v, (∃ L ∈ lines, InLine den L v) ↔
+          (InPos den pos v ∧ (∀ N ∈ negs, ¬LitSem den N v) ∧ eval (valT E den v) r = Bool.true) :=
+  fun acc pos negs hp lits =>
+    let ⟨lines, run, rest⟩ := dnf_tupleU ops sem wr okT acc pos negs hp lits
+    ⟨lines, run m hm, rest⟩
 
 /-- `tuple_line_elements_empty?/2` finds an empty element, when there is one. -/
 theorem elements_exact (ops : ElemOk E K) (sem : ElemSem E K V den Safe) (hS : Safe []) (l : List Term)
