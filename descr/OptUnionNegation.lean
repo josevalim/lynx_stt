@@ -5704,13 +5704,13 @@ theorem literals_total (ops : ElemOk E K P) (S : List (Term × Term)) [SeenP P S
 
 /-- Types whose list part `list_tail_unfold/1` removes stay element types. -/
 def TailOk (E : Term → Prop) : Prop :=
-  ∀ e, E e → ∃ e', (∀ m, 1 ≤ m → Elixir.Module.Types.Descr.«list_tail_unfold/1» (D m) e = .ok e') ∧ E e'
+  ∀ e, E e → ∃ e', (∀ m, 3 ≤ m → Elixir.Module.Types.Descr.«list_tail_unfold/1» (D m) e = .ok e') ∧ E e'
 
 /-- Negated list literals remove what they cover of the tail of a line. -/
 theorem negs_total (ops : ElemOk E K P) (dops : ElemDiff E K) (tail : TailOk E) (S : List (Term × Term)) [SeenP P S]
     {list : Term} (hlist : E list) :
     ∀ negs : List Term, (∀ t ∈ negs, LLit E t) → ∀ last, E last →
-      BoolAt K (fun m => Elixir.Module.Types.Descr.«list_line_negs_empty?/4» (D m) (Term.list negs) list last
+      BoolAt (K + 2) (fun m => Elixir.Module.Types.Descr.«list_line_negs_empty?/4» (D m) (Term.list negs) list last
         (.map S)) := by
   have pos := ops.pos
   intro negs
@@ -5750,7 +5750,7 @@ theorem negs_total (ops : ElemOk E K P) (dops : ElemDiff E K) (tail : TailOk E) 
 
 theorem line_list_total (ops : ElemOk E K P) (dops : ElemDiff E K) (tail : TailOk E) (S : List (Term × Term)) [SeenP P S]
     {list last : Term} (hlist : E list) (hlast : E last) {negs : List Term} (lits : ∀ t ∈ negs, LLit E t) :
-    BoolAt K (fun m => Elixir.Module.Types.Descr.«list_line_empty?/4» (D m) list last (Term.list negs)
+    BoolAt (K + 2) (fun m => Elixir.Module.Types.Descr.«list_line_empty?/4» (D m) list last (Term.list negs)
       (.map S)) := by
   have pos := ops.pos
   obtain ⟨t, ht, ht'⟩ := tail last hlast

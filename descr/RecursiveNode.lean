@@ -3728,7 +3728,7 @@ theorem lits_sem (ops : ElemOk E K) (sem : ElemSem E K V den Safe) :
 
 theorem TailSem.ok {tl : V → Prop} (tsem : TailSem E den tl) : TailOk E := fun _ he =>
   let ⟨e', run, he', _⟩ := tsem.unfold he
-  ⟨e', run, he'⟩
+  ⟨e', fun m hm => run m (by omega), he'⟩
 
 theorem llitSem_tail {N : Term} {x : V} {xs : List V} {y : V} (h : LLitSem den N ⟨x :: xs, y⟩) :
     LLitSem den N ⟨xs, y⟩ := by
@@ -3741,7 +3741,7 @@ theorem negs_complete (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E
     (tsem : TailSem E den tl) (S : List (Term × Term)) (hS : Safe S) {a : Term} (ha : Full E K S a) :
     ∀ negs : List Term, (∀ t ∈ negs, LLit E t) → ∀ t, Full E K S t → (∀ y, den t y → ¬tl y) →
       (∀ xs : List V, xs ≠ [] → (∀ x ∈ xs, den a x) → ∀ y, den t y → ∃ N ∈ negs, LLitSem den N ⟨xs, y⟩) →
-      ∀ m, K ≤ m → Elixir.Module.Types.Descr.«list_line_negs_empty?/4» (D m) (Term.list negs) a t (.map S) =
+      ∀ m, K + 2 ≤ m → Elixir.Module.Types.Descr.«list_line_negs_empty?/4» (D m) (Term.list negs) a t (.map S) =
         .ok (.atom "true") := by
   intro negs
   induction negs with
@@ -3757,10 +3757,10 @@ theorem negs_complete (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E
     obtain ⟨k, nt, nl, rfl, hnt, hnl⟩ := lits _ List.mem_cons_self
     have lits' : ∀ t ∈ rest, LLit E t := fun t m => lits t (List.mem_cons_of_mem _ m)
     obtain ⟨bs, hbs⟩ := static_of_edsub (ops.sub ha.1 hnt S)
-    have rs : Elixir.Module.Types.Descr.«subtype_static?/3» (D m) a nt (.map S) = .ok (boolAtom bs) := hbs m hm
+    have rs : Elixir.Module.Types.Descr.«subtype_static?/3» (D m) a nt (.map S) = .ok (boolAtom bs) := hbs m (by omega)
     cases bs
     · have hw' : ∃ w, den a w ∧ ¬den nt w := Classical.byContradiction fun h => by
-        have := (sem.static_sub ha.1 hnt hS hm rs).mpr fun v hv => Classical.byContradiction fun hn => h ⟨v, hv, hn⟩
+        have := (sem.static_sub ha.1 hnt hS (by omega) rs).mpr fun v hv => Classical.byContradiction fun hn => h ⟨v, hv, hn⟩
         cases this
       obtain ⟨w, hw'⟩ := hw'
       have rc := ih lits' t ht notl (fun xs ne hxs y hy => by
@@ -3774,7 +3774,7 @@ theorem negs_complete (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E
       exact rc
     · obtain ⟨t', ht', ht'E, dt'⟩ := tsem.unfold hnl
       obtain ⟨dd, hdd, rdd⟩ := dops.diff ht.1 ht'E
-      have ddd := sem.diff ht.1 ht'E hm (rdd m hm)
+      have ddd := sem.diff ht.1 ht'E (by omega) (rdd m (by omega))
       obtain ⟨be, hbe⟩ := ops.empty hdd S
       obtain ⟨b, hb⟩ := negs_total ops dops tsem.ok S ha.1 rest lits' dd hdd
       have h₁ := hb m hm
@@ -3795,7 +3795,7 @@ theorem negs_complete (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E
       rw [Elixir.Module.Types.Descr.«list_line_negs_empty?/4».eq_def]
       simp only [] at h₁ ⊢
       simp [rs, boolAtom, isMember,
-        ht' m (by have := ops.pos; omega), rdd m hm, hbe m hm, h₁]
+        ht' m (by have := ops.pos; omega), rdd m (by omega), hbe m (by omega), h₁]
       rcases last with rfl | rfl
       · simp
       · cases be <;> simp
@@ -3805,7 +3805,7 @@ theorem list_line_val (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E
     (tsem : TailSem E den tl) (S : List (Term × Term)) (hS : Safe S) {a b : Term} (ha : E a) (hb : E b)
     {negs : List Term} (lits : ∀ t ∈ negs, LLit E t)
     (H : ∀ xs : List V, xs ≠ [] → (∀ x ∈ xs, den a x) → ∀ y, den b y → ¬tl y → ∃ N ∈ negs, LLitSem den N ⟨xs, y⟩)
-    {m : Nat} (hm : K ≤ m) :
+    {m : Nat} (hm : K + 2 ≤ m) :
     Elixir.Module.Types.Descr.«list_line_empty?/4» (D m) a b (Term.list negs) (.map S) = .ok (.atom "true") := by
   obtain ⟨t, ht, htE, dt⟩ := tsem.unfold hb
   obtain ⟨b₁, h₁⟩ := ops.empty ha S
@@ -3822,7 +3822,7 @@ theorem list_line_val (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E
     rw [e₃] at this
     cases b₃ <;> simp_all [boolAtom]
   unfold Elixir.Module.Types.Descr.«list_line_empty?/4»
-  simp only [ht m (by have := ops.pos; omega), Lynx.Except.ok_bind, h₁ m hm, h₂ m hm, e₃, Elixir.STTDescrProofsTest.orElse_bool, any]
+  simp only [ht m (by have := ops.pos; omega), Lynx.Except.ok_bind, h₁ m (by omega), h₂ m (by omega), e₃, Elixir.STTDescrProofsTest.orElse_bool, any]
   rfl
 
 /-- `non_empty_list_literals_intersection/2` intersects the positive literals of a line, or finds them empty. -/
@@ -3925,7 +3925,7 @@ theorem list_inter_val (ops : ElemOk E K) (sem : ElemSem E K V den Safe) {m : Na
 /-- Walking the lines of list BDDs finds every line empty when no non-empty list with a tail outside `tl` of the
 walked positives, outside the negations, satisfies the BDD. -/
 theorem list_bdd_val (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E K V den Safe) {tl : V → Prop}
-    (tsem : TailSem E den tl) {m : Nat} (hm : K ≤ m) (S : List (Term × Term)) (hS : Safe S) {ok : Term → Prop}
+    (tsem : TailSem E den tl) {m : Nat} (hm : K + 2 ≤ m) (S : List (Term × Term)) (hS : Safe S) {ok : Term → Prop}
     {r : Term} (wr : Bdd ok r) :
     (∀ t, ok t → LLit E t) → ∀ pos negs, ListPos E pos → (∀ t ∈ negs, LLit E t) →
       (∀ v : LV V, v.xs ≠ [] → ¬tl v.last → InPosL den pos v → (∀ N ∈ negs, ¬LLitSem den N v) →
@@ -3941,7 +3941,7 @@ theorem list_bdd_val (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E 
   · intro ok _ pos negs hp lits g
     obtain ⟨a, b, rfl, ha, hb⟩ := hp
     rw [lines_top, line_empty_list]
-    refine list_line_val ops dops sem tsem S hS ha hb lits (fun xs ne hxs y hy ny => ?_) hm
+    refine list_line_val ops dops sem tsem S hS ha hb lits (fun xs ne hxs y hy ny => ?_) (by omega)
     refine Classical.byContradiction fun none => ?_
     have := g ⟨xs, y⟩ ne ny (inPosL_iff.mpr ⟨hxs, hy⟩) fun N mN hN => none ⟨N, mN, hN⟩
     simp at this
@@ -3949,11 +3949,11 @@ theorem list_bdd_val (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E 
     exact lines_bot _ _ _ _ _ _
   · intro ok k x y okl okLit pos negs hp lits g
     have hl := okLit _ okl
-    rcases list_inter_val ops sem.toElemSem hm S hS hp hl with ⟨empty, -⟩ | ⟨a, b, ha, hb, run, sem'⟩
+    rcases list_inter_val ops sem.toElemSem (show K ≤ m by omega) S hS hp hl with ⟨empty, -⟩ | ⟨a, b, ha, hb, run, sem'⟩
     · rw [lines_leaf]; simp [empty]
     rw [lines_leaf]
     simp [run, line_empty_list]
-    refine list_line_val ops dops sem tsem S hS ha hb lits (fun xs ne hxs y' hy ny => ?_) hm
+    refine list_line_val ops dops sem tsem S hS ha hb lits (fun xs ne hxs y' hy ny => ?_) (by omega)
     refine Classical.byContradiction fun none => ?_
     obtain ⟨hpos, hlit⟩ := (sem' ⟨xs, y'⟩).mp (inPosL_iff.mpr ⟨hxs, hy⟩)
     have := g ⟨xs, y'⟩ ne ny hpos fun N mN hN => none ⟨N, mN, hN⟩
@@ -3984,7 +3984,7 @@ theorem list_bdd_val (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E 
       · simp [hu'] at this
     rw [list_cons] at dPart
     rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
-    rcases list_inter_val ops sem.toElemSem hm S hS hp hl with ⟨empty, -⟩ | ⟨a, b, ha, hb, run, sem2⟩
+    rcases list_inter_val ops sem.toElemSem (show K ≤ m by omega) S hS hp hl with ⟨empty, -⟩ | ⟨a, b, ha, hb, run, sem2⟩
     · obtain ⟨_, _, rfl, -⟩ := hp
       simp [empty, dPart, uPart, Lynx.Except.andAlso]
     have cRes := ic okLit' _ negs ⟨a, b, rfl, ha, hb⟩ lits fun v ne ny hv nn => by

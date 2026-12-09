@@ -116,6 +116,21 @@ theorem bdd_lit {ok : Term → Prop} {b : Term} (wb : Bdd ok b) (nt : b ≠ .ato
   · exact ⟨_, Bdd.leaf_iff.mp wb⟩
   · exact ⟨_, (Bdd.node_iff.mp wb).2.1⟩
 
+theorem field_bdds {E : Term → Prop} {L : List Term} {N : Nat} {name : String} {x : Term}
+    (hx : NField E name x) (nm : name = "tuple" ∨ name = "map" ∨ name = "list") (hd : HashD N (· ∈ L) x) :
+    x ∈ bdds N L := by
+  have oleaf : ∀ {ok : Term → Prop} {w : Term}, OField ok w → ∃ ok' : Term → Prop, Bdd ok' w := by
+    intro ok w f
+    rcases f with ⟨k, rfl⟩ | wb
+    · exact ⟨fun _ => True, Bdd.leaf_iff.mpr trivial⟩
+    · exact ⟨ok, wb⟩
+  rcases hx with ⟨nt, nm', nl, -, -⟩ | ⟨rfl, -⟩ | ⟨rfl, fx⟩ | ⟨rfl, fx⟩ | ⟨rfl, fx⟩
+  · rcases nm with rfl | rfl | rfl <;> simp_all
+  · simp at nm
+  · obtain ⟨ok', w⟩ := oleaf fx; exact mem_bdds_of_hashD w hd
+  · obtain ⟨ok', w⟩ := oleaf fx; exact mem_bdds_of_hashD w hd
+  · exact mem_bdds_of_hashD fx hd
+
 /-- Fields of nested types under the deep invariant put keys of the universe. -/
 theorem fieldKeys_of {E : Term → Prop} {Nd L : List Term} {N : Nat} {name : String} {x : Term}
     (hx : NField E name x) (hd : HashD N (· ∈ L) x) : FieldKeys (univ Nd L N) name x := by
@@ -228,6 +243,247 @@ theorem NField.mono {name : String} {w : Term} (hw : NField E name w) : NField E
 
 theorem NestFields.mono {M : List (Term × Term)} (nM : NestFields E M) : NestFields E' M :=
   ⟨nM.keys, fun name w hw => NField.mono h (nM.fields name w hw)⟩
+
+end
+
+
+/-! The element types of a group: the top type, its nodes, and nested types over basic types and its nodes, under
+the deep invariant for its literals `L` and bound `N`. -/
+
+/-- Elements of literals: basic types and nodes. -/
+def E0 (Nd L : List Term) (N : Nat) (e : Term) : Prop := HashD N (· ∈ L) e ∧ (ElemTerm e ∨ e ∈ Nd)
+
+/-- Element types of the walks. -/
+def EL (Nd L : List Term) (N : Nat) (x : Term) : Prop :=
+  HashD N (· ∈ L) x ∧ (x = .atom "term" ∨ x ∈ Nd ∨ ∃ M, x = .map M ∧ NestFields (E0 Nd L N) M)
+
+/-- What the termination of a group needs: bounds, literals closed under the deep invariant, the top types under it,
+and nodes that expand at every call depth from `K` to the top type or to nonempty nested types. -/
+structure GroupOk (Nd L : List Term) (N K : Nat) : Prop where
+  hN : 2 ^ 32 ≤ N
+  hK : 3 ≤ K
+  lits : ∀ t ∈ L, HashD N (· ∈ L) t
+  leaf : ∀ v, Elixir.Module.Types.Descr.«bdd_leaf_new/2» (.atom "open") (Term.list [.atom "term"]) = .ok v → v ∈ L
+  term : ∀ T, Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T) → HashD N (· ∈ L) (.map T)
+  tail : ∀ T, (∀ d, Elixir.Module.Types.Descr.«list_tail_unfold/1» d (.atom "term") = .ok (.map T)) →
+    HashD N (· ∈ L) (.map T)
+  nodes : ∀ n ∈ Nd, IsTriple n ∧ StaticG n ∧ HashD N (· ∈ L) n ∧ ∃ r, (∀ m, 3 ≤ m →
+    Elixir.Module.Types.Descr.«expand_node/1» (D m) n = .ok r) ∧ HashD N (· ∈ L) r ∧
+    (r = .atom "term" ∨ ∃ R, r = .map R ∧ R ≠ [] ∧ NestFields (E0 Nd L N) R)
+
+
+theorem union_any_term (d : Dispatcher) (a : Term) :
+    Elixir.Module.Types.Descr.«bare_union/2» d a (.atom "term") = .ok (.atom "term") := by
+  unfold Elixir.Module.Types.Descr.«bare_union/2»; split <;> simp_all
+
+theorem union_none_l (d : Dispatcher) {b : Term} (nb : b ≠ .atom "term") :
+    Elixir.Module.Types.Descr.«bare_union/2» d (.map []) b = .ok b := by
+  unfold Elixir.Module.Types.Descr.«bare_union/2»
+  split
+  · simp_all
+  · simp_all
+  · simp [Erlang.erlang.«==/2», Lynx.Except.guard]
+
+theorem union_none_r (d : Dispatcher) {a : Term} (na : a ≠ .atom "term")
+    (ne : Term.compare (Term.fuel a (.map [])) a (.map []) ≠ .eq) :
+    Elixir.Module.Types.Descr.«bare_union/2» d a (.map []) = .ok a := by
+  unfold Elixir.Module.Types.Descr.«bare_union/2»
+  split
+  · simp_all
+  · simp_all
+  · simp [Erlang.erlang.«==/2», Lynx.Except.guard, ne]
+
+theorem diff_none_r (d : Dispatcher) (a : Term) :
+    Elixir.Module.Types.Descr.«bare_difference/2» d a (.map []) = .ok a := by
+  unfold Elixir.Module.Types.Descr.«bare_difference/2»
+  simp [Erlang.erlang.«==/2», Lynx.Except.guard]
+
+theorem unf_diff_term (d : Dispatcher) {b : Term} {B : List (Term × Term)} (hb : Unf d b B)
+    (nb : b ≠ .atom "term") (nB : B ≠ []) :
+    Elixir.Module.Types.Descr.«bare_difference/2» d (.atom "term") b =
+      Elixir.Module.Types.Descr.«bare_difference/2» d (.atom "term") (.map B) := by
+  have hB := map_ne_none nB
+  rw [Elixir.Module.Types.Descr.«bare_difference/2».eq_def, Elixir.Module.Types.Descr.«bare_difference/2».eq_def]
+  rcases hb with ⟨rfl, tb⟩ | rfl | ⟨⟨x', y', z', rfl⟩, r', rb, ⟨rfl, tb⟩ | rfl⟩
+  · exact absurd rfl nb
+  all_goals simp [*, unfold_map, unfold_term, Erlang.erlang.«==/2», Lynx.Except.guard, triple_ne_none]
+
+theorem diff_term_dyn (d : Dispatcher) {T B : List (Term × Term)}
+    (term : Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T)) (nB : B ≠ [])
+    (sB : mapLookup B (.atom "dynamic") = Option.none) :
+    Elixir.Module.Types.Descr.«bare_difference/2» d (.atom "term") (.map B) =
+      Elixir.Module.Types.Descr.«dynamic_difference/3» d (.map T) (.map B)
+        (.function false "Elixir.Module.Types.Descr" "bare_difference" 3 #[]) := by
+  have hB := map_ne_none nB
+  rw [Elixir.Module.Types.Descr.«bare_difference/2».eq_def]
+  simp [Erlang.erlang.«==/2», Lynx.Except.guard, hB, unfold_map, Lynx.Except.orElse, isMember, static_map sB]
+  rw [Elixir.Module.Types.Descr.«dynamic_difference/3».eq_def, Elixir.Module.Types.Descr.«dynamic_difference/3».eq_def]
+  simp [Erlang.erlang.«==/2», Lynx.Except.guard, hB, term]
+
+section
+variable {Nd L : List Term} {N K : Nat} (g : GroupOk Nd L N K)
+include g
+
+theorem e0_term : E0 Nd L N (.atom "term") := ⟨.atom _, Or.inl (Or.inl rfl)⟩
+
+theorem elT : EL Nd L N (.atom "term") := ⟨.atom _, Or.inl rfl⟩
+
+theorem e0_el {e : Term} (h : E0 Nd L N e) : EL Nd L N e := by
+  refine ⟨h.1, ?_⟩
+  rcases h.2 with (rfl | ⟨X, rfl, v⟩) | mn
+  · exact Or.inl rfl
+  · exact Or.inr (Or.inr ⟨X, rfl, Basic.nest (e0_term g) (Valid.basic v).1⟩)
+  · exact Or.inr (Or.inl mn)
+
+theorem nest_el {M : List (Term × Term)} (n : NestFields (E0 Nd L N) M) : NestFields (EL Nd L N) M :=
+  NestFields.mono (fun _ h => e0_el g h) n
+
+/-- Unfoldings of element types other than the top type: nested types under the deep invariant, nonempty unless
+the type is the empty map. -/
+theorem unfEL {a : Term} (ha : EL Nd L N a) (nt : a ≠ .atom "term") :
+    ∃ A, (∀ m, 3 ≤ m → Unf (D m) a A) ∧ NestFields (E0 Nd L N) A ∧ HashD N (· ∈ L) (.map A) ∧
+      (a ≠ .map [] → A ≠ []) := by
+  obtain ⟨T, term, -⟩ := unfolded_term_fields
+  have nT : T ≠ [] := by
+    intro e; subst e
+    have := (term_basic term).2.1; simp [bits, mapLookup] at this
+  rcases ha with ⟨hd, rfl | mn | ⟨M, rfl, nM⟩⟩
+  · exact absurd rfl nt
+  · obtain ⟨tr, -, -, r, run, hr, rr⟩ := g.nodes a mn
+    rcases rr with rfl | ⟨R, rfl, nR, nfR⟩
+    · exact ⟨T, fun m hm => Or.inr (Or.inr ⟨tr, _, run m hm, Or.inl ⟨rfl, term⟩⟩),
+        Basic.nest (e0_term g) (term_basic term).1, g.term T term, fun _ => nT⟩
+    · exact ⟨R, fun m hm => Or.inr (Or.inr ⟨tr, _, run m hm, Or.inr rfl⟩), nfR, hr, fun _ => nR⟩
+  · exact ⟨M, fun m _ => Or.inr (Or.inl rfl), nM, hd, fun h e => h (by rw [e])⟩
+
+theorem el_map {C : List (Term × Term)} (nC : NestFields (E0 Nd L N) C) (hC : HashD N (· ∈ L) (.map C)) :
+    EL Nd L N (.map C) := ⟨hC, Or.inr (Or.inr ⟨C, rfl, nC⟩)⟩
+
+theorem el_inter {a b : Term} (ha : EL Nd L N a) (hb : EL Nd L N b) : ∃ c, EL Nd L N c ∧ ∀ m, K ≤ m →
+    Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c := by
+  by_cases ta : a = .atom "term"
+  · subst ta
+    exact ⟨b, hb, fun m _ => by unfold Elixir.Module.Types.Descr.«bare_intersection/2»; rfl⟩
+  by_cases tb : b = .atom "term"
+  · subst tb
+    exact ⟨a, ha, fun m _ => inter_term_right _ _⟩
+  obtain ⟨A, uA, nA, hA, -⟩ := unfEL g ha ta
+  obtain ⟨B, uB, nB, hB, -⟩ := unfEL g hb tb
+  obtain ⟨C, run, nC, -⟩ := nest_inter A B nA nB
+  refine ⟨_, el_map g nC (retD_iff.mp (bare_maps_hashD g.hN g.leaf K hA hB).2.1 _ ?_), fun m hm => ?_⟩
+  · have := g.hK; exact run K (by omega)
+  · rw [unf_inter _ (uA m (by have := g.hK; omega)) (uB m (by have := g.hK; omega)) ta tb]; exact run m (by have := g.hK; omega)
+
+
+theorem el_none : EL Nd L N (.map []) :=
+  ⟨hashD_map.mpr fun e me => by simp at me,
+    Or.inr (Or.inr ⟨[], rfl, ⟨fun q h => by simp [mapLookup] at h, fun name w h => by simp [mapLookup] at h⟩⟩)⟩
+
+theorem el_ne_none {a : Term} (ha : EL Nd L N a) (nt : a ≠ .atom "term") (ne : a ≠ .map []) :
+    Term.compare (Term.fuel a (.map [])) a (.map []) ≠ .eq := by
+  rcases ha with ⟨-, rfl | mn | ⟨M, rfl, -⟩⟩
+  · exact absurd rfl nt
+  · obtain ⟨⟨x, y, z, rfl⟩, -⟩ := g.nodes a mn; exact triple_ne_none
+  · exact map_ne_none fun e => ne (by rw [e])
+
+theorem el_union {a b : Term} (ha : EL Nd L N a) (hb : EL Nd L N b) : ∃ c, EL Nd L N c ∧ ∀ m, K ≤ m →
+    Elixir.Module.Types.Descr.«bare_union/2» (D m) a b = .ok c := by
+  by_cases ta : a = .atom "term"
+  · subst ta; exact ⟨_, elT g, fun m _ => union_term_l _ _⟩
+  by_cases tb : b = .atom "term"
+  · subst tb; exact ⟨_, elT g, fun m _ => union_any_term _ _⟩
+  by_cases ea : a = .map []
+  · subst ea; exact ⟨b, hb, fun m _ => union_none_l _ tb⟩
+  by_cases eb : b = .map []
+  · subst eb; exact ⟨a, ha, fun m _ => union_none_r _ ta (el_ne_none g ha ta ea)⟩
+  obtain ⟨A, uA, nA, hA, neA⟩ := unfEL g ha ta
+  obtain ⟨B, uB, nB, hB, neB⟩ := unfEL g hb tb
+  obtain ⟨C, run, nC, -⟩ := nest_union A B nA nB
+  have hK := g.hK
+  refine ⟨_, el_map g nC (retD_iff.mp (bare_maps_hashD g.hN g.leaf K hA hB).1 _ (run K (by omega))), fun m hm => ?_⟩
+  rw [unf_union _ (uA m (by have := g.hK; omega)) (uB m (by have := g.hK; omega)) ta tb ea eb (neA ea) (neB eb)]; exact run m (by omega)
+
+theorem el_diff {a b : Term} (ha : EL Nd L N a) (hb : EL Nd L N b) : ∃ c, EL Nd L N c ∧ ∀ m, K ≤ m →
+    Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c := by
+  have hK := g.hK
+  have hterm := e0_term g
+  by_cases tb : b = .atom "term"
+  · subst tb; exact ⟨_, el_none g, fun m _ => diff_term_right _ _⟩
+  by_cases eb : b = .map []
+  · subst eb; exact ⟨a, ha, fun m _ => diff_none_r _ _⟩
+  obtain ⟨B, uB, nB, hB, neB⟩ := unfEL g hb tb
+  by_cases ta : a = .atom "term"
+  · subst ta
+    obtain ⟨T, term, -⟩ := unfolded_term_fields
+    obtain ⟨C, run, nC, -⟩ := nest_diff_fold hterm (.atom "term") T B (Basic.nest hterm (term_basic term).1) nB
+      (Or.inr ⟨rfl, neB eb, term⟩)
+    have hC := retD_iff.mp (bare_maps_hashD g.hN g.leaf K (g.term T term) hB).2.2 _
+      (by rw [← diff_term_dyn _ term (neB eb) nB.static]; exact run K (by omega))
+    exact ⟨_, el_map g nC hC, fun m hm => by rw [unf_diff_term _ (uB m (by omega)) tb (neB eb)]; exact run m (by omega)⟩
+  obtain ⟨A, uA, nA, hA, -⟩ := unfEL g ha ta
+  obtain ⟨C, run, nC, -⟩ := nest_diff_fold hterm (.map A) A B nA nB (Or.inl rfl)
+  have hC := retD_iff.mp (bare_diff_maps_hashD g.hN g.leaf K nA.static nB.static hA hB) _ (run K (by omega))
+  exact ⟨_, el_map g nC hC, fun m hm => by rw [unf_diff _ (uA m (by have := g.hK; omega)) (uB m (by have := g.hK; omega)) ta tb eb (neB eb)]; exact run m (by omega)⟩
+
+theorem elTail : TailOk (EL Nd L N) := by
+  intro e he
+  have hterm := e0_term g
+  by_cases te : e = .atom "term"
+  · subst te
+    obtain ⟨T, run, bT⟩ := tail_term
+    exact ⟨_, fun m _ => run _, el_map g (Basic.nest hterm bT) (g.tail T run)⟩
+  obtain ⟨A, uA, nA, hA, -⟩ := unfEL g he te
+  have hsub : HashD N (· ∈ L) (.map (noList A)) :=
+    hashD_map.mpr ((hashD_map.mp hA).sub fun _ me => (List.mem_filter.mp me).1)
+  refine ⟨_, fun m hm => ?_, el_map g nA.noList hsub⟩
+  rcases uA m hm with ⟨rfl, -⟩ | rfl | ⟨⟨x, y, z, rfl⟩, r, ra, rr⟩
+  · exact absurd rfl te
+  · exact tail_map _ _
+  · rw [Elixir.Module.Types.Descr.«list_tail_unfold/1».eq_def]
+    rcases rr with ⟨rfl, ta⟩ | rfl <;>
+      simp [*, unfold_map, unfold_term, Erlang.maps.«remove/2», noList]
+
+
+theorem nestU_of {M : List (Term × Term)} (nM : NestFields (E0 Nd L N) M) (hM : HashD N (· ∈ L) (.map M)) :
+    NestU (EL Nd L N) (univ Nd L N) (fun _ w => HashD N (· ∈ L) w) M := by
+  refine ⟨nest_el g nM, fun name w h => ?_⟩
+  have hw := hashD_mapLookup (hashD_map.mp hM) h
+  exact ⟨fieldKeys_of (nest_el g nM |>.fields name w h) hw, hw⟩
+
+/-- The element types of a group satisfy what the termination induction needs. -/
+theorem group_totOk : TotOk (EL Nd L N) (univ Nd L N) (fun _ w => HashD N (· ∈ L) w) K := by
+  have hK := g.hK
+  have hterm := elT g
+  refine ⟨hterm, el_none g, by omega, fun ha hb => el_inter g ha hb, ⟨fun ha hb => el_diff g ha hb⟩,
+    fun ha hb => el_union g ha hb, fun {a} ha => ?_, elTail g, ?_, fun {a} ha => ?_, ?_, ?_, ?_⟩
+  · rcases ha with ⟨-, rfl | mn | ⟨M, rfl, nM⟩⟩
+    · exact Or.inl rfl
+    · exact (g.nodes a mn).2.1
+    · exact Or.inr (Or.inl ⟨M, rfl, nM.static⟩)
+  · obtain ⟨T, term, -⟩ := unfolded_term_fields
+    exact ⟨T, term, nestU_of g (Basic.nest (e0_term g) (term_basic term).1) (g.term T term)⟩
+  · rcases ha with ⟨hd, rfl | mn | ⟨M, rfl, nM⟩⟩
+    · exact Or.inl rfl
+    · obtain ⟨tr, -, -, r, run, hr, rr⟩ := g.nodes a mn
+      refine Or.inr (Or.inr ⟨tr, univ_node mn, r, ?_, ?_, fun m hm => run m (by omega)⟩)
+      · rcases rr with rfl | ⟨R, rfl, -, nR⟩
+        · exact hterm
+        · exact el_map g nR hr
+      · rcases rr with rfl | ⟨R, rfl, -, nR⟩
+        · exact Or.inl rfl
+        · exact Or.inr ⟨R, rfl, nestU_of g nR hr⟩
+    · exact Or.inr (Or.inl ⟨M, rfl, nestU_of g nM hd⟩)
+  · rintro name x y ⟨nx, -, hx⟩ ⟨ny, -, hy⟩
+    obtain ⟨r, run, k⟩ := nfield_diff hterm nx ny
+    have hr := (kind3_hashD g.hN g.leaf 1).2.2 (.atom name) x y r (run 0) (.atom _) hx hy
+    exact ⟨r, run, fun kk => ⟨k kk, fieldKeys_of (k kk) hr, hr⟩⟩
+  · rintro name x y ⟨nx, -, hx⟩ ⟨ny, -, hy⟩
+    obtain ⟨r, run, k⟩ := nfield_inter nx ny
+    have hr := (kind3_hashD g.hN g.leaf 1).2.1 (.atom name) x y r (run 0) (.atom _) hx hy
+    exact ⟨r, run, fun kk => ⟨k kk, fieldKeys_of (k kk) hr, hr⟩⟩
+  · rintro name x y ⟨nx, -, hx⟩ ⟨ny, -, hy⟩ nm
+    have nm' : name = "tuple" ∨ name = "map" ∨ name = "list" := by rcases nm with rfl | rfl | rfl <;> simp
+    exact univ_disj nm (field_bdds nx nm' hx) (field_bdds ny nm' hy)
 
 end
 

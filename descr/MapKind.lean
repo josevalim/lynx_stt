@@ -4699,7 +4699,7 @@ theorem EF.funB (ef : EF nd E V den tl K) (N : Nat) : ElemFun (EB E N) K where
 
 theorem EF.tailB (ef : EF nd E V den tl K) (N : Nat) : TailOk (EB E N) := fun _ he =>
   let ⟨e', run, he', _, hl⟩ := ef.tail he.1
-  ⟨e', run, he', by have := he.2; omega⟩
+  ⟨e', fun m hm => run m (by omega), he', by have := he.2; omega⟩
 
 /-- Types over function fields `Fn` and fields `TF`, `LF`, and `MF`. -/
 def DEG (Fn TF LF MF : Term → Prop) (a : Term) : Prop :=
