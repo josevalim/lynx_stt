@@ -4597,7 +4597,7 @@ open Lynx Lynx.Term BddProofs
 section
 variable {K : Nat} {Fn TF LF MF : Term → Prop} {TV LV MV : (Term → Bool) → Prop} {FV : Term → (Term → Bool) → Prop}
 
-theorem topAt_fieldC (ks : Kinds K TF LF MF TV LV MV) (ftop : Fn funTopT) {name : String} {t : Term}
+theorem topAt_fieldC (ks : KindsOps K TF LF MF TV LV MV) (ftop : Fn funTopT) {name : String} {t : Term}
     (ht : TopAt name t) :
     FieldC Fn TF LF MF name t ∧ lh t = 0 ∧ ∀ p, PtOkC TV LV MV FV name p → dn name (some t) p = Bool.true := by
   have plain : name = "bitmap" ∨ name = "atom" ∨ name = "fun" →
@@ -4618,7 +4618,7 @@ theorem topAt_fieldC (ks : Kinds K TF LF MF TV LV MV) (ftop : Fn funTopT) {name 
     exact ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, f⟩)))), l, fun p ok => d p (ok.2.2.2.2.1 rfl)⟩
 
 /-- The unfolded top type holds every point, at no height. -/
-theorem termC (ks : Kinds K TF LF MF TV LV MV) (ftop : Fn funTopT) :
+theorem termC (ks : KindsOps K TF LF MF TV LV MV) (ftop : Fn funTopT) :
     ∃ T, Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T) ∧
     DescrC Fn TF LF MF T ∧ T ≠ [] ∧ lh (.map T) = 0 ∧
     ∀ name ∈ names, ∀ p, PtOkC TV LV MV FV name p → dn name (mapLookup T (.atom name)) p = Bool.true := by
@@ -4916,7 +4916,7 @@ theorem de_diff (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a b : Term} (ha : 
   obtain ⟨c, -, run⟩ := (st.ops hN).2.1.diff (st.nest ha (by omega))
     (st.nest (Or.inr ⟨B, rfl, sB⟩) (by omega))
   rcases ha with rfl | ⟨A, rfl, sA⟩
-  · obtain ⟨T, term, sT, -, lT, all⟩ := termC (FV := FV) st.ks st.ftop
+  · obtain ⟨T, term, sT, -, lT, all⟩ := termC (FV := FV) st.ks.ops st.ftop
     obtain ⟨U, run', sU, sem, le'⟩ := descr_diff (FV := FV) st.ks.ops st.fc.toFunCOps (m := K + 4) (by omega) sT sB
     have le := le' trivial
     have e := (run (K + 6) (by omega)).symm.trans
@@ -5011,7 +5011,7 @@ theorem de_opt_diff (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a b : Term} (S
   · by_cases nB : B = []
     · subst nB
       exact ⟨_, Or.inl rfl, difference_term_none _ _, fun v => by simp [denD_map, mapLookup, dn_none, denD_term]⟩
-    obtain ⟨T, term, sT, -, -, all⟩ := termC (FV := FV) st.ks st.ftop
+    obtain ⟨T, term, sT, -, -, all⟩ := termC (FV := FV) st.ks.ops st.ftop
     obtain ⟨U, run, sU, sem⟩ := descr_opt_diff st.ks st.fc (m := n) (by omega) sT sB S
     refine ⟨_, Or.inr ⟨U, rfl, sU⟩, (opt_diff_term_left _ _ term sT.static sB.static nB).trans run, fun v => ?_⟩
     simp only [denD_map, sem _ _ v.2.2, all _ v.2.1 _ v.2.2, denD_term, true_and, Bool.true_and]
@@ -5033,7 +5033,7 @@ theorem de_sub (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a b : Term} (ha : D
   rcases hb with rfl | ⟨B, rfl, sB⟩
   · exact denD_term v
   rcases ha with rfl | ⟨A, rfl, sA⟩
-  · obtain ⟨T, term, sT, -, -, all⟩ := termC (FV := FV) st.ks st.ftop
+  · obtain ⟨T, term, sT, -, -, all⟩ := termC (FV := FV) st.ks.ops st.ftop
     rw [subtype_term_l term] at h
     have := descr_sub_sound st.ks st.fc trivial trivial (by omega) sT sB h v.1.1 v.1.2 v.2.2
       (all _ v.2.1 _ v.2.2)
@@ -5059,7 +5059,7 @@ theorem descr_incl {A B : List (Term × Term)} (sA : DescrC Fn TF LF MF A)
 theorem de_subc (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a b : Term} (ha : DEG Fn TF LF MF a)
     (hb : DEG Fn TF LF MF b) (incl : ∀ v : PtG TV LV MV FV, denD a v → denD b v) {m : Nat} (hm : K + 14 ≤ m) :
     Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (.atom "true") := by
-  obtain ⟨T, term, sT, -, -, all⟩ := termC (FV := FV) st.ks st.ftop
+  obtain ⟨T, term, sT, -, -, all⟩ := termC (FV := FV) st.ks.ops st.ftop
   have toT : ∀ v : PtG TV LV MV FV, denD (.map T) v := fun v => (denD_map v).mpr (all _ v.2.1 _ v.2.2)
   rcases hb with rfl | ⟨B, rfl, sB⟩
   · rw [subtype_term_r term]
@@ -5144,7 +5144,7 @@ theorem de_tail (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {e : Term} (he : DE
       (∀ v : PtG TV LV MV FV, denD e' v ↔ denD e v ∧ ¬tlD v) ∧ lh e' ≤ lh e := by
   rcases he with rfl | ⟨X, rfl, sX⟩
   · obtain ⟨T', run, look⟩ := tail_term_lookup
-    obtain ⟨T, term, sT, -, lT, all⟩ := termC (FV := FV) st.ks st.ftop
+    obtain ⟨T, term, sT, -, lT, all⟩ := termC (FV := FV) st.ks.ops st.ftop
     obtain ⟨sN, lN, semN⟩ := descr_noList (TV := TV) (LV := LV) (MV := MV) sT
     have eq : ∀ name, mapLookup T' (.atom name) = mapLookup (noList T) (.atom name) := fun name =>
       (look _).trans (tailTerm_noList term name)
@@ -6019,7 +6019,7 @@ theorem dg_cdiff (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a b c : Term} {m 
     rw [diff_none_right _ ha] at run; cases run; exact ca
   obtain ⟨m', rfl⟩ : ∃ m', m = m' + 2 := ⟨m - 2, by omega⟩
   rcases ha with rfl | ⟨A, rfl, sA⟩
-  · obtain ⟨T, term, sT, -, lT, -⟩ := termC (FV := FV) st.ks st.ftop
+  · obtain ⟨T, term, sT, -, lT, -⟩ := termC (FV := FV) st.ks.ops st.ftop
     rw [diff_term_left _ term sT.static sB.static nB] at run
     obtain ⟨O, runO, -, -, -⟩ := descr_diff (FV := FV) st.ks.ops st.fc.toFunCOps (m := m') (by omega) sT sB
     rw [runO] at run; cases run
@@ -6275,7 +6275,7 @@ theorem de_as_map (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a : Term} (ha : 
       ((a = .atom "term" ∧ Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map A)) ∨ a = .map A) ∧
       ∀ v : PtG TV LV MV FV, denD a v ↔ denD (.map A) v := by
   rcases ha with rfl | ⟨A, rfl, sA⟩
-  · obtain ⟨T, term, sT, -, lT, all⟩ := termC (FV := FV) st.ks st.ftop
+  · obtain ⟨T, term, sT, -, lT, all⟩ := termC (FV := FV) st.ks.ops st.ftop
     exact ⟨T, sT, by omega, Or.inl ⟨rfl, term⟩,
       fun v => ⟨fun _ => (denD_map v).mpr (all _ v.2.1 _ v.2.2), fun _ => denD_term v⟩⟩
   · exact ⟨A, sA, Nat.le_refl _, Or.inr rfl, fun _ => Iff.rfl⟩

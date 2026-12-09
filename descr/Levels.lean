@@ -159,7 +159,7 @@ variable {L : Level}
 theorem termT (L : Level) : ∃ T, Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T) ∧
     DescrC (FunA L.E) (TField L.E) (LF L.E) (MField L.E) T ∧ T ≠ [] ∧
     ∀ v : TP L, denD (.map T) v := by
-  obtain ⟨T, term, sT, ne, -, all⟩ := termC (FV := FVal L.E L.den) (tks L) (Fn := FunA L.E) funA_top
+  obtain ⟨T, term, sT, ne, -, all⟩ := termC (FV := FVal L.E L.den) (tks L).ops (Fn := FunA L.E) funA_top
   exact ⟨T, term, sT, ne, fun v => (denD_map v).mpr (all _ v.2.1 _ v.2.2)⟩
 
 theorem tc_nil : TC L (.map []) := Or.inr ⟨[], rfl, descrC_nil (Fn := FunA L.E)⟩
@@ -3011,7 +3011,7 @@ theorem termN (t : Term) (n : Nat) : ∃ T, Elixir.Module.Types.Descr.«unfolded
     GC (level t n) (.map T) ∧ DE (level t n).E (.map T) ∧ lower (.map T) = .map T ∧ upper (.map T) = .map T ∧
     ∀ v : PN t n, denD (.map T) v := by
   obtain ⟨T, term, sT, -, -⟩ := termT (level t n)
-  obtain ⟨T', term', sT', -, -, all⟩ := termC (FV := FVal (level t n).E (level t n).den) (kinds (level t n).ef)
+  obtain ⟨T', term', sT', -, -, all⟩ := termC (FV := FVal (level t n).E (level t n).den) (kinds (level t n).ef).ops
     (Fn := FunA (level t n).E) funA_top
   rw [term] at term'
   cases term'
