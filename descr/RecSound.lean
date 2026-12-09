@@ -1207,4 +1207,115 @@ theorem group_sound {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd 
 
 end
 
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+/-- The disjointness check of the fields of a kind that share a value, under a seen set whose keys hold no values
+below a larger size, answers false, given that walking both fields under the put disjointness key answers false when
+the key's least value bounds the seen set. -/
+theorem disj_frame {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K') {kind : String}
+    {x y top : Term} (fx : FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) kind x)
+    (fy : FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) kind y)
+    (htop : Elixir.Module.Types.Descr.«bdd_line_top/1» (.atom kind) = .ok top)
+    (xb : x ≠ .atom "bdd_bot") (yb : y ≠ .atom "bdd_bot") {S : List (Term × Term)} {n : Nat}
+    (gS : GoodB FunTop Nd L N exp S n) {w : GW} (hx : keyDen Nd L N exp (.cons (.atom kind) x) w)
+    (hy : keyDen Nd L N exp (.cons (.atom kind) y) w) (lt : sz w < n) {m : Nat} (hm : K' + 4 ≤ m)
+    (walk : ∀ w₁, keyDen Nd L N exp (disjKey kind x y) w₁ →
+      GoodB FunTop Nd L N exp (S ++ [(disjKey kind x y, .atom "true")]) (sz w₁) →
+      Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom kind) top .nil x y
+        (.map (S ++ [(disjKey kind x y, .atom "true")])) = .ok (.atom "false")) :
+    Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) (.atom kind) x y (.map S) = .ok (.atom "false") := by
+  obtain ⟨hn, hdx⟩ := keyDen_kind no hx
+  obtain ⟨-, hdy⟩ := keyDen_kind no hy
+  have hxy : keyDen Nd L N exp (disjKey kind x y) w := Or.inr (Or.inr ⟨kind, x, y, rfl, hn, hdx, hdy⟩)
+  have gk : GKey FunTop Nd L N (disjKey kind x y) := Or.inr (Or.inr ⟨kind, x, y, rfl, fx, fy⟩)
+  by_cases same : Term.compareExact (Term.fuel y x) y x = .eq
+  · rw [disjoint_same _ _ _ _ _ same xb yb]
+    have fresh : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom kind) x) e.1)
+        (.cons (.atom kind) x) e.1 = .eq)) = Bool.false := by
+      cases h : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom kind) x) e.1)
+        (.cons (.atom kind) x) e.1 = .eq))
+      · rfl
+      · obtain ⟨e, me, c⟩ := List.any_eq_true.mp h
+        have := gS e me _ (Or.inr (Or.inl ⟨kind, x, rfl, fx⟩)) (of_decide_eq_true c) w hx
+        omega
+    exact kind_step g no hK ops dops jops (fun s _ => sound_all g no hK ops dops jops s) fx fresh gS hx
+      (Nat.le_of_lt lt) lt hm
+  have fresh : S.any (fun e => decide (Term.compareExact (Term.fuel (disjKey kind x y) e.1) (disjKey kind x y) e.1 =
+      .eq)) = Bool.false := by
+    cases h : S.any (fun e => decide (Term.compareExact (Term.fuel (disjKey kind x y) e.1) (disjKey kind x y) e.1 =
+      .eq))
+    · rfl
+    · obtain ⟨e, me, c⟩ := List.any_eq_true.mp h
+      have := gS e me _ gk (of_decide_eq_true c) w hxy
+      omega
+  rw [disj_step htop xb yb same fresh]
+  obtain ⟨w₁, h₁, le₁, min₁⟩ := exists_min hxy
+  exact walk w₁ h₁ (goodB_put no gS (by omega) gk fun w' h' => min₁ w' h')
+
+end
+
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+omit g in
+/-- The components of a tuple value below its size evaluate tuple fields as the value's point does. -/
+theorem tuple_eval_lift {w : GW} (hn : (gptW (E0 Nd L N) Nd exp w).1.1 = "tuple") :
+    ∃ v' : List (GWB (sz w)), ∀ x, TField (E0 Nd L N) x →
+      eval (valT (ELd FunTop Nd L N) (fun a y => gdw (E0 Nd L N) Nd exp a y.1) v') x =
+        dn "tuple" (some x) (gptW (E0 Nd L N) Nd exp w).1.2 := by
+  obtain ⟨vs, hv, hρ⟩ := point_tuple hn
+  obtain ⟨v', agree⟩ := tuple_lift no hv
+  refine ⟨v', fun x fx => ?_⟩
+  rw [dn_tuple, hρ]
+  rcases fx with ⟨k, rfl⟩ | wx
+  · rw [eval_leaf, vT_top, denO_top]
+  · rw [denO_bdd tlit_not wx, eval_ext wx fun t ht => (agree t ht.1.1).symm]
+
+theorem tuple_disj_step {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K') {x y : Term}
+    (fx : TField (E0 Nd L N) x) (fy : TField (E0 Nd L N) y) {S : List (Term × Term)} {n : Nat}
+    (gS : GoodB FunTop Nd L N exp S n) {w : GW} (hx : keyDen Nd L N exp (.cons (.atom "tuple") x) w)
+    (hy : keyDen Nd L N exp (.cons (.atom "tuple") y) w) (lt : sz w < n) {m : Nat} (hm : K' + 4 ≤ m) :
+    Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) (.atom "tuple") x y (.map S) = .ok (.atom "false") := by
+  have nb : ∀ {z}, keyDen Nd L N exp (.cons (.atom "tuple") z) w → z ≠ .atom "bdd_bot" := fun h e => by
+    subst e
+    have := (keyDen_kind no h).2
+    simp [dn, denO, isOpenTop, eval] at this
+  have fC : ∀ {z}, TField (E0 Nd L N) z →
+      FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) "tuple" z := fun f =>
+    Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, f⟩))))
+  have wl : ∀ {z}, TField (E0 Nd L N) z → Bdd (TupleLit (ELd FunTop Nd L N)) z := fun {z} f => by
+    rcases f with ⟨k, rfl⟩ | wz
+    · exact Bdd.leaf_iff.mpr ⟨k, "open", [], rfl, Or.inl rfl, by simp⟩
+    · exact wz.mono fun t ht => by
+        obtain ⟨⟨⟨k, tag, l, rfl, gt, el⟩, -⟩, -⟩ := ht
+        exact ⟨k, tag, l, rfl, gt, fun e me => e0_eld (el e me)⟩
+  refine disj_frame g no hK ops dops jops (fC fx) (fC fy) rfl (nb hx) (nb hy) gS hx hy lt hm fun w₁ h₁ gS₂ => ?_
+  have sem := soundB g no hK (sound_all g no hK ops dops jops (sz w₁))
+  obtain ⟨b, run, ex⟩ := tuple_walk_sound ops dops sem.toElemSound gS₂ (m := m) (by omega) (wl fx) (fun _ h => h)
+    (wl fy) (fun _ h => h)
+  cases b
+  · exact run
+  · exfalso
+    rcases h₁ with ⟨mk, -⟩ | ⟨K₁, z, e, -⟩ | ⟨K₁, x₁, y₁, e, hn, hdx, hdy⟩
+    · obtain ⟨k, z, S', e⟩ := no.shape _ mk; simp [disjKey] at e
+    · simp [disjKey] at e
+    · simp only [disjKey, Term.cons.injEq, Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, Term.atom.injEq,
+        and_true, true_and] at e
+      obtain ⟨rfl, rfl, rfl⟩ := e
+      obtain ⟨v', ev⟩ := tuple_eval_lift no hn
+      have := ex rfl v'
+      rw [ev x fx, ev y fy, hdx, hdy] at this
+      cases this
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
