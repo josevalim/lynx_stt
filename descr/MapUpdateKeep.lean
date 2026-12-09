@@ -722,7 +722,7 @@ theorem keep_old_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) {
   · obtain ⟨k₀, x₀, y₀, e₀⟩ := three
     obtain ⟨k, tag, l, rfl, g, sl⟩ := mfield_three fb e₀
     have sem : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w :=
-      fun w => denMF_leaf ef.toOptBase sl g w
+      fun w => denMF_leaf ef.optBase sl g w
     obtain ⟨e, ri⟩ := init_total ef.mopsE ef.mdopsE ef.jopsU [] g.plain (fun e me => (sl.1 e me).2) (negs := []) (by simp)
     have ri : Elixir.Module.Types.Descr.«map_line_empty?/4» (D (n + 6)) tag (fieldsTerm l) .nil (.map []) =
         .ok (boolAtom e) := ri (n + 6) (by omega)
@@ -972,7 +972,7 @@ theorem keep_atoms_static {X : List (Term × Term)} {b : Term} (hb : mapLookup X
   · obtain ⟨k₀, x₀, y₀, e₀⟩ := three
     obtain ⟨kk, tag, l, rfl, g, sl⟩ := mfield_three fb e₀
     have sem : ∀ w, denMF (level t n).E (level t n).den (.tuple #[.integer kk, tag, fieldsTerm l]) w = Bool.true ↔
-        MSem (level t n).den tag l w := fun w => denMF_leaf ef.toOptBase sl g w
+        MSem (level t n).den tag l w := fun w => denMF_leaf ef.optBase sl g w
     obtain ⟨e, ri⟩ := init_total ef.mopsE ef.mdopsE ef.jopsU [] g.plain (fun e me => (sl.1 e me).2) (negs := []) (by simp)
     have ri : Elixir.Module.Types.Descr.«map_line_empty?/4» (D (k + 6)) tag (fieldsTerm l) .nil (.map []) =
         .ok (boolAtom e) := ri (k + 6) (by omega)

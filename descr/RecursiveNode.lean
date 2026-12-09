@@ -5068,12 +5068,56 @@ def Safe1 (nd : Term) (S : List (Term × Term)) : Prop :=
   SafeN 1 S ∧ ∀ e ∈ S, ∀ x, OField (PureLit nd) x → compareExact (fuel (.cons (.atom "tuple") x) e.1) (.cons (.atom "tuple") x) e.1 ≠ .eq
 
 /-- The facts of element types `E` that the optimized operations of tuple, list and map literals need besides the
-optimized operations of the elements themselves (`OptAt`, `FuseAt`): the plain operations, emptiness and subtyping
-checks of `EF`. -/
+optimized operations of the elements themselves (`OptAt`, `FuseAt`): the plain operations, sound subtyping and
+disjointness, and the emptiness and seen subtyping checks, which run at every seen set, where only emptiness needs to
+be exact, and only at the empty seen set. Unlike `EF`, they say nothing of literal heights nor of other seen sets, so
+classes of types whose checks are exact only from scratch (the element classes of recursive groups) provide them. -/
 structure OptBase (E : Term → Prop) (V : Type) (den : Term → V → Prop) (K : Nat) : Prop where
   term : E (.atom "term")
   den_term : ∀ v, den (.atom "term") v
   static : ∀ {a}, E a → Static a
+  inhabited : Nonempty V
+  resp : ∀ {e e' : Term} {v : V}, E e → E e' → compare (fuel e e') e e' = .eq → den e' v → den e v
+  union : ∀ {a b}, E a → E b → ∃ c, E c ∧ (∀ m, K ≤ m → Elixir.Module.Types.Descr.«bare_union/2» (D m) a b = .ok c) ∧
+    ∀ v, den c v ↔ den a v ∨ den b v
+  inter : ∀ {a b}, E a → E b → ∃ c, E c ∧
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c) ∧
+    ∀ v, den c v ↔ den a v ∧ den b v
+  diff : ∀ {a b}, E a → E b → ∃ c, E c ∧
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c) ∧
+    ∀ v, den c v ↔ den a v ∧ ¬den b v
+  empty : ∀ {a} (S : List (Term × Term)), E a → ∃ b : Bool,
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (boolAtom b)) ∧
+    (S = [] → (b = Bool.true ↔ ∀ v, ¬den a v))
+  sub : ∀ {a b}, E a → E b → ∃ s : Bool,
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (boolAtom s)) ∧
+    (s = Bool.true → ∀ v, den a v → den b v)
+  disj : ∀ {a b}, E a → E b → ∃ s : Bool,
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«disjoint?/2» (D m) a b = .ok (boolAtom s)) ∧
+    (s = Bool.true → ∀ v, den a v → den b v → False)
+  esub : ∀ {a b} (S : List (Term × Term)), E a → E b → ∃ s : Bool,
+    ∀ m, K ≤ m → Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)
+  gsub : ∀ {a b} (S : List (Term × Term)), E a → E b → ∃ s : Bool,
+    ∀ m, K ≤ m → Elixir.Module.Types.Descr.«subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)
+  none : E (.map [])
+  pos : 1 ≤ K
+
+/-- Element types `E` of values `V`: closed under the plain and optimized operations, which hold the values `den`
+says, with exact emptiness and sound subtyping and disjointness, at every call depth from `K`. Plain operations keep
+literals, so they keep literal heights; emptiness is sound when the seen BDDs are higher than the type, and `tl`
+holds of the values the tail of an improper list cannot be. -/
+structure EF (nd : Term) (E : Term → Prop) (V : Type) (den : Term → V → Prop) (tl : V → Prop) (K : Nat) : Prop where
+  term : E (.atom "term")
+  den_term : ∀ v, den (.atom "term") v
+  static : ∀ {a}, E a → Static a
+  node : ∀ {a}, E a → IsNode a → IsT nd a
+  low : ∀ {a}, E a → lh a = 0 → Combo nd a
+  cinter : ∀ {a b c m}, E a → E b → Combo nd a → Combo nd b → K ≤ m →
+    Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c → Combo nd c
+  cdiff : ∀ {a b c m}, E a → E b → Combo nd a → Combo nd b → K ≤ m →
+    Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c → Combo nd c
+  cempty : ∀ {a S m b}, E a → Combo nd a → Safe1 nd S → K ≤ m →
+    Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (boolAtom b) → (b = Bool.true ↔ ∀ v, ¬den a v)
   inhabited : Nonempty V
   resp : ∀ {e e' : Term} {v : V}, E e → E e' → compare (fuel e e') e e' = .eq → den e' v → den e v
   union : ∀ {a b}, E a → E b → ∃ c, E c ∧ (∀ m, K ≤ m → Elixir.Module.Types.Descr.«bare_union/2» (D m) a b = .ok c) ∧
@@ -5084,55 +5128,40 @@ structure OptBase (E : Term → Prop) (V : Type) (den : Term → V → Prop) (K 
   diff : ∀ {a b}, E a → E b → ∃ c, E c ∧
     (∀ m, K ≤ m → Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c) ∧
     (∀ v, den c v ↔ den a v ∧ ¬den b v) ∧ ∀ N, lh a < N → lh b < N → lh c < N
-  empty : ∀ {a} (S : List (Term × Term)), E a → ∃ b : Bool,
-    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (boolAtom b)) ∧
-    ∀ N, lh a < N → SafeN N S → (b = Bool.true ↔ ∀ v, ¬den a v)
-  sub : ∀ {a b}, E a → E b → ∃ s : Bool,
-    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (boolAtom s)) ∧
-    (s = Bool.true → ∀ v, den a v → den b v)
-  disj : ∀ {a b}, E a → E b → ∃ s : Bool,
-    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«disjoint?/2» (D m) a b = .ok (boolAtom s)) ∧
-    (s = Bool.true → ∀ v, den a v → den b v → False)
-  esub : ∀ {a b} (S : List (Term × Term)), E a → E b → ∃ s : Bool,
-    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)) ∧
-    ∀ N, lh a < N → lh b < N → SafeN N S → (s = Bool.true ↔ ∀ v, den a v → den b v)
-  gsub : ∀ {a b} (S : List (Term × Term)), E a → E b → ∃ s : Bool,
-    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)) ∧
-    ∀ N, lh a < N → lh b < N → SafeN N S → (s = Bool.true ↔ ∀ v, den a v → den b v)
-  none : E (.map [])
-  pos : 1 ≤ K
-
-/-- Element types `E` of values `V`: closed under the plain and optimized operations, which hold the values `den`
-says, with exact emptiness and sound subtyping and disjointness, at every call depth from `K`. Plain operations keep
-literals, so they keep literal heights; emptiness is sound when the seen BDDs are higher than the type, and `tl`
-holds of the values the tail of an improper list cannot be. -/
-structure EF (nd : Term) (E : Term → Prop) (V : Type) (den : Term → V → Prop) (tl : V → Prop) (K : Nat) : Prop
-    extends OptBase E V den K where
-  node : ∀ {a}, E a → IsNode a → IsT nd a
-  low : ∀ {a}, E a → lh a = 0 → Combo nd a
-  cinter : ∀ {a b c m}, E a → E b → Combo nd a → Combo nd b → K ≤ m →
-    Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c → Combo nd c
-  cdiff : ∀ {a b c m}, E a → E b → Combo nd a → Combo nd b → K ≤ m →
-    Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c → Combo nd c
-  cempty : ∀ {a S m b}, E a → Combo nd a → Safe1 nd S → K ≤ m →
-    Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (boolAtom b) → (b = Bool.true ↔ ∀ v, ¬den a v)
-  subc : ∀ {a b}, E a → E b → (∀ v, den a v → den b v) → ∀ m, K ≤ m →
-    Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (.atom "true")
-  sdisj : ∀ {a b} (S : List (Term × Term)), E a → E b → ∃ s : Bool,
-    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«disjoint_seen?/3» (D m) a b (.map S) = .ok (boolAtom s)) ∧
-    ∀ N, lh a < N → lh b < N → SafeN N S → (s = Bool.true ↔ ∀ v, den a v → den b v → False)
-  tail : ∀ {e}, E e → ∃ e', (∀ m, 1 ≤ m → Elixir.Module.Types.Descr.«list_tail_unfold/1» (D m) e = .ok e') ∧ E e' ∧
-    (∀ v, den e' v ↔ den e v ∧ ¬tl v) ∧ lh e' ≤ lh e
-  tl_witness : ∃ v, ¬tl v
   opt_union : ∀ {a b} (S : List (Term × Term)) {m}, E a → E b → K ≤ m → ∃ c, E c ∧
     Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∨ den b v
   opt_inter : ∀ {a b} (S : List (Term × Term)) {m}, E a → E b → K ≤ m → ∃ c, E c ∧
     Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∧ den b v
   opt_diff : ∀ {a b} (S : List (Term × Term)) {m}, E a → E b → K ≤ m → ∃ c, E c ∧
     Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∧ ¬den b v
+  empty : ∀ {a} (S : List (Term × Term)), E a → ∃ b : Bool,
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (boolAtom b)) ∧
+    ∀ N, lh a < N → SafeN N S → (b = Bool.true ↔ ∀ v, ¬den a v)
+  sub : ∀ {a b}, E a → E b → ∃ s : Bool,
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (boolAtom s)) ∧
+    (s = Bool.true → ∀ v, den a v → den b v)
+  subc : ∀ {a b}, E a → E b → (∀ v, den a v → den b v) → ∀ m, K ≤ m →
+    Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (.atom "true")
+  disj : ∀ {a b}, E a → E b → ∃ s : Bool,
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«disjoint?/2» (D m) a b = .ok (boolAtom s)) ∧
+    (s = Bool.true → ∀ v, den a v → den b v → False)
+  sdisj : ∀ {a b} (S : List (Term × Term)), E a → E b → ∃ s : Bool,
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«disjoint_seen?/3» (D m) a b (.map S) = .ok (boolAtom s)) ∧
+    ∀ N, lh a < N → lh b < N → SafeN N S → (s = Bool.true ↔ ∀ v, den a v → den b v → False)
+  esub : ∀ {a b} (S : List (Term × Term)), E a → E b → ∃ s : Bool,
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)) ∧
+    ∀ N, lh a < N → lh b < N → SafeN N S → (s = Bool.true ↔ ∀ v, den a v → den b v)
+  gsub : ∀ {a b} (S : List (Term × Term)), E a → E b → ∃ s : Bool,
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)) ∧
+    ∀ N, lh a < N → lh b < N → SafeN N S → (s = Bool.true ↔ ∀ v, den a v → den b v)
   fuse : ∀ {a b} (n : Int) {m}, E a → E b → compareExact (fuel a b) a b ≠ .eq → K ≤ m → ∃ r,
     Elixir.Module.Types.Descr.«opt_tuple_fuse_element/3» (D m) a b (.integer n) = .ok r ∧
     (r = .atom "nil" ∨ (E r ∧ ∀ v, den r v ↔ den a v ∨ den b v))
+  tail : ∀ {e}, E e → ∃ e', (∀ m, 1 ≤ m → Elixir.Module.Types.Descr.«list_tail_unfold/1» (D m) e = .ok e') ∧ E e' ∧
+    (∀ v, den e' v ↔ den e v ∧ ¬tl v) ∧ lh e' ≤ lh e
+  tl_witness : ∃ v, ¬tl v
+  none : E (.map [])
+  pos : 1 ≤ K
 
 /-- The optimized operations of elements at the seen set `S`: on a first element of `A` and a second of `B`, they
 give elements of `E` of the values `den` says. -/
@@ -5170,6 +5199,26 @@ theorem EF.optSeen (ef : EF nd E V den tl K) (S : List (Term × Term)) (op : Str
 
 theorem EF.fuseAt (ef : EF nd E V den tl K) : FuseAt E E V den K := ⟨ef.fuse⟩
 
+/-- `EF` gives the facts the optimized operations need: plain operations without their literal heights, and checks
+exact at the empty seen set, which is safe at every height. -/
+theorem EF.optBase (ef : EF nd E V den tl K) : OptBase E V den K where
+  term := ef.term
+  den_term := ef.den_term
+  static := ef.static
+  inhabited := ef.inhabited
+  resp := ef.resp
+  union := fun ha hb => let ⟨c, hc, run, sem, _⟩ := ef.union ha hb; ⟨c, hc, run, sem⟩
+  inter := fun ha hb => let ⟨c, hc, run, sem, _⟩ := ef.inter ha hb; ⟨c, hc, run, sem⟩
+  diff := fun ha hb => let ⟨c, hc, run, sem, _⟩ := ef.diff ha hb; ⟨c, hc, run, sem⟩
+  empty := fun {a} S ha => let ⟨b, run, ex⟩ := ef.empty S ha
+    ⟨b, run, fun hS => by subst hS; exact ex (lh a + 1) (Nat.lt_succ_self _) (safeN_nil _)⟩
+  sub := ef.sub
+  disj := ef.disj
+  esub := fun S ha hb => let ⟨s, run, _⟩ := ef.esub S ha hb; ⟨s, run⟩
+  gsub := fun S ha hb => let ⟨s, run, _⟩ := ef.gsub S ha hb; ⟨s, run⟩
+  none := ef.none
+  pos := ef.pos
+
 /-- Element types below a literal height. -/
 abbrev EB (E : Term → Prop) (N : Nat) (a : Term) : Prop := E a ∧ lh a < N
 
@@ -5178,20 +5227,20 @@ theorem lh_nil_map : lh (.map []) = 0 := by
   have := mem_of_mem_mapEntries me
   simp at this
 
-theorem OptBase.ops (ef : OptBase E V den K) (N : Nat) (hN : 0 < N) : ElemOk (EB E N) K :=
+theorem EF.ops (ef : EF nd E V den tl K) (N : Nat) (hN : 0 < N) : ElemOk (EB E N) K :=
   ⟨⟨ef.term, by simpa [lh] using hN⟩,
     fun ha hb => let ⟨c, hc, run, _, h⟩ := ef.inter ha.1 hb.1; ⟨c, ⟨hc, h N ha.2 hb.2⟩, run⟩,
     fun ha S _ => let ⟨b, run, _⟩ := ef.empty S ha.1; ⟨b, run⟩, ⟨ef.none, by rw [lh_nil_map]; exact hN⟩, ef.pos,
     fun ha hb S _ => let ⟨s, run, _⟩ := ef.esub S ha.1 hb.1; ⟨s, run⟩,
     fun ha hb S _ => let ⟨s, run, _⟩ := ef.gsub S ha.1 hb.1; ⟨s, run⟩⟩
 
-theorem OptBase.dops (ef : OptBase E V den K) (N : Nat) : ElemDiff (EB E N) K :=
+theorem EF.dops (ef : EF nd E V den tl K) (N : Nat) : ElemDiff (EB E N) K :=
   ⟨fun ha hb => let ⟨c, hc, run, _, h⟩ := ef.diff ha.1 hb.1; ⟨c, ⟨hc, h N ha.2 hb.2⟩, run⟩⟩
 
 theorem EF.jops (ef : EF nd E V den tl K) (N : Nat) : ElemDisj (EB E N) K :=
   ⟨fun ha hb S _ => let ⟨s, run, _⟩ := ef.sdisj S ha.1 hb.1; ⟨s, fun m hm => run m (by omega)⟩⟩
 
-theorem OptBase.sem (ef : OptBase E V den K) (N : Nat) : ElemSem (EB E N) K V den (SafeN N) where
+theorem EF.sem (ef : EF nd E V den tl K) (N : Nat) : ElemSem (EB E N) K V den (SafeN N) where
   term := ef.den_term
   inter := fun ha hb hm run v => by
     obtain ⟨c, -, run', h, -⟩ := ef.inter ha.1 hb.1
@@ -5208,7 +5257,7 @@ theorem OptBase.sem (ef : OptBase E V den K) (N : Nat) : ElemSem (EB E N) K V de
   inhabited := ef.inhabited
   resp := fun he he' h d => ef.resp he.1 he'.1 h d
 
-theorem OptBase.semS (ef : OptBase E V den K) (N : Nat) : ElemSemS (EB E N) K V den (SafeN N) where
+theorem EF.semS (ef : EF nd E V den tl K) (N : Nat) : ElemSemS (EB E N) K V den (SafeN N) where
   toElemSem := ef.sem N
   sub := fun {a b S m s} ha hb hS hm run => by
     obtain ⟨s', run', h⟩ := ef.esub S ha.1 hb.1
@@ -5608,14 +5657,16 @@ variable {nd : Term} {E Ein : Term → Prop} {V : Type} {den : Term → V → Pr
 theorem OptBase.semR (ef : OptBase E V den K) : ElemSem E K V den (fun _ => False) where
   term := ef.den_term
   inter := fun ha hb hm run v => by
-    obtain ⟨c, -, run', h, -⟩ := ef.inter ha hb
+    obtain ⟨c, -, run', h⟩ := ef.inter ha hb
     rw [run' _ hm] at run; cases run; exact h v
   diff := fun ha hb hm run v => by
-    obtain ⟨c, -, run', h, -⟩ := ef.diff ha hb
+    obtain ⟨c, -, run', h⟩ := ef.diff ha hb
     rw [run' _ hm] at run; cases run; exact h v
   empty := fun _ hS _ _ => hS.elim
   inhabited := ef.inhabited
   resp := fun he he' h d => ef.resp he he' h d
+
+theorem EF.semR (ef : EF nd E V den tl K) : ElemSem E K V den (fun _ => False) := ef.optBase.semR
 
 /-- Keys of tuple and map literals as Descr builds them: closed literals have negative keys and fewer than 2^31
 elements or fields, and open ones other than the top literal have non-negative keys. -/
@@ -6134,7 +6185,7 @@ theorem opt_tuple_union_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E
     · obtain ⟨rfl, a₁, b₁, a₂, b₂, rfl, rfl, rfl, pa, pb, nd⟩ := sok.2.1 _ _ _ rfl
       have hd₁ : Ein d₁ := h₁ d₁ (by simp)
       have hd₂ : E d₂ := h₂E d₂ (by simp)
-      obtain ⟨u₀, hu₀, ru₀, su₀, -⟩ := ef.union (inc hd₁) hd₂
+      obtain ⟨u₀, hu₀, ru₀, su₀⟩ := ef.union (inc hd₁) hd₂
       obtain ⟨f, rf, out⟩ := fu.fuse 3 hd₁ hd₂ nd hm
       -- the fused element, or the union when fusing fails
       obtain ⟨u, hu, su, hcase⟩ : ∃ u, E u ∧ (∀ v, den u v ↔ den d₁ v ∨ den d₂ v) ∧
@@ -6218,13 +6269,17 @@ theorem OptBase.empty_pub (ef : OptBase E V den K) {a : Term} (ha : E a) :
     ∃ b : Bool, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«empty?/1» (D m) a = .ok (boolAtom b)) ∧
       (b = Bool.true ↔ ∀ v, ¬den a v) := by
   obtain ⟨b, run, ex⟩ := ef.empty [] ha
-  have exact := ex (lh a + 1) (by omega) (safeN_nil _)
+  have exact := ex rfl
   rcases ef.static ha with rfl | ⟨X, rfl, -⟩ | ⟨r₀, x₀, st₀, rfl⟩
   · refine ⟨Bool.false, fun m _ => rfl, ?_⟩
     obtain ⟨v⟩ := ef.inhabited
     exact ⟨fun h => absurd h (by decide), fun h => absurd (ef.den_term v) (h v)⟩
   · exact ⟨b, fun m hm => by simpa [Elixir.Module.Types.Descr.«empty?/1»] using run m hm, exact⟩
   · exact ⟨b, fun m hm => by simpa [Elixir.Module.Types.Descr.«empty?/1»] using run m hm, exact⟩
+
+theorem EF.empty_pub (ef : EF nd E V den tl K) {a : Term} (ha : E a) :
+    ∃ b : Bool, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«empty?/1» (D m) a = .ok (boolAtom b)) ∧
+      (b = Bool.true ↔ ∀ v, ¬den a v) := ef.optBase.empty_pub ha
 
 theorem opt_tuple_funG {n : Nat} (hn : K ≤ n + 1) {a b : Term} (ha : Ein a) (hb : Ein b)
     (S : List (Term × Term)) (oa : OptAt Ein Ein E V den K S) :

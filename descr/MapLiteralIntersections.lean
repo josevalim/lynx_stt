@@ -2323,12 +2323,16 @@ theorem denMF_exact {x y : Term} (fx : MField E x) (fy : MField E y) (e : compar
   denO_exact mlit_not fx fy e (valM_resp w)
 
 theorem OptBase.mopsE (ef : OptBase E V den K) : ElemOk E K :=
-  ⟨ef.term, fun ha hb => let ⟨c, hc, run, _, _⟩ := ef.inter ha hb; ⟨c, hc, run⟩,
+  ⟨ef.term, fun ha hb => let ⟨c, hc, run, _⟩ := ef.inter ha hb; ⟨c, hc, run⟩,
     fun ha S _ => let ⟨b, run, _⟩ := ef.empty S ha; ⟨b, run⟩, ef.none, ef.pos,
-    fun ha hb S _ => let ⟨s, run, _⟩ := ef.esub S ha hb; ⟨s, run⟩, fun ha hb S _ => let ⟨s, run, _⟩ := ef.gsub S ha hb; ⟨s, run⟩⟩
+    fun ha hb S _ => ef.esub S ha hb, fun ha hb S _ => ef.gsub S ha hb⟩
+
+theorem EF.mopsE (ef : EF nd E V den tl K) : ElemOk E K := ef.optBase.mopsE
 
 theorem OptBase.mdopsE (ef : OptBase E V den K) : ElemDiff E K :=
-  ⟨fun ha hb => let ⟨c, hc, run, _, _⟩ := ef.diff ha hb; ⟨c, hc, run⟩⟩
+  ⟨fun ha hb => let ⟨c, hc, run, _⟩ := ef.diff ha hb; ⟨c, hc, run⟩⟩
+
+theorem EF.mdopsE (ef : EF nd E V den tl K) : ElemDiff E K := ef.optBase.mdopsE
 
 theorem fieldsV_elem {l : List (Term × Term)} (h : FieldsV E l) : ElemFields E l := fun e me => (h.1 e me).2
 
@@ -2771,11 +2775,13 @@ theorem OptBase.msemZ (ef : OptBase E V den K) : ElemSem E K V den (fun S => S =
     rw [run' _ hm] at run
     have : b' = b := by cases b <;> cases b' <;> simp_all [boolAtom]
     subst this
-    exact h (lh a + 1) (Nat.lt_succ_self _) (safeN_nil _)
+    exact h rfl
   inhabited := ef.inhabited
   resp := ef.semR.resp
 
-theorem OptBase.msemZS (ef : OptBase E V den K) : ElemSemS E K V den (fun S => S = []) where
+theorem EF.msemZ (ef : EF nd E V den tl K) : ElemSem E K V den (fun S => S = []) := ef.optBase.msemZ
+
+theorem EF.msemZS (ef : EF nd E V den tl K) : ElemSemS E K V den (fun S => S = []) where
   toElemSem := ef.msemZ
   sub := fun {a b S m s} ha hb hS hm run => by
     subst hS
@@ -3365,9 +3371,13 @@ theorem OptBase.empty1 (ef : OptBase E V den K) {m : Nat} (hm : K ≤ m) {c : Te
     simp only [Bool.false_eq_true, false_iff]
     exact fun h => h v (ef.den_term v)
   · exact ⟨b, by simpa [Elixir.Module.Types.Descr.«empty?/1»] using run m hm,
-      sem (lh (.map C) + 1) (Nat.lt_succ_self _) (safeN_nil _)⟩
+      sem rfl⟩
   · exact ⟨b, by simpa [Elixir.Module.Types.Descr.«empty?/1»] using run m hm,
-      sem (lh (.tuple #[.integer r₀, x₀, .map st₀]) + 1) (Nat.lt_succ_self _) (safeN_nil _)⟩
+      sem rfl⟩
+
+theorem EF.empty1 (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) {c : Term} (hc : E c) :
+    ∃ b : Bool, Elixir.Module.Types.Descr.«empty?/1» (D m) c = .ok (boolAtom b) ∧ (b = Bool.true ↔ ∀ v, ¬den c v) :=
+  ef.optBase.empty1 hm hc
 
 theorem fieldSem_compl {t c : Term} {o : Bool} (sem : ∀ v, den c v ↔ ¬den t v) (x : Option V) :
     FieldSem den (.tuple #[c, boolAtom (!o)]) x ↔ ¬FieldSem den (.tuple #[t, boolAtom o]) x := by

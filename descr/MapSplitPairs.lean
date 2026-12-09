@@ -96,7 +96,7 @@ theorem field_empty_val (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) {f : 
     ∃ b : Bool, Elixir.Module.Types.Descr.«field_empty?/1» (D m) f = .ok (boolAtom b) ∧
       (b = Bool.true ↔ ∀ o, ¬FieldSem den f o) := by
   obtain ⟨t, o, rfl, ht⟩ := hf
-  exact field_empty1_val ef.toOptBase hm ht o
+  exact field_empty1_val ef.optBase hm ht o
 
 /-- The union of the tuple types of pairs. -/
 theorem munion_pairs (P : List Term) (hP : ∀ p ∈ P, MPairOk E p) :
@@ -602,7 +602,7 @@ theorem pop_pair (ef : EF nd E V den tl K) {tag : Term} (g : TagV E tag) {l : Li
   obtain ⟨k, run, key⟩ := pop_val g sl a
   have sl' := fieldsV_eraseKey (a := a) sl
   have rest : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]) w = Bool.true ↔
-      MSem den tag (eraseKey a l) w := fun w => denMF_leaf ef.toOptBase sl' g w
+      MSem den tag (eraseKey a l) w := fun w => denMF_leaf ef.optBase sl' g w
   refine ⟨k, run, ⟨_, _, rfl, fieldAt_ok ef g sl a, mleaf_field g sl' key⟩, rest, fun w => ?_⟩
   rw [mpairIn_iff, rest, msem_at ef g]
 
@@ -866,7 +866,7 @@ theorem mstatic_fetch (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) {X 
   · obtain ⟨k₀, x₀, y₀, e₀⟩ := three
     obtain ⟨k, tag, l, rfl, g, sl⟩ := mfield_three fb e₀
     have sem : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w :=
-      fun w => denMF_leaf ef.toOptBase sl g w
+      fun w => denMF_leaf ef.optBase sl g w
     obtain ⟨e, run⟩ := init_total ef.mopsE ef.mdopsE ef.jopsU [] g.plain (fun e me => (sl.1 e me).2) (negs := []) (by simp)
     have run : Elixir.Module.Types.Descr.«map_line_empty?/4» (D (n + 3)) tag (fieldsTerm l) .nil (.map []) =
         .ok (boolAtom e) := run (n + 3) (by omega)
@@ -1127,7 +1127,7 @@ theorem mt_open_at {e : Term} (he : (level t n).E e) (a : String) (k : Int) (w :
       ∃ x, w (.atom a) = some x ∧ (level t n).den e x := by
   simp only [MT, mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some, Option.some.injEq,
     exists_eq_left', equalExact_eq_decide]
-  rw [denMF_leaf (level t n).ef.toOptBase (fieldsV_req he) (Or.inl rfl), msem_at (level t n).ef (Or.inl rfl) _ a]
+  rw [denMF_leaf (level t n).ef.optBase (fieldsV_req he) (Or.inl rfl), msem_at (level t n).ef (Or.inl rfl) _ a]
   have er : eraseKey a [(.atom a, .tuple #[e, .atom "false"])] = [] := by simp [eraseKey]
   rw [er]
   simp only [fieldAt, lookup_cons_atom, ite_true, Option.getD_some, msem_open_nil, and_true]
@@ -1804,7 +1804,7 @@ theorem mstatic_get (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) {X : 
   · obtain ⟨k₀, x₀, y₀, e₀⟩ := three
     obtain ⟨k, tag, l, rfl, g, sl⟩ := mfield_three fb e₀
     have sem : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w :=
-      fun w => denMF_leaf ef.toOptBase sl g w
+      fun w => denMF_leaf ef.optBase sl g w
     obtain ⟨e, run⟩ := init_total ef.mopsE ef.mdopsE ef.jopsU [] g.plain (fun e me => (sl.1 e me).2) (negs := []) (by simp)
     have run : Elixir.Module.Types.Descr.«map_line_empty?/4» (D (n + 4)) tag (fieldsTerm l) .nil (.map []) =
         .ok (boolAtom e) := run (n + 4) (by omega)

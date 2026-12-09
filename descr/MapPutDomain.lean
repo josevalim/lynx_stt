@@ -783,7 +783,7 @@ theorem map_opt_diff1 (ef : EF nd E V den tl K) {m : Nat} (hm : K + 1 ≤ m) {a 
         .ok r ∧ ((r = .map [] ∧ ∀ w, (denMF E den a w && !denMF E den b w) = Bool.false) ∨
         ∃ c, r = .map [(.atom "map", c)] ∧ MField E c ∧
           ∀ w, denMF E den c w = (denMF E den a w && !denMF E den b w)) := by
-  obtain ⟨r, run, k, d⟩ := map_field_opt_diff (den := den) (oe := ef.optSeen _ _ _ _) ef.toOptBase id hm fa fb []
+  obtain ⟨r, run, k, d⟩ := map_field_opt_diff (den := den) (oe := ef.optSeen _ _ _ _) ef.optBase id hm fa fb []
   let g : Term → Term → Term → Term := fun _ _ _ => r
   have step := difference_step m
     (.function false "Elixir.Module.Types.Descr" "-opt_difference/3-anonymous-0-" 3 #[.map []]) g [(.atom "map", a)]
@@ -809,7 +809,7 @@ theorem map_new_leaf (ef : EF nd E V den tl K) {tag : Term} (g : TagV E tag) {l 
     ∃ b, Elixir.Module.Types.Descr.«map_new/2» tag (fieldsTerm l) = .ok b ∧ MField E b ∧
       ∀ w, denMF E den b w = Bool.true ↔ MSem den tag l w := by
   obtain ⟨k, leaf, key⟩ := leaf_new_keyM g (l.map fun e => .tuple #[e.1, e.2])
-  refine ⟨_, by simpa [Elixir.Module.Types.Descr.«map_new/2», fieldsTerm] using leaf, ?_, fun w => denMF_leaf ef.toOptBase sl g w⟩
+  refine ⟨_, by simpa [Elixir.Module.Types.Descr.«map_new/2», fieldsTerm] using leaf, ?_, fun w => denMF_leaf ef.optBase sl g w⟩
   by_cases top : tag = .atom "open" ∧ l = []
   · obtain ⟨rfl, rfl⟩ := top
     exact Or.inl ⟨_, rfl⟩
@@ -2730,7 +2730,7 @@ theorem mapsD_union (ef : EF nd E V den tl K) {m : Nat} (hm : K + 2 ≤ m) {L R 
   obtain ⟨U, run, look, keysU⟩ := opt_union_lookup m L R (.map []) (mapsD_static hL) (mapsD_static hR)
     fun q x y hx hy => by
       have := hL.1 q (by simp [hx]); subst this
-      obtain ⟨u, ru, -, -⟩ := map_field_opt_union (den := den) (oe := ef.optSeen _ _ _ _) ef.toOptBase id hm (hL.2.1 x hx) (hR.2.1 y hy) []
+      obtain ⟨u, ru, -, -⟩ := map_field_opt_union (den := den) (oe := ef.optSeen _ _ _ _) ef.optBase id hm (hL.2.1 x hx) (hR.2.1 y hy) []
       exact ⟨u, ru⟩
   refine ⟨U, by simpa [Elixir.Module.Types.Descr.«opt_union/2»] using run, fun q hq => ?_, ?_, fun w => ?_⟩
   · rcases keysU q hq with h | h
@@ -2747,7 +2747,7 @@ theorem mapsD_union (ef : EF nd E V den tl K) {m : Nat} (hm : K + 2 ≤ m) {L R 
       cases hy : mapLookup R (.atom "map") with
       | none => rw [l₁ hy, hx] at hc; cases hc; exact hL.2.1 _ hx
       | some y =>
-        obtain ⟨u, ru, fu, -⟩ := map_field_opt_union (den := den) (oe := ef.optSeen _ _ _ _) ef.toOptBase id hm (hL.2.1 x hx) (hR.2.1 y hy) []
+        obtain ⟨u, ru, fu, -⟩ := map_field_opt_union (den := den) (oe := ef.optSeen _ _ _ _) ef.optBase id hm (hL.2.1 x hx) (hR.2.1 y hy) []
         rw [l₃ x y u hx hy ru] at hc; cases hc; exact fu
   · obtain ⟨l₁, l₂, l₃⟩ := look "map"
     show _ ↔ S₁ w ∨ S₂ w
@@ -2761,7 +2761,7 @@ theorem mapsD_union (ef : EF nd E V den tl K) {m : Nat} (hm : K + 2 ≤ m) {L R 
       cases hy : mapLookup R (.atom "map") with
       | none => simp [l₁ hy, hx]
       | some y =>
-        obtain ⟨u, ru, fu, su⟩ := map_field_opt_union (den := den) (oe := ef.optSeen _ _ _ _) ef.toOptBase id hm (hL.2.1 x hx) (hR.2.1 y hy) []
+        obtain ⟨u, ru, fu, su⟩ := map_field_opt_union (den := den) (oe := ef.optSeen _ _ _ _) ef.optBase id hm (hL.2.1 x hx) (hR.2.1 y hy) []
         simp [l₃ x y u hx hy ru, su]
 
 
@@ -2777,7 +2777,7 @@ theorem emptyLeaf_field : MField E emptyLeaf :=
 
 theorem emptyLeaf_sem (ef : EF nd E V den tl K) (w : MW V) : denMF E den emptyLeaf w = Bool.true ↔ w = wNone := by
   show denMF E den (.tuple #[.integer (-288230376038284242), .atom "closed", fieldsTerm []]) w = Bool.true ↔ _
-  rw [denMF_leaf ef.toOptBase ⟨by simp, by simp⟩ (Or.inr (Or.inl rfl))]
+  rw [denMF_leaf ef.optBase ⟨by simp, by simp⟩ (Or.inr (Or.inl rfl))]
   constructor
   · intro h
     funext κ
@@ -4480,7 +4480,7 @@ theorem dput_update_static_g {s neg : Term}
   · obtain ⟨k₀, x₀, y₀, e₀⟩ := three
     obtain ⟨k, tag, l, rfl, g, sl⟩ := mfield_three fb e₀
     have sem : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w :=
-      fun w => denMF_leaf ef.toOptBase sl g w
+      fun w => denMF_leaf ef.optBase sl g w
     obtain ⟨e, run⟩ := init_total ef.mopsE ef.mdopsE ef.jopsU [] g.plain (fun e me => (sl.1 e me).2) (negs := []) (by simp)
     have run : Elixir.Module.Types.Descr.«map_line_empty?/4» (D (n + 6)) tag (fieldsTerm l) .nil (.map []) =
         .ok (boolAtom e) := run (n + 6) (by omega)
@@ -6206,7 +6206,7 @@ theorem upd_old_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) {v
   · obtain ⟨k₀, x₀, y₀, e₀⟩ := three
     obtain ⟨k, tag, l, rfl, g, sl⟩ := mfield_three fb e₀
     have sem : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w :=
-      fun w => denMF_leaf ef.toOptBase sl g w
+      fun w => denMF_leaf ef.optBase sl g w
     obtain ⟨e, ri⟩ := init_total ef.mopsE ef.mdopsE ef.jopsU [] g.plain (fun e me => (sl.1 e me).2) (negs := []) (by simp)
     have ri : Elixir.Module.Types.Descr.«map_line_empty?/4» (D (n + 6)) tag (fieldsTerm l) .nil (.map []) =
         .ok (boolAtom e) := ri (n + 6) (by omega)

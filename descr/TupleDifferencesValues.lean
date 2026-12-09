@@ -21,6 +21,8 @@ structure LitOk (E : Term → Prop) (den : Term → V → Prop) : Prop where
 
 theorem OptBase.litOk (ef : OptBase E V den K) : LitOk E den := ⟨ef.term, ef.den_term, fun _ _ _ => ef.semR.resp⟩
 
+theorem EF.litOk (ef : EF nd E V den tl K) : LitOk E den := ef.optBase.litOk
+
 /-- What list literals need of element types besides `LitOk`: element types are the top type, maps, or nodes. -/
 structure ElemBase (E : Term → Prop) (den : Term → V → Prop) : Prop extends LitOk E den where
   shape : ∀ {a}, E a → a = .atom "term" ∨ (∃ X, a = .map X) ∨ IsNode a
@@ -1065,10 +1067,14 @@ theorem bdd_lh_le {ok : Term → Prop} {x : Term} (wx : Bdd ok x) (lits : ∀ t,
 theorem OptBase.opsU (ef : OptBase E V den K) : ElemOk E K :=
   ⟨ef.term, fun ha hb => let ⟨c, hc, run, _⟩ := ef.inter ha hb; ⟨c, hc, run⟩,
     fun ha S _ => let ⟨b, run, _⟩ := ef.empty S ha; ⟨b, run⟩, ef.none, ef.pos,
-    fun ha hb S _ => let ⟨s, run, _⟩ := ef.esub S ha hb; ⟨s, run⟩, fun ha hb S _ => let ⟨s, run, _⟩ := ef.gsub S ha hb; ⟨s, run⟩⟩
+    fun ha hb S _ => ef.esub S ha hb, fun ha hb S _ => ef.gsub S ha hb⟩
+
+theorem EF.opsU (ef : EF nd E V den tl K) : ElemOk E K := ef.optBase.opsU
 
 theorem OptBase.dopsU (ef : OptBase E V den K) : ElemDiff E K :=
   ⟨fun ha hb => let ⟨c, hc, run, _⟩ := ef.diff ha hb; ⟨c, hc, run⟩⟩
+
+theorem EF.dopsU (ef : EF nd E V den tl K) : ElemDiff E K := ef.optBase.dopsU
 
 /-- Types below the seen BDDs are not seen. -/
 theorem not_seen {N : Nat} {S : List (Term × Term)} (hS : SafeN N S) {x : Term} (hx : lh x < N) (kind : String) :
@@ -1170,8 +1176,10 @@ theorem OptBase.node_inh (ef : OptBase E V den K) {e : Term} (he : E e) (ht : Is
   rw [empty_node ht.node m] at r
   have : b = Bool.false := by cases b <;> simp_all [boolAtom]
   subst this
-  have h := ex (lh e + 1) (Nat.lt_succ_self _) (safeN_nil _)
+  have h := ex rfl
   exact Classical.byContradiction fun hn => absurd (h.mpr fun w hw => hn ⟨w, hw⟩) (by decide)
+
+theorem EF.node_inh (ef : EF nd E V den tl K) {e : Term} (he : E e) (ht : IsT nd e) : ∃ w, den e w := ef.optBase.node_inh he ht
 
 theorem litN_el {e : Term} {k : Int} (ht : TLit E (litN e k)) : E e := by
   obtain ⟨⟨⟨k', tag, l, eq, -, el⟩, -⟩, -⟩ := ht
@@ -1192,6 +1200,9 @@ theorem OptBase.litN_vals (ef : OptBase E V den K) {e : Term} (he : E e) (ht : I
     · rfl
     · have := (vT_lit ef (Or.inr rfl) hl).mp h
       simp [InT] at this
+
+theorem EF.litN_vals (ef : EF nd E V den tl K) {e : Term} (he : E e) (ht : IsT nd e) (k : Int) :
+    (∃ v, valT E den v (litN e k) = Bool.true) ∧ ∃ v, valT E den v (litN e k) = Bool.false := ef.optBase.litN_vals he ht k
 
 /-- A walk over a tuple BDD with literals over element types `C` decides the emptiness of the BDD. -/
 theorem walk_exact {C : Term → Prop} {Safe : List (Term × Term) → Prop} (ef : OptBase E V den K)
@@ -1410,7 +1421,7 @@ theorem tuple_empty_exact (ef : EF nd E V den tl K) {x : Term} (fx : TField E x)
         rw [ev, h₀] at a₀
         cases c <;> cases u <;> cases d <;> simp at a₁ a₀ ⊢
   by_cases two : 2 ≤ lh x
-  · refine walk_exact ef.toOptBase (ef.ops (lh x) (by omega)) (ef.dops (lh x)) (ef.sem (lh x)) wx (Nat.le_refl _)
+  · refine walk_exact ef.optBase (ef.ops (lh x) (by omega)) (ef.dops (lh x)) (ef.sem (lh x)) wx (Nat.le_refl _)
       (fun t ⟨ht, le⟩ => ?_) (safe_putT hS hx one "tuple") run
     obtain ⟨⟨⟨k, tag, l, rfl, g, el⟩, nt⟩, key⟩ := ht
     refine ⟨⟨k, tag, l, rfl, g, fun e me => ?_⟩, nt⟩
@@ -1431,7 +1442,7 @@ theorem tuple_empty_exact (ef : EF nd E V den tl K) {x : Term} (fx : TField E x)
           have := pure_le fp
           omega
         · simp at hit
-    refine walk_exact ef.toOptBase ef.ops1 ef.dops1 ef.sem1 wx (Nat.le_of_eq l1) (fun t ⟨ht, le⟩ => ?_) hS1 run
+    refine walk_exact ef.optBase ef.ops1 ef.dops1 ef.sem1 wx (Nat.le_of_eq l1) (fun t ⟨ht, le⟩ => ?_) hS1 run
     obtain ⟨⟨⟨k, tag, l, rfl, g, el⟩, nt⟩, key⟩ := ht
     refine ⟨⟨k, tag, l, rfl, g, fun e me => ?_⟩, nt⟩
     obtain ⟨he, lt | ⟨-, c⟩⟩ := tlit_els ef ⟨⟨⟨k, tag, l, rfl, g, el⟩, nt⟩, key⟩ rfl me
@@ -2038,12 +2049,12 @@ theorem tupleKind (ef : EF nd E V den tl K) : KindOk (K + 3) "tuple" (TField E) 
     · rw [keptO_true k, dn_tupleT hv, dn_tupleT hv, dn_tupleT hv, sem]
   opt_union := by
     intro x y S m fx fy hm
-    obtain ⟨w, run, fw, sem⟩ := opt_tuple_union_sem ef.toOptBase id ef.fuseAt (m := m) (by omega) fx fy
+    obtain ⟨w, run, fw, sem⟩ := opt_tuple_union_sem ef.optBase id ef.fuseAt (m := m) (by omega) fx fy
     exact ⟨w, by simpa [Elixir.Module.Types.Descr.«opt_union/4»] using run, fw,
       fun p ⟨v, hv⟩ => by rw [dn_tupleT hv, dn_tupleT hv, dn_tupleT hv, sem]⟩
   opt_inter := by
     intro x y S m fx fy hm
-    obtain ⟨w, run, fw, sem⟩ := opt_tuple_inter_val ef.toOptBase id hm fx fy S (ef.optSeen _ _ _ _)
+    obtain ⟨w, run, fw, sem⟩ := opt_tuple_inter_val ef.optBase id hm fx fy S (ef.optSeen _ _ _ _)
     refine ⟨w, by simpa [Elixir.Module.Types.Descr.«opt_intersection/4»] using run, fun _ => fw, fun p ⟨v, hv⟩ => ?_⟩
     cases k : kept (.atom "tuple", w)
     · rw [keptO_false k, dn_none, dn_tupleT hv, dn_tupleT hv, ← sem,
@@ -2052,7 +2063,7 @@ theorem tupleKind (ef : EF nd E V den tl K) : KindOk (K + 3) "tuple" (TField E) 
   opt_diff := by
     intro x y S m fx fy hm
     obtain ⟨n, rfl, hn⟩ := succ_of_le (show K + 1 ≤ m by omega)
-    obtain ⟨w, run, fw, sem⟩ := opt_tuple_diff_val ef.toOptBase hn fx fy
+    obtain ⟨w, run, fw, sem⟩ := opt_tuple_diff_val ef.optBase hn fx fy
     refine ⟨w, by simpa [Elixir.Module.Types.Descr.«opt_difference/4»] using run, fun _ => fw, fun p ⟨v, hv⟩ => ?_⟩
     cases k : kept (.atom "tuple", w)
     · rw [keptO_false k, dn_none, dn_tupleT hv, dn_tupleT hv, ← sem,
@@ -2362,10 +2373,14 @@ def ListVal (tl : V → Prop) (v : LV V) : Prop := v.xs ≠ [] ∧ ¬tl v.last
 theorem OptBase.opsE (ef : OptBase E V den K) : ElemOk E K :=
   ⟨ef.term, fun ha hb => let ⟨c, hc, run, _⟩ := ef.inter ha hb; ⟨c, hc, run⟩,
     fun ha S _ => let ⟨b, run, _⟩ := ef.empty S ha; ⟨b, run⟩, ef.none, ef.pos,
-    fun ha hb S _ => let ⟨s, run, _⟩ := ef.esub S ha hb; ⟨s, run⟩, fun ha hb S _ => let ⟨s, run, _⟩ := ef.gsub S ha hb; ⟨s, run⟩⟩
+    fun ha hb S _ => ef.esub S ha hb, fun ha hb S _ => ef.gsub S ha hb⟩
+
+theorem EF.opsE (ef : EF nd E V den tl K) : ElemOk E K := ef.optBase.opsE
 
 theorem OptBase.dopsE (ef : OptBase E V den K) : ElemDiff E K :=
   ⟨fun ha hb => let ⟨c, hc, run, _⟩ := ef.diff ha hb; ⟨c, hc, run⟩⟩
+
+theorem EF.dopsE (ef : EF nd E V den tl K) : ElemDiff E K := ef.optBase.dopsE
 
 theorem EF.tailE (ef : EF nd E V den tl K) : TailOk E := fun _ he =>
   let ⟨e', run, he', _⟩ := ef.tail he
@@ -2378,8 +2393,12 @@ theorem OptBase.shape (ef : OptBase E V den K) {a : Term} (ha : E a) :
   · exact Or.inr (Or.inl ⟨X, rfl⟩)
   · exact Or.inr (Or.inr hn₀)
 
+theorem EF.shape (ef : EF nd E V den tl K) {a : Term} (ha : E a) : a = .atom "term" ∨ (∃ X, a = .map X) ∨ IsNode a := ef.optBase.shape ha
+
 
 theorem OptBase.base (ef : OptBase E V den K) : ElemBase E den := ⟨ef.litOk, fun ha => ef.shape ha⟩
+
+theorem EF.base (ef : EF nd E V den tl K) : ElemBase E den := ef.optBase.base
 
 theorem nl_lh_leaf {k : Int} {a b : Term} (ha : a = .atom "term" ∨ (∃ X, a = .map X) ∨ IsNode a)
     (hb : b = .atom "term" ∨ (∃ X, b = .map X) ∨ IsNode b)
@@ -2460,7 +2479,7 @@ theorem nl_valL_eq (ef : OptBase E V den K) {N : Nat} (v : LV V) {t : Term} (ht 
     valL (EB E N) den v t = valL E den v t := by
   obtain ⟨k, a, b, rfl, ha, hb⟩ := ht
   apply Bool.eq_iff_iff.mpr
-  rw [valL_iff (ef.sem N).toElemSemOps ⟨k, a, b, rfl, ha, hb⟩, valL_iff ef.semR.toElemSemOps ⟨k, a, b, rfl, ha.1, hb.1⟩]
+  rw [valL_iff ⟨ef.den_term, fun ha hb => ef.semR.inter ha.1 hb.1, fun ha hb => ef.semR.diff ha.1 hb.1, fun ha hb => ef.semR.resp ha.1 hb.1⟩ ⟨k, a, b, rfl, ha, hb⟩, valL_iff ef.semR.toElemSemOps ⟨k, a, b, rfl, ha.1, hb.1⟩]
 
 theorem nl_safeF_put {N : Nat} {S : List (Term × Term)} (hS : SafeN N S) (r : Term)
     (nt : compareExact (fuel (.tuple #[.integer 61102469, .atom "open", .nil]) r) (.tuple #[.integer 61102469, .atom "open", .nil]) r ≠ .eq) (kind : String) :
@@ -2578,10 +2597,10 @@ theorem nl_list_empty (ef : EF nd E V den tl K) {x : Term} (wx : Bdd (LLit E) x)
       (llitSem_iff.mpr ⟨fun x _ => ef.den_term x, ef.den_term _⟩)] at this
     cases this
   by_cases one : 1 ≤ lh x
-  · have wb := (nl_lits_bound ef.toOptBase wx (fun _ h => h) (lh x) one (Nat.le_refl _)).mono fun _ h => h.2
+  · have wb := (nl_lits_bound ef.optBase wx (fun _ h => h) (lh x) one (Nat.le_refl _)).mono fun _ h => h.2
     have safe := nl_safe_put hS hN one "list"
     have agree : ∀ v, eval (valL (EB E (lh x)) den v) x = eval (valL E den v) x := fun v =>
-      eval_ext wb fun t ht => nl_valL_eq ef.toOptBase v ht
+      eval_ext wb fun t ht => nl_valL_eq ef.optBase v ht
     constructor
     · intro e v lv
       subst e
@@ -2922,7 +2941,7 @@ variable {nd : Term} {E Ein : Term → Prop} {V : Type} {den : Term → V → Pr
 theorem nl_empty1 (ef : OptBase E V den K) {m : Nat} (hm : K ≤ m) {t : Term} (ht : E t) :
     ∃ b, Elixir.Module.Types.Descr.«empty?/1» (D m) t = .ok (boolAtom b) ∧ (b = Bool.true ↔ ∀ v, ¬den t v) := by
   obtain ⟨b, run, exact⟩ := ef.empty [] ht
-  have iff := exact (lh t + 1) (Nat.lt_succ_self _) (safeN_nil _)
+  have iff := exact rfl
   refine ⟨b, ?_, iff⟩
   rcases ef.static ht with rfl | ⟨X, rfl, -⟩ | ⟨r₀, x₀, st₀, rfl⟩
   · have : b = Bool.false := by
@@ -3515,12 +3534,12 @@ theorem nl_disj_exact (ef : EF nd E V den tl K) {x y : Term} (wx : LF E x) (wy :
     subst ex ey; exact same (Term.compareExact_self _)
   have one : 1 ≤ max (lh x) (lh y) := by
     by_cases tx : x = .tuple #[.integer 46675407, .atom "term", .atom "term"]
-    · have := nl_lh_pos' ef.toOptBase wy (fun ty => nt ⟨tx, ty⟩); omega
-    · have := nl_lh_pos' ef.toOptBase wx tx; omega
+    · have := nl_lh_pos' ef.optBase wy (fun ty => nt ⟨tx, ty⟩); omega
+    · have := nl_lh_pos' ef.optBase wx tx; omega
   have hS' := disj_safe_put hS hx hy one "list"
   rw [disj_step rfl xb yb same (disj_fresh hS hx hy "list")] at run
-  have bx := nl_lits_bound ef.toOptBase wx (fun _ h => h) _ one (Nat.le_max_left _ _)
-  have bY := nl_lits_bound ef.toOptBase wy (fun _ h => h) _ one (Nat.le_max_right _ _)
+  have bx := nl_lits_bound ef.optBase wx (fun _ h => h) _ one (Nat.le_max_left _ _)
+  have bY := nl_lits_bound ef.optBase wy (fun _ h => h) _ one (Nat.le_max_right _ _)
   obtain ⟨b', run', ex⟩ := nl_walk_exact (ef.ops _ (by omega)) (ef.dops _) (ef.semS _) (ef.tsem _) hS'
     (m := K + 2) (by omega) bx (fun _ h => h.2) bY (fun _ h => h.2)
   have bb : b' = b := by
@@ -3530,7 +3549,7 @@ theorem nl_disj_exact (ef : EF nd E V den tl K) {x y : Term} (wx : LF E x) (wy :
   rw [ex]
   have agree : ∀ {z : Term} (wz : LF E z) (bz : Bdd (fun t => LLit E t ∧ LLit (EB E (max (lh x) (lh y))) t) z) v,
       eval (valL (EB E (max (lh x) (lh y))) den v) z = dL E den z v := fun wz bz v =>
-    eval_ext bz fun t ht => nl_valL_eq ef.toOptBase v ht.2
+    eval_ext bz fun t ht => nl_valL_eq ef.optBase v ht.2
   exact ⟨fun h v lv => by rw [← agree wx bx, ← agree wy bY]; exact h v lv.1 lv.2,
     fun h v ne nl => by rw [agree wx bx, agree wy bY]; exact h v ⟨ne, nl⟩⟩
 
@@ -3564,12 +3583,12 @@ theorem listKind (ef : EF nd E V den tl K) : KindOk (K + 2) "list" (LF E) (ValLN
     · rw [keptO_true k, dn_listL ef.base fw hv, dn_listL ef.base fx hv, dn_listL ef.base fy hv, sem]
   opt_union := by
     intro x y S m fx fy hm
-    obtain ⟨w, run, fw, sem, -⟩ := nl_opt_union ef.toOptBase fx fy
+    obtain ⟨w, run, fw, sem, -⟩ := nl_opt_union ef.optBase fx fy
     exact ⟨w, run _ _, fw, fun p ⟨v, _, hv⟩ => by
       rw [dn_listL ef.base fw hv, dn_listL ef.base fx hv, dn_listL ef.base fy hv, sem]⟩
   opt_inter := by
     intro x y S m fx fy hm
-    obtain ⟨w, run, fw, sem⟩ := nl_opt_inter ef.toOptBase id (m := m) (by omega) fx fy S (ef.optSeen _ _ _ _)
+    obtain ⟨w, run, fw, sem⟩ := nl_opt_inter ef.optBase id (m := m) (by omega) fx fy S (ef.optSeen _ _ _ _)
     refine ⟨w, run, fun _ => fw, fun p ⟨v, lv, hv⟩ => ?_⟩
     cases k : kept (.atom "list", w)
     · rw [keptO_false k, dn_none, dn_listL ef.base fx hv, dn_listL ef.base fy hv, ← sem v lv,
@@ -3577,7 +3596,7 @@ theorem listKind (ef : EF nd E V den tl K) : KindOk (K + 2) "list" (LF E) (ValLN
     · rw [keptO_true k, dn_listL ef.base fw hv, dn_listL ef.base fx hv, dn_listL ef.base fy hv, sem v lv]
   opt_diff := by
     intro x y S m fx fy hm
-    obtain ⟨w, run, fw, sem⟩ := nl_opt_diff ef.toOptBase id (m := m) (by omega) fx fy S (ef.optSeen _ _ _ _)
+    obtain ⟨w, run, fw, sem⟩ := nl_opt_diff ef.optBase id (m := m) (by omega) fx fy S (ef.optSeen _ _ _ _)
     refine ⟨w, run, fun _ => fw, fun p ⟨v, lv, hv⟩ => ?_⟩
     cases k : kept (.atom "list", w)
     · rw [keptO_false k, dn_none, dn_listL ef.base fx hv, dn_listL ef.base fy hv, ← sem v lv,

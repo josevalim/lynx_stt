@@ -204,7 +204,7 @@ theorem insert_leaf (ef : EF nd E V den tl K) {tag : String} (g : tag = "open" �
   cases run
   have hl' := insL_els (i := i) (x := x) (tag := tag) ef hl hx
   refine ⟨tleaf_field g hl' key, fun w => ?_⟩
-  rw [denTF_leaf ef g hl', vT_lit ef.toOptBase g hl']
+  rw [denTF_leaf ef g hl', vT_lit ef.optBase g hl']
   exact inT_insL ef.den_term l i x fits w
 
 /-- `tuple_insert_leaves/4` inserts an element into the literals of a union of literals, and fails on other BDDs. -/
@@ -239,7 +239,7 @@ theorem insert_leaves (ef : EF nd E V den tl K) {x : Term} (hx : E x) (i : Nat) 
       refine ⟨tu, fun w => ?_⟩
       rw [su, Bool.or_eq_true, sr, or_comm]
       refine or_congr Iff.rfl (ins_congr fun u => ?_)
-      rw [eval_leaf, vT_lit ef.toOptBase g hl]
+      rw [eval_leaf, vT_lit ef.optBase g hl]
   · intro ok h lit c u d leaf okl hc hu hd ic iu idd okLit acc res ha run
     have okLit' : ∀ t, Above ok lit t → TupleLit E t := fun t ht => okLit t ht.1
     obtain ⟨k', tag, l, rfl, g, hl⟩ := okLit _ okl
@@ -259,7 +259,7 @@ theorem insert_leaves (ef : EF nd E V den tl K) {x : Term} (hx : E x) (i : Nat) 
         have ev : ∀ v : List V, eval (valT E den v) (.tuple #[.integer h, .tuple #[.integer k', .atom tag, Term.list l],
             .atom "bdd_top", u, .atom "bdd_bot"]) = Bool.true ↔
             InT den (tag == "closed") l v ∨ eval (valT E den v) u = Bool.true := fun v => by
-          simp [eval, vT_lit ef.toOptBase g hl]
+          simp [eval, vT_lit ef.optBase g hl]
         rw [ins_congr ev, ins_or, or_assoc]
         exact or_left_comm
     · exfalso
@@ -1067,7 +1067,7 @@ theorem insert_static (ef : EF nd E V den tl K) {n : Nat} (hn : K ≤ n) {X : Li
       have lit : TupleLit E (.tuple #[.integer k, .atom "open", .nil]) := ⟨k, "open", [], rfl, Or.inl rfl, by simp⟩
       obtain ⟨tr, sr⟩ := positive (TupleLit E) (Bdd.leaf_iff.mpr lit) (fun t h => h) (fun w => by
         rw [denTF_top, eval_leaf]
-        have := (vT_lit (den := den) (v := w) ef.toOptBase (Or.inl rfl) (l := []) (k := k) (by simp)).mpr (InT.open_nil w)
+        have := (vT_lit (den := den) (v := w) ef.optBase (Or.inl rfl) (l := []) (k := k) (by simp)).mpr (InT.open_nil w)
         exact this.symm) r hr
       exact ⟨r, rfl, tr, sr⟩
   · obtain ⟨q, rq⟩ := positive_run _ b wb
@@ -1348,7 +1348,7 @@ theorem delete_step (ef : EF nd E V den tl K) {n : Nat} (hn : K + 1 ≤ n) (i : 
   have restLong : ∀ w, denTF E den rest w = Bool.true → i ≤ List.length w := fun w h => lng y₀ w (pairIn_iff.mpr ⟨hy₀, h⟩)
   cases negs with
   | nil =>
-    obtain ⟨r, rr, tr, sr⟩ := opt_tuple_union_sem ef.toOptBase id ef.fuseAt (m := n + 2) (by omega) hr ha
+    obtain ⟨r, rr, tr, sr⟩ := opt_tuple_union_sem ef.optBase id ef.fuseAt (m := n + 2) (by omega) hr ha
     refine ⟨r, ?_, tr, fun w => ?_⟩
     · simp [Elixir.Module.Types.Descr.«-tuple_delete_static/2-fun-1-/3», rt, rr]
     · rw [sr, Bool.or_eq_true, or_comm]
@@ -1374,7 +1374,7 @@ theorem delete_step (ef : EF nd E V den tl K) {n : Nat} (hn : K + 1 ≤ n) (i : 
           denTF E den acc w = Bool.true ∨ ∃ p ∈ pre, ∃ f b, p = .tuple #[f, b] ∧ denTF E den b w = Bool.true) Q
         (fun pre x a mx ⟨ta, sa⟩ => by
           obtain ⟨f, b, rfl, -, hb, -⟩ := qQ x mx
-          obtain ⟨c, rc, tc, sc⟩ := opt_tuple_union_sem ef.toOptBase id ef.fuseAt (m := n + 1) (by omega) hb ta
+          obtain ⟨c, rc, tc, sc⟩ := opt_tuple_union_sem ef.optBase id ef.fuseAt (m := n + 1) (by omega) hb ta
           refine ⟨c, ⟨tc, fun w => ?_⟩, ?_⟩
           · rw [sc, Bool.or_eq_true, sa]
             constructor
@@ -1410,7 +1410,7 @@ theorem delete_step (ef : EF nd E V den tl K) {n : Nat} (hn : K + 1 ≤ n) (i : 
           obtain ⟨p, mp, f, b, rfl, -, hb⟩ := (sQ y (v₁ ++ v₂)).mpr ⟨h₁, h₂, fun p mp hp => h₃ ⟨p, mp, hp⟩⟩
           exact ⟨_, mp, f, b, rfl, hb⟩
     · obtain ⟨y, hy, out⟩ := ss.mp rfl
-      obtain ⟨r, rr, tr, sr⟩ := opt_tuple_union_sem ef.toOptBase id ef.fuseAt (m := n + 2) (by omega) hr ha
+      obtain ⟨r, rr, tr, sr⟩ := opt_tuple_union_sem ef.optBase id ef.fuseAt (m := n + 2) (by omega) hr ha
       refine ⟨r, ?_, tr, fun w => ?_⟩
       · simp [Elixir.Module.Types.Descr.«-tuple_delete_static/2-fun-1-/3», Term.list, rt, rP, rs, rr, boolAtom,
           Lynx.Term.isMember]
