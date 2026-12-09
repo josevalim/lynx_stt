@@ -1847,7 +1847,6 @@ structure ElemSound (E : Term → Prop) (K : Nat) (V : Type) (den : Term → V �
     Prop extends ElemSemOps E K V den where
   sound : ∀ {a : Term} {S : List (Term × Term)} {m : Nat}, E a → Safe S → K ≤ m →
     Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (.atom "true") → ∀ v, ¬den a v
-  inhabited : Nonempty V
 
 /-- Element types whose emptiness checks are complete: they answer false only for types holding values `V`. -/
 structure ElemComplete (E : Term → Prop) (K : Nat) (V : Type) (den : Term → V → Prop)
@@ -1857,7 +1856,7 @@ structure ElemComplete (E : Term → Prop) (K : Nat) (V : Type) (den : Term → 
 
 theorem ElemSem.sound {E : Term → Prop} {K : Nat} {V : Type} {den : Term → V → Prop}
     {Safe : List (Term × Term) → Prop} (sem : ElemSem E K V den Safe) : ElemSound E K V den Safe :=
-  ⟨sem.toElemSemOps, fun ha hS hm run => (sem.empty (b := Bool.true) ha hS hm run).mp rfl, sem.inhabited⟩
+  ⟨sem.toElemSemOps, fun ha hS hm run => (sem.empty (b := Bool.true) ha hS hm run).mp rfl⟩
 
 theorem ElemSem.complete {E : Term → Prop} {K : Nat} {V : Type} {den : Term → V → Prop}
     {Safe : List (Term × Term) → Prop} (sem : ElemSem E K V den Safe) : ElemComplete E K V den Safe :=

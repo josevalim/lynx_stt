@@ -1646,7 +1646,6 @@ theorem check_sound (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSoundS 
     (skip : ¬(tag = .atom "open" ∧ ntag = .atom "closed")) :
     ∃ b : Bool, Elixir.Module.Types.Descr.«map_check_domain_keys?/3» (D m) tag ntag (.map S) = .ok (boolAtom b) ∧
       (b = Bool.true → TagIncl den tag ntag) := by
-  obtain ⟨v₀⟩ := esem.inhabited
   have hm' : K ≤ m := by omega
   by_cases tc : tag = .atom "closed"
   · subst tc
