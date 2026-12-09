@@ -422,16 +422,17 @@ def FieldKeys (U : List Term) (name : String) (x : Term) : Prop :=
     ∀ k b, FunKey x k b → .cons k b ∈ U
 
 /-- Fields of nested types whose walks put keys of the universe `U`. -/
-def FU (E : Term → Prop) (U : List Term) (name : String) (x : Term) : Prop := NField E name x ∧ FieldKeys U name x
+def FU (E : Term → Prop) (U : List Term) (G : String → Term → Prop) (name : String) (x : Term) : Prop :=
+  NField E name x ∧ FieldKeys U name x ∧ G name x
 
 /-- Nested types whose walks put keys of the universe `U`. -/
-def NestU (E : Term → Prop) (U : List Term) (M : List (Term × Term)) : Prop :=
-  NestFields E M ∧ ∀ name w, mapLookup M (.atom name) = some w → FieldKeys U name w
+def NestU (E : Term → Prop) (U : List Term) (G : String → Term → Prop) (M : List (Term × Term)) : Prop :=
+  NestFields E M ∧ ∀ name w, mapLookup M (.atom name) = some w → FieldKeys U name w ∧ G name w
 
 /-- Element types over a finite universe of keys `U`: closed under the operations of the walks, the top type,
 nested types whose fields put keys of `U`, or nodes of `U` expanding to element types that are the top type or
 static maps, at every call depth from `K`. -/
-structure TotOk (E : Term → Prop) (U : List Term) (K : Nat) : Prop where
+structure TotOk (E : Term → Prop) (U : List Term) (G : String → Term → Prop) (K : Nat) : Prop where
   term : E (.atom "term")
   none : E (.map [])
   pos : 1 ≤ K
@@ -441,17 +442,17 @@ structure TotOk (E : Term → Prop) (U : List Term) (K : Nat) : Prop where
   union : ∀ {a b}, E a → E b → ∃ c, E c ∧ ∀ m, K ≤ m → Elixir.Module.Types.Descr.«bare_union/2» (D m) a b = .ok c
   static : ∀ {a}, E a → StaticG a
   tail : TailOk E
-  termKeys : ∃ T, Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T) ∧ NestU E U T
-  shape : ∀ {a}, E a → a = .atom "term" ∨ (∃ M, a = .map M ∧ NestU E U M) ∨
-    (IsTriple a ∧ a ∈ U ∧ ∃ r, E r ∧ (r = .atom "term" ∨ ∃ R, r = .map R ∧ NestU E U R) ∧
+  termKeys : ∃ T, Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T) ∧ NestU E U G T
+  shape : ∀ {a}, E a → a = .atom "term" ∨ (∃ M, a = .map M ∧ NestU E U G M) ∨
+    (IsTriple a ∧ a ∈ U ∧ ∃ r, E r ∧ (r = .atom "term" ∨ ∃ R, r = .map R ∧ NestU E U G R) ∧
       ∀ m, K ≤ m → Elixir.Module.Types.Descr.«expand_node/1» (D m) a = .ok r)
-  fdiff : ∀ name x y, FU E U name x → FU E U name y → ∃ r, (∀ n,
+  fdiff : ∀ name x y, FU E U G name x → FU E U G name y → ∃ r, (∀ n,
     Elixir.Module.Types.Descr.«bare_difference/3» (D (n + 1)) (.atom name) x y = .ok r) ∧
-      (kept (.atom name, r) = Bool.true → FU E U name r)
-  finter : ∀ name x y, FU E U name x → FU E U name y → ∃ r, (∀ n,
+      (kept (.atom name, r) = Bool.true → FU E U G name r)
+  finter : ∀ name x y, FU E U G name x → FU E U G name y → ∃ r, (∀ n,
     Elixir.Module.Types.Descr.«bare_intersection/3» (D (n + 1)) (.atom name) x y = .ok r) ∧
-      (kept (.atom name, r) = Bool.true → FU E U name r)
-  disjKey : ∀ name x y, FU E U name x → FU E U name y → (name = "map" ∨ name = "tuple" ∨ name = "list") →
+      (kept (.atom name, r) = Bool.true → FU E U G name r)
+  disjKey : ∀ name x y, FU E U G name x → FU E U G name y → (name = "map" ∨ name = "tuple" ∨ name = "list") →
     .cons (.tuple #[.atom "disjoint", .atom name]) (.cons x y) ∈ U
 
 /-- What the checks decide at a seen set: emptiness, subtyping, and disjointness of element types. -/
@@ -475,7 +476,7 @@ theorem fieldKeys_below {U : List Term} {S₀ : List (Term × Term)} {name : Str
 
 /-- The induction step: what seen sets with fewer keys of `U` left decide, `S₀` decides too, a few call depths
 higher. -/
-theorem good_step {E : Term → Prop} {U : List Term} {K : Nat} (T : TotOk E U K) {Kd : Nat} (hKd : K ≤ Kd)
+theorem good_step {E : Term → Prop} {U : List Term} {G : String → Term → Prop} {K : Nat} (T : TotOk E U G K) {Kd : Nat} (hKd : K ≤ Kd)
     (S₀ : List (Term × Term)) (IH : ∀ S', left U S' < left U S₀ → Good E Kd S') : Good E (Kd + 14) S₀ := by
   -- What the seen sets below `S₀` decide.
   have ops : ElemOk E Kd (Below U S₀) := elemOk_below U S₀ T.term
@@ -497,16 +498,16 @@ theorem good_step {E : Term → Prop} {U : List Term} {K : Nat} (T : TotOk E U K
   have jops3 := jops.mono (Nat.le_add_right Kd 3)
   have fops3 := fops.mono (Nat.le_add_right Kd 3)
   -- Fields decide their emptiness and disjointness at `S₀`.
-  have fEmpty : ∀ name x, FU E U name x →
+  have fEmpty : ∀ name x, FU E U G name x →
       BoolAt (Kd + 8) (fun m => Elixir.Module.Types.Descr.«empty_key?/3» (D m) (.atom name) x (.map S₀)) :=
     fun name x hx => nfield_emptyP ops3 dops3 jops3 jops (Nat.le_refl _) fops3 dm T.none T.tail hx.1 S₀
-      (fieldKeys_below hx.2)
-  have fDisj : ∀ name x y, (name = "map" ∨ name = "tuple" ∨ name = "list") → FU E U name x → FU E U name y →
+      (fieldKeys_below hx.2.1)
+  have fDisj : ∀ name x y, (name = "map" ∨ name = "tuple" ∨ name = "list") → FU E U G name x → FU E U G name y →
       BoolAt (Kd + 8) (fun m => Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) (.atom name) x y (.map S₀)) :=
     fun name x y nm hx hy => nfield_disjointP ops3 dops3 jops3 jops (Nat.le_refl _) fops3 dm T.none T.tail hx.1 hy.1
-      nm S₀ (fieldKeys_below hx.2) (fun fr S' put => below_fresh (T.disjKey name x y hx hy nm) fr put)
+      nm S₀ (fieldKeys_below hx.2.1) (fun fr S' put => below_fresh (T.disjKey name x y hx hy nm) fr put)
   -- Emptiness of nested types at `S₀`.
-  have emptyMap : ∀ M, NestU E U M →
+  have emptyMap : ∀ M, NestU E U G M →
       BoolAt (Kd + 8) (fun m => Elixir.Module.Types.Descr.«empty_seen?/2» (D m) (.map M) (.map S₀)) := by
     intro M ⟨nM, kM⟩
     have funB : ∃ fb, ∀ w, mapLookup M (.atom "fun") = some w → ∀ m, Kd + 6 + 2 ≤ m →
@@ -517,7 +518,7 @@ theorem good_step {E : Term → Prop} {U : List Term} {K : Nat} (T : TotOk E U K
         rcases nM.fields _ w h with ⟨-, -, -, n, -⟩ | ⟨-, f⟩ | ⟨e, -⟩ | ⟨e, -⟩ | ⟨e, -⟩
         · exact absurd rfl n
         · obtain ⟨fb, hfb⟩ := fun_total ops3 dops3 fops3 jops (Nat.le_refl _) dm T.none f S₀
-            (fieldKeys_below (kM _ _ h)).2
+            (fieldKeys_below (kM _ _ h).1).2
           exact ⟨fb, fun w' hw' m hm => by cases hw'; exact hfb m (by omega)⟩
         all_goals simp at e
     have mapB : ∃ mb, ∀ w, mapLookup M (.atom "map") = some w → ∀ m, Kd + 6 + 2 ≤ m →
@@ -530,11 +531,11 @@ theorem good_step {E : Term → Prop} {U : List Term} {K : Nat} (T : TotOk E U K
         · simp at e
         · simp at e
         · obtain ⟨mb, hmb⟩ := map_total ops3 dops3 jops3 S₀ f
-            ((fieldKeys_below (kM _ _ h)).1 (Or.inr (Or.inl rfl)))
+            ((fieldKeys_below (kM _ _ h).1).1 (Or.inr (Or.inl rfl)))
           exact ⟨mb, fun w' hw' m hm => by cases hw'; exact hmb m (by omega)⟩
         · simp at e
     exact nest_empty (ops.mono (Nat.le_add_right Kd 6)) (dops.mono (Nat.le_add_right Kd 6)) T.none T.tail nM S₀
-      funB mapB (fun name w nm h fr S' put => (fieldKeys_below (kM name w h)).1
+      funB mapB (fun name w nm h fr S' put => (fieldKeys_below (kM name w h).1).1
         (by rcases nm with rfl | rfl <;> simp) fr S' put)
   have empty : ∀ a, E a → BoolAt (Kd + 8) (fun m => Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S₀)) := by
     intro a ha
@@ -549,7 +550,7 @@ theorem good_step {E : Term → Prop} {U : List Term} {K : Nat} (T : TotOk E U K
       · exact ⟨Bool.true, fun m _ => by dsimp only; rw [empty_node_seen _ tr seen]; rfl⟩
   -- Unfoldings of element types.
   obtain ⟨T₀, termT, nT⟩ := T.termKeys
-  have unfE : ∀ a, E a → ∃ A, (∀ m, K ≤ m → Unf (D m) a A) ∧ NestU E U A := by
+  have unfE : ∀ a, E a → ∃ A, (∀ m, K ≤ m → Unf (D m) a A) ∧ NestU E U G A := by
     intro a ha
     rcases T.shape ha with rfl | ⟨M, rfl, nM⟩ | ⟨tr, -, r, -, hr, run⟩
     · exact ⟨T₀, fun m _ => Or.inl ⟨rfl, termT⟩, nT⟩
@@ -557,14 +558,14 @@ theorem good_step {E : Term → Prop} {U : List Term} {K : Nat} (T : TotOk E U K
     · rcases hr with rfl | ⟨R, rfl, nR⟩
       · exact ⟨T₀, fun m hm => Or.inr (Or.inr ⟨tr, _, run m hm, Or.inl ⟨rfl, termT⟩⟩), nT⟩
       · exact ⟨R, fun m hm => Or.inr (Or.inr ⟨tr, _, run m hm, Or.inr rfl⟩), nR⟩
-  have fieldOf : ∀ {A : List (Term × Term)}, NestU E U A → ∀ e ∈ mapEntries A, ∃ name, e.1 = .atom name ∧
-      mapLookup A (.atom name) = some e.2 ∧ FU E U name e.2 := by
+  have fieldOf : ∀ {A : List (Term × Term)}, NestU E U G A → ∀ e ∈ mapEntries A, ∃ name, e.1 = .atom name ∧
+      mapLookup A (.atom name) = some e.2 ∧ FU E U G name e.2 := by
     intro A nA e me
     have hx := mapLookup_of_mem_mapEntries me
     obtain ⟨name, key⟩ := nA.1.atomKey hx
     rw [key] at hx
     exact ⟨name, key, hx, nA.1.fields _ _ hx, nA.2 _ _ hx⟩
-  have both : ∀ {A B : List (Term × Term)}, NestU E U A → NestU E U B → ∀ e ∈ mapEntries A, ∀ y,
+  have both : ∀ {A B : List (Term × Term)}, NestU E U G A → NestU E U G B → ∀ e ∈ mapEntries A, ∀ y,
       mapLookup B e.1 = some y → ∃ r, (∀ m, Kd + 8 ≤ m →
         Elixir.Module.Types.Descr.«bare_difference/3» (D m) e.1 e.2 y = .ok r) ∧
         (kept (e.1, r) = Bool.true →
@@ -575,7 +576,7 @@ theorem good_step {E : Term → Prop} {U : List Term} {K : Nat} (T : TotOk E U K
     obtain ⟨r, run, k⟩ := T.fdiff name e.2 y fx ⟨nB.1.fields _ _ hy, nB.2 _ _ hy⟩
     exact ⟨r, fun m hm => by obtain ⟨n, rfl, -⟩ := succ_of_le (show 1 ≤ m by omega); exact run n,
       fun kk => fEmpty name r (k kk)⟩
-  have alone : ∀ {A : List (Term × Term)} (B : List (Term × Term)), NestU E U A → ∀ e ∈ mapEntries A,
+  have alone : ∀ {A : List (Term × Term)} (B : List (Term × Term)), NestU E U G A → ∀ e ∈ mapEntries A,
       mapLookup B e.1 = Option.none →
         BoolAt (Kd + 8) (fun m => Elixir.Module.Types.Descr.«empty_key?/3» (D m) e.1 e.2 (.map S₀)) := by
     intro A B nA e me _
@@ -624,7 +625,7 @@ theorem good_step {E : Term → Prop} {U : List Term} {K : Nat} (T : TotOk E U K
         have eB : B = N := by
           rcases uB K (Nat.le_refl _) with ⟨e, -⟩ | e | ⟨⟨x, y, z, e⟩, -⟩ <;> first | exact (Term.map.inj e).symm | cases e
         subst eA eB
-        obtain ⟨d, hd⟩ := nondisj_fields (Kd + 8) (FU E U) A B (.map S₀) nA.1.keys nB.1.keys
+        obtain ⟨d, hd⟩ := nondisj_fields (Kd + 8) (FU E U G) A B (.map S₀) nA.1.keys nB.1.keys
           (fun name w h => ⟨nA.1.fields _ _ h, nA.2 _ _ h⟩) (fun name w h => ⟨nB.1.fields _ _ h, nB.2 _ _ h⟩)
           (fun name x y hx hy => by
             obtain ⟨r, run, k⟩ := T.finter name x y hx hy
@@ -644,7 +645,7 @@ theorem left_le_length (U : List Term) (S : List (Term × Term)) : left U S ≤ 
 
 /-- Termination: element types over a finite universe of keys decide emptiness, subtyping, and disjointness at every
 seen set, at every call depth from `K + 14 * (|U| + 1)`. -/
-theorem good_all {E : Term → Prop} {U : List Term} {K : Nat} (T : TotOk E U K) (S : List (Term × Term)) :
+theorem good_all {E : Term → Prop} {U : List Term} {G : String → Term → Prop} {K : Nat} (T : TotOk E U G K) (S : List (Term × Term)) :
     Good E (K + 14 * (U.length + 1)) S := by
   suffices h : ∀ n S, left U S ≤ n → Good E (K + 14 * (n + 1)) S from
     (h _ S (left_le_length U S)).mono (Nat.le_refl _)
@@ -659,7 +660,7 @@ theorem good_all {E : Term → Prop} {U : List Term} {K : Nat} (T : TotOk E U K)
     exact this.mono (by omega)
 
 /-- Element types over a finite universe of keys decide their emptiness at every seen set. -/
-theorem totOk_elemOk {E : Term → Prop} {U : List Term} {K : Nat} (T : TotOk E U K) :
+theorem totOk_elemOk {E : Term → Prop} {U : List Term} {G : String → Term → Prop} {K : Nat} (T : TotOk E U G K) :
     ElemOk E (K + 14 * (U.length + 1)) ∧ ElemDisj E (K + 14 * (U.length + 1)) := by
   have g := good_all T
   refine ⟨⟨T.term, fun ha hb => let ⟨c, hc, run⟩ := T.inter ha hb; ⟨c, hc, fun m hm => run m (by omega)⟩,
