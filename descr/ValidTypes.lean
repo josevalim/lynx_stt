@@ -2747,10 +2747,10 @@ theorem diff_ok {oka okb : Term → Prop} {a b : Term} (wa : Bdd oka a) (wb : Bd
 
 /-- `bdd_closed_leaf_intersection/3` intersects a BDD with a leaf, when the given intersection of literals with the
 leaf does, for every valuation of `P`. -/
-theorem closed_leaf_sem (d : Dispatcher) (f leaf : Term) (okL : Term → Prop) (P : (Term → Bool) → Prop)
-    (resp : ∀ ρ, P ρ → Resp ρ) (hleaf : okL leaf) (lk : IsLeaf leaf)
-    (hf : ∀ a, okL a → ∃ r, d.pure f #[a, leaf] = .ok r ∧ Bdd okL r ∧ ∀ ρ, P ρ → eval ρ r = (ρ a && ρ leaf)) :
-    ∀ (ok : Term → Prop) (b : Term), Bdd ok b → (∀ t, ok t → okL t) →
+theorem closed_leaf_semI (d : Dispatcher) (f leaf : Term) (okI okL : Term → Prop) (sub : ∀ t, okI t → okL t)
+    (P : (Term → Bool) → Prop) (resp : ∀ ρ, P ρ → Resp ρ) (hleaf : okL leaf) (lk : IsLeaf leaf)
+    (hf : ∀ a, okI a → ∃ r, d.pure f #[a, leaf] = .ok r ∧ Bdd okL r ∧ ∀ ρ, P ρ → eval ρ r = (ρ a && ρ leaf)) :
+    ∀ (ok : Term → Prop) (b : Term), Bdd ok b → (∀ t, ok t → okI t) →
       ∃ r, Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3» d b leaf f = .ok r ∧ Bdd okL r ∧
         ∀ ρ, P ρ → eval ρ r = (eval ρ b && ρ leaf) := by
   obtain ⟨lk, lx, ly, rfl⟩ := lk
@@ -2762,7 +2762,7 @@ theorem closed_leaf_sem (d : Dispatcher) (f leaf : Term) (okL : Term → Prop) (
     intro b wb
     obtain ⟨r, run, keep, sem⟩ := inter_ok wb wl
     exact ⟨r, run, keep _ wb wl, fun ρ hρ => by rw [sem ρ (resp ρ hρ), eval_leaf]⟩
-  refine Bdd.induction (P := fun ok b => (∀ t, ok t → okL t) →
+  refine Bdd.induction (P := fun ok b => (∀ t, ok t → okI t) →
       ∃ r, Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3» d b (.tuple #[.integer lk, lx, ly]) f = .ok r ∧
         Bdd okL r ∧ ∀ ρ, P ρ → eval ρ r = (eval ρ b && ρ (.tuple #[.integer lk, lx, ly]))) ?_ ?_ ?_ ?_
   · intro ok _
@@ -2776,11 +2776,11 @@ theorem closed_leaf_sem (d : Dispatcher) (f leaf : Term) (okL : Term → Prop) (
     exact ⟨r, by unfold Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3»; exact run, wr,
       fun ρ hρ => by rw [sem ρ hρ, eval_leaf]⟩
   · intro ok h lit c u dd isl okl hc hu hd ic iu id lits
-    have lits' : ∀ t, Above ok lit t → okL t := fun t ht => lits t ht.1
+    have lits' : ∀ t, Above ok lit t → okI t := fun t ht => lits t ht.1
     have wb : Bdd okL (.tuple #[.integer h, lit, c, u, dd]) :=
-      (Bdd.node_iff.mpr ⟨isl, okl, hc, hu, hd⟩).mono lits
+      (Bdd.node_iff.mpr ⟨isl, okl, hc, hu, hd⟩).mono fun t ht => sub t (lits t ht)
     obtain ⟨vr, vrun, vw, vsem⟩ := viaInter _ wb
-    have wlit : Bdd okL lit := by obtain ⟨k', x', y', rfl⟩ := isl; exact Bdd.leaf_iff.mpr (lits _ okl)
+    have wlit : Bdd okL lit := by obtain ⟨k', x', y', rfl⟩ := isl; exact Bdd.leaf_iff.mpr (sub _ (lits _ okl))
     by_cases same : compareExact (fuel (.tuple #[.integer lk, lx, ly]) lit) (.tuple #[.integer lk, lx, ly]) lit = .eq
     · obtain ⟨r, run, keep, sem⟩ := inter_ok wb wlit
       refine ⟨r, ?_, keep _ wb wlit, fun ρ hρ => ?_⟩
@@ -2852,6 +2852,14 @@ theorem closed_leaf_sem (d : Dispatcher) (f leaf : Term) (okL : Term → Prop) (
           simpa using run
         · rw [sem ρ hρ, semu ρ hρ, eval_node]
           cases ρ lit <;> cases eval ρ u <;> cases eval ρ dd <;> cases ρ (.tuple #[.integer lk, lx, ly]) <;> simp
+
+theorem closed_leaf_sem (d : Dispatcher) (f leaf : Term) (okL : Term → Prop) (P : (Term → Bool) → Prop)
+    (resp : ∀ ρ, P ρ → Resp ρ) (hleaf : okL leaf) (lk : IsLeaf leaf)
+    (hf : ∀ a, okL a → ∃ r, d.pure f #[a, leaf] = .ok r ∧ Bdd okL r ∧ ∀ ρ, P ρ → eval ρ r = (ρ a && ρ leaf)) :
+    ∀ (ok : Term → Prop) (b : Term), Bdd ok b → (∀ t, ok t → okL t) →
+      ∃ r, Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3» d b leaf f = .ok r ∧ Bdd okL r ∧
+        ∀ ρ, P ρ → eval ρ r = (eval ρ b && ρ leaf) :=
+  closed_leaf_semI d f leaf okL okL (fun _ h => h) P resp hleaf lk hf
 
 /-! Unsatisfiable ordered BDDs have no lines. -/
 
@@ -3814,6 +3822,10 @@ def Throws (K : Nat) (e : Nat → Except Exception Term) (P : Term → Prop) : P
 /-- Map fields: a type and whether it is optional. -/
 def FieldValue (E : Term → Prop) (v : Term) : Prop :=
   ∃ (t : Term) (o : Bool), v = .tuple #[t, boolAtom o] ∧ E t
+
+theorem fieldValue_mono {E E' : Term → Prop} (h : ∀ e, E e → E' e) {v : Term} (hv : FieldValue E v) :
+    FieldValue E' v :=
+  let ⟨t, o, e, ht⟩ := hv; ⟨t, o, e, h _ ht⟩
 
 def bareIntersection : Term := .function false "Elixir.Module.Types.Descr" "bare_intersection" 2 #[]
 

@@ -825,7 +825,7 @@ theorem descr_maps {m : Nat} (hm : (level t n).K ≤ m) (tag : String) (ht : tag
   refine ⟨_, run, mapsOf_congr (mapsOf_one _ (mleaf_field g sl key)) fun w => ?_⟩
   simp only [MT, mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some, Option.some.injEq,
     exists_eq_left', equalExact_eq_decide]
-  rw [denMF_leaf (level t n).ef sl g]
+  rw [denMF_leaf (level t n).ef.toOptBase sl g]
   constructor
   · intro ms
     refine ⟨fun s => ?_, fun k i => (tags _ (domKind_mem k) _).mp (ms.doms k i)⟩
@@ -1395,7 +1395,7 @@ theorem empty_map_maps : MapsOf t n (.map [(.atom "map", .tuple #[.integer (-288
   refine mapsOf_congr (mapsOf_one _ (mleaf_field g sl key)) fun w => ?_
   simp only [MT, mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some, Option.some.injEq,
     exists_eq_left', equalExact_eq_decide]
-  rw [show (Term.nil : Term) = fieldsTerm [] from rfl, denMF_leaf (level t n).ef sl g]
+  rw [show (Term.nil : Term) = fieldsTerm [] from rfl, denMF_leaf (level t n).ef.toOptBase sl g]
   have none : ∀ (s : String) (o : Option (level t n).V), CKind (t := t) (n := n) "closed" [] s o ↔ o = none := by
     intro s o; cases o <;> simp [CKind, DomAny]
   constructor

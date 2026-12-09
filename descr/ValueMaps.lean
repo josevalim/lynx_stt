@@ -297,16 +297,21 @@ theorem fieldSem_tagV (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSound
   · exact (fieldSem_tag ops dops esem (Or.inr rfl) o).trans (tagSem_atom o).symm
   · rw [tagField, tagType_dom, tagSem_dom]
 
-theorem tagType_value (ops : ElemOk E K) {tag : Term} (g : TagV E tag) (kind : String) : E (tagType tag kind) := by
+/-- The types of the keys of a tag are of a class with the top type and the empty type. -/
+theorem tagType_valueP {P : Term → Prop} (pT : P (.atom "term")) (pN : P (.map [])) {tag : Term} (g : TagV P tag)
+    (kind : String) : P (tagType tag kind) := by
   rcases g with rfl | rfl | ⟨dl, rfl, dv⟩
-  · exact ops.term
-  · exact ops.none
+  · exact pT
+  · exact pN
   · rw [tagType_dom]
     cases h : mapLookup dl (.atom kind) with
-    | none => exact ops.none
+    | none => exact pN
     | some t =>
       obtain ⟨e, me, rfl⟩ := lookup_mem h
       exact (dv.1 e me).2
+
+theorem tagType_value (ops : ElemOk E K) {tag : Term} (g : TagV E tag) (kind : String) : E (tagType tag kind) :=
+  tagType_valueP ops.term ops.none g kind
 
 theorem tagFieldV_value (ops : ElemOk E K) {tag : Term} (g : TagV E tag) : FieldValue E (tagField tag) :=
   ⟨_, Bool.true, rfl, tagType_value ops g "atom"⟩
@@ -1263,6 +1268,25 @@ theorem align_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V
 def MapLitV (E : Term → Prop) (t : Term) : Prop :=
   ∃ (k : Int) (tag : Term) (l : List (Term × Term)), t = .tuple #[.integer k, tag, fieldsTerm l] ∧
     TagV E tag ∧ FieldsV E l
+
+/-! Monotonicity of fields in their element types. -/
+
+theorem DomsV.mono {E E' : Term → Prop} (h : ∀ e, E e → E' e) {dl : List (Term × Term)} (hd : DomsV E dl) :
+    DomsV E' dl :=
+  ⟨fun e me => ⟨(hd.1 e me).1, h _ (hd.1 e me).2⟩, hd.2⟩
+
+theorem TagV.mono {E E' : Term → Prop} (h : ∀ e, E e → E' e) {tag : Term} (ht : TagV E tag) : TagV E' tag := by
+  rcases ht with e | e | ⟨dl, e, hd⟩
+  · exact Or.inl e
+  · exact Or.inr (Or.inl e)
+  · exact Or.inr (Or.inr ⟨dl, e, DomsV.mono h hd⟩)
+
+theorem FieldsV.mono {E E' : Term → Prop} (h : ∀ e, E e → E' e) {l : List (Term × Term)} (hl : FieldsV E l) :
+    FieldsV E' l :=
+  ⟨fun e me => ⟨(hl.1 e me).1, fieldValue_mono h (hl.1 e me).2⟩, hl.2⟩
+
+theorem MapLitV.mono {E E' : Term → Prop} (h : ∀ e, E e → E' e) {t : Term} (ht : MapLitV E t) : MapLitV E' t :=
+  let ⟨k, tag, l, e, tv, fv⟩ := ht; ⟨k, tag, l, e, TagV.mono h tv, FieldsV.mono h fv⟩
 
 theorem TagV.atom {tag : String} (g : tag = "open" ∨ tag = "closed") : TagV E (.atom tag) := by
   rcases g with rfl | rfl

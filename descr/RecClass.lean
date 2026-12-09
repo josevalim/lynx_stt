@@ -17,29 +17,6 @@ section
 variable {E E' : Term → Prop} (h : ∀ e, E e → E' e)
 include h
 
-theorem DomsV.mono {dl : List (Term × Term)} (hd : DomsV E dl) : DomsV E' dl :=
-  ⟨fun e me => ⟨(hd.1 e me).1, h _ (hd.1 e me).2⟩, hd.2⟩
-
-theorem TagV.mono {tag : Term} (ht : TagV E tag) : TagV E' tag := by
-  rcases ht with e | e | ⟨dl, e, hd⟩
-  · exact Or.inl e
-  · exact Or.inr (Or.inl e)
-  · exact Or.inr (Or.inr ⟨dl, e, DomsV.mono h hd⟩)
-
-theorem FieldsV.mono {l : List (Term × Term)} (hl : FieldsV E l) : FieldsV E' l :=
-  ⟨fun e me => ⟨(hl.1 e me).1, fieldValue_mono h (hl.1 e me).2⟩, hl.2⟩
-
-theorem MapLitV.mono {t : Term} (ht : MapLitV E t) : MapLitV E' t :=
-  let ⟨k, tag, l, e, tv, fv⟩ := ht; ⟨k, tag, l, e, TagV.mono h tv, FieldsV.mono h fv⟩
-
-theorem TLit.mono {t : Term} (ht : TLit E t) : TLit E' t :=
-  let ⟨⟨⟨k, tag, l, e, g, hl⟩, nt⟩, key⟩ := ht; ⟨⟨⟨k, tag, l, e, g, fun x mx => h _ (hl x mx)⟩, nt⟩, key⟩
-
-theorem LLit.mono {t : Term} (ht : LLit E t) : LLit E' t :=
-  let ⟨k, a, b, e, ha, hb⟩ := ht; ⟨k, a, b, e, h _ ha, h _ hb⟩
-
-theorem MLit.mono {t : Term} (ht : MLit E t) : MLit E' t := ⟨MapLitV.mono h ht.1, ht.2.1, ht.2.2⟩
-
 theorem FunA.mono {x : Term} (hx : FunA E x) : FunA E' x :=
   let ⟨pos, R, e, ne, b, nk⟩ := hx
   ⟨pos, R, e, ne, fun q v hv => (b q v hv).mono fun _ ⟨n, eq, k, args, ret, et, len, ha, hr⟩ =>

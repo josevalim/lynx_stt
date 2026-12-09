@@ -216,9 +216,6 @@ section
 variable {E E' : Term → Prop} (h : ∀ e, E e → E' e)
 include h
 
-theorem fieldValue_mono {v : Term} (hv : FieldValue E v) : FieldValue E' v :=
-  let ⟨t, o, e, ht⟩ := hv; ⟨t, o, e, h _ ht⟩
-
 theorem mapTag_mono {t : Term} (ht : MapTag E t) : MapTag E' t := by
   rcases ht with e | e | ⟨dl, e, hl⟩
   · exact Or.inl e

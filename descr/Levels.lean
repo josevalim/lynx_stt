@@ -4111,10 +4111,10 @@ theorem take_pair (ef : EF nd E V den tl K) {tag : String} (g : tag = "open" ∨
         · rw [List.eq_of_mem_replicate me]; exact ef.term
       refine ⟨_, run, Or.inr ⟨⟨_, _, rfl, ef.term, tleaf_field (Or.inl rfl) hl' key⟩, by simp, fun y w hw => ?_,
         fun v₁ y v₂ len => ?_⟩⟩
-      · rw [pairIn_iff, denTF_leaf ef (Or.inl rfl) hl', vT_lit ef (Or.inl rfl) hl'] at hw
+      · rw [pairIn_iff, denTF_leaf ef (Or.inl rfl) hl', vT_lit ef.toOptBase (Or.inl rfl) hl'] at hw
         have := hw.2.length_le
         simp at this; omega
-      rw [pairIn_iff, denTF_leaf ef (Or.inl rfl) hl', vT_lit ef (Or.inl rfl) hl']
+      rw [pairIn_iff, denTF_leaf ef (Or.inl rfl) hl', vT_lit ef.toOptBase (Or.inl rfl) hl']
       have := InT.split_short (den := den) ef.den_term l v₁ y v₂ (by omega)
       rw [len] at this
       simpa [ef.den_term y] using this
@@ -4128,10 +4128,10 @@ theorem take_pair (ef : EF nd E V den tl K) {tag : String} (g : tag = "open" ∨
     have hl' : ∀ e ∈ l₁ ++ l₂, E e := fun e me => hl e (by
       rcases List.mem_append.mp me with me | me <;> simp [me])
     refine ⟨_, run, Or.inr ⟨⟨_, _, rfl, hx, tleaf_field g hl' key⟩, by simp, fun y w hw => ?_, fun v₁ y v₂ len => ?_⟩⟩
-    · rw [pairIn_iff, denTF_leaf ef g hl', vT_lit ef g hl'] at hw
+    · rw [pairIn_iff, denTF_leaf ef g hl', vT_lit ef.toOptBase g hl'] at hw
       have := hw.2.length_le
       simp at this; omega
-    rw [pairIn_iff, denTF_leaf ef g hl', vT_lit ef g hl']
+    rw [pairIn_iff, denTF_leaf ef g hl', vT_lit ef.toOptBase g hl']
     exact InT.split l₁ x l₂ v₁ y v₂ (by omega)
 
 open Classical in
@@ -4988,7 +4988,7 @@ theorem size_at_least (ef : EF nd E V den tl K) {m : Nat} (hm : K + 1 ≤ m) {b 
   have se := se (lh d + 1) (by omega) (safeT_nil _)
   have leafSem : ∀ v, denTF E den (.tuple #[.integer k, .atom "open", Term.list (List.replicate n (.atom "term"))]) v =
       Bool.true ↔ n ≤ List.length v := fun v => by
-    rw [denTF_leaf ef (Or.inl rfl) hl, vT_lit ef (Or.inl rfl) hl]
+    rw [denTF_leaf ef (Or.inl rfl) hl, vT_lit ef.toOptBase (Or.inl rfl) hl]
     exact inT_terms_iff ef.den_term n v
   cases p
   · refine ⟨e, ?_, ?_⟩
@@ -5111,7 +5111,7 @@ theorem static_fetch (ef : EF nd E V den tl K) {n : Nat} (hn : K + 1 ≤ n) {X :
   · obtain ⟨k₀, x₀, y₀, e₀⟩ := three
     obtain ⟨k, tag, l, rfl, g, hl⟩ := tfield_three fb e₀
     have sem : ∀ v, denTF E den (.tuple #[.integer k, .atom tag, Term.list l]) v = Bool.true ↔
-        InT den (tag == "closed") l v := fun v => by rw [denTF_leaf ef g hl, vT_lit ef g hl]
+        InT den (tag == "closed") l v := fun v => by rw [denTF_leaf ef g hl, vT_lit ef.toOptBase g hl]
     obtain ⟨v₀, hv₀⟩ := ne
     obtain ⟨e, o, run, he, s₁, s₂, s₃⟩ := leaf_fetch ef g hl ⟨v₀, (sem v₀).mp hv₀⟩ i
     -- The literal holds tuples, so none of its elements is empty.
@@ -5244,7 +5244,7 @@ theorem tt_open_at {e : Term} (he : (level t n).E e) (i : Nat) (k : Int) (w : Li
     · rw [List.eq_of_mem_replicate mx]; exact (level t n).ef.term
     · simp at mx; subst mx; exact he
   simp only [TT, mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some, Option.some.injEq,
-    exists_eq_left', denTF_leaf (level t n).ef (Or.inl rfl) hl, vT_lit (level t n).ef (Or.inl rfl) hl, equalExact_eq_decide]
+    exists_eq_left', denTF_leaf (level t n).ef (Or.inl rfl) hl, vT_lit (level t n).ef.toOptBase (Or.inl rfl) hl, equalExact_eq_decide]
   rw [show ("open" == "closed") = Bool.false from rfl, InT.mid]
   constructor
   · rintro ⟨v₁, y, v₂, rfl, h₁, hy, -⟩
@@ -5259,7 +5259,7 @@ theorem tt_open (i : Nat) (k : Int) (w : List (level t n).V) :
   have hl : ∀ x ∈ List.replicate i (.atom "term"), (level t n).E x := by
     intro x mx; rw [List.eq_of_mem_replicate mx]; exact (level t n).ef.term
   simp only [TT, mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some, Option.some.injEq,
-    exists_eq_left', denTF_leaf (level t n).ef (Or.inl rfl) hl, vT_lit (level t n).ef (Or.inl rfl) hl, equalExact_eq_decide]
+    exists_eq_left', denTF_leaf (level t n).ef (Or.inl rfl) hl, vT_lit (level t n).ef.toOptBase (Or.inl rfl) hl, equalExact_eq_decide]
   exact inT_terms_iff (level t n).ef.den_term i w
 
 /-- The top tuple type, as `tuple/0` builds it. -/

@@ -722,7 +722,7 @@ theorem keep_old_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) {
   · obtain ⟨k₀, x₀, y₀, e₀⟩ := three
     obtain ⟨k, tag, l, rfl, g, sl⟩ := mfield_three fb e₀
     have sem : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w :=
-      fun w => denMF_leaf ef sl g w
+      fun w => denMF_leaf ef.toOptBase sl g w
     obtain ⟨e, ri⟩ := init_total ef.mopsE ef.mdopsE ef.jopsU [] g.plain (fun e me => (sl.1 e me).2) (negs := []) (by simp)
     have ri : Elixir.Module.Types.Descr.«map_line_empty?/4» (D (n + 6)) tag (fieldsTerm l) .nil (.map []) =
         .ok (boolAtom e) := ri (n + 6) (by omega)
@@ -972,7 +972,7 @@ theorem keep_atoms_static {X : List (Term × Term)} {b : Term} (hb : mapLookup X
   · obtain ⟨k₀, x₀, y₀, e₀⟩ := three
     obtain ⟨kk, tag, l, rfl, g, sl⟩ := mfield_three fb e₀
     have sem : ∀ w, denMF (level t n).E (level t n).den (.tuple #[.integer kk, tag, fieldsTerm l]) w = Bool.true ↔
-        MSem (level t n).den tag l w := fun w => denMF_leaf ef sl g w
+        MSem (level t n).den tag l w := fun w => denMF_leaf ef.toOptBase sl g w
     obtain ⟨e, ri⟩ := init_total ef.mopsE ef.mdopsE ef.jopsU [] g.plain (fun e me => (sl.1 e me).2) (negs := []) (by simp)
     have ri : Elixir.Module.Types.Descr.«map_line_empty?/4» (D (k + 6)) tag (fieldsTerm l) .nil (.map []) =
         .ok (boolAtom e) := ri (k + 6) (by omega)
@@ -1375,7 +1375,7 @@ theorem update_field_gen (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) {nt 
   let ao : Bool := if opt ∧ md = "force" then nopt else if opt ∧ md = "keep" then Bool.true else Bool.false
   have hpt : E pt := by by_cases h : e = Bool.true <;> simp [pt, h, ef.none, hnt]
   have hat : E at' := by by_cases h : opt = Bool.true ∧ md = "force" <;> simp only [at', h] <;> simp [ef.none, hnt]
-  obtain ⟨F, hF, rF, sF⟩ := field_opt_union_val (den := den) ef (m := m) hm (f₁ := .tuple #[pt, boolAtom po])
+  obtain ⟨F, hF, rF, sF⟩ := field_opt_union_val (den := den) (oa := ef.optAt _) (m := m) hm (f₁ := .tuple #[pt, boolAtom po])
     (f₂ := .tuple #[at', boolAtom ao]) rfl rfl hpt hat []
   refine ⟨_, ?_, ⟨F, po || ao, rfl, hF⟩, fun o => ?_⟩
   · unfold Elixir.Module.Types.Descr.«map_update_field/2»

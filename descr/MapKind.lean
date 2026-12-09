@@ -55,11 +55,11 @@ theorem mapKind (ef : EF nd E V den tl K) : KindOk (K + 4) "map" (MField E) (Val
     · rw [keptO_true k, dn_mapW hw, dn_mapW hw, dn_mapW hw, sem]
   opt_union := by
     intro x y S m fx fy hm
-    obtain ⟨r, run, fr, sem⟩ := map_field_opt_union ef (m := m) (by omega) fx fy S
+    obtain ⟨r, run, fr, sem⟩ := map_field_opt_union ef.toOptBase id (m := m) (by omega) fx fy S (ef.optSeen _ _ _ _)
     exact ⟨r, run, fr, fun p ⟨w, hw⟩ => by rw [dn_mapW hw, dn_mapW hw, dn_mapW hw, sem]⟩
   opt_inter := by
     intro x y S m fx fy hm
-    obtain ⟨r, run, fr, sem⟩ := map_field_opt_inter ef (m := m) (by omega) fx fy S
+    obtain ⟨r, run, fr, sem⟩ := map_field_opt_inter ef.toOptBase id ef.term ef.none (m := m) (by omega) fx fy S (ef.optSeen _ _ _ _)
     refine ⟨r, run, fun _ => fr, fun p ⟨w, hw⟩ => ?_⟩
     cases k : kept (.atom "map", r)
     · rw [keptO_false k, dn_none, dn_mapW hw, dn_mapW hw, ← sem,
@@ -67,7 +67,7 @@ theorem mapKind (ef : EF nd E V den tl K) : KindOk (K + 4) "map" (MField E) (Val
     · rw [keptO_true k, dn_mapW hw, dn_mapW hw, dn_mapW hw, sem]
   opt_diff := by
     intro x y S m fx fy hm
-    obtain ⟨r, run, k, d⟩ := map_field_opt_diff ef (m := m) (by omega) fx fy S
+    obtain ⟨r, run, k, d⟩ := map_field_opt_diff ef.toOptBase id (m := m) (by omega) fx fy S (ef.optSeen _ _ _ _)
     refine ⟨r, run, fun kw => (k kw).1, fun p ⟨w, hw⟩ => ?_⟩
     cases kw : kept (.atom "map", r)
     · rw [keptO_false kw, dn_none, dn_mapW hw, dn_mapW hw, d kw]
@@ -5190,7 +5190,7 @@ theorem denTF_leaf (ef : EF nd E V den tl K) {k : Int} {tag : String} {l : List 
   by_cases top : tag = "open" ∧ l = []
   · obtain ⟨rfl, rfl⟩ := top
     have : valT E den v (.tuple #[.integer k, .atom "open", Term.list []]) = Bool.true := by
-      rw [vT_lit ef g hl]
+      rw [vT_lit ef.toOptBase g hl]
       cases v <;> simp [InT]
     rw [this]; exact denTF_top _ _
   · have nt : isOpenTop (.tuple #[.integer k, .atom tag, Term.list l]) = Bool.false := by
@@ -5254,7 +5254,7 @@ theorem fused_sem (ef : EF nd E V den tl K) {A B : List (Term × Term)} {kA kB k
     have one : mapLookup [(.atom "tuple", .tuple #[.integer k, .atom t, Term.list l])] (.atom "tuple") =
         some (.tuple #[.integer k, .atom t, Term.list l]) := by simp [mapLookup]
     rw [one, tA, tB, dn_tupleT hw, dn_tupleT hw, dn_tupleT hw, denTF_leaf ef g hl, denTF_leaf ef g hA,
-      denTF_leaf ef g hB, vT_fused ef (k₁ := kA) (k₂ := kB) g g hA hB hl sem, Bool.or_eq_true]
+      denTF_leaf ef g hB, vT_fused ef.toOptBase (k₁ := kA) (k₂ := kB) g g hA hB hl sem, Bool.or_eq_true]
   · have none : mapLookup [(.atom "tuple", .tuple #[.integer k, .atom t, Term.list l])] (.atom name) = none := by
       simp [mapLookup, hn]
     rw [none, single_other sA tA hn, single_other sB tB hn]
@@ -5612,7 +5612,7 @@ theorem fdom (ef : EF nd E V den tl K) {H : Nat} (one : 1 ≤ H) {S : List (Term
       exact lh_closed_le one fun e me => (hl e me).2
     · rw [ddenM, show mapLookup [(Term.atom "tuple", Term.tuple #[.integer k, .atom "closed", Term.list l])] (.atom "tuple") =
           some (.tuple #[.integer k, .atom "closed", Term.list l]) by simp [mapLookup], dn_tupleT rfl,
-        denTF_leaf ef (Or.inr rfl) (fun e me => (hl e me).1), vT_lit ef (Or.inr rfl) (fun e me => (hl e me).1)]
+        denTF_leaf ef (Or.inr rfl) (fun e me => (hl e me).1), vT_lit ef.toOptBase (Or.inr rfl) (fun e me => (hl e me).1)]
       exact inT_dom l x
   · simp only [Term.map.injEq] at e; subst e; simp [mapLookup, dn_none] at d
   · obtain ⟨c, tc, run⟩ := dm.union ha.1 hb.1
@@ -6455,7 +6455,7 @@ theorem de_fuse (ef : EF nd E V den tl K) (hnone : E (.map [])) {a b : Term} (n 
         have sub : Erlang.erlang.«-/2» (.integer n) (.integer 1) = .ok (.integer (n - 1)) := by
           rw [Erlang.erlang.«-/2_integers»]
         have pc : compare n 0 = Ordering.gt := by exact Int.compare_eq_gt.mpr pos
-        obtain ⟨r, rr, out⟩ := fuse_elements_sem ef (m := m) (by omega) (n - 1) lA lB [] elA elB (by simp)
+        obtain ⟨r, rr, out⟩ := fuse_elements_sem ef.toOptBase id ef.fuseAt (m := m) (by omega) (n - 1) lA lB [] elA elB (by simp)
         rcases out with rfl | ⟨l, rfl, hl, ll, sl⟩
         · refine ⟨_, ?_, Or.inl rfl⟩
           simp only [Term.list] at rr

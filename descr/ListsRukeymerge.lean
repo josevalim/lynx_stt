@@ -2620,7 +2620,7 @@ theorem pair_sem {a b : Term} (ha : (level t n).E a) (hb : (level t n).E b) (hsa
   have hl : ∀ e ∈ [a, b], (level t n).E e := by simp [ha, hb]
   refine ⟨_, run, fused_de (Or.inr rfl) hl key, fun w => ?_⟩
   simp only [Term.map.injEq, exists_eq_left', TT, mapLookup, List.find?_cons, compareExact_eq_atom, decide_true,
-    Option.map_some, Option.some.injEq, denTF_leaf (level t n).ef (Or.inr rfl) hl, vT_lit (level t n).ef (Or.inr rfl) hl, equalExact_eq_decide]
+    Option.map_some, Option.some.injEq, denTF_leaf (level t n).ef (Or.inr rfl) hl, vT_lit (level t n).ef.toOptBase (Or.inr rfl) hl, equalExact_eq_decide]
   match w with
   | [] => simp [InT]
   | [x] => simp [InT]
@@ -2955,7 +2955,7 @@ theorem closed_tuples_sem {v : Term} (hv : (level t n).E v) {m : Nat} (hm : (lev
       · rw [denD_tpt] at h
         simp only [TT, mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some,
           Option.some.injEq, exists_eq_left', denTF_leaf (level t n).ef (Or.inr rfl) hl,
-          vT_lit (level t n).ef (Or.inr rfl) hl, equalExact_eq_decide] at h
+          vT_lit (level t n).ef.toOptBase (Or.inr rfl) hl, equalExact_eq_decide] at h
         obtain ⟨len, hy⟩ := (inT_replicate s w).mp (by simpa using h)
         exact ⟨by simp [len], hy⟩
       · obtain ⟨len, hy⟩ := sC w h
@@ -3737,12 +3737,12 @@ theorem put_leaf (ef : EF nd E V den tl K) (a : String) {v : Term} (hv : E v) {l
       ∀ w, valM E den w lit' = (valM E den (eraseK a w) lit && bp (PutAt den v a w)) := by
   obtain ⟨⟨k, tag, l, rfl, g, sl⟩, -, -⟩ := hl
   have lka := la k tag l rfl
-  obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ef g sl a (putFieldV hv)
+  obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ef.toOptBase g sl a (putFieldV hv)
   refine ⟨_, ?_, ml', ⟨k', tag, fieldsTerm l', rfl⟩, fun w => ?_⟩
   · unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
     simp [runS, leaf]
   · apply Bool.eq_iff_iff.mpr
-    rw [sem w, Bool.and_eq_true, valM_leaf ef sl g, bp_true, putField_sem, ← msemExcept_erase lka]
+    rw [sem w, Bool.and_eq_true, valM_leaf ef.toOptBase sl g, bp_true, putField_sem, ← msemExcept_erase lka]
     rfl
 
 /-- `map_put_key_leaf/4` stores a required field into the top literal: its maps are those with the key set to a value
@@ -3751,7 +3751,7 @@ theorem put_top (ef : EF nd E V den tl K) (a : String) {v : Term} (hv : E v) (k 
     ∃ lit', Elixir.Module.Types.Descr.«map_put_key_leaf/4» (.tuple #[.integer k, .atom "open", .nil]) (.atom a)
         v (.atom "false") = .ok lit' ∧ MLit E lit' ∧ IsLeaf lit' ∧ ∀ w, valM E den w lit' = bp (PutAt den v a w) := by
   have sl : FieldsV E [] := ⟨by simp, by simp⟩
-  obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ef (Or.inl rfl) sl a (putFieldV hv)
+  obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ef.toOptBase (Or.inl rfl) sl a (putFieldV hv)
   refine ⟨_, ?_, ml', ⟨k', .atom "open", fieldsTerm l', rfl⟩, fun w => ?_⟩
   · unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
     have e : fieldsTerm ([] : List (Term × Term)) = .nil := rfl
@@ -3799,10 +3799,10 @@ theorem leafPut_del (ef : EF nd E V den tl K) (a : String) :
       · unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
         simp [Erlang.erlang.«==/2»]
       · apply Bool.eq_iff_iff.mpr
-        rw [Bool.and_eq_true, valM_leaf ef sl g, valM_leaf ef sl g, bp_true, msem_split_absent ef g lka,
+        rw [Bool.and_eq_true, valM_leaf ef.toOptBase sl g, valM_leaf ef.toOptBase sl g, bp_true, msem_split_absent ef.toOptBase g lka,
           fieldSem_tagV ef.mopsE ef.mdopsE ef.semR.sound g, tagSem_atom, ← msemExcept_erase lka]
         simp
-    · obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ef g sl a hd
+    · obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ef.toOptBase g sl a hd
       refine ⟨_, ?_, ml', ⟨k', tag, fieldsTerm l', rfl⟩, fun w => ?_⟩
       · unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
         rcases g with rfl | rfl | ⟨dl, rfl, -⟩
@@ -3814,12 +3814,12 @@ theorem leafPut_del (ef : EF nd E V den tl K) (a : String) :
           · rename_i h₁ _; exact absurd (tuple3_inj h₁).2.1 ne
           · simp [runS, leaf]
       · apply Bool.eq_iff_iff.mpr
-        rw [sem w, Bool.and_eq_true, valM_leaf ef sl g, bp_true, delField_sem ef, ← msemExcept_erase lka]
+        rw [sem w, Bool.and_eq_true, valM_leaf ef.toOptBase sl g, bp_true, delField_sem ef, ← msemExcept_erase lka]
   top := by
     intro k
     have sl : FieldsV E [] := ⟨by simp, by simp⟩
     have hd : FieldValue E (.tuple #[.map [], .atom "true"]) := ⟨.map [], Bool.true, rfl, ef.none⟩
-    obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ef (Or.inl rfl) sl a hd
+    obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ef.toOptBase (Or.inl rfl) sl a hd
     refine ⟨_, ?_, ml', ⟨k', .atom "open", fieldsTerm l', rfl⟩, fun w => ?_⟩
     · unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
       have e : fieldsTerm ([] : List (Term × Term)) = .nil := rfl
@@ -4169,7 +4169,7 @@ theorem munion_list (ef : EF nd E V den tl K) {m : Nat} (hm : K + 2 ≤ m) {ok :
   | b₁ :: b₂ :: Bs, hB => by
     obtain ⟨f₁, o₁⟩ := hB b₁ (by simp)
     obtain ⟨f₂, o₂⟩ := hB b₂ (by simp)
-    obtain ⟨c, rc, fc, kc, sc⟩ := opt_map_union_sem (den := den) ef hm f₁ f₂ []
+    obtain ⟨c, rc, fc, kc, sc⟩ := opt_map_union_sem (den := den) ef.toOptBase id hm f₁ f₂ [] (ef.optSeen _ _ _ _)
     obtain ⟨Cs, rCs, len, -, hCs, sCs⟩ := munion_list ef hm mok Bs fun b mb => hB b (by simp [mb])
     refine ⟨c :: Cs, ?_, by simp; omega, fun _ => by simp; omega, fun c' mc => ?_, fun w => ?_⟩
     · rw [Elixir.Module.Types.Descr.«map_union_pairs/1».eq_def]
@@ -4377,7 +4377,7 @@ theorem put_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n)
   · obtain ⟨k₀, x₀, y₀, e₀⟩ := three
     obtain ⟨k, tag, l, rfl, g, sl⟩ := mfield_three fb e₀
     have sem : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w :=
-      fun w => denMF_leaf ef sl g w
+      fun w => denMF_leaf ef.toOptBase sl g w
     obtain ⟨e, run⟩ := init_total ef.mopsE ef.mdopsE ef.jopsU [] g.plain (fun e me => (sl.1 e me).2) (negs := []) (by simp)
     have run : Elixir.Module.Types.Descr.«map_line_empty?/4» (D (n + 4)) tag (fieldsTerm l) .nil (.map []) =
         .ok (boolAtom e) := run (n + 4) (by omega)
@@ -4664,7 +4664,7 @@ theorem force_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ 
   · obtain ⟨k₀, x₀, y₀, e₀⟩ := three
     obtain ⟨k, tag, l, rfl, g, sl⟩ := mfield_three fb e₀
     have sem : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w :=
-      fun w => denMF_leaf ef sl g w
+      fun w => denMF_leaf ef.toOptBase sl g w
     obtain ⟨e, run⟩ := init_total ef.mopsE ef.mdopsE ef.jopsU [] g.plain (fun e me => (sl.1 e me).2) (negs := []) (by simp)
     have run : Elixir.Module.Types.Descr.«map_line_empty?/4» (D (n + 4)) tag (fieldsTerm l) .nil (.map []) =
         .ok (boolAtom e) := run (n + 4) (by omega)
@@ -4863,7 +4863,7 @@ theorem split_line (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) (a : S
   · subst nn
     obtain ⟨t₁, o₁, e₁, h₁⟩ := hf
     obtain ⟨t₂, o₂, e₂, h₂⟩ := ha
-    obtain ⟨c, hc, rc, sc⟩ := field_opt_union_val (den := den) ef (m := n + 2) (by omega) e₁ e₂ h₁ h₂ []
+    obtain ⟨c, hc, rc, sc⟩ := field_opt_union_val (den := den) (oa := ef.optAt _) (m := n + 2) (by omega) e₁ e₂ h₁ h₂ []
     refine ⟨k, [], .tuple #[c, boolAtom (o₁ || o₂)], ?_, ⟨c, _, rfl, hc⟩, fun o => ?_, ⟨t₁, o₁, e₁, h₁⟩, hb, rest,
       by simp, fun w => by simp⟩
     · simp [Elixir.Module.Types.Descr.«map_split_key_line/5», run, rc, Term.list]
@@ -5910,7 +5910,7 @@ theorem keep_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n
   · obtain ⟨k₀, x₀, y₀, e₀⟩ := three
     obtain ⟨k, tag, l, rfl, g, sl⟩ := mfield_three fb e₀
     have sem : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w :=
-      fun w => denMF_leaf ef sl g w
+      fun w => denMF_leaf ef.toOptBase sl g w
     obtain ⟨e, run⟩ := init_total ef.mopsE ef.mdopsE ef.jopsU [] g.plain (fun e me => (sl.1 e me).2) (negs := []) (by simp)
     have run : Elixir.Module.Types.Descr.«map_line_empty?/4» (D (n + 4)) tag (fieldsTerm l) .nil (.map []) =
         .ok (boolAtom e) := run (n + 4) (by omega)

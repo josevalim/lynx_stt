@@ -42,7 +42,7 @@ theorem mt_open_opt {e : Term} (he : (level t n).E e) (a : String) (k : Int) (w 
       OkAt (level t n).den e (w (.atom a)) := by
   simp only [MT, mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some, Option.some.injEq,
     exists_eq_left', equalExact_eq_decide]
-  rw [denMF_leaf (level t n).ef (fieldsV_opt he) (Or.inl rfl), msem_at (level t n).ef (Or.inl rfl) _ a]
+  rw [denMF_leaf (level t n).ef.toOptBase (fieldsV_opt he) (Or.inl rfl), msem_at (level t n).ef (Or.inl rfl) _ a]
   have er : eraseKey a [(.atom a, .tuple #[e, .atom "true"])] = [] := by simp [eraseKey]
   rw [er]
   simp only [fieldAt, lookup_cons_atom, ite_true, Option.getD_some, msem_open_nil, and_true]
@@ -143,7 +143,7 @@ theorem mt_dom {d : String} {v : Term} (he : (level t n).E v) (k : Int) (w : MW 
       cases o <;> simp [(level t n).ef.den_term]
   simp only [MT, mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some, Option.some.injEq,
     exists_eq_left', equalExact_eq_decide]
-  rw [show (Term.nil : Term) = fieldsTerm [] from rfl, denMF_leaf (level t n).ef ⟨by simp, by simp⟩ g]
+  rw [show (Term.nil : Term) = fieldsTerm [] from rfl, denMF_leaf (level t n).ef.toOptBase ⟨by simp, by simp⟩ g]
   constructor
   · intro h
     refine ⟨fun e s => ?_, fun k' i e => ?_⟩
