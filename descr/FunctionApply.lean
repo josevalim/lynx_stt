@@ -1616,7 +1616,7 @@ theorem apply_ok_facts {H : Nat} (one : 1 ≤ H) {X : List (Term × Term)} (hX :
     rcases cs with ⟨b, dom, Q, hb, nQ, neQ, hdom, sdom, others, rfl⟩ | ⟨n2, n4, -, -⟩
     case inr => exact (fails nb hnb n2 n4).elim
     -- The domain of the arguments.
-    obtain ⟨td, htd, rtd, std⟩ := fd.dom args argE
+    obtain ⟨td, htd, rtd, std⟩ := fd.dom args trivial argE
     obtain ⟨T, rfl⟩ := fd.isMap htd
     obtain ⟨Y, rfl⟩ := fd.isMap hdom
     have stat : ∀ {Z : List (Term × Term)}, DomA (level t n).E H (.map Z) → mapLookup Z (.atom "dynamic") = none := by
@@ -1935,7 +1935,7 @@ theorem apply_domain {n H : Nat} (one : 1 ≤ H) {X : List (Term × Term)} (hX :
     cases ev
   · exact absurd (arityIn a g vg h).1 ha
   have hnb := rnb (m' + 1) (by omega)
-  obtain ⟨td, htd, rtd, std⟩ := fd.dom args argE
+  obtain ⟨td, htd, rtd, std⟩ := fd.dom args trivial argE
   obtain ⟨T, rfl⟩ := fd.isMap htd
   obtain ⟨Y, rfl⟩ := fd.isMap hdom
   have stat : ∀ {Z : List (Term × Term)}, DomA (level t n).E H (.map Z) → mapLookup Z (.atom "dynamic") = none := by
@@ -2964,7 +2964,7 @@ theorem tup_dom {H : Nat} (one : 1 ≤ H) {Z : List Term} (hZ : ∀ z ∈ Z, (le
     ∃ T, Elixir.Module.Types.Descr.«args_to_domain/1» (Term.list Z) = .ok T ∧
       TupDom t n T (fun w => FunSem.InDomR (Z.map (level t n).den) w) ∧ DomA (level t n).E H T := by
   have fd := fdom (level t n).ef one (safeT_nil (H + 1)) (H := H)
-  obtain ⟨T, hT, run, sem⟩ := fd.dom Z fun z mz => hZ z mz
+  obtain ⟨T, hT, run, sem⟩ := fd.dom Z trivial fun z mz => hZ z mz
   exact ⟨T, run, tupDom_of hT sem, hT⟩
 
 /-- The domain of static arguments is the tuple of them, with the key of its leaf. -/

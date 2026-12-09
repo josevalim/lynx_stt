@@ -2734,10 +2734,11 @@ structure FunElem (E : Term → Prop) (den : Term → V → Prop) (K : Nat) (see
     Elixir.Module.Types.Descr.«subtype?/3» (D m) a b seen = .ok (boolAtom (bp (∀ v, den a v → den b v)))
 
 /-- Domains of arrows, tuple types of their arguments standing for lists of values `dden`: closed under the
-operations the checks perform, with exact emptiness with no seen set and under `seen`, from call depth `K`. -/
+operations the checks perform, with exact emptiness with no seen set and under `seen`, from call depth `K`. The domains
+are only needed for the lists of arguments `Args` of the arrows the checks meet. -/
 structure FunDom (Dm E : Term → Prop) (den : Term → V → Prop) (dden : Term → List V → Prop) (K : Nat)
-    (seen : Term) : Prop where
-  dom : ∀ l : List Term, (∀ a ∈ l, E a) → ∃ t, Dm t ∧ Elixir.Module.Types.Descr.«args_to_domain/1» (Term.list l) = .ok t ∧
+    (seen : Term) (Args : List Term → Prop := fun _ => True) : Prop where
+  dom : ∀ l : List Term, Args l → (∀ a ∈ l, E a) → ∃ t, Dm t ∧ Elixir.Module.Types.Descr.«args_to_domain/1» (Term.list l) = .ok t ∧
     ∀ x, dden t x ↔ FunSem.InDomR (l.map den) x
   none : Dm (.map []) ∧ ∀ x, ¬dden (.map []) x
   isMap : ∀ {a}, Dm a → ∃ X, a = .map X
@@ -2757,8 +2758,9 @@ structure FunDom (Dm E : Term → Prop) (den : Term → V → Prop) (dden : Term
     Elixir.Module.Types.Descr.«subtype_static?/3» (D m) a b seen = .ok (boolAtom (bp (∀ x, dden a x → dden b x)))
 
 variable {E Dm : Term → Prop} {den : Term → V → Prop} {dden : Term → List V → Prop} {K : Nat} {seen : Term}
+  {Args : List Term → Prop}
 
-theorem FunDom.empty1 (fd : FunDom Dm E den dden K seen) {a : Term} (ha : Dm a) (m : Nat) (hm : K ≤ m) :
+theorem FunDom.empty1 (fd : FunDom Dm E den dden K seen Args) {a : Term} (ha : Dm a) (m : Nat) (hm : K ≤ m) :
     Elixir.Module.Types.Descr.«empty?/1» (D m) a = .ok (boolAtom (bp (∀ x, ¬dden a x))) := by
   obtain ⟨X, rfl⟩ := fd.isMap ha
   simp only [Elixir.Module.Types.Descr.«empty?/1»]
@@ -3353,8 +3355,8 @@ theorem enc_inj {a b a' b' : Term} {l l' : List Term}
   exact ⟨e₀, list_inj e₁, e₂⟩
 
 /-- `fetch_domain/1` unites the domains of the positive arrows. -/
-theorem fetch_domain_sem (fd : FunDom Dm E den dden K seen) (n : Nat) (P : List (Term × List Term × Term))
-    (hP : PosOk E n P) :
+theorem fetch_domain_sem (fd : FunDom Dm E den dden K seen Args) (n : Nat) (P : List (Term × List Term × Term))
+    (hP : PosOk E n P) (hA : ∀ p ∈ P, Args p.2.1 := by intros; trivial) :
     ∃ fdom, Dm fdom ∧ (∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«fetch_domain/1» (D m) (encP P) = .ok fdom) ∧
       ∀ x, dden fdom x ↔ ∃ p ∈ semP den P, FunSem.InDomR p.1 x := by
   let G : Term → List V → Prop := fun t x => ∃ p ∈ P, t = .tuple #[p.1, Term.list p.2.1, p.2.2] ∧
@@ -3364,7 +3366,7 @@ theorem fetch_domain_sem (fd : FunDom Dm E den dden K seen) (n : Nat) (P : List 
       intro t mt a ha
       obtain ⟨p, mp, rfl⟩ := List.mem_map.mp mt
       obtain ⟨hargs, -, -⟩ := hP p mp
-      obtain ⟨dom, hdom, rdom, sdom⟩ := fd.dom p.2.1 hargs
+      obtain ⟨dom, hdom, rdom, sdom⟩ := fd.dom p.2.1 (hA p mp) hargs
       obtain ⟨u, hu, ru, su⟩ := fd.union ha hdom
       refine ⟨u, hu, fun m hm => ?_, fun x => ?_⟩
       · obtain ⟨m', rfl, hm'⟩ := succ_of_le hm
@@ -3411,12 +3413,13 @@ theorem apply_static_sem (fe : FunElem E den K seen) (n : Nat) (args : List Term
   simp [fe.none.2, G]
 
 /-- `apply_disjoint/2` unites the returns of the positive arrows whose domain meets the arguments. -/
-theorem apply_disjoint_sem (fe : FunElem E den K seen) (fd : FunDom Dm E den dden K seen) (n : Nat) (args : List Term)
-    (hargs : ∀ a ∈ args, E a) (P : List (Term × List Term × Term)) (hP : PosOk E n P) :
+theorem apply_disjoint_sem (fe : FunElem E den K seen) (fd : FunDom Dm E den dden K seen Args) (n : Nat) (args : List Term)
+    (hargs : ∀ a ∈ args, E a) (P : List (Term × List Term × Term)) (hP : PosOk E n P)
+    (hargsA : Args args := by trivial) (hA : ∀ p ∈ P, Args p.2.1 := by intros; trivial) :
     ∃ r, E r ∧ (∀ m, K + 1 ≤ m →
       Elixir.Module.Types.Descr.«apply_disjoint/3» (D m) (Term.list args) (encP P) seen = .ok r) ∧
       ∀ v, den r v ↔ ∃ p ∈ semP den P, (∃ x, FunSem.InDomR (args.map den) x ∧ FunSem.InDomR p.1 x) ∧ p.2 v := by
-  obtain ⟨dom, hdom, rdom, sdom⟩ := fd.dom args hargs
+  obtain ⟨dom, hdom, rdom, sdom⟩ := fd.dom args hargsA hargs
   let G : Term → V → Prop := fun t v => ∃ p ∈ P, t = .tuple #[p.1, Term.list p.2.1, p.2.2] ∧
     (∃ x, FunSem.InDomR (args.map den) x ∧ FunSem.InDomR (p.2.1.map den) x) ∧ den p.2.2 v
   have G_enc : ∀ p ∈ P, ∀ v, G (.tuple #[p.1, Term.list p.2.1, p.2.2]) v ↔
@@ -3432,7 +3435,7 @@ theorem apply_disjoint_sem (fe : FunElem E den K seen) (fd : FunDom Dm E den dde
       intro t mt a ha
       obtain ⟨p, mp, rfl⟩ := List.mem_map.mp mt
       obtain ⟨hargs', hret', -⟩ := hP p mp
-      obtain ⟨dom', hdom', rdom', sdom'⟩ := fd.dom p.2.1 hargs'
+      obtain ⟨dom', hdom', rdom', sdom'⟩ := fd.dom p.2.1 (hA p mp) hargs'
       obtain ⟨i, hi, ri, si⟩ := fd.inter hdom' hdom
       have ei := fd.emptySeen hi
       obtain ⟨u, hu, ru, su⟩ := fe.union ha hret'
@@ -3632,9 +3635,9 @@ theorem domains_sem (fe : FunElem E den K seen) (n : Nat) (args : List Term) (ha
 
 /-- `phi_starter/4` decides whether the positive arrows are in the arrow from `args` to `ret`, when the domains of
 the positive arrows cover the arguments: by `phi/5`, or by its shortcuts. -/
-theorem phi_starter_sem (fe : FunElem E den K seen) (fd : FunDom Dm E den dden K seen) (n : Nat) (args : List Term)
+theorem phi_starter_sem (fe : FunElem E den K seen) (fd : FunDom Dm E den dden K seen Args) (n : Nat) (args : List Term)
     (hargs : ∀ a ∈ args, E a) (len : args.length = n) {ret : Term} (hret : E ret) (P : List (Term × List Term × Term))
-    (hP : PosOk E n P) :
+    (hP : PosOk E n P) (hargsA : Args args := by trivial) (hA : ∀ p ∈ P, Args p.2.1 := by intros; trivial) :
     ∃ b : Bool, (∀ m, K + 2 ≤ m →
       Elixir.Module.Types.Descr.«phi_starter/4» (D m) (Term.list args) ret (encP P) seen = .ok (boolAtom b)) ∧
       ((∀ x, FunSem.InDomR (args.map den) x → ∃ p ∈ semP den P, FunSem.InDomR p.1 x) →
@@ -3679,7 +3682,7 @@ theorem phi_starter_sem (fe : FunElem E den K seen) (fd : FunDom Dm E den dden K
       exact forall_congr' fun v => imp_congr_left (sr v)
   · obtain ⟨w, hw⟩ := inDomR_exists (args.map den) fun t mt => by
       obtain ⟨a, ma, rfl⟩ := List.mem_map.mp mt; exact ne a ma
-    obtain ⟨r, hr, ra, sr⟩ := apply_disjoint_sem fe fd n args hargs P hP
+    obtain ⟨r, hr, ra, sr⟩ := apply_disjoint_sem fe fd n args hargs P hP hargsA hA
     refine ⟨bp (∀ v, den r v → den ret v), fun m hm => ?_, fun cover => ?_⟩
     · unfold Elixir.Module.Types.Descr.«phi_starter/4»
       simp [rv m hm, ra m (by omega), fe.ssub hr hret m (by omega)]
@@ -3704,12 +3707,13 @@ def NegIn (_n : Nat) (den : Term → V → Prop) (P : List (Term × List Term ×
   FunSem.NoRow ((q.2.1.map den).map (Bool.false, ·)) (Bool.false, fun v => ¬den q.2.2 v) (semP den P)
 
 /-- Lines with positive arrows: the line is empty exactly when some negative arrow contains the positive ones. -/
-theorem fun_line_pos_sem (fe : FunElem E den K seen) (fd : FunDom Dm E den dden K seen) (n : Nat)
-    (P N : List (Term × List Term × Term)) (hP : PosOk E n P) (hN : PosOk E n N) (ne : P ≠ []) :
+theorem fun_line_pos_sem (fe : FunElem E den K seen) (fd : FunDom Dm E den dden K seen Args) (n : Nat)
+    (P N : List (Term × List Term × Term)) (hP : PosOk E n P) (hN : PosOk E n N) (ne : P ≠ [])
+    (hA : ∀ p ∈ P, Args p.2.1 := by intros; trivial) (hNA : ∀ q ∈ N, Args q.2.1 := by intros; trivial) :
     ∃ b : Bool, (∀ m, K + 3 ≤ m →
       Elixir.Module.Types.Descr.«fun_line_empty?/3» (D m) (encP P) (encP N) seen = .ok (boolAtom b)) ∧
       (b = Bool.true ↔ ∃ q ∈ N, NegIn n den P q) := by
-  obtain ⟨fdom, hfdom, rfdom, sfdom⟩ := fetch_domain_sem fd n P hP
+  obtain ⟨fdom, hfdom, rfdom, sfdom⟩ := fetch_domain_sem fd n P hP hA
   let res : Term → Bool := fun t => bp (∃ q ∈ N, t = .tuple #[q.1, Term.list q.2.1, q.2.2] ∧ NegIn n den P q)
   have each : ∀ q ∈ N, res (.tuple #[q.1, Term.list q.2.1, q.2.2]) = bp (NegIn n den P q) ∧ ∀ m, K + 2 ≤ m →
       (Elixir.Module.Types.Descr.«-fun_line_empty?/3-fun-1-/3» (D m) (encP P) seen
@@ -3720,8 +3724,8 @@ theorem fun_line_pos_sem (fe : FunElem E den K seen) (fd : FunDom Dm E den dden 
       simp only [NegIn] at h ⊢
       rw [el, er]; exact h
     obtain ⟨hargs, hret, len⟩ := hN q mq
-    obtain ⟨dom, hdom, rdom, sdom⟩ := fd.dom q.2.1 hargs
-    obtain ⟨b, rb, sb⟩ := phi_starter_sem fe fd n q.2.1 hargs len hret P hP
+    obtain ⟨dom, hdom, rdom, sdom⟩ := fd.dom q.2.1 (hNA q mq) hargs
+    obtain ⟨b, rb, sb⟩ := phi_starter_sem fe fd n q.2.1 hargs len hret P hP (hNA q mq) hA
     have cover : bp (∀ x, dden dom x → dden fdom x) = Bool.true ↔
         ∀ x, FunSem.InDomR (q.2.1.map den) x → ∃ p ∈ semP den P, FunSem.InDomR p.1 x := by
       rw [bp_true]
@@ -3784,13 +3788,15 @@ theorem lineEmpty_negIn (n : Nat) (P N : List (Term × List Term × Term)) (hP :
     exact (FunSem.phiS_iff _ _ _ (fun p mp => by rw [lP p mp]; simp [(hN q mq).2.2])).mpr h
 
 /-- `fun_line_empty?/3` decides whether a line of arrows of arity `n` is empty, from call depth `K + 3`. -/
-theorem fun_line_sem (fe : FunElem E den K seen) (fd : FunDom Dm E den dden K seen) (n : Nat)
-    (P N : List (Term × List Term × Term)) (hP : PosOk E n P) (hN : PosOk E n N) :
+theorem fun_line_sem (fe : FunElem E den K seen) (fd : FunDom Dm E den dden K seen Args) (n : Nat)
+    (P N : List (Term × List Term × Term)) (hP : PosOk E n P) (hN : PosOk E n N)
+    (hA : ∀ p ∈ P, Args p.2.1 := by intros; trivial) (hNA : ∀ q ∈ N, Args q.2.1 := by intros; trivial)
+    (hTA : ∀ q ∈ N, Args (q.2.1.map fun _ => .map []) := by intros; trivial) :
     ∃ b : Bool, (∀ m, K + 3 ≤ m →
       Elixir.Module.Types.Descr.«fun_line_empty?/3» (D m) (encP P) (encP N) seen = .ok (boolAtom b)) ∧
       (b = Bool.true ↔ FunSem.LineEmpty n (semP den P) (semP den N)) := by
   by_cases ne : P ≠ []
-  · obtain ⟨b, rb, sb⟩ := fun_line_pos_sem fe fd n P N hP hN ne
+  · obtain ⟨b, rb, sb⟩ := fun_line_pos_sem fe fd n P N hP hN ne hA hNA
     exact ⟨b, rb, sb.trans (lineEmpty_negIn n P N hP hN ne).symm⟩
   simp only [ne_eq, Decidable.not_not] at ne
   subst ne
@@ -3808,6 +3814,7 @@ theorem fun_line_sem (fe : FunElem E den K seen) (fd : FunDom Dm E den dden K se
       rw [List.mem_singleton.mp mt]
       exact ⟨fun a ma => by obtain ⟨_, _, rfl⟩ := List.mem_map.mp ma; exact fe.none.1, fe.term.1, by simp [top, len]⟩
     obtain ⟨b, rb, sb⟩ := fun_line_pos_sem fe fd n [top] (q :: qs) hT hN (by simp)
+      (fun p mp => by rw [List.mem_singleton.mp mp]; exact hTA q List.mem_cons_self) hNA
     have margs : ∀ m, Erlang.lists.«map/2» (D m) (.function false "Elixir.Module.Types.Descr" "-fun_line_empty?/3-fun-0-" 1 #[])
         (Term.list q.2.1) = .ok (Term.list (q.2.1.map fun _ => .map [])) := fun m =>
       map_list (D m) _ _ _ _ _ fun x _ => by
@@ -5579,7 +5586,7 @@ theorem fdom (ef : EF nd E V den tl K) {H : Nat} (one : 1 ≤ H) {S : List (Term
     constructor
     · rintro ⟨U', e, d⟩; simp only [Term.map.injEq] at e; subst e; exact d
     · intro h; exact ⟨X, rfl, h⟩
-  refine ⟨fun l hl => ?_, ⟨⟨dm.none, [], rfl, descrC_nil, by rw [lh_nil_map]; omega⟩, fun x ⟨Y, e, d⟩ => ?_⟩,
+  refine ⟨fun l _ hl => ?_, ⟨⟨dm.none, [], rfl, descrC_nil, by rw [lh_nil_map]; omega⟩, fun x ⟨Y, e, d⟩ => ?_⟩,
     fun ha => dm.isMap ha.1, fun {a b} ha hb => ?_, fun {a b} ha hb => ?_, fun {a b} ha hb => ?_,
     fun ha m hm => domA_empty ef ha [] (safeT_nil _) (by omega), fun ha m hm => domA_empty ef ha S hS (by omega),
     fun {a b} ha hb m hm => ?_⟩
