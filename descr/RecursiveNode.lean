@@ -2390,7 +2390,7 @@ theorem inter_sem (ops : ElemOk E K) (sem : ElemSem E K V den Safe) {m : Nat} (h
     | (rw [Nat.max_eq_left nd]; exact ⟨fun ⟨⟨a, b⟩, c⟩ => ⟨⟨a, c⟩, b⟩, fun ⟨⟨a, c⟩, b⟩ => ⟨⟨a, b⟩, c⟩⟩)
     | (rw [nd, Nat.max_self]; exact ⟨fun ⟨⟨a, b⟩, c⟩ => ⟨⟨a, c⟩, b, c⟩, fun ⟨⟨a, c⟩, b, _⟩ => ⟨⟨a, b⟩, c⟩⟩)
 
-theorem list_compare_inT {c : Bool} (sem : ElemSem E K V den Safe) : ∀ {l l' : List Term} {v : List V},
+theorem list_compare_inTR {c : Bool} {E : Term → Prop} {V : Type} {den : Term → V → Prop} (resp : ∀ (e e' : Term) (v : V), E e → E e' → compare (fuel e e') e e' = .eq → den e' v → den e v) : ∀ {l l' : List Term} {v : List V},
     (∀ e ∈ l, E e) → (∀ e ∈ l', E e) → compare (fuel (Term.list l) (Term.list l')) (Term.list l) (Term.list l') = .eq → InT den c l' v → InT den c l v
   | [], [], _, _, _, _, h => h
   | [], _ :: _, _, _, _, e, _ => by simp [Term.list] at e
@@ -2398,14 +2398,19 @@ theorem list_compare_inT {c : Bool} (sem : ElemSem E K V den Safe) : ∀ {l l' :
   | x :: l, y :: l', [], _, _, _, h => h.elim
   | x :: l, y :: l', z :: v, hl, hl', e, h => by
     simp only [Term.list, compare_cons, Ordering.then_eq_eq] at e
-    exact ⟨sem.resp (hl x List.mem_cons_self) (hl' y List.mem_cons_self) e.1 h.1,
-      list_compare_inT sem (fun e m => hl e (List.mem_cons_of_mem _ m)) (fun e m => hl' e (List.mem_cons_of_mem _ m))
+    exact ⟨resp _ _ _ (hl x List.mem_cons_self) (hl' y List.mem_cons_self) e.1 h.1,
+      list_compare_inTR resp (fun e m => hl e (List.mem_cons_of_mem _ m)) (fun e m => hl' e (List.mem_cons_of_mem _ m))
         e.2 h.2⟩
 
 open Classical in
 /-- The valuation of tuple literals that a tuple of values induces, up to comparison. -/
 noncomputable def valT (E : Term → Prop) (den : Term → V → Prop) (v : List V) (t : Term) : Bool :=
   decide (∃ t', compare (fuel t t') t t' = .eq ∧ TupleLit E t' ∧ LitSem den t' v)
+
+theorem list_compare_inT {c : Bool} (sem : ElemSem E K V den Safe) {l l' : List Term} {v : List V}
+    (hl : ∀ e ∈ l, E e) (hl' : ∀ e ∈ l', E e)
+    (e : compare (fuel (Term.list l) (Term.list l')) (Term.list l) (Term.list l') = .eq) (h : InT den c l' v) :
+    InT den c l v := list_compare_inTR (E := E) (den := den) (fun _ _ _ => sem.resp) hl hl' e h
 
 theorem valT_resp (v : List V) : Resp (valT E den v) := by
   intro a b h
@@ -2420,7 +2425,8 @@ theorem valT_true {v : List V} {t : Term} (ht : TupleLit E t) (h : LitSem den t 
   simp only [valT, decide_eq_true_eq]
   exact ⟨t, compare_self t, ht, h⟩
 
-theorem valT_lit (sem : ElemSem E K V den Safe) {v : List V} {t : Term} (ht : TupleLit E t) (h : valT E den v t = Bool.true) :
+theorem valT_litR {E : Term → Prop} {V : Type} {den : Term → V → Prop} (resp : ∀ (e e' : Term) (v : V), E e → E e' → compare (fuel e e') e e' = .eq → den e' v → den e v) {v : List V} {t : Term} (ht : TupleLit E t)
+    (h : valT E den v t = Bool.true) :
     LitSem den t v := by
   simp only [valT, decide_eq_true_eq] at h
   obtain ⟨t', e, ⟨k', tag', l', rfl, -, hl'⟩, ⟨k'', tag'', l'', e', hv⟩⟩ := h
@@ -2436,7 +2442,13 @@ theorem valT_lit (sem : ElemSem E K V den Safe) {v : List V} {t : Term} (ht : Tu
   obtain ⟨-, -, et, el, -⟩ := e
   simp only [compare_eq_atom, Term.atom.injEq] at et
   subst et
-  exact ⟨k, tag, l, rfl, list_compare_inT sem hl hl' el hv⟩
+  exact ⟨k, tag, l, rfl, list_compare_inTR resp hl hl' el hv⟩
+
+theorem valT_lit (sem : ElemSem E K V den Safe) {v : List V} {t : Term} (ht : TupleLit E t) (h : valT E den v t = Bool.true) :
+    LitSem den t v := valT_litR (E := E) (den := den) (fun _ _ _ => sem.resp) ht h
+
+theorem valT_iffR {E : Term → Prop} {V : Type} {den : Term → V → Prop} (resp : ∀ (e e' : Term) (v : V), E e → E e' → compare (fuel e e') e e' = .eq → den e' v → den e v) {v : List V} {t : Term} (ht : TupleLit E t) :
+    valT E den v t = Bool.true ↔ LitSem den t v := ⟨valT_litR resp ht, valT_true ht⟩
 
 theorem valT_iff (sem : ElemSem E K V den Safe) {v : List V} {t : Term} (ht : TupleLit E t) :
     valT E den v t = Bool.true ↔ LitSem den t v := ⟨valT_lit sem ht, valT_true ht⟩
@@ -5682,11 +5694,16 @@ theorem fuse_leaf_sem (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) (k₁ k
         Lynx.Except.tryWith, Term.true, Term.false]
       by_cases len : (l₁.length : Int) = l₂.length <;> simp [len]
 
+theorem vT_litR (resp : ∀ (e e' : Term) (v : V), E e → E e' → compare (fuel e e') e e' = .eq → den e' v → den e v) {v : List V} {k : Int} {t : String} {l : List Term}
+    (g : t = "open" ∨ t = "closed") (hl : ∀ e ∈ l, E e) :
+    valT E den v (.tuple #[.integer k, .atom t, Term.list l]) = Bool.true ↔ InT den (t == "closed") l v := by
+  rw [valT_iffR resp ⟨k, t, l, rfl, g, hl⟩]
+  exact ⟨lit_sem, fun h => ⟨k, t, l, rfl, h⟩⟩
+
 theorem vT_lit (ef : EF nd E V den tl K) {v : List V} {k : Int} {t : String} {l : List Term} (g : t = "open" ∨ t = "closed")
     (hl : ∀ e ∈ l, E e) :
-    valT E den v (.tuple #[.integer k, .atom t, Term.list l]) = Bool.true ↔ InT den (t == "closed") l v := by
-  rw [valT_iff ef.semR ⟨k, t, l, rfl, g, hl⟩]
-  exact ⟨lit_sem, fun h => ⟨k, t, l, rfl, h⟩⟩
+    valT E den v (.tuple #[.integer k, .atom t, Term.list l]) = Bool.true ↔ InT den (t == "closed") l v :=
+  vT_litR (E := E) (den := den) (fun _ _ _ => ef.semR.resp) g hl
 
 theorem vT_fused (ef : EF nd E V den tl K) {v : List V} {k₁ k₂ k : Int} {t₁ t₂ : String} {l₁ l₂ l : List Term}
     (g₁ : t₁ = "open" ∨ t₁ = "closed") (g₂ : t₂ = "open" ∨ t₂ = "closed") (h₁ : ∀ e ∈ l₁, E e)

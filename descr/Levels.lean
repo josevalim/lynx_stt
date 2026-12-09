@@ -4223,7 +4223,7 @@ theorem keeps_full (ef : EF nd E V den tl K) {m : Nat} (hm : K + 1 ≤ m) (P : L
       (s = Bool.true ↔ ∃ w, denTF E den b w = Bool.true ∧
         ∀ p ∈ P, ∀ f nb, p = .tuple #[f, nb] → denTF E den nb w = Bool.false) := by
   obtain ⟨u, tu, su, run⟩ := union_pairs (den := den) P hP
-  obtain ⟨d, rd, td, sd, -⟩ := tuple_diff_lh ef hb tu
+  obtain ⟨d, rd, td, sd, -⟩ := tuple_diff_lh ef.litOk hb tu
   obtain ⟨e, re, se⟩ := tuple_empty_exact ef td []
   have se := se (lh d + 1) (by omega) (safeT_nil _)
   refine ⟨!e, ?_, ?_⟩
@@ -4300,7 +4300,7 @@ theorem project_step (ef : EF nd E V den tl K) {m : Nat} (hm : K + 1 ≤ m) {nv 
   have seib := seib (lh ib + 1) (by omega) (safeT_nil _)
   obtain ⟨i_f, hif, rif, sif⟩ := ef.opt_inter [] hf hnv (show K ≤ m by omega)
   obtain ⟨e1, re1, se1⟩ := empty_bool ef hif (show K ≤ m by omega)
-  obtain ⟨db, rdb, tdb, sdb, -⟩ := tuple_diff_lh ef hb hnb
+  obtain ⟨db, rdb, tdb, sdb, -⟩ := tuple_diff_lh ef.litOk hb hnb
   obtain ⟨e2, re2, se2⟩ := tuple_empty_exact ef tdb []
   have se2 := se2 (lh db + 1) (by omega) (safeT_nil _)
   obtain ⟨pnew, rp, qp, sp, fp⟩ := prepend_pair ef (m := m) (by omega) hf hnv hb nbw
@@ -4983,7 +4983,7 @@ theorem size_at_least (ef : EF nd E V den tl K) {m : Nat} (hm : K + 1 ≤ m) {b 
       exact ⟨p, rp, fun h v hv => sp h v (by rwa [denTF_bdd wb] at hv) (by simp)⟩
   obtain ⟨k, rk, key⟩ := leaf_new_key "open" (Or.inl rfl) (List.replicate n (.atom "term"))
   have hl : ∀ e ∈ List.replicate n (.atom "term"), E e := fun e me => by rw [List.eq_of_mem_replicate me]; exact ef.term
-  obtain ⟨d, rd, td, sd, -⟩ := tuple_diff_lh ef hb (tleaf_field (Or.inl rfl) hl key)
+  obtain ⟨d, rd, td, sd, -⟩ := tuple_diff_lh ef.litOk hb (tleaf_field (Or.inl rfl) hl key)
   obtain ⟨e, re, se⟩ := tuple_empty_exact ef td []
   have se := se (lh d + 1) (by omega) (safeT_nil _)
   have leafSem : ∀ v, denTF E den (.tuple #[.integer k, .atom "open", Term.list (List.replicate n (.atom "term"))]) v =

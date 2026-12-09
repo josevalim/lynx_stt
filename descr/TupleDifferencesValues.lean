@@ -12,15 +12,24 @@ open Lynx Lynx.Term BddProofs
 
 variable {nd : Term} {E : Term → Prop} {V : Type} {den : Term → V → Prop} {tl : V → Prop} {K : Nat}
 
-theorem vT_closed_nil (ef : EF nd E V den tl K) (v : List V) (k : Int) :
+/-- What the semantics of tuple literals need of element types: the top type, and types equal by comparison
+holding the same values. -/
+structure LitOk (E : Term → Prop) (den : Term → V → Prop) : Prop where
+  term : E (.atom "term")
+  den_term : ∀ v, den (.atom "term") v
+  resp : ∀ (e e' : Term) (v : V), E e → E e' → compare (fuel e e') e e' = .eq → den e' v → den e v
+
+theorem EF.litOk (ef : EF nd E V den tl K) : LitOk E den := ⟨ef.term, ef.den_term, fun _ _ _ => ef.semR.resp⟩
+
+theorem vT_closed_nil (ef : LitOk E den) (v : List V) (k : Int) :
     valT E den v (.tuple #[.integer k, .atom "closed", .nil]) = decide (v = []) := by
-  have := vT_lit ef (v := v) (k := k) (t := "closed") (l := []) (Or.inr rfl) (by simp)
+  have := vT_litR (E := E) (den := den) ef.resp (v := v) (k := k) (t := "closed") (l := []) (Or.inr rfl) (by simp)
   simp only [Term.list] at this
   cases h : valT E den v (.tuple #[.integer k, .atom "closed", .nil]) <;> cases v <;> simp_all [InT]
 
-theorem vT_open_term (ef : EF nd E V den tl K) (v : List V) (k : Int) :
+theorem vT_open_term (ef : LitOk E den) (v : List V) (k : Int) :
     valT E den v (.tuple #[.integer k, .atom "open", Term.list [.atom "term"]]) = !decide (v = []) := by
-  have := vT_lit ef (v := v) (k := k) (t := "open") (l := [.atom "term"]) (Or.inl rfl)
+  have := vT_litR (E := E) (den := den) ef.resp (v := v) (k := k) (t := "open") (l := [.atom "term"]) (Or.inl rfl)
     (by simpa using ef.term)
   cases h : valT E den v (.tuple #[.integer k, .atom "open", Term.list [.atom "term"]]) <;> cases v <;>
     simp_all [InT, ef.den_term, InT.open_nil]
@@ -207,7 +216,7 @@ theorem denTF_bot (v : List V) : denTF E den (.atom "bdd_bot") v = Bool.false :=
   rw [denTF_bdd (Bdd.bot (ok := TLit E))]; rfl
 
 /-- Open leaves other than the top tuple hold no empty tuple. -/
-theorem open_leaf_ne (ef : EF nd E V den tl K) {kx e : Term} (wx : Bdd (TLit E) (.tuple #[kx, .atom "open", e])) (v : List V)
+theorem open_leaf_ne (ef : LitOk E den) {kx e : Term} (wx : Bdd (TLit E) (.tuple #[kx, .atom "open", e])) (v : List V)
     (h : denTF E den (.tuple #[kx, .atom "open", e]) v = Bool.true) : v ≠ [] := by
   obtain ⟨kx, rfl⟩ := leaf_int wx
   have okx := Bdd.leaf_iff.mp wx
@@ -215,7 +224,7 @@ theorem open_leaf_ne (ef : EF nd E V den tl K) {kx e : Term} (wx : Bdd (TLit E) 
   obtain ⟨e₀, e₁, e₂⟩ := tuple3_inj eq
   simp only [Term.atom.injEq, Term.integer.injEq] at e₀ e₁
   subst e₀ e₁ e₂
-  rw [denTF_bdd wx, eval_leaf, vT_lit ef g hl] at h
+  rw [denTF_bdd wx, eval_leaf, vT_litR (E := E) (den := den) ef.resp g hl] at h
   have ne : l ≠ [] := fun h => nt ⟨_, by rw [h]⟩
   intro hv
   subst hv
@@ -224,7 +233,7 @@ theorem open_leaf_ne (ef : EF nd E V den tl K) {kx e : Term} (wx : Bdd (TLit E) 
   | cons _ _ => exact h.elim
 
 /-- Plain differences of tuple types hold the tuples of the first and not the second. -/
-theorem tuple_diff_val (ef : EF nd E V den tl K) {x y : Term} (fx : TField E x) (fy : TField E y) :
+theorem tuple_diff_valT (ef : LitOk E den) {x y : Term} (fx : TField E x) (fy : TField E y) :
     ∃ w, Elixir.Module.Types.Descr.«tuple_difference/2» x y = .ok w ∧ TField E w ∧
       ∀ v, denTF E den w v = (denTF E den x v && !denTF E den y v) := by
   rcases fy with ⟨k, rfl⟩ | wy
@@ -283,6 +292,11 @@ theorem tuple_diff_val (ef : EF nd E V den tl K) {x y : Term} (fx : TField E x) 
 
 /-- `opt_tuple_difference/2` is `tuple_difference/2`, but on the leaves it compares, and exactly equal leaves leave
 nothing. -/
+theorem tuple_diff_val (ef : EF nd E V den tl K) {x y : Term} (fx : TField E x) (fy : TField E y) :
+    ∃ w, Elixir.Module.Types.Descr.«tuple_difference/2» x y = .ok w ∧ TField E w ∧
+      ∀ v, denTF E den w v = (denTF E den x v && !denTF E den y v) :=
+  tuple_diff_valT ef.litOk fx fy
+
 theorem opt_tuple_split (d : Dispatcher) (x y : Term) :
     Elixir.Module.Types.Descr.«opt_tuple_difference/2» d x y = Elixir.Module.Types.Descr.«tuple_difference/2» x y ∨
     (Elixir.Module.Types.Descr.«opt_tuple_difference/2» d x y = Elixir.Module.Types.Descr.«bdd_difference/3» d x y
@@ -1519,11 +1533,11 @@ theorem lh_open_term (k : Int) : lh (.tuple #[.integer k, .atom "open", Term.lis
   simp [Term.list, lh]
 
 /-- Plain differences of tuple types: non-empty results keep heights. -/
-theorem tuple_diff_lh (ef : EF nd E V den tl K) {x y : Term} (fx : TField E x) (fy : TField E y) :
+theorem tuple_diff_lh (ef : LitOk E den) {x y : Term} (fx : TField E x) (fy : TField E y) :
     ∃ w, Elixir.Module.Types.Descr.«tuple_difference/2» x y = .ok w ∧ TField E w ∧
       (∀ v, denTF E den w v = (denTF E den x v && !denTF E den y v)) ∧
       (w ≠ .atom "bdd_bot" → lh w ≤ max (lh x) (lh y)) := by
-  obtain ⟨w₀, run₀, fw₀, sem₀⟩ := tuple_diff_val ef fx fy
+  obtain ⟨w₀, run₀, fw₀, sem₀⟩ := tuple_diff_valT ef fx fy
   refine ⟨w₀, run₀, fw₀, sem₀, fun nb => ?_⟩
   -- the bound, by the cases of the difference
   rcases fy with ⟨k, rfl⟩ | wy
@@ -2008,7 +2022,7 @@ theorem tupleKind (ef : EF nd E V den tl K) : KindOk (K + 3) "tuple" (TField E) 
         dropped_bdd (by rw [kept_name]; exact k) (tfield_nz fw), denTF_bot]
     · rw [keptO_true k, dn_tupleT hv, dn_tupleT hv, dn_tupleT hv, sem]
   diff := fun fx fy => by
-    obtain ⟨w, run, fw, sem, le⟩ := tuple_diff_lh ef (den := den) fx fy
+    obtain ⟨w, run, fw, sem, le⟩ := tuple_diff_lh ef.litOk fx fy
     refine ⟨w, fun m _ => by simp [Elixir.Module.Types.Descr.«bare_difference/3», run], fun k => ⟨fw, le (kept_ne_bot k)⟩,
       fun p ⟨v, hv⟩ => ?_⟩
     cases k : kept (.atom "tuple", w)
