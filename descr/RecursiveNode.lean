@@ -3689,7 +3689,7 @@ theorem valL_resp (v : LV V) : Resp (valL E den v) := by
   · rintro ⟨t', e, rest⟩; exact ⟨t', Lynx.Term.compare_eq_trans (Lynx.Term.compare_eq_symm h) e, rest⟩
   · rintro ⟨t', e, rest⟩; exact ⟨t', Lynx.Term.compare_eq_trans h e, rest⟩
 
-theorem valL_iff (sem : ElemSem E K V den Safe) {v : LV V} {t : Term} (ht : LLit E t) :
+theorem valL_iffR (resp : ∀ (e e' : Term) (v : V), E e → E e' → compare (fuel e e') e e' = .eq → den e' v → den e v) {v : LV V} {t : Term} (ht : LLit E t) :
     valL E den v t = Bool.true ↔ LLitSem den t v := by
   simp only [valL, decide_eq_true_eq]
   constructor
@@ -3699,8 +3699,11 @@ theorem valL_iff (sem : ElemSem E K V den Safe) {v : LV V} {t : Term} (ht : LLit
     simp only [compare_tuple, List.size_toArray, List.length_cons, List.length_nil, Std.ReflCmp.compare_self,
       Ordering.then_eq_eq, List.compareLex_cons_cons] at e
     obtain ⟨-, -, ea, eb, -⟩ := e
-    exact ⟨fun x mx => sem.resp ha ha' ea (h.1 x mx), sem.resp hb hb' eb h.2⟩
+    exact ⟨fun x mx => resp _ _ _ ha ha' ea (h.1 x mx), resp _ _ _ hb hb' eb h.2⟩
   · intro h; exact ⟨t, compare_self t, ht, h⟩
+
+theorem valL_iff (sem : ElemSem E K V den Safe) {v : LV V} {t : Term} (ht : LLit E t) :
+    valL E den v t = Bool.true ↔ LLitSem den t v := valL_iffR (E := E) (den := den) (fun _ _ _ => sem.resp) ht
 
 /-- Intersecting the positive literals of a line keeps the lists in all of them. -/
 theorem lits_sem (ops : ElemOk E K) (sem : ElemSem E K V den Safe) :

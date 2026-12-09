@@ -4193,7 +4193,7 @@ theorem mfield_nest {x : Term} (fx : MField E x) {N : Nat} (h : lh x < N) : OFie
 
 theorem lf_nest (ef : EF nd E V den tl K) {x : Term} (fx : LF E x) {N : Nat} (hN : 0 < N) (h : lh x < N) :
     Bdd (LLit (EB E N)) x := by
-  refine (nl_lit_le ef fx (fun _ h => h) (max (lh x) 1) (by omega) (fun _ => by omega)).mono fun t ⟨ht, le⟩ => ?_
+  refine (nl_lit_le ef.base fx (fun _ h => h) (max (lh x) 1) (by omega) (fun _ => by omega)).mono fun t ⟨ht, le⟩ => ?_
   obtain ⟨k, a, b, rfl, ha, hb⟩ := ht
   rw [litH_eq] at le
   exact ⟨k, a, b, rfl, ⟨ha, by omega⟩, ⟨hb, by omega⟩⟩
