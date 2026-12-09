@@ -2704,7 +2704,7 @@ theorem entriesTerm_cons (e : Entry) (es : List Entry) : entriesTerm (e :: es) =
   rfl
 
 /-- One field of `map_line_disjoint/9`: fields not both optional with disjoint types make the literal disjoint. -/
-theorem disj_field_total (jops : ElemDisj E K) (S : List (Term × Term)) (tag ntag : Term)
+theorem disj_field_total (jops : ElemDisj E K P) (S : List (Term × Term)) [SeenP P S] (tag ntag : Term)
     (key : Term) {f₁ f₂ : Term} (h₁ : FieldValue E f₁) (h₂ : FieldValue E f₂)
     (t₁ t₂ : Term) (t₁' : List (Term × Term)) (ht₁ : t₁ = fieldsTerm t₁') (ft₁ : ∀ e ∈ t₁', FieldValue E e.2)
     (acc : List Entry) (hacc : ∀ e ∈ acc, EntryOk E e)
@@ -2768,7 +2768,7 @@ theorem entries_cons {e : Entry} {acc : List Entry} (he : EntryOk E e) (hacc : �
   · exact hacc x mx
 
 /-- `map_line_disjoint/6` aligns the fields of a line with a negated literal, or finds them disjoint. -/
-theorem disjoint_total (ops : ElemOk E K P) (jops : ElemDisj E K) (S : List (Term × Term)) [SeenP P S] {tag neg_tag : Term}
+theorem disjoint_total (ops : ElemOk E K P) (jops : ElemDisj E K P) (S : List (Term × Term)) [SeenP P S] {tag neg_tag : Term}
     (gt : MapTag E tag) (gn : MapTag E neg_tag) :
     ∀ N (l₁ l₂ : List (Term × Term)), l₁.length + l₂.length ≤ N → (∀ e ∈ l₁, FieldValue E e.2) →
       (∀ e ∈ l₂, FieldValue E e.2) → ∀ acc : List Entry, (∀ e ∈ acc, EntryOk E e) →
@@ -3247,7 +3247,7 @@ theorem line_branch_of {tag ntag : Term} (gt : MapTag E tag) (gn : MapTag E ntag
   exact ⟨Bool.false, by simp [tag_eq_false tc, tag_eq_false no, Lynx.Except.orElse, boolAtom]⟩
 
 /-- A map line of element types minus any negated literals returns a Boolean. -/
-theorem map_line_total (ops : ElemOk E K P) (dops : ElemDiff E K) (jops : ElemDisj E K) (S : List (Term × Term)) [SeenP P S] :
+theorem map_line_total (ops : ElemOk E K P) (dops : ElemDiff E K) (jops : ElemDisj E K P) (S : List (Term × Term)) [SeenP P S] :
     ∀ negs : List Term, (∀ t ∈ negs, MapLit E t) → ∀ tag : Term, MapTag E tag →
       ∀ l : List (Term × Term), (∀ e ∈ l, FieldValue E e.2) →
       BoolAt (K + 3) (fun m => Elixir.Module.Types.Descr.«map_line_negs_empty?/4» (D m) tag (fieldsTerm l)
@@ -3349,7 +3349,7 @@ theorem map_line_total (ops : ElemOk E K P) (dops : ElemDiff E K) (jops : ElemDi
           (fun _ h => nomatch h)⟩
 
 /-- `init_map_line_empty?/4` first checks whether some required field is empty. -/
-theorem init_total (ops : ElemOk E K P) (dops : ElemDiff E K) (jops : ElemDisj E K) (S : List (Term × Term)) [SeenP P S]
+theorem init_total (ops : ElemOk E K P) (dops : ElemDiff E K) (jops : ElemDisj E K P) (S : List (Term × Term)) [SeenP P S]
     {tag : Term} (gt : MapTag E tag) {l : List (Term × Term)} (hl : ∀ e ∈ l, FieldValue E e.2)
     {negs : List Term} (lits : ∀ t ∈ negs, MapLit E t) :
     BoolAt (K + 3) (fun m => Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l)
@@ -3394,7 +3394,7 @@ theorem init_total (ops : ElemOk E K P) (dops : ElemDiff E K) (jops : ElemDisj E
   · simp [boolAtom, Lynx.Except.orElse]
 
 /-- Map BDDs of element types return a Boolean along every path. -/
-theorem map_bdd_total (ops : ElemOk E K P) (dops : ElemDiff E K) (jops : ElemDisj E K) (S : List (Term × Term)) [SeenP P S]
+theorem map_bdd_total (ops : ElemOk E K P) (dops : ElemDiff E K) (jops : ElemDisj E K P) (S : List (Term × Term)) [SeenP P S]
     {ok : Term → Prop} {r : Term} (wr : Bdd ok r) :
     (∀ t, ok t → MapLit E t) → ∀ pos negs, MapPos E pos → (∀ t ∈ negs, MapLit E t) →
       BoolAt (K + 4) (fun m => Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "map") pos (Term.list negs) r (.atom "bdd_top") (.map S)) := by
@@ -3457,7 +3457,7 @@ theorem map_bdd_total (ops : ElemOk E K P) (dops : ElemDiff E K) (jops : ElemDis
         simp [run m (by omega), dPart, hbu m hm, hbc m hm, Lynx.Except.andAlso, boolAtom]
 
 /-- Map types of element types decide their emptiness at every call depth from `K + 4`. -/
-theorem map_total (ops : ElemOk E K P) (dops : ElemDiff E K) (jops : ElemDisj E K) (S : List (Term × Term))
+theorem map_total (ops : ElemOk E K P) (dops : ElemDiff E K) (jops : ElemDisj E K P) (S : List (Term × Term))
     {w : Term} (field : MapField E w)
     (hP : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "map") w) e.1)
       (.cons (.atom "map") w) e.1 = .eq)) = Bool.false → ∀ S', Erlang.maps.«put/3» (.cons (.atom "map") w)
@@ -6351,7 +6351,7 @@ structure ElemFun (E : Term → Prop) (K : Nat) : Prop where
 
 /-- Domains of function types: maps holding the domains of arguments `E`, closed under unions,
 intersections, and differences, whose emptiness is decided, at every call depth from `K`. -/
-structure DomOk (Dm E : Term → Prop) (K : Nat) : Prop where
+structure DomOk (Dm E : Term → Prop) (K : Nat) (P : List (Term × Term) → Prop := fun _ => True) : Prop where
   dom : ∀ l : List Term, (∀ a ∈ l, E a) → ∃ t, Dm t ∧ Elixir.Module.Types.Descr.«args_to_domain/1» (Term.list l) = .ok t
   none : Dm (.map [])
   isMap : ∀ {a}, Dm a → ∃ X, a = .map X
@@ -6361,9 +6361,9 @@ structure DomOk (Dm E : Term → Prop) (K : Nat) : Prop where
     Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c
   diff : ∀ {a b}, Dm a → Dm b → ∃ c, Dm c ∧ ∀ m, K ≤ m →
     Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c
-  empty : ∀ {a}, Dm a → ∀ S : List (Term × Term), ∃ b : Bool, ∀ m, K ≤ m →
+  empty : ∀ {a}, Dm a → ∀ (S : List (Term × Term)) [SeenP P S], ∃ b : Bool, ∀ m, K ≤ m →
     Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (boolAtom b)
-  sub : ∀ {a b}, Dm a → Dm b → ∀ S : List (Term × Term), ∃ s : Bool, ∀ m, K ≤ m →
+  sub : ∀ {a b}, Dm a → Dm b → ∀ (S : List (Term × Term)) [SeenP P S], ∃ s : Bool, ∀ m, K ≤ m →
     Elixir.Module.Types.Descr.«subtype_static?/3» (D m) a b (.map S) = .ok (boolAtom s)
 
 /-- Arguments of `phi/5`: pairs of a flag and an element type. -/
@@ -6775,8 +6775,8 @@ theorem apply_static_total2 (ops : ElemOk E K P) [SeenP P []] (dops : ElemDiff E
   obtain ⟨r, hr, run⟩ := apply_static_total ops dops fops hnone [] n args hargs len pos hpos
   exact ⟨r, hr, fun m hm => by unfold Elixir.Module.Types.Descr.«fun_apply_static/2»; exact run m hm⟩
 
-theorem apply_disjoint_total (fops : ElemFun E K) (dm : DomOk Dm E K) (hnone : E (.map []))
-    (S : List (Term × Term)) (n : Int) (args : List Term) (hargs : ∀ a ∈ args, E a) (pos : List Term)
+theorem apply_disjoint_total (fops : ElemFun E K) (dm : DomOk Dm E K P) (hnone : E (.map []))
+    (S : List (Term × Term)) [SeenP P S] (n : Int) (args : List Term) (hargs : ∀ a ∈ args, E a) (pos : List Term)
     (hpos : ∀ t ∈ pos, FunLit E n t) :
     ∃ r, E r ∧ ∀ m, K + 1 ≤ m →
       Elixir.Module.Types.Descr.«apply_disjoint/3» (D m) (Term.list args) (Term.list pos) (.map S) = .ok r := by
@@ -6914,7 +6914,7 @@ theorem negation_total (ops : ElemOk E K P) (dops : ElemDiff E K) (fops : ElemFu
 
 /-- `phi_starter/4` returns a Boolean at every call depth from `K + 2`. -/
 theorem phi_starter_total {J : Nat} (ops : ElemOk E K P) (dops : ElemDiff E K) (fops : ElemFun E K)
-    (jops : ElemDisj E J P) (hJ : J + 3 ≤ K) (dm : DomOk Dm E K) (hnone : E (.map [])) (n : Int)
+    (jops : ElemDisj E J P) (hJ : J + 3 ≤ K) (dm : DomOk Dm E K P) (hnone : E (.map [])) (n : Int)
     (S : List (Term × Term)) [SeenP P S] (args : List Term) (hargs : ∀ a ∈ args, E a) (len : (args.length : Int) = n)
     {ret : Term} (hret : E ret) (pos : List Term) (hpos : ∀ t ∈ pos, FunLit E n t) :
     BoolAt (K + 2) (fun m => Elixir.Module.Types.Descr.«phi_starter/4» (D m) (Term.list args) ret (Term.list pos)
@@ -6950,7 +6950,7 @@ theorem phi_starter_total {J : Nat} (ops : ElemOk E K P) (dops : ElemDiff E K) (
     unfold Elixir.Module.Types.Descr.«phi_starter/4»
     simp [rv m hm, ra m (by omega), hsb m (by omega)]
 
-theorem fetch_domain_total (dm : DomOk Dm E K) (n : Int) (pos : List Term) (hpos : ∀ t ∈ pos, FunLit E n t) :
+theorem fetch_domain_total (dm : DomOk Dm E K P) (n : Int) (pos : List Term) (hpos : ∀ t ∈ pos, FunLit E n t) :
     ∃ fd, Dm fd ∧ ∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«fetch_domain/1» (D m) (Term.list pos) = .ok fd := by
   obtain ⟨fd, hfd, run⟩ := foldl_uni (K + 1) "Elixir.Module.Types.Descr" "-fetch_domain/1-fun-0-" #[] Dm pos (by
     intro x mx a ha
@@ -6965,7 +6965,7 @@ theorem fetch_domain_total (dm : DomOk Dm E K) (n : Int) (pos : List Term) (hpos
 
 /-- Lines with positive literals: some negative literal covers them, at every call depth from `K + 3`. -/
 theorem fun_line_pos {J : Nat} (ops : ElemOk E K P) (dops : ElemDiff E K) (fops : ElemFun E K) (jops : ElemDisj E J P)
-    (hJ : J + 3 ≤ K) (dm : DomOk Dm E K)
+    (hJ : J + 3 ≤ K) (dm : DomOk Dm E K P)
     (hnone : E (.map [])) (n : Int) (S : List (Term × Term)) [SeenP P S] (p : Term) (rest negs : List Term)
     (hpos : ∀ t ∈ p :: rest, FunLit E n t) (hneg : ∀ t ∈ negs, FunLit E n t) :
     BoolAt (K + 3) (fun m => Elixir.Module.Types.Descr.«fun_line_empty?/3» (D m) (Term.list (p :: rest))
@@ -6992,7 +6992,7 @@ theorem fun_line_pos {J : Nat} (ops : ElemOk E K P) (dops : ElemDiff E K) (fops 
 
 /-- Lines of function literals of element types decide their emptiness at every call depth from `K + 3`. -/
 theorem fun_line_total {J : Nat} (ops : ElemOk E K P) (dops : ElemDiff E K) (fops : ElemFun E K) (jops : ElemDisj E J P)
-    (hJ : J + 3 ≤ K) (dm : DomOk Dm E K)
+    (hJ : J + 3 ≤ K) (dm : DomOk Dm E K P)
     (hnone : E (.map [])) (n : Int) (S : List (Term × Term)) [SeenP P S] (pos negs : List Term)
     (hpos : ∀ t ∈ pos, FunLit E n t) (hneg : ∀ t ∈ negs, FunLit E n t) :
     BoolAt (K + 3) (fun m => Elixir.Module.Types.Descr.«fun_line_empty?/3» (D m) (Term.list pos) (Term.list negs)
@@ -7025,7 +7025,7 @@ theorem fun_line_total {J : Nat} (ops : ElemOk E K P) (dops : ElemDiff E K) (fop
 
 /-- Function types of element types decide their emptiness at every call depth from `K + 5`. -/
 theorem fun_total {J : Nat} (ops : ElemOk E K P) (dops : ElemDiff E K) (fops : ElemFun E K) (jops : ElemDisj E J P)
-    (hJ : J + 3 ≤ K) (dm : DomOk Dm E K)
+    (hJ : J + 3 ≤ K) (dm : DomOk Dm E K P)
     (hnone : E (.map [])) {w : Term} (fw : FField E w) (S : List (Term × Term))
     (hP : ∀ k b, S.any (fun s => decide (Term.compareExact (Term.fuel (.cons k b) s.1) (.cons k b) s.1 = .eq)) =
       Bool.false → SeenP P (mapPut (.cons k b) (.atom "true") S) := by intros; exact inferInstance) :
@@ -8509,7 +8509,7 @@ theorem domOk (ops : ElemOk E K) (dops : ElemDiff E K) (fops : ElemFun E K) (hno
   have hterm := ops.term
   refine ⟨fun l hl => ?_, ⟨[], rfl, ⟨fun q h => by simp [mapLookup] at h, fun name w h => by simp [mapLookup] at h⟩,
     fun q h => by simp [mapLookup] at h⟩, fun ⟨X, e, _⟩ => ⟨X, e⟩, fun {a b} ha hb => ?_, fun {a b} ha hb => ?_,
-    fun {a b} ha hb => ?_, fun {a} ha S => ?_, fun {a b} ha hb S => ?_⟩
+    fun {a b} ha hb => ?_, fun {a} ha S _ => ?_, fun {a b} ha hb S _ => ?_⟩
   · obtain ⟨k, run⟩ := args_domain l fun e me => fops.static (hl e me)
     have look : ∀ q, mapLookup [(Term.atom "tuple", Term.tuple #[.integer k, .atom "closed", Term.list l])] q =
         if compareExact (fuel q (.atom "tuple")) q (.atom "tuple") = .eq then some (.tuple #[.integer k, .atom "closed", Term.list l])
