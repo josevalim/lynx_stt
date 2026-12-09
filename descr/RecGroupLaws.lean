@@ -321,12 +321,14 @@ abbrev GDen (Nd L : List Term) (N d : Nat) (a : Term) (w : GW) : Prop := gdw (TD
 /-- Inclusion of the values of types with arrows of depth `d` of a group. -/
 def GSub (Nd L : List Term) (N d : Nat) (a b : Term) : Prop := ∀ w, GDen Nd L N d a w → GDen Nd L N d b w
 
-/-- What the laws need of a group at a depth: its types with arrows run and are exact at the empty seen set, and the
-unfolded top type is one of them. -/
+/-- What the laws need of a group at a depth: its types with arrows run and are exact at the empty seen set, the
+unfolded top type is one of them, and the deep invariant bounds the hashes the plain operations create. -/
 structure GPkg (Nd L : List Term) (N d K : Nat) : Prop where
   gc : GClass (FunA (TDA Nd L N d)) Nd (TDA Nd L N d) nodeExp K
   ex : ExactA Nd L N d nodeExp d K []
   tyT : ∀ T, Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T) → TDA Nd L N d (.map T)
+  hN : 2 ^ 32 ≤ N
+  leaf : ∀ v, Elixir.Module.Types.Descr.«bdd_leaf_new/2» (.atom "open") (Term.list [.atom "term"]) = .ok v → v ∈ L
 
 /-- The nodes `recursive_node?/1` accepts have groups whose types with arrows of every depth, under a deep invariant
 covering the terms `extra`, are exact at the empty seen set. -/
@@ -341,7 +343,8 @@ theorem recursive_group_pkg {e : Term} (ce : Canonical e) (h : «recursive_node?
     fun t mt => closed_mono (fun x m => List.mem_append_left _ m) (Nat.le_refl _) (hx t mt), fun d => ?_⟩
   obtain ⟨K, ex⟩ := claim_all g no dc d (Nat.le_refl d)
   obtain ⟨K', gcs⟩ := gclassA_uniform g no d
-  refine ⟨K + K', (gcs d (Nat.le_refl _)).monoK (by omega), (ex [] (invA_nil d)).mono (by omega), fun T t => ?_⟩
+  refine ⟨K + K', (gcs d (Nat.le_refl _)).monoK (by omega), (ex [] (invA_nil d)).mono (by omega), fun T t => ?_,
+    g.hN, g.leaf⟩
   exact tda_mono (Nat.zero_le d) (tda_zero (td_tyT g no 0 T t))
 
 section
@@ -434,12 +437,14 @@ end
 
 /-! Gradual types over the types with arrows of a group. -/
 
-/-- Gradual types of a group: the top type or static maps, or maps whose static part and dynamic part are types with
-arrows, the static part holding values of the dynamic one only. -/
+/-- Gradual types of a group: the top type or static maps, or hashed maps whose static part and dynamic part are
+types with arrows, the static part holding values of the dynamic one only, and the dynamic part the top type or a
+map. -/
 def GG (Nd L : List Term) (N d : Nat) (a : Term) : Prop :=
   (TDA Nd L N d a ∧ (a = .atom "term" ∨ ∃ A, a = .map A ∧ mapLookup A (.atom "dynamic") = none)) ∨
   ∃ X Dy, a = .map X ∧ mapLookup X (.atom "dynamic") = some Dy ∧ TDA Nd L N d (.map (rmDyn X)) ∧
-    TDA Nd L N d Dy ∧ GSub Nd L N d (.map (rmDyn X)) Dy
+    TDA Nd L N d Dy ∧ GSub Nd L N d (.map (rmDyn X)) Dy ∧ HashD N (· ∈ L) (.map X) ∧
+    (Dy = .atom "term" ∨ ∃ B, Dy = .map B)
 
 section
 variable {Nd L : List Term} {N d K : Nat}
@@ -457,7 +462,7 @@ theorem GG.up {a : Term} (ga : GG Nd L N d a) : TDA Nd L N d (upper a) := by
   · rw [upper_dyn hD]; exact hDy
 
 theorem GG.inv {a : Term} (ga : GG Nd L N d a) : GSub Nd L N d (lower a) (upper a) := by
-  rcases ga with ⟨ha, rfl | ⟨A, rfl, sA⟩⟩ | ⟨X, Dy, rfl, hD, -, -, inv⟩
+  rcases ga with ⟨ha, rfl | ⟨A, rfl, sA⟩⟩ | ⟨X, Dy, rfl, hD, -, -, inv, -⟩
   · exact fun _ h => h
   · simp only [lower, upper, rmDyn_static sA, sA, Option.getD_none]; exact fun _ h => h
   · rw [upper_dyn hD]; exact inv
@@ -471,10 +476,29 @@ theorem GG.shape {a : Term} (ga : GG Nd L N d a) : a = .atom "term" ∨ ∃ X, a
 variable (pk : GPkg Nd L N d K)
 include pk
 
+/-- Gradual types of a group equal by comparison have the same bounds. -/
+theorem gg_congr {a b : Term} (ga : GG Nd L N d a) (gb : GG Nd L N d b)
+    (c : Term.compare (Term.fuel a b) a b = .eq) (w : GW) :
+    (GDen Nd L N d (lower a) w ↔ GDen Nd L N d (lower b) w) ∧
+      (GDen Nd L N d (upper a) w ↔ GDen Nd L N d (upper b) w) := by
+  rcases ga.shape with rfl | ⟨X, rfl⟩ <;> rcases gb.shape with rfl | ⟨Y, rfl⟩
+  · exact ⟨Iff.rfl, Iff.rfl⟩
+  · rw [compare_step] at c; simp [Compare.compareStep] at c
+  · rw [compare_step] at c; simp [Compare.compareStep] at c
+  · have rel := lookup_rel_cmp c (.atom "dynamic")
+    cases hx : mapLookup X (.atom "dynamic") <;> cases hy : mapLookup Y (.atom "dynamic") <;> rw [hx, hy] at rel <;>
+      cases rel
+    · have lx := ga.lo; have ly := gb.lo
+      simp only [lower, upper, rmDyn_static hx, rmDyn_static hy, hx, hy, Option.getD_none] at lx ly ⊢
+      exact ⟨g_resp pk lx ly c w, g_resp pk lx ly c w⟩
+    · rename_i x y cmp
+      have ux := ga.up; have uy := gb.up
+      rw [upper_dyn hx] at ux ⊢; rw [upper_dyn hy] at uy ⊢
+      exact ⟨gdw_lower_congr pk ga.lo gb.lo c w, g_resp pk ux uy cmp w⟩
+
 /-- Gradual subtyping on maps of a group compares both bounds exactly. -/
 theorem gg_sub_maps {X Y : List (Term × Term)} (gX : GG Nd L N d (.map X)) (gY : GG Nd L N d (.map Y))
-    (same : ∀ Dx Dy, mapLookup X (.atom "dynamic") = some Dx → mapLookup Y (.atom "dynamic") = some Dy →
-      compareExact (fuel (.map Y) (.map X)) (.map Y) (.map X) = .eq → X = Y) {m : Nat} (hm : K ≤ m) :
+    {m : Nat} (hm : K ≤ m) :
     Elixir.Module.Types.Descr.«subtype?/2» (D m) (.map X) (.map Y) =
       .ok (boolAtom (bp (GSub Nd L N d (lower (.map X)) (lower (.map Y)) ∧
         GSub Nd L N d (upper (.map X)) (upper (.map Y))))) := by
@@ -531,10 +555,12 @@ theorem gg_sub_maps {X Y : List (Term × Term)} (gX : GG Nd L N d (.map X)) (gY 
         Erlang.erlang.«not/1», Erlang.erlang.«/=/2»]
       rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def]
       by_cases sm : compareExact (fuel (.map Y) (.map X)) (.map Y) (.map X) = .eq
-      · obtain rfl := same Dx Dy hx hy sm
-        obtain rfl : Dx = Dy := by rw [hx] at hy; cases hy; rfl
-        simp [Erlang.erlang.«=:=/2», sm, bp_true.mpr (show GSub Nd L N d (.map (rmDyn X)) (.map (rmDyn X)) ∧
-          GSub Nd L N d Dx Dx from ⟨fun _ h => h, fun _ h => h⟩)]
+      · have cg := gg_congr pk gY gX (compare_eq_of_compareExact_eq _ _ sm)
+        have P : GSub Nd L N d (.map (rmDyn X)) (.map (rmDyn Y)) ∧ GSub Nd L N d Dx Dy := by
+          refine ⟨fun w h => (cg w).1.mpr h, fun w h => ?_⟩
+          have := (cg w).2.mpr (by rw [upper_dyn hx]; exact h)
+          rwa [upper_dyn hy] at this
+        simp [Erlang.erlang.«=:=/2», sm, bp_true.mpr P]
       · simp [Erlang.erlang.«=:=/2», sm]
         rw [Elixir.Module.Types.Descr.«empty_difference_subtype?/3».eq_def]
         simp [getMapKeys_single, hx, hy, r₁, Erlang.maps.«remove/2», Lynx.Except.andAlso]
@@ -548,8 +574,7 @@ theorem gsub_congr {x x' y y' : Term} (hx : ∀ w, GDen Nd L N d x w ↔ GDen Nd
   ⟨fun h w hw => (hy w).mp (h w ((hx w).mpr hw)), fun h w hw => (hy w).mpr (h w ((hx w).mp hw))⟩
 
 /-- Gradual subtyping of a group compares both bounds exactly. -/
-theorem gg_sub {a b : Term} (ga : GG Nd L N d a) (gb : GG Nd L N d b) (ca : Canonical a) (cb : Canonical b)
-    {m : Nat} (hm : K ≤ m) :
+theorem gg_sub {a b : Term} (ga : GG Nd L N d a) (gb : GG Nd L N d b) {m : Nat} (hm : K ≤ m) :
     Elixir.Module.Types.Descr.«subtype?/2» (D m) a b =
       .ok (boolAtom (bp (GSub Nd L N d (lower a) (lower b) ∧ GSub Nd L N d (upper a) (upper b)))) := by
   obtain ⟨T, term, -, -, -, sT⟩ := unfolded_term_fields
@@ -560,53 +585,24 @@ theorem gg_sub {a b : Term} (ga : GG Nd L N d a) (gb : GG Nd L N d b) (ca : Cano
   have uT : ∀ w, GDen Nd L N d (upper (.map T)) w ↔ GDen Nd L N d (upper (.atom "term")) w := fun w => by
     rw [show upper (.map T) = .map T by simp [upper, sT]]
     exact ⟨fun _ => (tyBase pk.gc).den_term w, fun _ => (gdw_unfolded_term pk.gc term w).1⟩
-  have noT : ∀ {Y : List (Term × Term)} (Dx Dy : Term), mapLookup T (.atom "dynamic") = some Dx →
-      mapLookup Y (.atom "dynamic") = some Dy →
-      compareExact (fuel (.map Y) (.map T)) (.map Y) (.map T) = .eq → T = Y := by
-    intro Y Dx Dy h; rw [sT] at h; cases h
-  have noT' : ∀ {X : List (Term × Term)} (Dx Dy : Term), mapLookup X (.atom "dynamic") = some Dx →
-      mapLookup T (.atom "dynamic") = some Dy →
-      compareExact (fuel (.map T) (.map X)) (.map T) (.map X) = .eq → X = T := by
-    intro X Dx Dy _ h; rw [sT] at h; cases h
   have fin : ∀ {P Q : Prop}, (P ↔ Q) → Except.ok (ε := Exception) (boolAtom (bp P)) = .ok (boolAtom (bp Q)) :=
     fun h => by rw [bp_congr h]
   rcases ga.shape with rfl | ⟨X, rfl⟩ <;> rcases gb.shape with rfl | ⟨Y, rfl⟩
-  · rw [subtype_term_l term, subtype_term_r term, gg_sub_maps pk gT gT (noT (Y := T)) hm]
+  · rw [subtype_term_l term, subtype_term_r term, gg_sub_maps pk gT gT hm]
     exact fin (and_congr (gsub_congr lT lT) (gsub_congr uT uT))
-  · rw [subtype_term_l term, gg_sub_maps pk gT gb noT hm]
+  · rw [subtype_term_l term, gg_sub_maps pk gT gb hm]
     exact fin (and_congr (gsub_congr lT fun _ => Iff.rfl) (gsub_congr uT fun _ => Iff.rfl))
-  · rw [subtype_term_r term, gg_sub_maps pk ga gT noT' hm]
+  · rw [subtype_term_r term, gg_sub_maps pk ga gT hm]
     exact fin (and_congr (gsub_congr (fun _ => Iff.rfl) lT) (gsub_congr (fun _ => Iff.rfl) uT))
-  · exact gg_sub_maps pk ga gb (fun _ _ _ _ sm => by cases eq_of_canonical cb ca sm; rfl) hm
-
-/-- Gradual types of a group equal by comparison have the same bounds. -/
-theorem gg_congr {a b : Term} (ga : GG Nd L N d a) (gb : GG Nd L N d b)
-    (c : Term.compare (Term.fuel a b) a b = .eq) (w : GW) :
-    (GDen Nd L N d (lower a) w ↔ GDen Nd L N d (lower b) w) ∧
-      (GDen Nd L N d (upper a) w ↔ GDen Nd L N d (upper b) w) := by
-  rcases ga.shape with rfl | ⟨X, rfl⟩ <;> rcases gb.shape with rfl | ⟨Y, rfl⟩
-  · exact ⟨Iff.rfl, Iff.rfl⟩
-  · rw [compare_step] at c; simp [Compare.compareStep] at c
-  · rw [compare_step] at c; simp [Compare.compareStep] at c
-  · have rel := lookup_rel_cmp c (.atom "dynamic")
-    cases hx : mapLookup X (.atom "dynamic") <;> cases hy : mapLookup Y (.atom "dynamic") <;> rw [hx, hy] at rel <;>
-      cases rel
-    · have lx := ga.lo; have ly := gb.lo
-      simp only [lower, upper, rmDyn_static hx, rmDyn_static hy, hx, hy, Option.getD_none] at lx ly ⊢
-      exact ⟨g_resp pk lx ly c w, g_resp pk lx ly c w⟩
-    · rename_i x y cmp
-      have ux := ga.up; have uy := gb.up
-      rw [upper_dyn hx] at ux ⊢; rw [upper_dyn hy] at uy ⊢
-      exact ⟨gdw_lower_congr pk ga.lo gb.lo c w, g_resp pk ux uy cmp w⟩
+  · exact gg_sub_maps pk ga gb hm
 
 /-- `equal?/2` on gradual types of a group checks subtyping both ways. -/
-theorem gg_equal {a b : Term} (ga : GG Nd L N d a) (gb : GG Nd L N d b) (ca : Canonical a) (cb : Canonical b)
-    {m : Nat} (hm : K ≤ m) :
+theorem gg_equal {a b : Term} (ga : GG Nd L N d a) (gb : GG Nd L N d b) {m : Nat} (hm : K ≤ m) :
     Elixir.Module.Types.Descr.«equal?/2» (D m) a b =
       .ok (boolAtom (bp (GSub Nd L N d (lower a) (lower b) ∧ GSub Nd L N d (upper a) (upper b)) &&
         bp (GSub Nd L N d (lower b) (lower a) ∧ GSub Nd L N d (upper b) (upper a)))) := by
-  have r₁ := gg_sub pk ga gb ca cb hm
-  have r₂ := gg_sub pk gb ga cb ca hm
+  have r₁ := gg_sub pk ga gb hm
+  have r₂ := gg_sub pk gb ga hm
   by_cases c : Term.compare (Term.fuel a b) a b = .eq
   · have cg := gg_congr pk ga gb c
     rw [bp_true.mpr ⟨fun v => (cg v).1.mp, fun v => (cg v).2.mp⟩,
@@ -619,11 +615,11 @@ theorem gg_equal {a b : Term} (ga : GG Nd L N d a) (gb : GG Nd L N d b) (ca : Ca
 end
 
 theorem gg_equal_runs {Nd L : List Term} {N d K : Nat} (pk : GPkg Nd L N d K) {a b : Term} (ga : GG Nd L N d a)
-    (gb : GG Nd L N d b) (ca : Canonical a) (cb : Canonical b) {m : Nat} (hm : K ≤ m) :
+    (gb : GG Nd L N d b) {m : Nat} (hm : K ≤ m) :
     ∃ s₁ s₂, Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (boolAtom s₁) ∧
       Elixir.Module.Types.Descr.«subtype?/2» (D m) b a = .ok (boolAtom s₂) ∧
       Elixir.Module.Types.Descr.«equal?/2» (D m) a b = .ok (boolAtom (s₁ && s₂)) :=
-  ⟨_, _, gg_sub pk ga gb ca cb hm, gg_sub pk gb ga cb ca hm, gg_equal pk ga gb ca cb hm⟩
+  ⟨_, _, gg_sub pk ga gb hm, gg_sub pk gb ga hm, gg_equal pk ga gb hm⟩
 
 /-! The gradual types of the laws with a recursive node are gradual types of its group. -/
 
@@ -651,8 +647,11 @@ theorem gg_of_gradual {Nd L : List Term} {N K : Nat} {t : Term} (ct : Canonical 
   rw [g_empty1 pk tc hm] at hI
   have none : ∀ w, ¬GDen Nd L N (n + 1) c w := bp_true.mp (boolAtom_inj (by simpa using hI))
   have sem := pk.ex.1.diff tS tD hm (run m hm)
-  exact Or.inr ⟨X, Dy, rfl, hD, tS, tD, fun w hw =>
-    Classical.byContradiction fun hn => none w ((sem w).mpr ⟨hw, hn⟩)⟩
+  refine Or.inr ⟨X, Dy, rfl, hD, tS, tD, fun w hw =>
+    Classical.byContradiction fun hn => none w ((sem w).mpr ⟨hw, hn⟩), ha, ?_⟩
+  rcases (arrows_static_tda ct mt n hDy cDy (hashD_of_lookup ha hD)).2 with rfl | ⟨B, rfl, -⟩
+  · exact Or.inl rfl
+  · exact Or.inr ⟨B, rfl⟩
 
 /-- The laws with a recursive node: for any inputs, the group of the node at one level deeper than the depth of the
 laws is exact, and the gradual types of the laws among the inputs are gradual types of the group. -/
