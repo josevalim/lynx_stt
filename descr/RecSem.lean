@@ -275,4 +275,202 @@ theorem eld_unf {a : Term} (ha : ELd Nd L N a) (nt : a ≠ .atom "term") :
 
 end
 
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K) (no : NodesOk Nd L N exp)
+include g no
+
+theorem gdw_map_iff {X : List (Term × Term)} (w : GW) :
+    gdw (E0 Nd L N) Nd exp (.map X) w ↔
+      dn (gptW (E0 Nd L N) Nd exp w).1.1 (mapLookup X (.atom (gptW (E0 Nd L N) Nd exp w).1.1))
+        (gptW (E0 Nd L N) Nd exp w).1.2 = Bool.true := by
+  rw [gdw_denD _ _ _ (map_notin no X), denD_map]
+
+/-- Intersections of semantic types are semantic types holding the values of both. -/
+theorem eld_inter {a b : Term} (ha : ELd Nd L N a) (hb : ELd Nd L N b) :
+    ∃ c, ELd Nd L N c ∧ (∀ m, K + 3 ≤ m → Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c) ∧
+      ∀ w, gdw (E0 Nd L N) Nd exp c w ↔ gdw (E0 Nd L N) Nd exp a w ∧ gdw (E0 Nd L N) Nd exp b w := by
+  have hK := g.hK
+  by_cases ta : a = .atom "term"
+  · subst ta
+    exact ⟨b, hb, fun m _ => by unfold Elixir.Module.Types.Descr.«bare_intersection/2»; rfl,
+      fun w => ⟨fun h => ⟨gden_term (term_notin no) w.1, h⟩, fun h => h.2⟩⟩
+  by_cases tb : b = .atom "term"
+  · subst tb
+    exact ⟨a, ha, fun m _ => inter_term_right _ _, fun w => ⟨fun h => ⟨h, gden_term (term_notin no) w.1⟩, fun h => h.1⟩⟩
+  obtain ⟨A, uA, sA, eA⟩ := eld_unf no ha ta
+  obtain ⟨B, uB, sB, eB⟩ := eld_unf no hb tb
+  obtain ⟨I, runI, sI, semI, -⟩ := descr_inter (FV := FVal (E0 Nd L N) (gdw (E0 Nd L N) Nd exp))
+    (groupOps no 1) (funOps 0) (m := K + 2) (by omega) sA sB
+  obtain ⟨c, hc, runc⟩ := el_inter g (eld_el ha) (eld_el hb)
+  have e₁ : Elixir.Module.Types.Descr.«bare_intersection/2» (D (K + 3)) a b = .ok (.map I) := by
+    rw [unf_inter _ (uA _ (by omega)) (uB _ (by omega)) ta tb]; exact runI
+  have e₂ := runc (K + 3) (by omega)
+  rw [e₁] at e₂; cases e₂
+  refine ⟨.map I, ⟨hc.1, Or.inr (Or.inr ⟨I, rfl, sI⟩)⟩, fun m hm => runc m (by omega), fun w => ?_⟩
+  rw [eA, eB, gdw_map_iff g no, gdw_map_iff g no, gdw_map_iff g no, semI _ _ (gptW _ _ _ w).2.2, Bool.and_eq_true]
+
+end
+
+
+theorem DescrC.congr {Fn TF LF MF : Term → Prop} {X Y : List (Term × Term)} (sY : DescrC Fn TF LF MF Y)
+    (h : ∀ q, mapLookup X q = mapLookup Y q) : DescrC Fn TF LF MF X :=
+  ⟨fun q hq => sY.keys q (by rw [← h]; exact hq), fun name w hw => sY.fields name w (by rw [← h]; exact hw)⟩
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K) (no : NodesOk Nd L N exp)
+include g no
+
+theorem gdw_none (w : GW) : ¬gdw (E0 Nd L N) Nd exp (.map []) w := by
+  rw [gdw_map_iff g no]; simp [mapLookup, dn_none]
+
+theorem gdw_lookup_congr {X Y : List (Term × Term)} (h : ∀ q, mapLookup X q = mapLookup Y q) (w : GW) :
+    gdw (E0 Nd L N) Nd exp (.map X) w ↔ gdw (E0 Nd L N) Nd exp (.map Y) w := by
+  rw [gdw_map_iff g no, gdw_map_iff g no, h]
+
+theorem eld_ne_none {a : Term} (ha : ELd Nd L N a) (nt : a ≠ .atom "term") (ne : a ≠ .map []) :
+    Term.compare (Term.fuel a (.map [])) a (.map []) ≠ .eq := by
+  rcases ha.2 with rfl | mn | ⟨M, rfl, -⟩
+  · exact absurd rfl nt
+  · obtain ⟨k, x, S, rfl⟩ := no.shape _ mn; exact triple_ne_none
+  · exact map_ne_none fun e => ne (by rw [e])
+
+/-- Unions of semantic types are semantic types holding the values of either. -/
+theorem eld_union {a b : Term} (ha : ELd Nd L N a) (hb : ELd Nd L N b) :
+    ∃ c, ELd Nd L N c ∧ (∀ m, K + 3 ≤ m → Elixir.Module.Types.Descr.«bare_union/2» (D m) a b = .ok c) ∧
+      ∀ w, gdw (E0 Nd L N) Nd exp c w ↔ gdw (E0 Nd L N) Nd exp a w ∨ gdw (E0 Nd L N) Nd exp b w := by
+  have hK := g.hK
+  have tt := fun w => gden_term (E := E0 Nd L N) (exp := exp) (term_notin no) w
+  by_cases ta : a = .atom "term"
+  · subst ta
+    exact ⟨_, ⟨.atom _, Or.inl rfl⟩, fun m _ => union_term_l _ _, fun w => ⟨fun _ => Or.inl (tt w.1), fun _ => tt w.1⟩⟩
+  by_cases tb : b = .atom "term"
+  · subst tb
+    exact ⟨_, ⟨.atom _, Or.inl rfl⟩, fun m _ => union_any_term _ _, fun w => ⟨fun _ => Or.inr (tt w.1), fun _ => tt w.1⟩⟩
+  by_cases ea : a = .map []
+  · subst ea
+    exact ⟨b, hb, fun m _ => union_none_l _ tb, fun w => ⟨Or.inr, fun h => h.elim (fun h' => absurd h' (gdw_none g no w)) id⟩⟩
+  by_cases eb : b = .map []
+  · subst eb
+    exact ⟨a, ha, fun m _ => union_none_r _ ta (eld_ne_none g no ha ta ea),
+      fun w => ⟨Or.inl, fun h => h.elim id (fun h' => absurd h' (gdw_none g no w))⟩⟩
+  obtain ⟨A, uA, sA, eA⟩ := eld_unf no ha ta
+  obtain ⟨B, uB, sB, eB⟩ := eld_unf no hb tb
+  obtain ⟨c, hc, runc⟩ := el_union g (eld_el ha) (eld_el hb)
+  by_cases ne : A ≠ [] ∧ B ≠ []
+  · obtain ⟨U, runU, sU, semU, -⟩ := descr_union (FV := FVal (E0 Nd L N) (gdw (E0 Nd L N) Nd exp))
+      (groupOps no 1) (funOps 0) (m := K + 2) (by omega) sA sB
+    have e₁ : Elixir.Module.Types.Descr.«bare_union/2» (D (K + 3)) a b = .ok (.map U) := by
+      rw [unf_union _ (uA _ (by omega)) (uB _ (by omega)) ta tb ea eb ne.1 ne.2]; exact runU
+    have e₂ := runc (K + 3) (by omega)
+    rw [e₁] at e₂; cases e₂
+    refine ⟨.map U, ⟨hc.1, Or.inr (Or.inr ⟨U, rfl, sU⟩)⟩, fun m hm => runc m (by omega), fun w => ?_⟩
+    rw [eA, eB, gdw_map_iff g no, gdw_map_iff g no, gdw_map_iff g no, semU _ _ (gptW _ _ _ w).2.2, Bool.or_eq_true]
+  · have eAB : A = [] ∨ B = [] := by
+      by_cases hA0 : A = []
+      · exact Or.inl hA0
+      · exact Or.inr (Classical.byContradiction fun hB0 => ne ⟨hA0, hB0⟩)
+    have mrun : (Erlang.maps.«merge_with/3» (D (K + 3)) (.function false "Elixir.Module.Types.Descr" "bare_union" 3 #[])
+        (.map A) (.map B) : Except Exception Term) = .ok (.map (mergeList (fun _ _ _ => .nil) A B)) :=
+      merge_with_eq _ _ _ _ A B _ (fun e me v hv => by
+        rcases eAB with h | h
+        · subst h; simp [mapLookup] at hv
+        · subst h; simp at me)
+    have e₁ : Elixir.Module.Types.Descr.«bare_union/2» (D (K + 3)) a b =
+        .ok (.map (mergeList (fun _ _ _ => .nil) A B)) := by
+      rw [unf_union_merge _ (uA _ (by omega)) (uB _ (by omega)) ta tb ea eb (eld_ne_none g no ha ta ea)
+        (eld_ne_none g no hb tb eb) sA.static sB.static]
+      exact mrun
+    have e₂ := runc (K + 3) (by omega)
+    rw [e₁] at e₂; cases e₂
+    refine ⟨_, ⟨hc.1, Or.inr (Or.inr ⟨_, rfl, ?_⟩)⟩, fun m hm => runc m (by omega), fun w => ?_⟩
+    · rcases eAB with h | h
+      · subst h; exact DescrC.congr sB (mergeList_nil_lookup _ B)
+      · subst h; rw [mergeList_nil_right]; exact sA
+    · rw [eA, eB]
+      rcases eAB with h | h
+      · subst h
+        rw [gdw_lookup_congr g no (mergeList_nil_lookup _ B)]
+        exact ⟨Or.inr, fun h => h.elim (fun h' => absurd h' (gdw_none g no w)) id⟩
+      · subst h
+        rw [mergeList_nil_right]
+        exact ⟨Or.inl, fun h => h.elim id (fun h' => absurd h' (gdw_none g no w))⟩
+
+end
+
+
+/-- Differences of static maps, when the right one is not empty, are their dynamic differences. -/
+theorem diff_maps_dyn (d : Dispatcher) {A B : List (Term × Term)} (sA : mapLookup A (.atom "dynamic") = Option.none)
+    (sB : mapLookup B (.atom "dynamic") = Option.none) (nB : B ≠ []) :
+    Elixir.Module.Types.Descr.«bare_difference/2» d (.map A) (.map B) =
+      Elixir.Module.Types.Descr.«dynamic_difference/3» d (.map A) (.map B)
+        (.function false "Elixir.Module.Types.Descr" "bare_difference" 3 #[]) := by
+  unfold Elixir.Module.Types.Descr.«bare_difference/2»
+  simp [Erlang.erlang.«==/2», unfold_map, static_map sA, static_map sB, map_ne_none nB, Lynx.Except.guard,
+    Lynx.Except.orElse, isMember]
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K) (no : NodesOk Nd L N exp)
+include g no
+
+/-- Differences of semantic types are semantic types holding the values of the first and not the second. -/
+theorem eld_diff {a b : Term} (ha : ELd Nd L N a) (hb : ELd Nd L N b) :
+    ∃ c, ELd Nd L N c ∧ (∀ m, K + 3 ≤ m → Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c) ∧
+      ∀ w, gdw (E0 Nd L N) Nd exp c w ↔ gdw (E0 Nd L N) Nd exp a w ∧ ¬gdw (E0 Nd L N) Nd exp b w := by
+  have hK := g.hK
+  have tt := fun w => gden_term (E := E0 Nd L N) (exp := exp) (term_notin no) w
+  have none : ELd Nd L N (.map []) := ⟨hashD_map.mpr fun e me => by simp at me,
+    Or.inr (Or.inr ⟨[], rfl, ⟨fun q h => by simp [mapLookup] at h, fun name w h => by simp [mapLookup] at h⟩⟩)⟩
+  by_cases tb : b = .atom "term"
+  · subst tb
+    exact ⟨_, none, fun m _ => diff_term_right _ _,
+      fun w => ⟨fun h => absurd h (gdw_none g no w), fun h => absurd (tt w.1) h.2⟩⟩
+  by_cases eb : b = .map []
+  · subst eb
+    exact ⟨a, ha, fun m _ => diff_none_r _ _, fun w => ⟨fun h => ⟨h, gdw_none g no w⟩, fun h => h.1⟩⟩
+  obtain ⟨B, uB, sB, eB⟩ := eld_unf no hb tb
+  obtain ⟨c, hc, runc⟩ := el_diff g (eld_el ha) (eld_el hb)
+  by_cases nB : B = []
+  · subst nB
+    have nb : ∀ w, ¬gdw (E0 Nd L N) Nd exp b w := fun w h => gdw_none g no w ((eB w).mp h)
+    by_cases ta : a = .atom "term"
+    · subst ta
+      have e₂ := runc (K + 3) (by omega)
+      rw [diff_term_empty _ (uB _ (by omega)) tb eb] at e₂; cases e₂
+      exact ⟨_, ⟨.atom _, Or.inl rfl⟩, fun m hm => runc m (by omega), fun w => ⟨fun _ => ⟨tt w.1, nb w⟩, fun _ => tt w.1⟩⟩
+    obtain ⟨A, uA, sA, eA⟩ := eld_unf no ha ta
+    have e₂ := runc (K + 3) (by omega)
+    rw [diff_empty_unf _ (uA _ (by omega)) (uB _ (by omega)) ta tb eb sA.static] at e₂; cases e₂
+    exact ⟨_, ⟨hc.1, Or.inr (Or.inr ⟨A, rfl, sA⟩)⟩, fun m hm => runc m (by omega),
+      fun w => ⟨fun h => ⟨(eA w).mpr h, nb w⟩, fun h => (eA w).mp h.1⟩⟩
+  have semO : ∀ {A : List (Term × Term)}, DescrC (FunA (E0 Nd L N)) (TField (E0 Nd L N)) (LF (E0 Nd L N))
+      (MField (E0 Nd L N)) A → ∃ O, Elixir.Module.Types.Descr.«bare_difference/2» (D (K + 3)) (.map A) (.map B) =
+        .ok (.map O) ∧ DescrC (FunA (E0 Nd L N)) (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) O ∧
+        ∀ w, gdw (E0 Nd L N) Nd exp (.map O) w ↔ gdw (E0 Nd L N) Nd exp (.map A) w ∧ ¬gdw (E0 Nd L N) Nd exp (.map B) w := by
+    intro A sA
+    obtain ⟨O, runO, sO, semO, -⟩ := descr_diff (FV := FVal (E0 Nd L N) (gdw (E0 Nd L N) Nd exp))
+      (groupOps no 1) (funOps 0) (m := K + 1) (by omega) sA sB
+    refine ⟨O, runO, sO, fun w => ?_⟩
+    rw [gdw_map_iff g no, gdw_map_iff g no, gdw_map_iff g no, semO _ _ (gptW _ _ _ w).2.2]
+    simp [Bool.and_eq_true]
+  by_cases ta : a = .atom "term"
+  · subst ta
+    obtain ⟨T, term, -⟩ := unfolded_term_fields
+    obtain ⟨O, runO, sO, sem⟩ := semO (gdw_unfolded_term no term ⟨GVal.atm .nil, wf_atm _⟩).2
+    have e₂ := runc (K + 3) (by omega)
+    rw [unf_diff_term _ (uB _ (by omega)) tb nB, diff_term_dyn _ term nB sB.static,
+      ← diff_maps_dyn _ (gdw_unfolded_term no term ⟨GVal.atm .nil, wf_atm _⟩).2.static sB.static nB, runO] at e₂
+    cases e₂
+    refine ⟨_, ⟨hc.1, Or.inr (Or.inr ⟨O, rfl, sO⟩)⟩, fun m hm => runc m (by omega), fun w => ?_⟩
+    rw [sem, eB]
+    exact ⟨fun h => ⟨tt w.1, h.2⟩, fun h => ⟨(gdw_unfolded_term no term w).1, h.2⟩⟩
+  obtain ⟨A, uA, sA, eA⟩ := eld_unf no ha ta
+  obtain ⟨O, runO, sO, sem⟩ := semO sA
+  have e₂ := runc (K + 3) (by omega)
+  rw [unf_diff _ (uA _ (by omega)) (uB _ (by omega)) ta tb eb nB, runO] at e₂; cases e₂
+  refine ⟨_, ⟨hc.1, Or.inr (Or.inr ⟨O, rfl, sO⟩)⟩, fun m hm => runc m (by omega), fun w => ?_⟩
+  rw [sem, eA, eB]
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
