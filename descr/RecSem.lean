@@ -21,6 +21,100 @@ theorem valid_descrC {Fn TF LF MF : Term → Prop} {X : List (Term × Term)} (v 
     · obtain ⟨fa, q, hq⟩ := b.atom w hw
       exact Or.inr (Or.inl ⟨rfl, fa, q, by simpa [amem, hw] using hq⟩)
 
+
+/-! The plain operations of the structural kinds, from what literals need of element types. -/
+
+section
+variable {V : Type} {E : Term → Prop} {den : Term → V → Prop} {tl : V → Prop}
+
+theorem tupleOps (K : Nat) (b : LitOk E den) : KindOps K "tuple" (TField E) (ValT E den) where
+  resp := valT_respT
+  wit := ⟨_, [], rfl⟩
+  top := fun t ht => by
+    rcases ht with ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨-, rfl⟩ | ⟨h, _⟩ <;> try simp at h
+    exact ⟨Or.inl ⟨_, rfl⟩, lh_top_leaf _, fun p _ => by rw [dn_tuple, denO_top]⟩
+  congr := fun fx fx' e p ⟨v, hv⟩ => by
+    rw [dn_tuple, dn_tuple, hv]
+    exact denO_congr tlit_not fx fx' e (valT_resp v)
+  union := fun fx fy => by
+    obtain ⟨w, run, fw, sem, le⟩ := tuple_union_lh (den := den) fx fy
+    exact ⟨w, fun m _ => by simp [Elixir.Module.Types.Descr.«bare_union/3», run], fw,
+      fun p ⟨v, hv⟩ => by rw [dn_tupleT hv, dn_tupleT hv, dn_tupleT hv, sem], le⟩
+  inter := fun fx fy => by
+    obtain ⟨w, run, fw, sem, le⟩ := tuple_inter_lh (den := den) fx fy
+    refine ⟨w, fun m _ => by simp [Elixir.Module.Types.Descr.«bare_intersection/3», run], fun _ => ⟨fw, le⟩,
+      fun p ⟨v, hv⟩ => ?_⟩
+    cases k : kept (.atom "tuple", w)
+    · rw [keptO_false k, dn_none, dn_tupleT hv, dn_tupleT hv, ← sem,
+        dropped_bdd (by rw [kept_name]; exact k) (tfield_nz fw), denTF_bot]
+    · rw [keptO_true k, dn_tupleT hv, dn_tupleT hv, dn_tupleT hv, sem]
+  diff := fun fx fy => by
+    obtain ⟨w, run, fw, sem, le⟩ := tuple_diff_lh b fx fy
+    refine ⟨w, fun m _ => by simp [Elixir.Module.Types.Descr.«bare_difference/3», run], fun k => ⟨fw, le (kept_ne_bot k)⟩,
+      fun p ⟨v, hv⟩ => ?_⟩
+    cases k : kept (.atom "tuple", w)
+    · rw [keptO_false k, dn_none, dn_tupleT hv, dn_tupleT hv, ← sem,
+        dropped_bdd (by rw [kept_name]; exact k) (tfield_nz fw), denTF_bot]
+    · rw [keptO_true k, dn_tupleT hv, dn_tupleT hv, dn_tupleT hv, sem]
+
+theorem listOps (K : Nat) (b : ElemBase E den) (wit : ∃ v, ListVal tl v) : KindOps K "list" (LF E) (ValLN E den tl) where
+  resp := fun _ ⟨v, _, e⟩ => e ▸ valL_resp v
+  wit := let ⟨v, hv⟩ := wit; ⟨_, v, hv, rfl⟩
+  top := fun t ht => by
+    rcases ht with ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨-, rfl⟩ | ⟨h, _⟩ | ⟨h, _⟩ <;> try simp at h
+    exact ⟨Bdd.leaf_iff.mpr ⟨_, _, _, rfl, b.term, b.term⟩, lh_leaf_list,
+      fun p _ => by simp [dn_list, denL, isListTop]⟩
+  congr := fun fx fx' e p ⟨v, _, hv⟩ => by
+    rw [dn_listL b fx hv, dn_listL b fx' hv]
+    exact nl_dL_resp fx e v
+  union := fun fx fy => by
+    obtain ⟨w, run, fw, sem, le⟩ := nl_bare_union b fx fy
+    exact ⟨w, fun m _ => run _, fw, fun p ⟨v, _, hv⟩ => by
+      rw [dn_listL b fw hv, dn_listL b fx hv, dn_listL b fy hv, sem], le⟩
+  inter := fun fx fy => by
+    obtain ⟨w, run, fw, sem, le⟩ := nl_bare_inter b fx fy
+    refine ⟨w, fun m _ => run _, fun _ => ⟨fw, le⟩, fun p ⟨v, _, hv⟩ => ?_⟩
+    cases k : kept (.atom "list", w)
+    · rw [keptO_false k, dn_none, dn_listL b fx hv, dn_listL b fy hv, ← sem,
+        dropped_bdd (by rw [kept_name]; exact k) (lf_nz fw), nl_dL_bot]
+    · rw [keptO_true k, dn_listL b fw hv, dn_listL b fx hv, dn_listL b fy hv, sem]
+  diff := fun {x y} fx fy => by
+    obtain ⟨w, run, fw, sem, le⟩ := nl_bare_diff b fx fy
+    refine ⟨w, fun m _ => run _, fun k => ⟨fw, le (kept_ne_bot k)⟩, fun p ⟨v, _, hv⟩ => ?_⟩
+    cases k : kept (.atom "list", w)
+    · rw [keptO_false k, dn_none, dn_listL b fx hv, dn_listL b fy hv, ← sem,
+        dropped_bdd (by rw [kept_name]; exact k) (lf_nz fw), nl_dL_bot]
+    · rw [keptO_true k, dn_listL b fw hv, dn_listL b fx hv, dn_listL b fy hv, sem]
+
+theorem mapOps (K : Nat) : KindOps K "map" (MField E) (ValMN E den) where
+  resp := fun _ ⟨w, e⟩ => e ▸ valM_resp w
+  wit := ⟨_, fun _ => none, rfl⟩
+  top := fun t ht => by
+    rcases ht with ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨-, rfl⟩ <;> try simp at h
+    exact ⟨Or.inl ⟨_, rfl⟩, lh_top_leaf _, fun p _ => by rw [dn_map, denO_top]⟩
+  congr := fun fx fx' e p ⟨w, hw⟩ => by
+    rw [dn_mapW hw, dn_mapW hw]
+    exact denMF_resp fx fx' e w
+  union := fun fx fy => by
+    obtain ⟨r, run, fr, sem, le⟩ := map_field_union (den := den) fx fy
+    exact ⟨r, fun m _ => run _, fr, fun p ⟨w, hw⟩ => by rw [dn_mapW hw, dn_mapW hw, dn_mapW hw, sem], le⟩
+  inter := fun fx fy => by
+    obtain ⟨r, run, fr, sem, le⟩ := map_field_inter (den := den) fx fy
+    refine ⟨r, fun m _ => run _, fun _ => ⟨fr, le⟩, fun p ⟨w, hw⟩ => ?_⟩
+    cases k : kept (.atom "map", r)
+    · rw [keptO_false k, dn_none, dn_mapW hw, dn_mapW hw, ← sem,
+        dropped_bdd (by rw [kept_name]; exact k) (mfield_nz fr), denMF_bot]
+    · rw [keptO_true k, dn_mapW hw, dn_mapW hw, dn_mapW hw, sem]
+  diff := fun fx fy => by
+    obtain ⟨r, run, fr, sem, le⟩ := map_field_diff (den := den) fx fy
+    refine ⟨r, fun m _ => run _, fun k => ⟨fr, le (kept_ne_bot k)⟩, fun p ⟨w, hw⟩ => ?_⟩
+    cases k : kept (.atom "map", r)
+    · rw [keptO_false k, dn_none, dn_mapW hw, dn_mapW hw, ← sem,
+        dropped_bdd (by rw [kept_name]; exact k) (mfield_nz fr), denMF_bot]
+    · rw [keptO_true k, dn_mapW hw, dn_mapW hw, dn_mapW hw, sem]
+
+end
+
 /-- Semantic element types of a group: the top type, its nodes, and maps over the fields of the semantic layer whose
 literals hold basic types and nodes, under the deep invariant. -/
 def ELd (Nd L : List Term) (N : Nat) (x : Term) : Prop :=
@@ -105,6 +199,40 @@ theorem e0Base : ElemBase (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) where
     · exact Or.inl rfl
     · exact Or.inr (Or.inl ⟨X, rfl⟩)
     · exact Or.inr (Or.inr (no.shape a mn))
+
+end
+
+
+/-- The plain operations of function fields over any element types. -/
+theorem funOps {E : Term → Prop} (K : Nat) : FunCOps (K + 1) (FunA E) True where
+  funF := FunA.funF
+  union := fun {x y} hx hy m w hm run => by
+    obtain ⟨w', run', fw, le⟩ := funA_union hx hy
+    obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
+    rw [run'] at run; cases run
+    exact ⟨fw, fun _ => le⟩
+  inter := fun {x y} hx hy m w hm run kw => by
+    obtain ⟨w', run', k⟩ := funA_inter hx hy
+    obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
+    rw [run'] at run; cases run
+    exact ⟨(k kw).1, fun _ => (k kw).2⟩
+  diff := fun {x y} hx hy m w hm run kw => by
+    obtain ⟨w', run', k⟩ := funA_diff hx hy
+    obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
+    rw [run'] at run; cases run
+    exact ⟨(k kw).1, fun _ => (k kw).2⟩
+
+section
+variable {Nd L : List Term} {N : Nat} {exp : Term → Term} (no : NodesOk Nd L N exp)
+include no
+
+/-- The plain operations of the fields of the group. -/
+theorem groupOps (K : Nat) : KindsOps K (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N))
+    (ValT (E0 Nd L N) (gdw (E0 Nd L N) Nd exp)) (ValLN (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) tlw)
+    (ValMN (E0 Nd L N) (gdw (E0 Nd L N) Nd exp)) :=
+  ⟨tupleOps K (e0Base no).toLitOk,
+    listOps K (e0Base no) ⟨⟨[⟨.atm .nil, wf_atm _⟩], ⟨.atm .nil, wf_atm _⟩⟩, by simp, by simp [tlw, GVal.IsList]⟩,
+    mapOps K⟩
 
 end
 
