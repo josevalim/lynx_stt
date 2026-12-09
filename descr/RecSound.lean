@@ -805,4 +805,111 @@ theorem descr_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd
 
 end
 
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+/-- A kind check of a field holding a value, under a seen set without its key whose keys hold no values smaller than
+the value, answers false. -/
+theorem kind_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K')
+    (IH : ∀ s < n, SoundAt FunTop Nd L N exp K' s) {name : String} {x : Term}
+    (fx : FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) name x) {S : List (Term × Term)}
+    (fresh : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom name) x) e.1)
+      (.cons (.atom name) x) e.1 = .eq)) = Bool.false)
+    {t : Nat} (gS : GoodB FunTop Nd L N exp S t) {w : GW} (hw : keyDen Nd L N exp (.cons (.atom name) x) w)
+    (le : sz w ≤ t) (lt : sz w < n) {m : Nat} (hm : K' + 4 ≤ m) :
+    Elixir.Module.Types.Descr.«empty_key?/3» (D m) (.atom name) x (.map S) = .ok (.atom "false") := by
+  rcases fieldC_cases fx with rfl | rfl | rfl | rfl | rfl | rfl
+  · simp [Elixir.Module.Types.Descr.«empty_key?/3»]
+  · simp [Elixir.Module.Types.Descr.«empty_key?/3»]
+  · have := fieldC_fun fx
+    subst this
+    exact fun_top_ne _ _
+  · simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using
+      list_step g no hK ops dops IH (fieldC_list fx) fresh gS hw le lt (m := m) (by omega)
+  · simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using
+      tuple_step g no hK ops dops IH (fieldC_tuple fx) fresh gS hw le lt (m := m) (by omega)
+  · simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using
+      map_step g no hK ops dops jops IH (fieldC_map fx) fresh gS hw le lt (m := m) hm
+
+/-- Semantic types unfold, the top type included, to map types holding the same values. -/
+theorem eld_unfT {a : Term} (ha : ELd FunTop Nd L N a) :
+    ∃ A, (∀ m, 3 ≤ m → Unf (D m) a A) ∧
+      DescrC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) A ∧
+      (∀ w, gdw (E0 Nd L N) Nd exp a w ↔ gdw (E0 Nd L N) Nd exp (.map A) w) := by
+  by_cases ta : a = .atom "term"
+  · subst ta
+    obtain ⟨T, term, -⟩ := unfolded_term_fields
+    obtain ⟨-, sT⟩ := gdw_unfolded_term no term ⟨GVal.atm .nil, wf_atm _⟩
+    exact ⟨T, fun m _ => Or.inl ⟨rfl, term⟩, sT, fun w =>
+      ⟨fun _ => (gdw_unfolded_term no term w).1, fun _ => gden_term (term_notin no) w.1⟩⟩
+  · exact eld_unf no ha ta
+
+/-- The inclusion check of semantic types, under a seen set whose keys hold no values below a size, answers true only
+when the values below the size of the first are in the second. -/
+theorem edsub_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K')
+    (IH : ∀ s < n, SoundAt FunTop Nd L N exp K' s) {a b : Term} (ha : ELd FunTop Nd L N a)
+    (hb : ELd FunTop Nd L N b) {S : List (Term × Term)} (gS : GoodB FunTop Nd L N exp S n) {m : Nat}
+    (hm : K' + 4 ≤ m)
+    (run : Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) a b (.map S) = .ok (.atom "true"))
+    (w : GW) (lt : sz w < n) (hw : gdw (E0 Nd L N) Nd exp a w) : gdw (E0 Nd L N) Nd exp b w := by
+  by_cases tb : b = .atom "term"
+  · subst tb; exact gden_term (term_notin no) w.1
+  obtain ⟨A, uA, sA, eA⟩ := eld_unfT g no ha
+  obtain ⟨B, uB, sB, eB⟩ := eld_unfT g no hb
+  rw [unf_edsub _ (uA m (by omega)) (uB m (by omega)) tb sA.static sB.static, edsub_walk _ A B _ sA.static] at run
+  have walk := iterator_soundS (D m) B (.map S) (mapEntries A) run
+  rw [eA, gdw_map_iff g no] at hw
+  rw [eB, gdw_map_iff g no]
+  have pt := (gptW (E0 Nd L N) Nd exp w).2
+  generalize hq : (gptW (E0 Nd L N) Nd exp w).1 = q at hw pt ⊢
+  obtain ⟨name, p⟩ := q
+  simp only at hw pt ⊢
+  have hq₁ : (gptW (E0 Nd L N) Nd exp w).1.1 = name := by rw [hq]
+  have hq₂ : (gptW (E0 Nd L N) Nd exp w).1.2 = p := by rw [hq]
+  cases hA : mapLookup A (.atom name) with
+  | none => rw [hA, dn_none] at hw; cases hw
+  | some x =>
+  rw [hA] at hw
+  refine Classical.byContradiction fun nb => ?_
+  have nb' : dn name (mapLookup B (.atom name)) p = Bool.false := by simpa using nb
+  obtain ⟨e, me, qe, ex'⟩ := lookup_entry hA
+  have e1 : e.1 = .atom name := by simpa using Lynx.Term.compareExact_eq_symm qe
+  have key := walk e me
+  rw [e1, ex'] at key
+  have fresh : ∀ y, FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) name y →
+      dn name (some y) p = Bool.true →
+      S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom name) y) e.1)
+        (.cons (.atom name) y) e.1 = .eq)) = Bool.false := fun y fy hy => by
+    cases h : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom name) y) e.1)
+      (.cons (.atom name) y) e.1 = .eq))
+    · rfl
+    · obtain ⟨e, me, c⟩ := List.any_eq_true.mp h
+      have := gS e me _ (Or.inr ⟨name, y, rfl, fy⟩) (of_decide_eq_true c) w
+        (Or.inr ⟨name, y, rfl, hq₁, by rw [hq₂]; exact hy⟩)
+      omega
+  have step := fun y fy hy => kind_step g no hK ops dops jops IH (name := name) (x := y) fy (fresh y fy hy) gS
+    (w := w) (Or.inr ⟨name, y, rfl, hq₁, by rw [hq₂]; exact hy⟩) (Nat.le_of_lt lt) lt (m := m) hm
+  have fx := sA.fields name x hA
+  rcases key with ⟨y, w', hy, rd, e⟩ | ⟨hy, e⟩
+  · obtain ⟨w'', rd', k, sem⟩ := fieldC_diff (groupOps no 1) no.fn.ops (m := m) (by omega) fx (sB.fields name y hy)
+    rw [rd] at rd'; cases rd'
+    have hd := sem p pt.2
+    rw [hy] at nb'
+    rw [hw, nb'] at hd
+    cases kw : kept (.atom name, w')
+    · rw [keptO_false kw, dn_none] at hd; cases hd
+    · rw [keptO_true kw] at hd
+      rcases e with rfl | rfl | e
+      · simp [kept] at kw
+      · simp [kept] at kw
+      · rw [step w' (k kw).1 (by simpa using hd)] at e; simp at e
+  · rw [step x fx hw] at e; simp at e
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
