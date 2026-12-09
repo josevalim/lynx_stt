@@ -3719,7 +3719,6 @@ structure TailSem (E : Term → Prop) (den : Term → V → Prop) (tl : V → Pr
   unfold : ∀ {e : Term}, E e → ∃ e', (∀ m, 3 ≤ m → Elixir.Module.Types.Descr.«list_tail_unfold/1» (D m) e = .ok e') ∧
     E e' ∧
     ∀ v, den e' v ↔ den e v ∧ ¬tl v
-  witness : ∃ v, ¬tl v
 
 theorem lit_shape {k k' : Int} {a b a' b' : Term} (h : Term.tuple #[.integer k, a, b] = .tuple #[.integer k', a', b']) :
     a = a' ∧ b = b' := by
@@ -4075,12 +4074,12 @@ theorem list_bdd_val (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E 
 
 /-- List BDDs that no list satisfies are empty. -/
 theorem list_empty_val (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E K V den Safe) {tl : V → Prop}
-    (tsem : TailSem E den tl) {m : Nat} (hm : K + 2 ≤ m) {r : Term} (wr : Bdd (LLit E) r) (S : List (Term × Term))
+    (tsem : TailSem E den tl) (twit : ∃ v, ¬tl v) {m : Nat} (hm : K + 2 ≤ m) {r : Term} (wr : Bdd (LLit E) r) (S : List (Term × Term))
     (safe : ∀ S', Erlang.maps.«put/3» (.cons (.atom "list") r) (.atom "true") (.map S) = .ok (.map S') → Safe S')
     (unsat : ∀ v : LV V, v.xs ≠ [] → ¬tl v.last → eval (valL E den v) r = Bool.false) :
     Elixir.Module.Types.Descr.«list_empty?/2» (D m) r (.map S) = .ok (.atom "true") := by
   obtain ⟨x₀⟩ := sem.inhabited
-  obtain ⟨y₀, hy₀⟩ := tsem.witness
+  obtain ⟨y₀, hy₀⟩ := twit
   by_cases top : r = .tuple #[.integer 46675407, .atom "term", .atom "term"]
   · subst top
     have := unsat ⟨[x₀], y₀⟩ (by simp) hy₀
@@ -4164,7 +4163,7 @@ theorem tail_term_lookup : ∃ T, (∀ d, Elixir.Module.Types.Descr.«list_tail_
       simp [mapLookup, List.find?, compareExact_eq_atom, na] at h
 
 theorem tailF : TailSem LElem denF tlF := by
-  refine ⟨fun {e} he => ?_, ⟨.bit 0, by simp [tlF]⟩⟩
+  refine ⟨fun {e} he => ?_⟩
   rcases he with rfl | ⟨M, rfl, bM⟩
   · obtain ⟨T, run, look⟩ := tail_term_lookup
     have den : ∀ v, denF (.map T) v ↔ denF (.map tailTerm) v := fun v => by
@@ -5180,7 +5179,7 @@ theorem EF.semS (ef : EF nd E V den tl K) (N : Nat) : ElemSemS (EB E N) K V den 
     exact h N ha.2 hb.2 hS
 
 theorem EF.tsem (ef : EF nd E V den tl K) (N : Nat) : TailSem (EB E N) den tl :=
-  ⟨fun he => let ⟨e', run, he', h, hl⟩ := ef.tail he.1; ⟨e', fun m hm => run m (by omega), ⟨he', by have := he.2; omega⟩, h⟩, ef.tl_witness⟩
+  ⟨fun he => let ⟨e', run, he', h, hl⟩ := ef.tail he.1; ⟨e', fun m hm => run m (by omega), ⟨he', by have := he.2; omega⟩, h⟩⟩
 
 end
 

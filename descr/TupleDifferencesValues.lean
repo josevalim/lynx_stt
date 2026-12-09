@@ -2589,7 +2589,7 @@ theorem nl_list_empty (ef : EF nd E V den tl K) {x : Term} (wx : Bdd (LLit E) x)
       exact nl_list_sound (ef.ops _ one) (ef.dops _) (ef.semS _).soundS (ef.tsem _) (Nat.le_refl _) wb S fresh safe
         (by simpa [boolAtom] using run) v lv.1 lv.2
     · intro unsat
-      have := list_empty_val (ef.ops _ one) (ef.dops _) (ef.semS _) (ef.tsem _) (Nat.le_refl _) wb S
+      have := list_empty_val (ef.ops _ one) (ef.dops _) (ef.semS _) (ef.tsem _) ef.tl_witness (Nat.le_refl _) wb S
         (fun S' put => by
           simp only [Erlang.maps.«put/3», Except.ok.injEq, Term.map.injEq] at put
           subst put; rw [mapPut_fresh fresh]; exact safe)
