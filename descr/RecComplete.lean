@@ -85,12 +85,12 @@ theorem finite_nsem {E : Term → Prop} (Ts : List Term) (hT : ∀ t ∈ Ts, Map
     refine msem_keys.mp (Classical.byContradiction fun ms => ?_)
     obtain ⟨q, mq, nq⟩ := miss ms
     have := h q
-    simp only [restrictMW, if_pos (sub _ mt q mq)] at this
+    simp only [restrictMW, sub _ mt q mq, ite_true] at this
     exact nq this
   · intro h q
     by_cases mq : q ∈ Q
-    · simp only [restrictMW, if_pos mq]; exact h q
-    · simp only [restrictMW, if_neg mq]
+    · simp only [restrictMW, mq, ite_true]; exact h q
+    · simp only [restrictMW, mq, ite_false]
       cases q with
       | atom s =>
         cases hl : mapLookup l (.atom s) with
@@ -139,7 +139,7 @@ def gwMp (fs : List (MKey × GW)) : GW :=
 def gwFn : GW := ⟨.fn 0 [], GVal.wf_of (by simp [GVal.Local]) fun _ hc => by
   obtain ⟨r, mr, -⟩ := (show ∃ r ∈ ([] : List (List (Option GVal) × Option GVal)), _ from hc); simp at mr⟩
 
-def gwBit (i : Nat) (h : i < 8) : GW := ⟨.bit i, GVal.wf_of h fun c hc => hc.elim⟩
+def gwBit (i : Nat) (h : i < 8) : GW := ⟨.bit i, GVal.wf_of h fun _ hc => hc.elim⟩
 
 section
 variable {Nd L : List Term} {N : Nat} {exp : Term → Term}
@@ -239,7 +239,7 @@ variable (Nd L N exp) in
 /-- Seen sets whose keys hold no values. -/
 def AllEmpty (S : List (Term × Term)) : Prop := ∀ n, GoodB FunTop Nd L N exp S n
 
-omit g in
+omit g no in
 theorem allEmpty_nil : AllEmpty Nd L N exp [] := fun _ e me => by simp at me
 
 omit g in
@@ -723,7 +723,7 @@ theorem disj_seen_true {d : Dispatcher} {kind : String} {x y : Term} {S : List (
       obtain ⟨e, me, he⟩ := List.any_eq_true.mp seen
       exact List.any_eq_true.mpr ⟨e, me, by simpa [Term.equalExact_eq_decide] using of_decide_eq_true he⟩
     simp [Erlang.erlang.«=:=/2», ne, Term.false, Erlang.erlang.«is_map_key/2»]
-    rw [if_pos seen']
+    rw [ite_eq_left_of_eq_true (c := _ = _) _ _ (eq_true seen')]
     rfl
 
 section
@@ -893,6 +893,7 @@ theorem keyDen_map {A : List (Term × Term)} {name : String} {x : Term} (hx : ma
   rw [gdw_map_iff g no, hn, hx]
   exact hd
 
+omit g no in
 /-- The runs of the checks after a given depth from their totality. -/
 theorem empty_transfer {K' : Nat} (ops : ElemOk (ELd FunTop Nd L N) K') {a : Term} (ha : ELd FunTop Nd L N a)
     (S : List (Term × Term)) {M : Nat} (hM : K' ≤ M)
@@ -1051,6 +1052,163 @@ theorem edsub_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L
       rw [gdw_map_iff g no, hn, hy] at this
       rw [this] at hs
       simp at hs
+
+end
+
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+/-- Disjointness checks answer true on disjoint semantic types, when the checks below the seen set are complete. -/
+theorem disj_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K') {S : List (Term × Term)}
+    (hS : AllEmpty Nd L N exp S)
+    (IH : ∀ S', AllEmpty Nd L N exp S' → left (univ Nd L N) S' < left (univ Nd L N) S →
+      CompAt Nd L N exp (K' + 12) S')
+    {a b : Term} (ha : ELd FunTop Nd L N a) (hb : ELd FunTop Nd L N b) {M : Nat} (hM : K' + 22 ≤ M)
+    (disj : ∀ w, gdw (E0 Nd L N) Nd exp a w → gdw (E0 Nd L N) Nd exp b w → False) :
+    Elixir.Module.Types.Descr.«disjoint_seen?/3» (D M) a b (.map S) = .ok (.atom "true") := by
+  have viaInter : (Elixir.Module.Types.Descr.«bare_intersection/2» (D M) a b).bind
+      (fun c => Elixir.Module.Types.Descr.«empty_seen?/2» (D M) c (.map S)) = .ok (.atom "true") := by
+    obtain ⟨c, hc, runc, semc⟩ := eld_inter g no ha hb
+    rw [runc M (by omega)]
+    exact empty_comp g no hK ops dops jops hS IH hc (by omega) fun w h => disj w ((semc w).mp h).1 ((semc w).mp h).2
+  rcases ha.2 with rfl | mn | ⟨A, rfl, sA⟩
+  · rw [disj_seen_nonmap_l _ _ _ (fun X h => by cases h)]; exact viaInter
+  · obtain ⟨k, x, S', e⟩ := no.shape _ mn
+    rw [disj_seen_nonmap_l _ _ _ (fun X h => by rw [e] at h; cases h)]; exact viaInter
+  rcases hb.2 with rfl | mn | ⟨B, rfl, sB⟩
+  · rw [disj_seen_nonmap_r _ _ _ (fun X h => by cases h)]; exact viaInter
+  · obtain ⟨k, x, S', e⟩ := no.shape _ mn
+    rw [disj_seen_nonmap_r _ _ _ (fun X h => by rw [e] at h; cases h)]; exact viaInter
+  have hA := hashD_map.mp ha.1
+  have hB := hashD_map.mp hb.1
+  have calls : ∀ {X Y : List (Term × Term)}, DescrC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N))
+      (MField (E0 Nd L N)) X → DescrC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) Y →
+      HashDE N (· ∈ L) X → HashDE N (· ∈ L) Y →
+      (∀ w, gdw (E0 Nd L N) Nd exp (.map X) w → gdw (E0 Nd L N) Nd exp (.map Y) w → False) →
+      ∀ e ∈ mapEntries X, ∀ y, mapLookup Y e.1 = some y → ∀ d', K' + 16 ≤ d' → DisjAll d' (.map S) e.1 e.2 y := by
+    intro X Y sX sY hX hY dXY e me y hy d' hd
+    have hx := mapLookup_of_mem_mapEntries me
+    obtain ⟨name, -, key⟩ := sX.keys e.1 (by simp [hx])
+    rw [key] at hx hy ⊢
+    have fx := sX.fields name e.2 hx
+    have fy := sY.fields name y hy
+    have hxH := hashD_mapLookup hX hx
+    have hyH := hashD_mapLookup hY hy
+    refine ⟨fun lz => ?_, fun lz => ?_⟩
+    · refine lazy_disj_comp g no hK ops dops jops hS IH fx fy (by rcases lz with h | h | h <;>
+        simp only [Term.atom.injEq] at h <;> simp [h]) hxH hyH (fun v h => ?_) hd
+      rcases h with ⟨mk, -⟩ | ⟨K₁, z, e', -⟩ | ⟨K₁, x₁, y₁, e', hn, dx, dy⟩
+      · obtain ⟨k, z, S', e''⟩ := no.shape _ mk; simp [disjKey] at e''
+      · simp [disjKey] at e'
+      · simp only [disjKey, Term.cons.injEq, Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, Term.atom.injEq,
+          and_true, true_and] at e'
+        obtain ⟨rfl, rfl, rfl⟩ := e'
+        exact dXY v (keyDen_map g no hx (Or.inr (Or.inl ⟨_, _, rfl, hn, dx⟩)))
+          (keyDen_map g no hy (Or.inr (Or.inl ⟨_, _, rfl, hn, dy⟩)))
+    · obtain ⟨w', run, k, sem⟩ := fieldC_inter (FV := FVal (E0 Nd L N) (gdw (E0 Nd L N) Nd exp)) (groupOps no 1)
+        no.fn.ops (m := d') (by omega) fx fy
+      refine ⟨w', run, ?_⟩
+      cases kw : kept (.atom name, w')
+      · exact Or.inl rfl
+      · refine Or.inr (kind_comp g no hK ops dops jops hS IH (k kw).1
+          (inter_hash g no fx fy hxH hyH (by omega) run kw) (fun v h => ?_) (by omega))
+        obtain ⟨hn, hd⟩ := keyDen_kind no h
+        have hs := sem (gptW (E0 Nd L N) Nd exp v).1.2 (by rw [← hn]; exact (gptW (E0 Nd L N) Nd exp v).2.2)
+        rw [keptO_true kw, hd] at hs
+        have dx : dn name (some e.2) (gptW (E0 Nd L N) Nd exp v).1.2 = Bool.true := by
+          cases h₁ : dn name (some e.2) (gptW (E0 Nd L N) Nd exp v).1.2
+          · rw [h₁] at hs; simp at hs
+          · rfl
+        have dy : dn name (some y) (gptW (E0 Nd L N) Nd exp v).1.2 = Bool.true := by
+          cases h₁ : dn name (some y) (gptW (E0 Nd L N) Nd exp v).1.2
+          · rw [h₁] at hs; simp at hs
+          · rfl
+        exact dXY v (by rw [gdw_map_iff g no, hn, hx]; exact dx) (by rw [gdw_map_iff g no, hn, hy]; exact dy)
+  obtain ⟨sa, hsa⟩ : ∃ sa : Int, Erlang.erlang.«map_size/1» (.map A) = .ok (.integer sa) :=
+    ⟨_, by simp [Erlang.erlang.«map_size/1»]; rfl⟩
+  obtain ⟨sb, hsb⟩ : ∃ sb : Int, Erlang.erlang.«map_size/1» (.map B) = .ok (.integer sb) :=
+    ⟨_, by simp [Erlang.erlang.«map_size/1»]; rfl⟩
+  rw [disj_seen_maps _ _ _ _ sA.static sB.static, Elixir.Module.Types.Descr.«non_disjoint_intersection?/3».eq_def]
+  by_cases gt : sa > sb
+  · have walk := iter_disj_false_seen (K' + 16) A (.map S) (mapEntries B) (descrC_keys sB)
+      (calls sB sA hB hA fun w h₁ h₂ => disj w h₂ h₁) M (by have := descrC_six sB; omega)
+    simp [hsa, hsb, gt, Erlang.maps.«iterator/1»]
+    rw [walk]
+    rfl
+  · have walk := iter_disj_false_seen (K' + 16) B (.map S) (mapEntries A) (descrC_keys sA) (calls sA sB hA hB disj) M
+      (by have := descrC_six sA; omega)
+    simp [hsa, hsb, gt, Erlang.maps.«iterator/1»]
+    rw [walk]
+    rfl
+
+/-- The checks of the semantic types of a group are complete at seen sets whose keys hold no values. -/
+theorem comp_all {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K') :
+    ∀ S, AllEmpty Nd L N exp S → CompAt Nd L N exp (K' + 12) S := by
+  suffices h : ∀ n S, left (univ Nd L N) S ≤ n → AllEmpty Nd L N exp S → CompAt Nd L N exp (K' + 12) S from
+    fun S hS => h _ S (Nat.le_refl _) hS
+  intro n
+  induction n with
+  | zero =>
+    intro S hl hS
+    have IH : ∀ S', AllEmpty Nd L N exp S' → left (univ Nd L N) S' < left (univ Nd L N) S →
+        CompAt Nd L N exp (K' + 12) S' := fun S' _ lt => absurd lt (by omega)
+    exact ⟨fun a m ha hm none => empty_transfer ops ha S (M := m + 22) (by omega)
+        (empty_comp g no hK ops dops jops hS IH ha (by omega) none) (by omega),
+      fun a b m ha hb hm incl => by
+        obtain ⟨s, rs⟩ := ops.sub ha hb S
+        have e := (rs (m + 22) (by omega)).symm.trans (edsub_comp g no hK ops dops jops hS IH ha hb (by omega) incl)
+        rw [rs m (by omega)]; cases s <;> simp_all [boolAtom],
+      fun a b m ha hb hm d => by
+        obtain ⟨s, rs⟩ := jops.disj ha hb S
+        have e := (rs (m + 22) (by omega)).symm.trans (disj_comp g no hK ops dops jops hS IH ha hb (by omega) d)
+        have r := rs m (by omega)
+        dsimp only at r
+        rw [r]; cases s <;> simp_all [boolAtom]⟩
+  | succ n ih =>
+    intro S hl hS
+    have IH : ∀ S', AllEmpty Nd L N exp S' → left (univ Nd L N) S' < left (univ Nd L N) S →
+        CompAt Nd L N exp (K' + 12) S' := fun S' hS' lt => ih S' (by omega) hS'
+    exact ⟨fun a m ha hm none => empty_transfer ops ha S (M := m + 22) (by omega)
+        (empty_comp g no hK ops dops jops hS IH ha (by omega) none) (by omega),
+      fun a b m ha hb hm incl => by
+        obtain ⟨s, rs⟩ := ops.sub ha hb S
+        have e := (rs (m + 22) (by omega)).symm.trans (edsub_comp g no hK ops dops jops hS IH ha hb (by omega) incl)
+        rw [rs m (by omega)]; cases s <;> simp_all [boolAtom],
+      fun a b m ha hb hm d => by
+        obtain ⟨s, rs⟩ := jops.disj ha hb S
+        have e := (rs (m + 22) (by omega)).symm.trans (disj_comp g no hK ops dops jops hS IH ha hb (by omega) d)
+        have r := rs m (by omega)
+        dsimp only at r
+        rw [r]; cases s <;> simp_all [boolAtom]⟩
+
+end
+
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+/-- The emptiness, inclusion, and disjointness checks of the semantic types of a group are exact at every seen set
+whose keys hold no values, the empty one included: the element types of a group are exact element types. -/
+theorem group_exact {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K') {S : List (Term × Term)}
+    (hS : AllEmpty Nd L N exp S) :
+    ElemSemS (ELd FunTop Nd L N) (K' + 12) GW (gdw (E0 Nd L N) Nd exp) (· = S) ∧
+      ElemDisjSem (ELd FunTop Nd L N) (K' + 12) GW (gdw (E0 Nd L N) Nd exp) (· = S) :=
+  exactAt g no hK ops dops jops hS (comp_all g no hK ops dops jops S hS)
+
+/-- With no seen set, the checks of the semantic types of a group are exact. -/
+theorem group_exact_nil {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K') :
+    ElemSemS (ELd FunTop Nd L N) (K' + 12) GW (gdw (E0 Nd L N) Nd exp) (· = []) ∧
+      ElemDisjSem (ELd FunTop Nd L N) (K' + 12) GW (gdw (E0 Nd L N) Nd exp) (· = []) :=
+  group_exact g no hK ops dops jops allEmpty_nil
 
 end
 
