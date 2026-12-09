@@ -2438,7 +2438,7 @@ theorem union_map {A B : List (Term × Term)} (hA : DE (level t n).E (.map A)) (
   obtain ⟨U, rU, -⟩ := union_any k A B sA.static sB.static (fun q h => let ⟨name, _, e⟩ := sB.keys q h; ⟨name, e⟩)
     (fun q x y hx hy => by
       obtain ⟨name, -, rfl⟩ := sA.keys q (by rw [hx]; rfl)
-      obtain ⟨u, ru, -⟩ := fieldC_union (tks (level t n)) (tfc (level t n)) (m := k) (by omega)
+      obtain ⟨u, ru, -⟩ := fieldC_union (FV := FVal (level t n).E (level t n).den) (tks (level t n)).ops (tfc (level t n)).toFunCOps (m := k) (by omega)
         (sA.fields _ _ hx) (sB.fields _ _ hy)
       exact ⟨u, ru⟩)
   have e := (rc (k + 1) hm).symm.trans rU

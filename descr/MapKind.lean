@@ -4852,7 +4852,7 @@ theorem de_union (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a b : Term} (ha :
   have hN : 0 < max (lh (.map A)) (lh (.map B)) + 1 := by omega
   obtain ⟨c, -, run⟩ := (st.ops hN).2.2.union (st.nest (Or.inr ⟨A, rfl, sA⟩) (by omega))
     (st.nest (Or.inr ⟨B, rfl, sB⟩) (by omega))
-  obtain ⟨U, run', sU, sem, le'⟩ := descr_union st.ks st.fc (m := K + 14) (by omega) sA sB
+  obtain ⟨U, run', sU, sem, le'⟩ := descr_union (FV := FV) st.ks.ops st.fc.toFunCOps (m := K + 14) (by omega) sA sB
   have le := le' trivial
   have e := (run (K + 15) (by omega)).symm.trans run'
   simp only [Except.ok.injEq] at e
@@ -4872,7 +4872,7 @@ theorem de_inter (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a b : Term} (ha :
   have hN : 0 < max (lh (.map A)) (lh (.map B)) + 1 := by omega
   obtain ⟨c, -, run⟩ := (st.ops hN).1.inter (st.nest (Or.inr ⟨A, rfl, sA⟩) (by omega))
     (st.nest (Or.inr ⟨B, rfl, sB⟩) (by omega))
-  obtain ⟨U, run', sU, sem, le'⟩ := descr_inter st.ks st.fc (m := K + 8) (by omega) sA sB
+  obtain ⟨U, run', sU, sem, le'⟩ := descr_inter (FV := FV) st.ks.ops st.fc.toFunCOps (m := K + 8) (by omega) sA sB
   have le := le' trivial
   have e := (run (K + 9) (by omega)).symm.trans run'
   simp only [Except.ok.injEq] at e
@@ -4917,7 +4917,7 @@ theorem de_diff (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a b : Term} (ha : 
     (st.nest (Or.inr ⟨B, rfl, sB⟩) (by omega))
   rcases ha with rfl | ⟨A, rfl, sA⟩
   · obtain ⟨T, term, sT, -, lT, all⟩ := termC (FV := FV) st.ks st.ftop
-    obtain ⟨U, run', sU, sem, le'⟩ := descr_diff st.ks st.fc (m := K + 4) (by omega) sT sB
+    obtain ⟨U, run', sU, sem, le'⟩ := descr_diff (FV := FV) st.ks.ops st.fc.toFunCOps (m := K + 4) (by omega) sT sB
     have le := le' trivial
     have e := (run (K + 6) (by omega)).symm.trans
       ((diff_term_left _ term sT.static sB.static nB).trans run')
@@ -4927,7 +4927,7 @@ theorem de_diff (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a b : Term} (ha : 
     simp only [denD_map, sem _ _ v.2.2, all _ v.2.1 _ v.2.2, denD_term, true_and, Bool.true_and,
       Bool.not_eq_true']
     cases dn v.1.1 (mapLookup B (.atom v.1.1)) v.1.2 <;> simp
-  · obtain ⟨U, run', sU, sem, le'⟩ := descr_diff st.ks st.fc (m := K + 4) (by omega) sA sB
+  · obtain ⟨U, run', sU, sem, le'⟩ := descr_diff (FV := FV) st.ks.ops st.fc.toFunCOps (m := K + 4) (by omega) sA sB
     have le := le' trivial
     have e := (run (K + 6) (by omega)).symm.trans run'
     simp only [Except.ok.injEq] at e
@@ -5618,21 +5618,21 @@ theorem fdom (ef : EF nd E V den tl K) {H : Nat} (one : 1 ≤ H) {S : List (Term
   · obtain ⟨c, tc, run⟩ := dm.union ha.1 hb.1
     obtain ⟨-, A, rfl, sA, lA⟩ := ha
     obtain ⟨-, B, rfl, sB, lB⟩ := hb
-    obtain ⟨U, run', sU, sem, le⟩ := descr_union (kinds ef) (fcOf (K + 2)) (m := K + 7) (by omega) sA sB
+    obtain ⟨U, run', sU, sem, le⟩ := descr_union (kinds ef).ops (fcOf (K + 2)).toFunCOps (m := K + 7) (by omega) sA sB
     rw [run (K + 8) (by omega)] at run'; cases run'
     refine ⟨_, ⟨tc, U, rfl, sU, by have := le trivial; omega⟩, fun m hm => run m (by omega), fun x => ?_⟩
     rw [sem2 (· || ·) sem x, ddenM, ddenM, Bool.or_eq_true]
   · obtain ⟨c, tc, run⟩ := dm.inter ha.1 hb.1
     obtain ⟨-, A, rfl, sA, lA⟩ := ha
     obtain ⟨-, B, rfl, sB, lB⟩ := hb
-    obtain ⟨U, run', sU, sem, le⟩ := descr_inter (kinds ef) (fcOf (K + 2)) (m := K + 7) (by omega) sA sB
+    obtain ⟨U, run', sU, sem, le⟩ := descr_inter (kinds ef).ops (fcOf (K + 2)).toFunCOps (m := K + 7) (by omega) sA sB
     rw [run (K + 8) (by omega)] at run'; cases run'
     refine ⟨_, ⟨tc, U, rfl, sU, by have := le trivial; omega⟩, fun m hm => run m (by omega), fun x => ?_⟩
     rw [sem2 (· && ·) sem x, ddenM, ddenM, Bool.and_eq_true]
   · obtain ⟨c, tc, run⟩ := dm.diff ha.1 hb.1
     obtain ⟨-, A, rfl, sA, lA⟩ := ha
     obtain ⟨-, B, rfl, sB, lB⟩ := hb
-    obtain ⟨U, run', sU, sem, le⟩ := descr_diff (kinds ef) (fcOf (K + 2)) (m := K + 6) (by omega) sA sB
+    obtain ⟨U, run', sU, sem, le⟩ := descr_diff (kinds ef).ops (fcOf (K + 2)).toFunCOps (m := K + 6) (by omega) sA sB
     rw [run (K + 8) (by omega)] at run'; cases run'
     refine ⟨_, ⟨tc, U, rfl, sU, by have := le trivial; omega⟩, fun m hm => run m (by omega), fun x => ?_⟩
     rw [sem2 (fun a b => a && !b) sem x, ddenM, ddenM]
@@ -5918,7 +5918,7 @@ theorem combo_inter {nd : Term} {K : Nat} {Fn TF LF MF : Term → Prop} {TV LV M
   have sB' := comboMap_descr fz sB cB
   obtain ⟨I', run', look, keysI⟩ := inter_lookup m A B sA.static sB.static fun q x y hx hy => by
     obtain ⟨name, -, rfl⟩ := sA.keys q (by simp [hx])
-    obtain ⟨w, run, -⟩ := fieldC_inter ks fc hm (descr_unrestrict' (sA'.fields name x hx))
+    obtain ⟨w, run, -⟩ := fieldC_inter (FV := FVT) ks.ops fc.toFunCOps hm (descr_unrestrict' (sA'.fields name x hx))
       (descr_unrestrict' (sB'.fields name y hy))
     exact ⟨w, run⟩
   have e := run.symm.trans run'
@@ -5928,7 +5928,7 @@ theorem combo_inter {nd : Term} {K : Nat} {Fn TF LF MF : Term → Prop} {TV LV M
     (fun q x y => Elixir.Module.Types.Descr.«bare_intersection/3» (D m) q x y)
     (fun name => ⟨(look name).1, (look name).2.1, fun x y w hx hy r => by rw [(look name).2.2 x y w hx hy r]; rfl⟩)
     keysI (fun name x y fx fy => by
-      obtain ⟨w, run, k, sem⟩ := fieldC_inter ks fc hm (descr_unrestrict' fx) (descr_unrestrict' fy)
+      obtain ⟨w, run, k, sem⟩ := fieldC_inter (FV := FVT) ks.ops fc.toFunCOps hm (descr_unrestrict' fx) (descr_unrestrict' fy)
       refine ⟨w, run, fun kw => ⟨restrict_field fx fy (k kw).1 ((k kw).2 trivial) fun h => ?_, fun _ => (k kw).2 trivial⟩,
         sem⟩
       subst h
@@ -5964,7 +5964,7 @@ theorem combo_diff {nd : Term} {K : Nat} {Fn TF LF MF : Term → Prop} {TV LV MV
     (fun q x y => Elixir.Module.Types.Descr.«bare_difference/3» (D m) q x y) sA' sB'
     (fun q x y => by rw [Erlang.program.«Elixir.Module.Types.Descr:bare_difference/3».pure])
     (fun name x y fx fy => by
-      obtain ⟨w, run, k, sem⟩ := fieldC_diff ks fc hm (descr_unrestrict' fx) (descr_unrestrict' fy)
+      obtain ⟨w, run, k, sem⟩ := fieldC_diff (FV := FVT) ks.ops fc.toFunCOps hm (descr_unrestrict' fx) (descr_unrestrict' fy)
       refine ⟨w, run, fun kw => ⟨restrict_field fx fy (k kw).1 ((k kw).2 trivial) fun h => ?_, fun _ => (k kw).2 trivial⟩,
         sem⟩
       subst h
@@ -6005,7 +6005,7 @@ theorem dg_cinter (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a b c : Term} {m
   rcases hb with rfl | ⟨B, rfl, sB⟩
   · rw [inter_term_right] at run; cases run; exact ca
   obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
-  obtain ⟨I, runI, -, -, -⟩ := descr_inter st.ks st.fc (m := m') (by omega) sA sB
+  obtain ⟨I, runI, -, -, -⟩ := descr_inter (FV := FV) st.ks.ops st.fc.toFunCOps (m := m') (by omega) sA sB
   rw [runI] at run; cases run
   exact combo_map.mpr (combo_inter st.ks (fcOf K) st.fz (by omega) sA sB (combo_map.mp ca) (combo_map.mp cb) runI)
 
@@ -6021,14 +6021,14 @@ theorem dg_cdiff (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a b c : Term} {m 
   rcases ha with rfl | ⟨A, rfl, sA⟩
   · obtain ⟨T, term, sT, -, lT, -⟩ := termC (FV := FV) st.ks st.ftop
     rw [diff_term_left _ term sT.static sB.static nB] at run
-    obtain ⟨O, runO, -, -, -⟩ := descr_diff st.ks st.fc (m := m') (by omega) sT sB
+    obtain ⟨O, runO, -, -, -⟩ := descr_diff (FV := FV) st.ks.ops st.fc.toFunCOps (m := m') (by omega) sT sB
     rw [runO] at run; cases run
     have cT : ComboMap nd T := ⟨fun w hw => by
         obtain ⟨k, rfl⟩ := st.tz (fieldC_tuple (sT.fields _ w hw)) (by have := lh_field_le hw; omega)
         exact Or.inl ⟨k, rfl⟩,
       fun name w _ hw => by have := lh_field_le hw; omega⟩
     exact combo_map.mpr (combo_diff st.ks (fcOf K) st.fz (by omega) sT sB cT (combo_map.mp cb) runO)
-  · obtain ⟨O, runO, -, -, -⟩ := descr_diff st.ks st.fc (m := m') (by omega) sA sB
+  · obtain ⟨O, runO, -, -, -⟩ := descr_diff (FV := FV) st.ks.ops st.fc.toFunCOps (m := m') (by omega) sA sB
     rw [runO] at run; cases run
     exact combo_map.mpr (combo_diff st.ks (fcOf K) st.fz (by omega) sA sB (combo_map.mp ca) (combo_map.mp cb) runO)
 

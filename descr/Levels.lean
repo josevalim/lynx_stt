@@ -174,7 +174,7 @@ theorem tc_union {a b : Term} (ha : TC L a) (hb : TC L b) {m : Nat} (hm : L.K + 
   rcases hb with rfl | ⟨B, rfl, sB⟩
   · exact ⟨_, Or.inl rfl, union_term_r _ _, fun v => by simp [denD_term]⟩
   obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
-  obtain ⟨U, run, sU, sem, -⟩ := descr_union (tks L) (tfc L) (m := n) (by omega) sA sB
+  obtain ⟨U, run, sU, sem, -⟩ := descr_union (FV := FVal L.E L.den) (tks L).ops (tfc L).toFunCOps (m := n) (by omega) sA sB
   exact ⟨_, Or.inr ⟨U, rfl, sU⟩, run, fun v => by simp only [denD_map, sem _ _ v.2.2, Bool.or_eq_true]⟩
 
 theorem tc_inter {a b : Term} (ha : TC L a) (hb : TC L b) {m : Nat} (hm : L.K + 13 ≤ m) :
@@ -185,7 +185,7 @@ theorem tc_inter {a b : Term} (ha : TC L a) (hb : TC L b) {m : Nat} (hm : L.K + 
   rcases hb with rfl | ⟨B, rfl, sB⟩
   · exact ⟨_, Or.inr ⟨A, rfl, sA⟩, inter_term_right _ _, fun v => by simp [denD_term]⟩
   obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
-  obtain ⟨U, run, sU, sem, -⟩ := descr_inter (tks L) (tfc L) (m := n) (by omega) sA sB
+  obtain ⟨U, run, sU, sem, -⟩ := descr_inter (FV := FVal L.E L.den) (tks L).ops (tfc L).toFunCOps (m := n) (by omega) sA sB
   exact ⟨_, Or.inr ⟨U, rfl, sU⟩, run, fun v => by simp only [denD_map, sem _ _ v.2.2, Bool.and_eq_true]⟩
 
 theorem diff_none_right' (d : Dispatcher) {a : Term} (ha : TC L a) :
@@ -204,12 +204,12 @@ theorem tc_diff {a b : Term} (ha : TC L a) (hb : TC L b) {m : Nat} (hm : L.K + 1
   obtain ⟨n, rfl⟩ : ∃ n, m = n + 2 := ⟨m - 2, by omega⟩
   rcases ha with rfl | ⟨A, rfl, sA⟩
   · obtain ⟨T, term, sT, -, all⟩ := termT L
-    obtain ⟨U, run, sU, sem, -⟩ := descr_diff (tks L) (tfc L) (m := n) (by omega) sT sB
+    obtain ⟨U, run, sU, sem, -⟩ := descr_diff (FV := FVal L.E L.den) (tks L).ops (tfc L).toFunCOps (m := n) (by omega) sT sB
     refine ⟨_, Or.inr ⟨U, rfl, sU⟩, (diff_term_left _ term sT.static sB.static nB).trans run, fun v => ?_⟩
     have := (denD_map v).mp (all v)
     simp only [denD_map, sem _ _ v.2.2, this, denD_term, true_and, Bool.true_and]
     cases dn v.1.1 (mapLookup B (.atom v.1.1)) v.1.2 <;> simp
-  · obtain ⟨U, run, sU, sem, -⟩ := descr_diff (tks L) (tfc L) (m := n) (by omega) sA sB
+  · obtain ⟨U, run, sU, sem, -⟩ := descr_diff (FV := FVal L.E L.den) (tks L).ops (tfc L).toFunCOps (m := n) (by omega) sA sB
     refine ⟨_, Or.inr ⟨U, rfl, sU⟩, run, fun v => ?_⟩
     simp only [denD_map, sem _ _ v.2.2]
     cases dn v.1.1 (mapLookup A (.atom v.1.1)) v.1.2 <;> cases dn v.1.1 (mapLookup B (.atom v.1.1)) v.1.2 <;> simp
@@ -1427,7 +1427,7 @@ theorem bare_union_op {n : Nat} (hm : L.K + 12 ≤ n) :
       (Elixir.Module.Types.Descr.«bare_union/3» (D n)) where
   call := fun q v₁ v₂ => Erlang.program.«Elixir.Module.Types.Descr:bare_union/3».pure n q v₁ v₂
   spec := fun _ _ _ fx fy =>
-    let ⟨u, ru, fu, su, _⟩ := fieldC_union (tks L) (tfc L) (by omega) fx fy; ⟨u, ru, fu, su⟩
+    let ⟨u, ru, fu, su, _⟩ := fieldC_union (FV := FVal L.E L.den) (tks L).ops (tfc L).toFunCOps (by omega) fx fy; ⟨u, ru, fu, su⟩
 
 theorem opt_union_op {n : Nat} (hm : L.K + 12 ≤ n) (S : List (Term × Term)) :
     UnionOp L (D (n + 1)) "Elixir.Module.Types.Descr" "-opt_union/3-anonymous-0-" #[.map S]
@@ -1753,7 +1753,7 @@ theorem bare_inter_op {n : Nat} (hm : L.K + 12 ≤ n) :
       (Elixir.Module.Types.Descr.«bare_intersection/3» (D n)) where
   call := fun q v₁ v₂ => Erlang.program.«Elixir.Module.Types.Descr:bare_intersection/3».pure n q v₁ v₂
   spec := fun _ _ _ fx fy =>
-    let ⟨w, rw', k, sw⟩ := fieldC_inter (tks L) (tfc L) (by omega) fx fy; ⟨w, rw', fun h => (k h).1, sw⟩
+    let ⟨w, rw', k, sw⟩ := fieldC_inter (FV := FVal L.E L.den) (tks L).ops (tfc L).toFunCOps (by omega) fx fy; ⟨w, rw', fun h => (k h).1, sw⟩
 
 theorem opt_inter_op {n : Nat} (hm : L.K + 12 ≤ n) (S : List (Term × Term)) :
     InterOp L n "Elixir.Module.Types.Descr" "-opt_intersection/3-anonymous-0-" #[.map S]
@@ -2026,7 +2026,7 @@ theorem bare_diff_op {n : Nat} (hm : L.K + 13 ≤ n) :
       (Elixir.Module.Types.Descr.«bare_difference/3» (D n)) where
   call := fun q v₁ v₂ => Erlang.program.«Elixir.Module.Types.Descr:bare_difference/3».pure n q v₁ v₂
   spec := fun _ _ _ fx fy =>
-    let ⟨w, rw', k, sw⟩ := fieldC_diff (tks L) (tfc L) (by omega) fx fy; ⟨w, rw', fun h => (k h).1, sw⟩
+    let ⟨w, rw', k, sw⟩ := fieldC_diff (FV := FVal L.E L.den) (tks L).ops (tfc L).toFunCOps (by omega) fx fy; ⟨w, rw', fun h => (k h).1, sw⟩
 
 theorem opt_diff_op₁ {n : Nat} (hm : L.K + 13 ≤ n) (S : List (Term × Term)) :
     DiffOp L n (.function false "Elixir.Module.Types.Descr" "-opt_difference/3-anonymous-1-" 3 #[.map S])
@@ -2190,7 +2190,7 @@ theorem keysub_complete {m : Nat} (hm : L.K + 13 ≤ m) {A B : List (Term × Ter
     · rfl
     · have := inc p ok h; rw [hy, dn_none] at this; cases this
   | some y =>
-    obtain ⟨w, run, k, sem⟩ := fieldC_diff (tks L) (tfc L) (show L.K + 11 + 2 ≤ m by omega) fx (sB.fields name y hy)
+    obtain ⟨w, run, k, sem⟩ := fieldC_diff (FV := FVal L.E L.den) (tks L).ops (tfc L).toFunCOps (show L.K + 11 + 2 ≤ m by omega) fx (sB.fields name y hy)
     refine Or.inl ⟨y, w, hy, run, ?_⟩
     cases kw : kept (.atom name, w)
     · rcases kept_of_ne kw with h | h
@@ -3082,7 +3082,7 @@ theorem descr_disj_complete (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV 
         rw [← hx, ← hy]; exact dXY name p ok
       subst hb
       simpa [boolAtom] using rb d' (by omega)
-    obtain ⟨w, run, k, sem⟩ := fieldC_inter ks fc hd (sX.fields name e.2 hx) (sY.fields name y hy)
+    obtain ⟨w, run, k, sem⟩ := fieldC_inter (FV := FV) ks.ops fc.toFunCOps hd (sX.fields name e.2 hx) (sY.fields name y hy)
     refine ⟨w, run, ?_⟩
     cases kw : kept (.atom name, w)
     · exact Or.inl rfl
@@ -3239,14 +3239,14 @@ theorem mergeL_descr (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {
     {A B U : List (Term × Term)} (sA : DescrC Fn TF LF MF A) (sB : DescrC Fn TF LF MF B)
     (h : MergeL (Elixir.Module.Types.Descr.«bare_union/3» (D k)) A B U) : DescrC Fn TF LF MF U :=
   (union_gen (slh := False) (TV := TV) (LV := LV) (MV := MV) (FV := FV) sA sB _ h.1 h.2 fun _ _ _ fx fy =>
-    let ⟨u, ru, fu, su, _⟩ := fieldC_union ks fc hk fx fy; ⟨u, ru, fu, su, False.elim⟩).1
+    let ⟨u, ru, fu, su, _⟩ := fieldC_union (FV := FV) ks.ops fc.toFunCOps hk fx fy; ⟨u, ru, fu, su, False.elim⟩).1
 
 /-- Intersecting fields keeps them in their classes. -/
 theorem interL_descr (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {k : Nat} (hk : K + 1 ≤ k)
     {A B I : List (Term × Term)} (sA : DescrC Fn TF LF MF A) (sB : DescrC Fn TF LF MF B)
     (h : InterL (Elixir.Module.Types.Descr.«bare_intersection/3» (D k)) A B I) : DescrC Fn TF LF MF I :=
   (inter_gen (slh := False) (TV := TV) (LV := LV) (MV := MV) (FV := FV) sA sB _ h.1 h.2 fun _ _ _ fx fy =>
-    let ⟨w, rw', kw, sw⟩ := fieldC_inter ks fc hk fx fy; ⟨w, rw', fun h => ⟨(kw h).1, False.elim⟩, sw⟩).1
+    let ⟨w, rw', kw, sw⟩ := fieldC_inter (FV := FV) ks.ops fc.toFunCOps hk fx fy; ⟨w, rw', fun h => ⟨(kw h).1, False.elim⟩, sw⟩).1
 
 end
 
@@ -3292,7 +3292,7 @@ theorem dyn_union_de {k : Nat} (hk : (level t n).K + 12 ≤ k) {a b c : Term} (h
     (fun q v₁ v₂ => Erlang.program.«Elixir.Module.Types.Descr:bare_union/3».pure k q v₁ v₂) A B
     (fun q h => let ⟨n', _, e⟩ := sB.keys q h; ⟨n', e⟩) (fun q x y hx hy => by
       obtain ⟨name, -, rfl⟩ := sA.keys q (by simp [hx])
-      obtain ⟨u, ru, -⟩ := fieldC_union st.ks st.fc (by omega) (sA.fields name x hx) (sB.fields name y hy)
+      obtain ⟨u, ru, -⟩ := fieldC_union (FV := FVT) st.ks.ops st.fc.toFunCOps (by omega) (sA.fields name x hx) (sB.fields name y hy)
       exact ⟨u, ru⟩)
   have e : Elixir.Module.Types.Descr.«dynamic_union/3» (D (k + 1)) (.map A) (.map B)
       (.function false "Elixir.Module.Types.Descr" "bare_union" 3 #[]) = .ok (.map U) := by

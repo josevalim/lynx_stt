@@ -1591,7 +1591,7 @@ def keptO (name : String) (w : Term) : Option Term := if kept (.atom name, w) th
 /-- A structural kind `name`, with fields `F` and points whose valuations `Val` come from values: plain and optimized
 operations hold the points they should, and emptiness is exact under seen sets of higher BDDs, at call depths from
 `K`. Plain operations keep literal heights, except differences by the empty field. -/
-structure KindOk (K : Nat) (name : String) (F : Term → Prop) (Val : (Term → Bool) → Prop) : Prop where
+structure KindOps (K : Nat) (name : String) (F : Term → Prop) (Val : (Term → Bool) → Prop) : Prop where
   resp : ∀ ρ, Val ρ → Resp ρ
   wit : ∃ ρ, Val ρ
   top : ∀ t, TopAt name t → F t ∧ lh t = 0 ∧ ∀ p : Point, Val p.2.2 → dn name (some t) p = Bool.true
@@ -1608,6 +1608,9 @@ structure KindOk (K : Nat) (name : String) (F : Term → Prop) (Val : (Term → 
     (∀ m, K ≤ m → Elixir.Module.Types.Descr.«bare_difference/3» (D m) (.atom name) x y = .ok w) ∧
     (kept (.atom name, w) = Bool.true → F w ∧ lh w ≤ max (lh x) (lh y)) ∧
     ∀ p : Point, Val p.2.2 → dn name (keptO name w) p = (dn name (some x) p && !dn name (some y) p)
+
+structure KindOk (K : Nat) (name : String) (F : Term → Prop) (Val : (Term → Bool) → Prop) : Prop
+    extends KindOps K name F Val where
   opt_union : ∀ {x y} (S : List (Term × Term)) {m}, F x → F y → K ≤ m → ∃ w,
     Elixir.Module.Types.Descr.«opt_union/4» (D m) (.atom name) x y (.map S) = .ok w ∧ F w ∧
     ∀ p : Point, Val p.2.2 → dn name (some w) p = (dn name (some x) p || dn name (some y) p)
@@ -3567,11 +3570,22 @@ structure Kinds (K : Nat) (TF LF MF : Term → Prop) (TV LV MV : (Term → Bool)
   l : KindOk K "list" LF LV
   m : KindOk K "map" MF MV
 
+/-- The plain operations of the kinds of fields. -/
+structure KindsOps (K : Nat) (TF LF MF : Term → Prop) (TV LV MV : (Term → Bool) → Prop) : Prop where
+  t : KindOps K "tuple" TF TV
+  l : KindOps K "list" LF LV
+  m : KindOps K "map" MF MV
+
+theorem Kinds.ops {K : Nat} {TF LF MF : Term → Prop} {TV LV MV : (Term → Bool) → Prop} (ks : Kinds K TF LF MF TV LV MV) :
+    KindsOps K TF LF MF TV LV MV := ⟨ks.t.toKindOps, ks.l.toKindOps, ks.m.toKindOps⟩
+
+instance {K : Nat} {TF LF MF : Term → Prop} {TV LV MV : (Term → Bool) → Prop} :
+    Coe (Kinds K TF LF MF TV LV MV) (KindsOps K TF LF MF TV LV MV) := ⟨Kinds.ops⟩
+
 /-- Function fields `Fn`, whose points `FV` allows: function types, closed under plain operations, whose emptiness
 is complete on the seen sets `FS` below them, at call depths from `K`. When `H` holds, the plain operations keep
 literal heights, and emptiness is decided and sound. -/
-structure FunC (K : Nat) (Fn : Term → Prop) (FV : Term → (Term → Bool) → Prop) (FS : List (Term × Term) → Prop)
-    (H : Prop) : Prop where
+structure FunCOps (K : Nat) (Fn : Term → Prop) (H : Prop) : Prop where
   funF : ∀ {x}, Fn x → FunF x
   union : ∀ {x y}, Fn x → Fn y → ∀ m w, K ≤ m →
     Elixir.Module.Types.Descr.«bare_union/3» (D m) (.atom "fun") x y = .ok w → Fn w ∧ (H → lh w ≤ max (lh x) (lh y))
@@ -3581,6 +3595,9 @@ structure FunC (K : Nat) (Fn : Term → Prop) (FV : Term → (Term → Bool) →
   diff : ∀ {x y}, Fn x → Fn y → ∀ m w, K ≤ m →
     Elixir.Module.Types.Descr.«bare_difference/3» (D m) (.atom "fun") x y = .ok w →
     kept (.atom "fun", w) = Bool.true → Fn w ∧ (H → lh w ≤ max (lh x) (lh y))
+
+structure FunC (K : Nat) (Fn : Term → Prop) (FV : Term → (Term → Bool) → Prop) (FS : List (Term × Term) → Prop)
+    (H : Prop) : Prop extends FunCOps K Fn H where
   empty : ∀ {x} (S : List (Term × Term)) {m}, Fn x → FS S → K ≤ m →
     (∀ N, lh x < N → SafeN N S → (∀ p : Point, Resp p.2.2 → FV p.2.1 p.2.2 → dn "fun" (some x) p = Bool.false) →
       Elixir.Module.Types.Descr.«empty_key?/3» (D m) (.atom "fun") x (.map S) = .ok (.atom "true")) ∧
@@ -3632,7 +3649,7 @@ theorem fieldC_map {x : Term} (h : FieldC Fn TF LF MF "map" x) : MF x := by
   rcases h with ⟨h, -⟩ | ⟨h, -⟩ | ⟨h, -⟩ | ⟨h, -⟩ | ⟨h, -⟩ | ⟨-, h⟩ <;> first | exact h | simp at h
 
 /-- Plain unions of fields. -/
-theorem fieldC_union (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K + 1 ≤ m) {name : String}
+theorem fieldC_union (ks : KindsOps K TF LF MF TV LV MV) (fc : FunCOps K Fn H) {m : Nat} (hm : K + 1 ≤ m) {name : String}
     {x y : Term} (fx : FieldC Fn TF LF MF name x) (fy : FieldC Fn TF LF MF name y) :
     ∃ w, Elixir.Module.Types.Descr.«bare_union/3» (D m) (.atom name) x y = .ok w ∧ FieldC Fn TF LF MF name w ∧
       (∀ p, PtOkC TV LV MV FV name p → dn name (some w) p = (dn name (some x) p || dn name (some y) p)) ∧
@@ -3663,7 +3680,7 @@ theorem kept_of_ne {name : String} {w : Term} (k : kept (.atom name, w) = Bool.f
   · exact Or.inr ((compareExact_eq_atom _ _).mp k)
 
 /-- Plain intersections of fields. -/
-theorem fieldC_inter (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K + 1 ≤ m) {name : String}
+theorem fieldC_inter (ks : KindsOps K TF LF MF TV LV MV) (fc : FunCOps K Fn H) {m : Nat} (hm : K + 1 ≤ m) {name : String}
     {x y : Term} (fx : FieldC Fn TF LF MF name x) (fy : FieldC Fn TF LF MF name y) :
     ∃ w, Elixir.Module.Types.Descr.«bare_intersection/3» (D m) (.atom name) x y = .ok w ∧
       (kept (.atom name, w) = Bool.true → FieldC Fn TF LF MF name w ∧ (H → lh w ≤ max (lh x) (lh y))) ∧
@@ -3698,7 +3715,7 @@ theorem fieldC_inter (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {
       fun p ok => sem p (ok.2.2.2.2.1 rfl)⟩
 
 /-- Plain differences of fields. -/
-theorem fieldC_diff (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K + 2 ≤ m) {name : String}
+theorem fieldC_diff (ks : KindsOps K TF LF MF TV LV MV) (fc : FunCOps K Fn H) {m : Nat} (hm : K + 2 ≤ m) {name : String}
     {x y : Term} (fx : FieldC Fn TF LF MF name x) (fy : FieldC Fn TF LF MF name y) :
     ∃ w, Elixir.Module.Types.Descr.«bare_difference/3» (D m) (.atom name) x y = .ok w ∧
       (kept (.atom name, w) = Bool.true → FieldC Fn TF LF MF name w ∧ (H → lh w ≤ max (lh x) (lh y))) ∧
@@ -3766,11 +3783,11 @@ theorem fieldC_opt_union (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS 
     ∃ w, Elixir.Module.Types.Descr.«opt_union/4» (D m) (.atom name) x y (.map S) = .ok w ∧ FieldC Fn TF LF MF name w ∧
       ∀ p, PtOkC TV LV MV FV name p → dn name (some w) p = (dn name (some x) p || dn name (some y) p) := by
   rcases fieldC_cases fx with rfl | rfl | rfl | rfl | rfl | rfl
-  · obtain ⟨w, run, fw, sem, -⟩ := fieldC_union ks fc hm fx fy
+  · obtain ⟨w, run, fw, sem, -⟩ := fieldC_union ks.ops fc.toFunCOps hm fx fy
     exact ⟨w, by rw [opt_union4_eq _ (Or.inl rfl)]; exact run, fw, sem⟩
-  · obtain ⟨w, run, fw, sem, -⟩ := fieldC_union ks fc hm fx fy
+  · obtain ⟨w, run, fw, sem, -⟩ := fieldC_union ks.ops fc.toFunCOps hm fx fy
     exact ⟨w, by rw [opt_union4_eq _ (Or.inr (Or.inl rfl))]; exact run, fw, sem⟩
-  · obtain ⟨w, run, fw, sem, -⟩ := fieldC_union ks fc hm fx fy
+  · obtain ⟨w, run, fw, sem, -⟩ := fieldC_union ks.ops fc.toFunCOps hm fx fy
     exact ⟨w, by rw [opt_union4_eq _ (Or.inr (Or.inr (Or.inl rfl)))]; exact run, fw, sem⟩
   · obtain ⟨w, run, fw, sem⟩ := ks.l.opt_union S (fieldC_list fx) (fieldC_list fy) (show K ≤ m by omega)
     exact ⟨w, run, Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, fw⟩))), fun p ok => sem p (ok.2.2.1 rfl)⟩
@@ -3787,11 +3804,11 @@ theorem fieldC_opt_inter (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS 
       (kept (.atom name, w) = Bool.true → FieldC Fn TF LF MF name w) ∧
       ∀ p, PtOkC TV LV MV FV name p → dn name (keptO name w) p = (dn name (some x) p && dn name (some y) p) := by
   rcases fieldC_cases fx with rfl | rfl | rfl | rfl | rfl | rfl
-  · obtain ⟨w, run, k, sem⟩ := fieldC_inter ks fc hm fx fy
+  · obtain ⟨w, run, k, sem⟩ := fieldC_inter ks.ops fc.toFunCOps hm fx fy
     exact ⟨w, by rw [opt_inter4_eq _ (Or.inl rfl)]; exact run, fun kw => (k kw).1, sem⟩
-  · obtain ⟨w, run, k, sem⟩ := fieldC_inter ks fc hm fx fy
+  · obtain ⟨w, run, k, sem⟩ := fieldC_inter ks.ops fc.toFunCOps hm fx fy
     exact ⟨w, by rw [opt_inter4_eq _ (Or.inr (Or.inl rfl))]; exact run, fun kw => (k kw).1, sem⟩
-  · obtain ⟨w, run, k, sem⟩ := fieldC_inter ks fc hm fx fy
+  · obtain ⟨w, run, k, sem⟩ := fieldC_inter ks.ops fc.toFunCOps hm fx fy
     exact ⟨w, by rw [opt_inter4_eq _ (Or.inr (Or.inr rfl))]; exact run, fun kw => (k kw).1, sem⟩
   · obtain ⟨w, run, fw, sem⟩ := ks.l.opt_inter S (fieldC_list fx) (fieldC_list fy) (show K ≤ m by omega)
     exact ⟨w, run, fun kw => Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, fw kw⟩))), fun p ok => sem p (ok.2.2.1 rfl)⟩
@@ -3810,11 +3827,11 @@ theorem fieldC_opt_diff (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H
       (kept (.atom name, w) = Bool.true → FieldC Fn TF LF MF name w) ∧
       ∀ p, PtOkC TV LV MV FV name p → dn name (keptO name w) p = (dn name (some x) p && !dn name (some y) p) := by
   rcases fieldC_cases fx with rfl | rfl | rfl | rfl | rfl | rfl
-  · obtain ⟨w, run, k, sem⟩ := fieldC_diff ks fc hm fx fy
+  · obtain ⟨w, run, k, sem⟩ := fieldC_diff ks.ops fc.toFunCOps hm fx fy
     exact ⟨w, by rw [opt_diff4_eq _ (Or.inl rfl)]; exact run, fun kw => (k kw).1, sem⟩
-  · obtain ⟨w, run, k, sem⟩ := fieldC_diff ks fc hm fx fy
+  · obtain ⟨w, run, k, sem⟩ := fieldC_diff ks.ops fc.toFunCOps hm fx fy
     exact ⟨w, by rw [opt_diff4_eq _ (Or.inr (Or.inl rfl))]; exact run, fun kw => (k kw).1, sem⟩
-  · obtain ⟨w, run, k, sem⟩ := fieldC_diff ks fc hm fx fy
+  · obtain ⟨w, run, k, sem⟩ := fieldC_diff ks.ops fc.toFunCOps hm fx fy
     exact ⟨w, by rw [opt_diff4_eq _ (Or.inr (Or.inr rfl))]; exact run, fun kw => (k kw).1, sem⟩
   · obtain ⟨w, run, fw, sem⟩ := ks.l.opt_diff S (fieldC_list fx) (fieldC_list fy) (show K ≤ m by omega)
     exact ⟨w, run, fun kw => Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, fw kw⟩))), fun p ok => sem p (ok.2.2.1 rfl)⟩
@@ -3991,7 +4008,7 @@ theorem union_gen {slh : Prop} {L R U : List (Term × Term)} (sL : DescrC Fn TF 
       have := le hs; have := lh_field_le hL; have := lh_field_le hR; omega
 
 /-- Plain unions of types. -/
-theorem descr_union (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K + 1 ≤ m)
+theorem descr_union (ks : KindsOps K TF LF MF TV LV MV) (fc : FunCOps K Fn H) {m : Nat} (hm : K + 1 ≤ m)
     {L R : List (Term × Term)} (sL : DescrC Fn TF LF MF L) (sR : DescrC Fn TF LF MF R) :
     ∃ U, Elixir.Module.Types.Descr.«bare_union/2» (D (m + 1)) (.map L) (.map R) = .ok (.map U) ∧
       DescrC Fn TF LF MF U ∧
@@ -4002,7 +4019,7 @@ theorem descr_union (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m
       obtain ⟨name, -, e⟩ := sR.keys q h; exact ⟨name, e⟩)
     (fun q x y hx hy => by
       obtain ⟨name, -, rfl⟩ := sL.keys q (by simp [hx])
-      obtain ⟨u, run, -⟩ := fieldC_union ks fc hm (sL.fields name x hx) (sR.fields name y hy)
+      obtain ⟨u, run, -⟩ := fieldC_union (FV := FV) ks fc hm (sL.fields name x hx) (sR.fields name y hy)
       exact ⟨u, run⟩)
   have keysU : ∀ q, (mapLookup U q).isSome → (mapLookup L q).isSome ∨ (mapLookup R q).isSome := by
     intro q h
@@ -4012,7 +4029,7 @@ theorem descr_union (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m
     | some y => exact Or.inr (by simp)
   obtain ⟨cU, sem, lh⟩ := union_gen (slh := H) sL sR (fun q x y => Elixir.Module.Types.Descr.«bare_union/3» (D m) q x y)
     (fun name => ⟨(look _).1, (look _).2.1, (look _).2.2⟩) keysU
-    (fun name x y fx fy => let ⟨u, run, fu, sem, le⟩ := fieldC_union ks fc hm fx fy; ⟨u, run, fu, sem, le⟩)
+    (fun name x y fx fy => let ⟨u, run, fu, sem, le⟩ := fieldC_union (FV := FV) ks fc hm fx fy; ⟨u, run, fu, sem, le⟩)
   exact ⟨U, run, cU, sem, lh⟩
 
 /-- Optimized unions of types. -/
@@ -4085,7 +4102,7 @@ theorem inter_gen {slh : Prop} {L R I : List (Term × Term)} (sL : DescrC Fn TF 
         have := (k kw).2 hs; have := lh_field_le hL; have := lh_field_le hR; omega
 
 /-- Plain intersections of types. -/
-theorem descr_inter (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K + 1 ≤ m)
+theorem descr_inter (ks : KindsOps K TF LF MF TV LV MV) (fc : FunCOps K Fn H) {m : Nat} (hm : K + 1 ≤ m)
     {L R : List (Term × Term)} (sL : DescrC Fn TF LF MF L) (sR : DescrC Fn TF LF MF R) :
     ∃ I, Elixir.Module.Types.Descr.«bare_intersection/2» (D (m + 1)) (.map L) (.map R) = .ok (.map I) ∧
       DescrC Fn TF LF MF I ∧
@@ -4094,12 +4111,12 @@ theorem descr_inter (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m
       (H → lh (.map I) ≤ max (lh (.map L)) (lh (.map R))) := by
   obtain ⟨I, run, look, keysI⟩ := inter_lookup m L R sL.static sR.static fun q x y hx hy => by
     obtain ⟨name, -, rfl⟩ := sL.keys q (by simp [hx])
-    obtain ⟨w, run, -⟩ := fieldC_inter ks fc hm (sL.fields name x hx) (sR.fields name y hy)
+    obtain ⟨w, run, -⟩ := fieldC_inter (FV := FV) ks fc hm (sL.fields name x hx) (sR.fields name y hy)
     exact ⟨w, run⟩
   obtain ⟨cI, sem, lh⟩ := inter_gen (slh := H) sL sR
     (fun q x y => Elixir.Module.Types.Descr.«bare_intersection/3» (D m) q x y)
     (fun name => ⟨(look name).1, (look name).2.1, fun x y w hx hy r => by rw [(look name).2.2 x y w hx hy r]; rfl⟩)
-    keysI (fun name x y fx fy => let ⟨w, run, k, sem⟩ := fieldC_inter ks fc hm fx fy;
+    keysI (fun name x y fx fy => let ⟨w, run, k, sem⟩ := fieldC_inter (FV := FV) ks fc hm fx fy;
       ⟨w, run, fun kw => ⟨(k kw).1, (k kw).2⟩, sem⟩)
   exact ⟨I, run, cI, sem, lh⟩
 
@@ -4204,7 +4221,7 @@ theorem diff_gen {slh : Prop} (depth : Nat) (fn : Term) (f : Term → Term → T
         have := (k kw).2 hs; have := lh_field_le hL; have := lh_field_le hR; omega
 
 /-- Plain differences of types. -/
-theorem descr_diff (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K + 2 ≤ m)
+theorem descr_diff (ks : KindsOps K TF LF MF TV LV MV) (fc : FunCOps K Fn H) {m : Nat} (hm : K + 2 ≤ m)
     {L R : List (Term × Term)} (sL : DescrC Fn TF LF MF L) (sR : DescrC Fn TF LF MF R) :
     ∃ O, Elixir.Module.Types.Descr.«bare_difference/2» (D (m + 2)) (.map L) (.map R) = .ok (.map O) ∧
       DescrC Fn TF LF MF O ∧ (∀ name p, PtOkC TV LV MV FV name p → dn name (mapLookup O (.atom name)) p =
@@ -4218,7 +4235,7 @@ theorem descr_diff (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m 
     (.function false "Elixir.Module.Types.Descr" "bare_difference" 3 #[])
     (fun q x y => Elixir.Module.Types.Descr.«bare_difference/3» (D m) q x y) sL sR
     (fun q x y => by rw [Erlang.program.«Elixir.Module.Types.Descr:bare_difference/3».pure])
-    (fun name x y fx fy => let ⟨w, run, k, sem⟩ := fieldC_diff ks fc hm fx fy;
+    (fun name x y fx fy => let ⟨w, run, k, sem⟩ := fieldC_diff (FV := FV) ks fc hm fx fy;
       ⟨w, run, fun kw => ⟨(k kw).1, (k kw).2⟩, sem⟩)
   refine ⟨O, ?_, sO, dO, lO⟩
   unfold Elixir.Module.Types.Descr.«bare_difference/2»
@@ -4482,7 +4499,7 @@ theorem keySub_sound (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (
     (h : KeySub (D m) B (.atom name) x) (p : Point) (ok : PtOkC TV LV MV FV name p) (hx : dn name (some x) p = Bool.true) :
     dn name (mapLookup B (.atom name)) p = Bool.true := by
   rcases h with ⟨y, w, hy, run, e⟩ | ⟨hy, e⟩
-  · obtain ⟨w', run', k, sem⟩ := fieldC_diff ks fc hm fx (sB.fields name y hy)
+  · obtain ⟨w', run', k, sem⟩ := fieldC_diff ks.ops fc.toFunCOps hm fx (sB.fields name y hy)
     rw [run] at run'; cases run'
     have hd := sem p ok
     rw [hy]
@@ -4570,7 +4587,7 @@ theorem descr_sub_complete (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV F
     · have := incl name p ok (by rw [hx]; exact h)
       rw [hy, dn_none] at this; cases this
   | some y =>
-    obtain ⟨w, run, k, sem⟩ := fieldC_diff ks fc hm fx (sB.fields name y hy)
+    obtain ⟨w, run, k, sem⟩ := fieldC_diff ks.ops fc.toFunCOps hm fx (sB.fields name y hy)
     refine Or.inl ⟨y, w, hy, run, ?_⟩
     cases kw : kept (.atom name, w)
     · rcases kept_of_ne kw with h | h
@@ -4609,7 +4626,7 @@ theorem keySubS_sound (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) 
     (hx : dn name (some x) p = Bool.true) :
     dn name (mapLookup B (.atom name)) p = Bool.true := by
   rcases h with ⟨y, w, hy, run, e⟩ | ⟨hy, e⟩
-  · obtain ⟨w', run', k, sem⟩ := fieldC_diff ks fc hm fx (sB.fields name y hy)
+  · obtain ⟨w', run', k, sem⟩ := fieldC_diff ks.ops fc.toFunCOps hm fx (sB.fields name y hy)
     rw [run] at run'; cases run'
     have hd := sem p ok
     rw [hy]
@@ -4694,7 +4711,7 @@ theorem descr_edsub_complete_ex (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn
     · have := incl name p ok (by rw [hx]; exact h)
       rw [hy, dn_none] at this; cases this
   | some y =>
-    obtain ⟨w, run, k, sem⟩ := fieldC_diff ks fc hm fx (sB.fields name y hy)
+    obtain ⟨w, run, k, sem⟩ := fieldC_diff ks.ops fc.toFunCOps hm fx (sB.fields name y hy)
     refine Or.inl ⟨y, w, hy, run, ?_⟩
     cases kw : kept (.atom name, w)
     · rcases kept_of_ne kw with h | h
@@ -4958,7 +4975,7 @@ theorem walk_disj_sem (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) 
         have ly := lh_field_le hy
         exact (exb N (by omega) (by omega) safe).mp hb p ok
       obtain ⟨d', hd', w, run, out⟩ := out₀.2 lz
-      obtain ⟨w', run', k, sem⟩ := fieldC_inter ks fc hd' (sX.fields name x hx) (sY.fields name y hy)
+      obtain ⟨w', run', k, sem⟩ := fieldC_inter ks.ops fc.toFunCOps hd' (sX.fields name x hx) (sY.fields name y hy)
       rw [run] at run'; cases run'
       rw [← sem p ok]
       cases kw : kept (.atom name, w)
@@ -4993,7 +5010,7 @@ theorem descr_disj_sound (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS 
     refine ⟨fun lz => ?_, fun _ d' hd => ?_⟩
     · obtain ⟨b, rb, -⟩ := fieldC_disj (FV := FV) ks lz (sX.fields name e.2 hx) (sY.fields name y hy) []
       exact ⟨b, fun d' hd => rb d' (by omega)⟩
-    obtain ⟨w, run, k, -⟩ := fieldC_inter ks fc hd (sX.fields name e.2 hx) (sY.fields name y hy)
+    obtain ⟨w, run, k, -⟩ := fieldC_inter (FV := FV) ks.ops fc.toFunCOps hd (sX.fields name e.2 hx) (sY.fields name y hy)
     refine ⟨w, run, fun kw => ?_⟩
     obtain ⟨b, rb, -⟩ := fieldC_empty ks fc hH (show K ≤ d' by omega) (k kw).1 [] (fun _ => hS)
     exact ⟨b, by simpa using rb⟩
@@ -5093,7 +5110,7 @@ theorem descr_sdisj_sound (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS
     refine ⟨fun lz => ?_, fun _ d' hd => ?_⟩
     · obtain ⟨b, rb, -⟩ := fieldC_disj (FV := FV) ks lz (sX.fields name e.2 hx) (sY.fields name y hy) S
       exact ⟨b, fun d' hd => rb d' (by omega)⟩
-    obtain ⟨w, run, k, -⟩ := fieldC_inter ks fc hd (sX.fields name e.2 hx) (sY.fields name y hy)
+    obtain ⟨w, run, k, -⟩ := fieldC_inter (FV := FV) ks.ops fc.toFunCOps hd (sX.fields name e.2 hx) (sY.fields name y hy)
     refine ⟨w, run, fun kw => ?_⟩
     obtain ⟨b, rb, -⟩ := fieldC_empty ks fc hH (show K ≤ d' by omega) (k kw).1 S (fun _ => hS)
     exact ⟨b, by simpa using rb⟩
@@ -5142,7 +5159,7 @@ theorem descr_sdisj_complete (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV
         rw [← hx, ← hy]; exact dXY name p ok
       subst hb
       simpa [boolAtom] using rb d' (by omega)
-    obtain ⟨w, run, k, sem⟩ := fieldC_inter ks fc hd (sX.fields name e.2 hx) (sY.fields name y hy)
+    obtain ⟨w, run, k, sem⟩ := fieldC_inter ks.ops fc.toFunCOps hd (sX.fields name e.2 hx) (sY.fields name y hy)
     refine ⟨w, run, ?_⟩
     cases kw : kept (.atom name, w)
     · exact Or.inl rfl
