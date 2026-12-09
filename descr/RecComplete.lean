@@ -243,7 +243,7 @@ omit g no in
 theorem allEmpty_nil : AllEmpty Nd L N exp [] := fun _ e me => by simp at me
 
 omit g in
-theorem allEmpty_put {S : List (Term × Term)} (hS : AllEmpty Nd L N exp S) {k : Term} (gk : GKey FunTop Nd L N k)
+theorem allEmpty_put {S : List (Term × Term)} (hS : AllEmpty Nd L N exp S) {k : Term} (gk : GrpKey FunTop Nd L N k)
     (hk : ∀ w, ¬keyDen Nd L N exp k w) : AllEmpty Nd L N exp (S ++ [(k, .atom "true")]) :=
   fun n => goodB_put no (hS n) (Nat.le_refl _) gk fun w h => absurd h (hk w)
 
@@ -326,7 +326,7 @@ theorem tuple_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L
     Elixir.Module.Types.Descr.«tuple_empty?/2» (D m) x (.map S) = .ok (.atom "true") := by
   cases seen : seenK S (.cons (.atom "tuple") x)
   case true => exact tuple_empty_seen seen
-  have gk : GKey FunTop Nd L N (.cons (.atom "tuple") x) :=
+  have gk : GrpKey FunTop Nd L N (.cons (.atom "tuple") x) :=
     Or.inr (Or.inl ⟨"tuple", x, rfl, Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, fx⟩))))⟩)
   have put : Erlang.maps.«put/3» (.cons (.atom "tuple") x) (.atom "true") (.map S) =
       .ok (.map (S ++ [(.cons (.atom "tuple") x, .atom "true")])) := by
@@ -403,7 +403,7 @@ theorem list_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L 
     simp [gptW, gwLst, gpoint, dn, denL, isListTop]
   cases seen : seenK S (.cons (.atom "list") x)
   case true => exact list_empty_seen nt seen
-  have gk : GKey FunTop Nd L N (.cons (.atom "list") x) :=
+  have gk : GrpKey FunTop Nd L N (.cons (.atom "list") x) :=
     Or.inr (Or.inl ⟨"list", x, rfl, Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, fx⟩)))⟩)
   have put : Erlang.maps.«put/3» (.cons (.atom "list") x) (.atom "true") (.map S) =
       .ok (.map (S ++ [(.cons (.atom "list") x, .atom "true")])) := by
@@ -481,7 +481,7 @@ theorem map_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N
     Elixir.Module.Types.Descr.«map_empty?/2» (D m) x (.map S) = .ok (.atom "true") := by
   cases seen : seenK S (.cons (.atom "map") x)
   case true => exact map_empty_seen seen
-  have gk : GKey FunTop Nd L N (.cons (.atom "map") x) :=
+  have gk : GrpKey FunTop Nd L N (.cons (.atom "map") x) :=
     Or.inr (Or.inl ⟨"map", x, rfl, Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, fx⟩))))⟩)
   have put : Erlang.maps.«put/3» (.cons (.atom "map") x) (.atom "true") (.map S) =
       .ok (.map (S ++ [(.cons (.atom "map") x, .atom "true")])) := by
@@ -761,7 +761,7 @@ theorem lazy_disj_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop 
     exact keyDen_congr no (Or.inr (Or.inl ⟨name, x, rfl, fx⟩)) (Or.inr (Or.inl ⟨name, y, rfl, fy⟩)) c hw
   cases seen : seenK S (disjKey name x y)
   case true => exact disj_seen_true xb yb same seen
-  have gk : GKey FunTop Nd L N (disjKey name x y) := Or.inr (Or.inr ⟨name, x, y, rfl, fx, fy⟩)
+  have gk : GrpKey FunTop Nd L N (disjKey name x y) := Or.inr (Or.inr ⟨name, x, y, rfl, fx, fy⟩)
   have put : Erlang.maps.«put/3» (disjKey name x y) (.atom "true") (.map S) =
       .ok (.map (S ++ [(disjKey name x y, .atom "true")])) := by
     simp [Erlang.maps.«put/3», mapPut_fresh seen]

@@ -378,7 +378,7 @@ variable {Fn : Term → Prop} {Nd L : List Term} {N : Nat} {exp : Term → Term}
 
 variable (Fn Nd L N exp) in
 /-- Keys the walks of the group put: nodes, and kinds with their fields. -/
-def GKey (k : Term) : Prop :=
+def GrpKey (k : Term) : Prop :=
   k ∈ Nd ∨ (∃ (K : String) (x : Term), k = .cons (.atom K) x ∧
     FieldC Fn (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) K x) ∨
     ∃ (K : String) (x y : Term), k = disjKey K x y ∧
@@ -398,7 +398,7 @@ def keyDen (k : Term) (w : GW) : Prop :=
 variable (Fn Nd L N exp) in
 /-- Seen sets whose keys hold no values below a size. -/
 def GoodB (S : List (Term × Term)) (t : Nat) : Prop :=
-  ∀ e ∈ S, ∀ k, GKey Fn Nd L N k → Term.compareExact (Term.fuel k e.1) k e.1 = .eq →
+  ∀ e ∈ S, ∀ k, GrpKey Fn Nd L N k → Term.compareExact (Term.fuel k e.1) k e.1 = .eq →
     ∀ w, keyDen Nd L N exp k w → t ≤ sz w
 
 theorem GoodB.mono {S : List (Term × Term)} {t t' : Nat} (h : GoodB Fn Nd L N exp S t) (le : t' ≤ t) :
@@ -454,7 +454,7 @@ variable {Fn : Term → Prop} {Nd L : List Term} {N : Nat} {exp : Term → Term}
 include no
 
 /-- Keys of the group equal by exact comparison hold the same values. -/
-theorem keyDen_congr {k k' : Term} (gk : GKey Fn Nd L N k) (gk' : GKey Fn Nd L N k')
+theorem keyDen_congr {k k' : Term} (gk : GrpKey Fn Nd L N k) (gk' : GrpKey Fn Nd L N k')
     (c : Term.compareExact (Term.fuel k k') k k' = .eq) {w : GW} (h : keyDen Nd L N exp k w) :
     keyDen Nd L N exp k' w := by
   have c' := Term.compare_eq_of_compareExact_eq _ _ c
@@ -509,7 +509,7 @@ theorem keyDen_congr {k k' : Term} (gk : GKey Fn Nd L N k) (gk' : GKey Fn Nd L N
 
 /-- Putting a key whose values are no smaller than a size keeps the seen set without values below it. -/
 theorem goodB_put {S : List (Term × Term)} {t s : Nat} {k : Term} (gS : GoodB Fn Nd L N exp S t) (le : s ≤ t)
-    (gk : GKey Fn Nd L N k) (hk : ∀ w, keyDen Nd L N exp k w → s ≤ sz w) :
+    (gk : GrpKey Fn Nd L N k) (hk : ∀ w, keyDen Nd L N exp k w → s ≤ sz w) :
     GoodB Fn Nd L N exp (S ++ [(k, .atom "true")]) s := by
   intro e me k' gk' c w hw
   rcases mem_put_seen.mp me with rfl | me
@@ -604,7 +604,7 @@ theorem tuple_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd Fn Nd L N
     Elixir.Module.Types.Descr.«tuple_empty?/2» (D m) x (.map S) = .ok (.atom "false") := by
   obtain ⟨w₁, h₁, le₁, min₁⟩ := exists_min hw
   rw [tuple_empty_step fresh]
-  have gk : GKey Fn Nd L N (.cons (.atom "tuple") x) := Or.inr (Or.inl ⟨"tuple", x, rfl, Or.inr (Or.inr (Or.inr (Or.inr
+  have gk : GrpKey Fn Nd L N (.cons (.atom "tuple") x) := Or.inr (Or.inl ⟨"tuple", x, rfl, Or.inr (Or.inr (Or.inr (Or.inr
     (Or.inl ⟨rfl, fx⟩))))⟩)
   have gS₂ := goodB_put no gS (Nat.le_trans le₁ le) gk fun w' h' => min₁ w' h'
   rcases fx with ⟨k, rfl⟩ | wx
@@ -826,7 +826,7 @@ theorem list_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd Fn Nd L N)
     (le : sz w ≤ t) (lt : sz w < n) {m : Nat} (hm : K' + 2 ≤ m) :
     Elixir.Module.Types.Descr.«list_empty?/2» (D m) x (.map S) = .ok (.atom "false") := by
   obtain ⟨w₁, h₁, le₁, min₁⟩ := exists_min hw
-  have gk : GKey Fn Nd L N (.cons (.atom "list") x) := Or.inr (Or.inl ⟨"list", x, rfl, Or.inr (Or.inr (Or.inr (Or.inl
+  have gk : GrpKey Fn Nd L N (.cons (.atom "list") x) := Or.inr (Or.inl ⟨"list", x, rfl, Or.inr (Or.inr (Or.inr (Or.inl
     ⟨rfl, fx⟩)))⟩)
   have gS₂ := goodB_put no gS (Nat.le_trans le₁ le) gk fun w' h' => min₁ w' h'
   obtain ⟨hn, hd⟩ := keyDen_kind no h₁
@@ -960,7 +960,7 @@ theorem map_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd Fn Nd L N) 
     (le : sz w ≤ t) (lt : sz w < n) {m : Nat} (hm : K' + 4 ≤ m) :
     Elixir.Module.Types.Descr.«map_empty?/2» (D m) x (.map S) = .ok (.atom "false") := by
   obtain ⟨w₁, h₁, le₁, min₁⟩ := exists_min hw
-  have gk : GKey Fn Nd L N (.cons (.atom "map") x) := Or.inr (Or.inl ⟨"map", x, rfl, Or.inr (Or.inr (Or.inr (Or.inr
+  have gk : GrpKey Fn Nd L N (.cons (.atom "map") x) := Or.inr (Or.inl ⟨"map", x, rfl, Or.inr (Or.inr (Or.inr (Or.inr
     (Or.inr ⟨rfl, fx⟩))))⟩)
   have gS₂ := goodB_put no gS (Nat.le_trans le₁ le) gk fun w' h' => min₁ w' h'
   have lift : ∀ t, MLit (E0 Nd L N) t → MapLitV (ELd Fn Nd L N) t := fun t ht =>
@@ -997,13 +997,13 @@ include g no
 
 /-- Kind keys of a seen set hold only values larger than a size. -/
 def KindsAbove (Nd L : List Term) (N : Nat) (exp : Term → Term) (S : List (Term × Term)) (s : Nat) : Prop :=
-  ∀ e ∈ S, ∀ (K₀ : String) (x : Term), GKey FunTop Nd L N (.cons (.atom K₀) x) →
+  ∀ e ∈ S, ∀ (K₀ : String) (x : Term), GrpKey FunTop Nd L N (.cons (.atom K₀) x) →
     Term.compareExact (Term.fuel (.cons (.atom K₀) x) e.1) (.cons (.atom K₀) x) e.1 = .eq →
     ∀ w, keyDen Nd L N exp (.cons (.atom K₀) x) w → s < sz w
 
 omit g no in
 theorem fresh_of_above {S : List (Term × Term)} {w : GW} (hS : KindsAbove Nd L N exp S (sz w)) {K₀ : String}
-    {x : Term} (gk : GKey FunTop Nd L N (.cons (.atom K₀) x)) (hw : keyDen Nd L N exp (.cons (.atom K₀) x) w) :
+    {x : Term} (gk : GrpKey FunTop Nd L N (.cons (.atom K₀) x)) (hw : keyDen Nd L N exp (.cons (.atom K₀) x) w) :
     S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom K₀) x) e.1) (.cons (.atom K₀) x) e.1 = .eq)) =
       Bool.false := by
   cases h : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom K₀) x) e.1)
@@ -1031,7 +1031,7 @@ theorem descr_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd
   have hq₂ : (gptW (E0 Nd L N) Nd exp w).1.2 = p := by rw [hq]
   have kd : ∀ x, mapLookup M (.atom name) = some x → keyDen Nd L N exp (.cons (.atom name) x) w := fun x h =>
     Or.inr (Or.inl ⟨name, x, rfl, hq₁, by rw [hq₂, ← h]; exact hw⟩)
-  have gk : ∀ x, mapLookup M (.atom name) = some x → GKey FunTop Nd L N (.cons (.atom name) x) := fun x h =>
+  have gk : ∀ x, mapLookup M (.atom name) = some x → GrpKey FunTop Nd L N (.cons (.atom name) x) := fun x h =>
     Or.inr (Or.inl ⟨name, x, rfl, sM.fields name x h⟩)
   have ne : M ≠ [] := by rintro rfl; simp [mapLookup, dn_none] at hw
   have lit : ∀ t, TLit (E0 Nd L N) t → TupleOk (ELd FunTop Nd L N) t := fun t ht => by
@@ -1361,7 +1361,7 @@ theorem disj_frame {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L
   obtain ⟨hn, hdx⟩ := keyDen_kind no hx
   obtain ⟨-, hdy⟩ := keyDen_kind no hy
   have hxy : keyDen Nd L N exp (disjKey kind x y) w := Or.inr (Or.inr ⟨kind, x, y, rfl, hn, hdx, hdy⟩)
-  have gk : GKey FunTop Nd L N (disjKey kind x y) := Or.inr (Or.inr ⟨kind, x, y, rfl, fx, fy⟩)
+  have gk : GrpKey FunTop Nd L N (disjKey kind x y) := Or.inr (Or.inr ⟨kind, x, y, rfl, fx, fy⟩)
   by_cases same : Term.compareExact (Term.fuel y x) y x = .eq
   · rw [disjoint_same _ _ _ _ _ same xb yb]
     have fresh : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom kind) x) e.1)
