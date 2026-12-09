@@ -229,4 +229,77 @@ theorem gptW_mp (fs : List (MKey × GW)) :
 
 end
 
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+variable (Nd L N exp) in
+/-- Seen sets whose keys hold no values. -/
+def AllEmpty (S : List (Term × Term)) : Prop := ∀ n, GoodB FunTop Nd L N exp S n
+
+omit g in
+theorem allEmpty_nil : AllEmpty Nd L N exp [] := fun _ e me => by simp at me
+
+omit g in
+theorem allEmpty_put {S : List (Term × Term)} (hS : AllEmpty Nd L N exp S) {k : Term} (gk : GKey FunTop Nd L N k)
+    (hk : ∀ w, ¬keyDen Nd L N exp k w) : AllEmpty Nd L N exp (S ++ [(k, .atom "true")]) :=
+  fun n => goodB_put no (hS n) (Nat.le_refl _) gk fun w h => absurd h (hk w)
+
+variable (Nd L N exp) in
+/-- The checks of the group at a seen set answer true on empty types, inclusions, and disjoint types. -/
+def CompAt (K' : Nat) (S : List (Term × Term)) : Prop :=
+  (∀ a m, ELd FunTop Nd L N a → K' ≤ m → (∀ w, ¬gdw (E0 Nd L N) Nd exp a w) →
+    Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (.atom "true")) ∧
+  (∀ a b m, ELd FunTop Nd L N a → ELd FunTop Nd L N b → K' ≤ m →
+    (∀ w, gdw (E0 Nd L N) Nd exp a w → gdw (E0 Nd L N) Nd exp b w) →
+    Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) a b (.map S) = .ok (.atom "true")) ∧
+  (∀ a b m, ELd FunTop Nd L N a → ELd FunTop Nd L N b → K' ≤ m →
+    (∀ w, gdw (E0 Nd L N) Nd exp a w → gdw (E0 Nd L N) Nd exp b w → False) →
+    Elixir.Module.Types.Descr.«disjoint_seen?/3» (D m) a b (.map S) = .ok (.atom "true"))
+
+/-- At a seen set whose keys hold no values and whose checks are complete, the element checks are exact. -/
+theorem exactAt {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K') {S : List (Term × Term)}
+    (hS : AllEmpty Nd L N exp S) (hc : CompAt Nd L N exp (K' + 12) S) :
+    ElemSemS (ELd FunTop Nd L N) (K' + 12) GW (gdw (E0 Nd L N) Nd exp) (· = S) ∧
+      ElemDisjSem (ELd FunTop Nd L N) (K' + 12) GW (gdw (E0 Nd L N) Nd exp) (· = S) := by
+  have gw := semGW g no hK
+  refine ⟨⟨⟨⟨gw.term, fun ha hb hm run v => gw.inter ha hb (by omega) run v,
+      fun ha hb hm run v => gw.diff ha hb (by omega) run v, gw.resp⟩, ?_, ⟨⟨.atm .nil, wf_atm _⟩⟩⟩, ?_⟩, ?_⟩
+  · intro a S' m b ha e hm run
+    subst e
+    constructor
+    · intro hb w hw
+      subst hb
+      exact (sound_all g no hK ops dops jops (sz w + 1) S' (hS _)).1 a m ha (by omega) run w (by omega) hw
+    · intro none
+      rw [hc.1 a m ha hm none] at run
+      cases b <;> simp_all [boolAtom]
+  · intro a b S' m s ha hb e hm run
+    subst e
+    constructor
+    · intro hs w hw
+      subst hs
+      exact (sound_all g no hK ops dops jops (sz w + 1) S' (hS _)).2 a b m ha hb (by omega) run w (by omega) hw
+    · intro incl
+      rw [hc.2.1 a b m ha hb hm incl] at run
+      cases s <;> simp_all [boolAtom]
+  · refine ⟨fun {a b S' m s} ha hb e hm run => ?_⟩
+    subst e
+    constructor
+    · intro hs w hwa hwb
+      subst hs
+      obtain ⟨s', rs⟩ := jops.disj ha hb S'
+      have e := (rs m (by omega)).symm.trans run
+      have run' := rs (m + 11) (by omega)
+      rw [show s' = Bool.true by cases s' <;> simp_all [boolAtom]] at run'
+      exact disj_sound g no hK ops dops jops ha hb (hS (sz w + 1)) (m := m + 11) (by omega) run' w (by omega) hwa hwb
+    · intro disj
+      rw [hc.2.2 a b m ha hb hm disj] at run
+      cases s <;> simp_all [boolAtom]
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
