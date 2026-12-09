@@ -1377,7 +1377,7 @@ theorem pureDisj (t : Term) : ElemDisj (Pure t) 6 := by
     obtain ⟨c, hc, rc⟩ := pops.inter ha hb
     obtain ⟨e, he⟩ := pops.empty hc S
     exact ⟨e, fun m hm => by dsimp only; rw [eq, rc m (by omega)]; exact he m (by omega)⟩
-  refine ⟨fun {a b} ha hb S => ?_⟩
+  refine ⟨fun {a b} ha hb S _ => ?_⟩
   rcases ha with rfl | ha' | ⟨A, rfl, pA⟩
   · exact viaInter (Or.inl rfl) hb S fun d => disj_seen_term_l d b _
   · exact viaInter (Or.inr (Or.inl ha')) hb S fun d => disj_seen_nonmap_l d b _ (node_nonmap ha')
@@ -1471,7 +1471,7 @@ theorem addDisj (hC : ∀ {a}, C a → a = .atom "term" ∨ ∃ X, a = .map X)
     obtain ⟨c, hc, rc⟩ := aops.inter ha hb
     obtain ⟨e, he⟩ := aops.empty hc S
     exact ⟨e, fun m hm => by dsimp only; rw [eq, rc m (by omega)]; exact he m (by omega)⟩
-  refine ⟨fun {a b} ha hb S => ?_⟩
+  refine ⟨fun {a b} ha hb S _ => ?_⟩
   rcases ha with ha' | ha'
   · rcases hb with hb' | hb'
     · exact (jops.disj ha' hb' S).mono (by omega)
@@ -5074,7 +5074,7 @@ theorem EF.dops (ef : EF nd E V den tl K) (N : Nat) : ElemDiff (EB E N) K :=
   ⟨fun ha hb => let ⟨c, hc, run, _, h⟩ := ef.diff ha.1 hb.1; ⟨c, ⟨hc, h N ha.2 hb.2⟩, run⟩⟩
 
 theorem EF.jops (ef : EF nd E V den tl K) (N : Nat) : ElemDisj (EB E N) K :=
-  ⟨fun ha hb S => let ⟨s, run, _⟩ := ef.sdisj S ha.1 hb.1; ⟨s, fun m hm => run m (by omega)⟩⟩
+  ⟨fun ha hb S _ => let ⟨s, run, _⟩ := ef.sdisj S ha.1 hb.1; ⟨s, fun m hm => run m (by omega)⟩⟩
 
 theorem EF.sem (ef : EF nd E V den tl K) (N : Nat) : ElemSem (EB E N) K V den (SafeN N) where
   term := ef.den_term

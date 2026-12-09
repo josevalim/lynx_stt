@@ -5927,7 +5927,7 @@ theorem init_open_nil (d : Dispatcher) (S : Term) :
   simp
 
 theorem EF.jopsU (ef : EF nd E V den tl K) : ElemDisj E K :=
-  ⟨fun ha hb S => let ⟨s, run, _⟩ := ef.sdisj S ha hb; ⟨s, fun m hm => run m (by omega)⟩⟩
+  ⟨fun ha hb S _ => let ⟨s, run, _⟩ := ef.sdisj S ha hb; ⟨s, fun m hm => run m (by omega)⟩⟩
 
 /-- Disjointness under seen BDDs higher than the types is exact. -/
 theorem EF.jsem (ef : EF nd E V den tl K) (N : Nat) : ElemDisjSem (EB E N) K V den (SafeN N) :=
