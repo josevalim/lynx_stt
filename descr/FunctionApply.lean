@@ -4010,13 +4010,13 @@ inductive Pairwise2 {α β : Type} (R : α → β → Prop) : List α → List �
   | nil : Pairwise2 R [] []
   | cons {a : α} {b : β} {l : List α} {l' : List β} : R a b → Pairwise2 R l l' → Pairwise2 R (a :: l) (b :: l')
 
-theorem gradual_arguments_canon {n m : Nat} (hm : (level t n).K + 15 ≤ m) :
+theorem gradual_arguments_canon (tn : TLN t) {n m : Nat} (hm : (level t n).K + 15 ≤ m) :
     ∀ {args : Term}, Canonical args → «gradual_arguments?/2» (D m) args (.tuple #[.integer n, t]) = .ok (.atom "true") →
       ∃ l, args = Term.list l ∧ ∀ a ∈ l, GD t n a
   | .cons a rest, c, h => by
     unfold «gradual_arguments?/2» at h
     obtain ⟨h₁, h₂⟩ := (Lynx.Except.andAlso_eq_true _ _ _).mp h
-    obtain ⟨l, rfl, hl⟩ := gradual_arguments_canon hm (canon_cons c).2 h₂
+    obtain ⟨l, rfl, hl⟩ := gradual_arguments_canon tn hm (canon_cons c).2 h₂
     refine ⟨a :: l, rfl, fun x mx => ?_⟩
     rcases List.mem_cons.mp mx with rfl | mx
     · exact arrows_gradual_ok hm h₁ (canon_cons c).1
@@ -4028,8 +4028,9 @@ theorem gradual_arguments_canon {n m : Nat} (hm : (level t n).K + 15 ≤ m) :
 
 theorem gradual_arguments_ok {n m : Nat} (hm : (level t n).K + 15 ≤ m) {args : Term}
     (h : «gradual_arguments?/2» (D m) args (.tuple #[.integer n, t]) = .ok (.atom "true"))
-    (c : Canonical args := by assumption) : ∃ l, args = Term.list l ∧ ∀ a ∈ l, GD t n a :=
-  gradual_arguments_canon hm c h
+    (c : Canonical args := by assumption) (tn : TLN t := by assumption) :
+    ∃ l, args = Term.list l ∧ ∀ a ∈ l, GD t n a :=
+  gradual_arguments_canon tn hm c h
 
 theorem and_true_atoms {p q : Bool} {b : Bool} (h : Lynx.Except.andAlso (.ok (boolAtom p)) (.ok (boolAtom q)) b =
     .ok (.atom "true")) : p = Bool.true ∧ q = Bool.true := by

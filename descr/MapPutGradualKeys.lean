@@ -1267,7 +1267,7 @@ theorem dput_g {X : List (Term × Term)} (hX : DE (level t n).E (.map X)) {key s
 and whose keys are those of the split of its upper bound. -/
 theorem key_gsplit {k : Term} {m : Nat} (hm : (level t n).K + 23 ≤ m)
     (h : «arrows_gradual?/2» (D (m + 1)) k (.tuple #[.integer n, t]) = .ok (.atom "true"))
-    (ck : Canonical k := by assumption) :
+    (ck : Canonical k := by assumption) (tn : TLN t := by assumption) :
     ∃ s neg Ss, Elixir.Module.Types.Descr.«map_split_keys_and_domains/1» (D (m + 1)) k = .ok s ∧
       (∀ N, neg = .map N → ∀ e ∈ mapEntries N, ∃ s, e.1 = .atom s) ∧ DnfPuts s neg (PutAny Ss) ∧
       (∀ sp ∈ Ss, SplitOk sp.1 sp.2.1 sp.2.2 ∧ ∀ N, sp.2.1 = .map N → sp.1 = []) ∧

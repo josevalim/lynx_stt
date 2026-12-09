@@ -925,11 +925,11 @@ theorem pair_step {a rest N : Term} (h : Elixir.STTDescrProofsTest.«map_pairs?/
 section
 variable {t : Term} {d : Nat}
 
-theorem map_pairs_canon : ∀ (P : Term), Canonical P → Elixir.STTDescrProofsTest.«map_pairs?/2» P
+theorem map_pairs_canon (tn : TLN t) : ∀ (P : Term), Canonical P → Elixir.STTDescrProofsTest.«map_pairs?/2» P
     (.tuple #[.integer d, t]) = .ok (.atom "true") → ∃ fs, P = Term.list fs ∧ ∀ p ∈ fs, CPair t (d + 1) p
   | .cons a rest, c, h => by
     obtain ⟨pa, hr⟩ := pair_step h
-    obtain ⟨fs, rfl, hfs⟩ := map_pairs_canon rest (canon_cons c).2 hr
+    obtain ⟨fs, rfl, hfs⟩ := map_pairs_canon tn rest (canon_cons c).2 hr
     refine ⟨a :: fs, rfl, fun p hp => ?_⟩
     rcases List.mem_cons.mp hp with rfl | hp
     · have ca := (canon_cons c).1
@@ -948,8 +948,8 @@ theorem map_pairs_canon : ∀ (P : Term), Canonical P → Elixir.STTDescrProofsT
 
 /-- Pairs that `map_pairs?/2` accepts at a nesting are pairs of constructors one level up. -/
 theorem map_pairs_ok (P : Term) (h : Elixir.STTDescrProofsTest.«map_pairs?/2» P (.tuple #[.integer d, t]) =
-    .ok (.atom "true")) (c : Canonical P := by assumption) : ∃ fs, P = Term.list fs ∧ ∀ p ∈ fs, CPair t (d + 1) p :=
-  map_pairs_canon P c h
+    .ok (.atom "true")) (c : Canonical P := by assumption) (tn : TLN t := by assumption) : ∃ fs, P = Term.list fs ∧ ∀ p ∈ fs, CPair t (d + 1) p :=
+  map_pairs_canon tn P c h
 
 end
 

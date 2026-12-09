@@ -6991,7 +6991,7 @@ theorem upd_prec_key {X : List (Term × Term)} {a₂ v v₂ : Term} (gX : GC (le
     (kdv : upper v₂ = v₂ → upper v = v) {T R er : Term}
     (run : Elixir.Module.Types.Descr.«map_update/5» (D (m + 1)) (.map X) key v (.atom md) (.atom "true") =
       .ok (.tuple #[T, R, er]))
-    (ck : Canonical key := by assumption) :
+    (ck : Canonical key := by assumption) (tn : TLN t := by assumption) :
     ∃ T₂ R₂ er₂, Elixir.Module.Types.Descr.«map_update/5» (D (m + 1)) a₂ key v₂ (.atom md) (.atom "true") =
         .ok (.tuple #[T₂, R₂, er₂]) ∧ «precise?/2» (D (m + 1)) T T₂ = .ok (.atom "true") ∧
       «precise?/2» (D (m + 1)) R R₂ = .ok (.atom "true") := by
@@ -7729,7 +7729,7 @@ theorem upd_key_inst {X : List (Term × Term)} {v : Term} (gX : GC (level t (d +
     (hm : (level t (d + 1)).K + 30 ≤ m + 1) {T R er : Term}
     (run : Elixir.Module.Types.Descr.«map_update/5» (D (m + 1)) (.map X) key v (.atom md) (.atom "true") =
       .ok (.tuple #[T, R, er]))
-    (ck : Canonical key := by assumption) :
+    (ck : Canonical key := by assumption) (tn : TLN t := by assumption) :
     ∃ T₂ R₂ er₂, Elixir.Module.Types.Descr.«map_update/5» (D (m + 1)) (.map X) (upper key) v (.atom md) (.atom "true") =
         .ok (.tuple #[T₂, R₂, er₂]) ∧ Elixir.Module.Types.Descr.«subtype?/2» (D (m + 1)) T T₂ = .ok (.atom "true") ∧
       Elixir.Module.Types.Descr.«subtype?/2» (D (m + 1)) R R₂ = .ok (.atom "true") := by
@@ -7819,7 +7819,7 @@ theorem del_key_inst {X : List (Term × Term)} (gX : GC (level t (d + 1)) (.map 
     (hm : (level t (d + 1)).K + 30 ≤ m + 1) {T R er : Term}
     (run : Elixir.Module.Types.Descr.«map_update/5» (D (m + 1)) (.map X) key (.atom "delete") (.atom md) (.atom "true") =
       .ok (.tuple #[T, R, er]))
-    (ck : Canonical key := by assumption) :
+    (ck : Canonical key := by assumption) (tn : TLN t := by assumption) :
     ∃ T₂ R₂ er₂, Elixir.Module.Types.Descr.«map_update/5» (D (m + 1)) (.map X) (upper key) (.atom "delete") (.atom md)
         (.atom "true") = .ok (.tuple #[T₂, R₂, er₂]) ∧
       Elixir.Module.Types.Descr.«subtype?/2» (D (m + 1)) T T₂ = .ok (.atom "true") ∧
@@ -7935,7 +7935,7 @@ theorem del_prec_key {X : List (Term × Term)} {a₂ : Term} (gX : GC (level t (
     {T R er : Term}
     (run : Elixir.Module.Types.Descr.«map_update/5» (D (m + 1)) (.map X) key (.atom "delete") (.atom md) (.atom "true") =
       .ok (.tuple #[T, R, er]))
-    (ck : Canonical key := by assumption) :
+    (ck : Canonical key := by assumption) (tn : TLN t := by assumption) :
     ∃ T₂ R₂ er₂, Elixir.Module.Types.Descr.«map_update/5» (D (m + 1)) a₂ key (.atom "delete") (.atom md) (.atom "true") =
         .ok (.tuple #[T₂, R₂, er₂]) ∧ «precise?/2» (D (m + 1)) T T₂ = .ok (.atom "true") ∧
       «precise?/2» (D (m + 1)) R R₂ = .ok (.atom "true") := by

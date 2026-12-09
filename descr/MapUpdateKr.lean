@@ -9519,7 +9519,7 @@ variable {t : Term} {n : Nat}
 bound. -/
 theorem key_gform {k : Term} {m : Nat} (hm : (level t n).K + 23 ≤ m)
     (h : «arrows_gradual?/2» (D (m + 1)) k (.tuple #[.integer n, t]) = .ok (.atom "true"))
-    (ck : Canonical k := by assumption) :
+    (ck : Canonical k := by assumption) (tn : TLN t := by assumption) :
     ∃ s, Elixir.Module.Types.Descr.«map_split_keys_and_domains/1» (D (m + 1)) k = .ok s ∧
       GForm s (KeyPt t n (upper k)) := by
   have static : «arrows_static?/2» k (.tuple #[.integer n, t]) = .ok (.atom "true") → ∃ s,

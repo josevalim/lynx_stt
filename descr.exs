@@ -81,7 +81,9 @@
 #     optional in the upper bound, and when optional in the lower bound.
 #     Updating and deleting static keys of gradual maps with static values gives, as lower bound,
 #     the update of the lower bound, whenever both succeed.
-#   * The recursive type t = nil or {term(), t}, as a Descr node wherever types nest.
+#   * Recursive types, as Descr nodes wherever types nest: the node of any contractive group of
+#     equations over basic types, lists, and tuples. Most laws are so far proved for the
+#     recursive tuple t = nil or {term(), t} only, and require it of their node.
 #
 # Function types are modeled as sets of functions, whose arguments and returns are nested
 # types. The plain negation and De Morgan laws also hold for static types whose function
@@ -143,14 +145,68 @@ defmodule STTDescrProofsTest do
   # `{depth, node}`. The laws take any depth as an input, so they hold for types of every depth.
   def depth?(depth), do: is_integer(depth) and depth >= 0
 
-  # The recursive node of the laws: a recursive tuple, t = nil or {term(), t}, as
-  # Descr.recursive/2 builds it from the equation below.
+  # The recursive tuple t = nil or {term(), t}, as Descr.recursive/2 builds it from the
+  # equation below. The laws not yet proved for every recursive node require it.
   def tuple_list(), do: {:or, Descr.atom([nil]), {:tuple, [Descr.term(), {:var, :t}]}}
 
-  def recursive_node?({key, {:var, :t}, env}) when is_integer(key),
+  def tuple_list_node?({key, {:var, :t}, env}) when is_integer(key),
     do: env === %{t: tuple_list()}
 
+  def tuple_list_node?(_node), do: false
+
+  # The recursive nodes of the laws: nodes {key, {:var, name}, env} that Descr.recursive/2
+  # builds from contractive equations `env` over atom variables. Equations are the top type,
+  # valid types, variables, unions, intersections, differences, negations, and lists, non-empty
+  # lists and tuples of equations. They are contractive when no variable reaches itself outside
+  # constructors: following the variables outside constructors stops within as many steps as
+  # there are variables.
+  def recursive_node?({key, {:var, name}, env}),
+    do:
+      is_integer(key) and is_atom(name) and is_map(env) and is_map_key(env, name) and
+        equations?(:maps.to_list(env), env) and contractive?(:maps.keys(env), env)
+
   def recursive_node?(_node), do: false
+
+  defp equations?([{_name, equation} | equations], env),
+    do: equation?(equation, env) and equations?(equations, env)
+
+  defp equations?([], _env), do: true
+
+  defp equation?(:term, _env), do: true
+  defp equation?({:var, name}, env), do: is_atom(name) and is_map_key(env, name)
+  defp equation?({:or, left, right}, env), do: equation?(left, env) and equation?(right, env)
+  defp equation?({:and, left, right}, env), do: equation?(left, env) and equation?(right, env)
+  defp equation?({:diff, left, right}, env), do: equation?(left, env) and equation?(right, env)
+  defp equation?({:not, equation}, env), do: equation?(equation, env)
+  defp equation?({:list, equation}, env), do: equation?(equation, env)
+  defp equation?({:non_empty_list, equation}, env), do: equation?(equation, env)
+
+  defp equation?({:non_empty_list, equation, tail}, env),
+    do: equation?(equation, env) and equation?(tail, env)
+
+  defp equation?({:tuple, equations}, env), do: equation_list?(equations, env)
+  defp equation?({:open_tuple, equations}, env), do: equation_list?(equations, env)
+  defp equation?(descr, _env), do: valid?(descr)
+
+  defp equation_list?([equation | equations], env),
+    do: equation?(equation, env) and equation_list?(equations, env)
+
+  defp equation_list?([], _env), do: true
+  defp equation_list?(_equations, _env), do: false
+
+  defp contractive?([name | names], env),
+    do: guarded?({:var, name}, env, :maps.keys(env)) and contractive?(names, env)
+
+  defp contractive?([], _env), do: true
+
+  # The variables outside constructors of an equation stop within `fuel` steps.
+  defp guarded?({:var, name}, env, [_ | fuel]), do: guarded?(:maps.get(name, env), env, fuel)
+  defp guarded?({:var, _name}, _env, []), do: false
+  defp guarded?({:or, left, right}, env, fuel), do: guarded?(left, env, fuel) and guarded?(right, env, fuel)
+  defp guarded?({:and, left, right}, env, fuel), do: guarded?(left, env, fuel) and guarded?(right, env, fuel)
+  defp guarded?({:diff, left, right}, env, fuel), do: guarded?(left, env, fuel) and guarded?(right, env, fuel)
+  defp guarded?({:not, equation}, env, fuel), do: guarded?(equation, env, fuel)
+  defp guarded?(_equation, _env, _fuel), do: true
 
   def negatable?(:term, _depth), do: true
 
@@ -848,6 +904,8 @@ defmodule STTDescrProofsTest do
     termination_suffix(&__MODULE__.keyed?/2, ~LEAN"partial_fixpoint", recur: true)
     termination_suffix(&__MODULE__.sorted_keys?/1, ~LEAN"partial_fixpoint", recur: true)
     termination_suffix(&__MODULE__.domain_kinds?/1, ~LEAN"partial_fixpoint", recur: true)
+    termination_suffix(&__MODULE__.equation?/2, ~LEAN"partial_fixpoint", recur: true)
+    termination_suffix(&__MODULE__.guarded?/3, ~LEAN"partial_fixpoint", recur: true)
 
     postlude("descr")
 
@@ -883,7 +941,7 @@ defmodule STTDescrProofsTest do
     law(intersection_negation_empty(descr, depth, node),
       requires:
         (negatable?(descr, {depth, node}) or arrows_gradual?(descr, {depth, node})) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.empty?(
           Descr.lower_bound(Descr.bare_intersection(descr, Descr.bare_negation(descr)))
@@ -894,7 +952,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «intersection_negation_empty:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -937,7 +995,7 @@ defmodule STTDescrProofsTest do
     )
 
     law(opt_intersection_negation_empty(descr, depth, node),
-      requires: arrows_gradual?(descr, {depth, node}) and depth?(depth),
+      requires: arrows_gradual?(descr, {depth, node}) and (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.empty?(Descr.lower_bound(Descr.opt_intersection(descr, Descr.opt_negation(descr)))),
       proof: ~LEAN"""
@@ -946,7 +1004,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «opt_intersection_negation_empty:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -964,7 +1022,7 @@ defmodule STTDescrProofsTest do
     law(union_negation_term(descr, depth, node),
       requires:
         (negatable?(descr, {depth, node}) or arrows_gradual?(descr, {depth, node})) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.subtype?(
           Descr.term(),
@@ -976,7 +1034,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «union_negation_term:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1012,7 +1070,7 @@ defmodule STTDescrProofsTest do
     )
 
     law(opt_union_negation_term(descr, depth, node),
-      requires: arrows_gradual?(descr, {depth, node}) and depth?(depth),
+      requires: arrows_gradual?(descr, {depth, node}) and (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.subtype?(
           Descr.term(),
@@ -1024,7 +1082,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «opt_union_negation_term:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1043,7 +1101,7 @@ defmodule STTDescrProofsTest do
       requires:
         ((negatable?(left, {depth, node}) and negatable?(right, {depth, node})) or
            (arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}))) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.equal?(
           Descr.bare_negation(Descr.bare_union(left, right)),
@@ -1055,7 +1113,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «de_morgan_union:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1079,7 +1137,7 @@ defmodule STTDescrProofsTest do
     law(opt_de_morgan_union(left, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.equal?(
           Descr.opt_negation(Descr.opt_union(left, right)),
@@ -1091,7 +1149,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «opt_de_morgan_union:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1111,7 +1169,7 @@ defmodule STTDescrProofsTest do
     law(opt_de_morgan_intersection(left, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.equal?(
           Descr.opt_negation(Descr.opt_intersection(left, right)),
@@ -1123,7 +1181,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «opt_de_morgan_intersection:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1143,7 +1201,7 @@ defmodule STTDescrProofsTest do
     law(opt_intersection_subtype(left, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.subtype?(Descr.opt_intersection(left, right), left) and
           Descr.subtype?(Descr.opt_intersection(left, right), right),
@@ -1153,7 +1211,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «opt_intersection_subtype:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1172,7 +1230,7 @@ defmodule STTDescrProofsTest do
     law(opt_union_supertype(left, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.subtype?(left, Descr.opt_union(left, right)) and
           Descr.subtype?(right, Descr.opt_union(left, right)),
@@ -1182,7 +1240,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «opt_union_supertype:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1201,7 +1259,7 @@ defmodule STTDescrProofsTest do
     law(intersection_subtype(left, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.subtype?(Descr.bare_intersection(left, right), left) and
           Descr.subtype?(Descr.bare_intersection(left, right), right),
@@ -1211,7 +1269,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «intersection_subtype:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1230,7 +1288,7 @@ defmodule STTDescrProofsTest do
     law(union_supertype(left, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.subtype?(left, Descr.bare_union(left, right)) and
           Descr.subtype?(right, Descr.bare_union(left, right)),
@@ -1240,7 +1298,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «union_supertype:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1259,7 +1317,7 @@ defmodule STTDescrProofsTest do
     law(opt_union_equal(left, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures: Descr.equal?(Descr.bare_union(left, right), Descr.opt_union(left, right)),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
@@ -1267,7 +1325,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «opt_union_equal:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1286,7 +1344,7 @@ defmodule STTDescrProofsTest do
     law(opt_intersection_equal(left, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.equal?(Descr.bare_intersection(left, right), Descr.opt_intersection(left, right)),
       proof: ~LEAN"""
@@ -1295,7 +1353,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «opt_intersection_equal:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1314,7 +1372,7 @@ defmodule STTDescrProofsTest do
     law(intersection_union_distributive(descr, left, right, depth, node),
       requires:
         arrows_gradual?(descr, {depth, node}) and arrows_gradual?(left, {depth, node}) and
-          arrows_gradual?(right, {depth, node}) and depth?(depth),
+          arrows_gradual?(right, {depth, node}) and (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.equal?(
           Descr.bare_intersection(descr, Descr.bare_union(left, right)),
@@ -1329,7 +1387,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «intersection_union_distributive:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1348,7 +1406,7 @@ defmodule STTDescrProofsTest do
     )
 
     law(opt_negation_equal(descr, depth, node),
-      requires: arrows_gradual?(descr, {depth, node}) and depth?(depth),
+      requires: arrows_gradual?(descr, {depth, node}) and (depth?(depth) and tuple_list_node?(node)),
       ensures: Descr.equal?(Descr.bare_negation(descr), Descr.opt_negation(descr)),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
@@ -1356,7 +1414,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «opt_negation_equal:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1374,7 +1432,7 @@ defmodule STTDescrProofsTest do
     law(opt_difference_equal(left, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.equal?(Descr.bare_difference(left, right), Descr.opt_difference(left, right)),
       proof: ~LEAN"""
@@ -1383,7 +1441,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «opt_difference_equal:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1427,7 +1485,7 @@ defmodule STTDescrProofsTest do
     law(compatible_bounds(left, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.compatible?(left, right) ==
           (Descr.subtype?(Descr.lower_bound(left), Descr.upper_bound(right)) and
@@ -1438,7 +1496,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «compatible_bounds:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1476,7 +1534,7 @@ defmodule STTDescrProofsTest do
     law(subtype_transitive(left, middle, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(middle, {depth, node}) and
-          arrows_gradual?(right, {depth, node}) and depth?(depth),
+          arrows_gradual?(right, {depth, node}) and (depth?(depth) and tuple_list_node?(node)),
       ensures:
         not (Descr.subtype?(left, middle) and Descr.subtype?(middle, right)) or
           Descr.subtype?(left, right),
@@ -1486,7 +1544,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «subtype_transitive:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1517,7 +1575,7 @@ defmodule STTDescrProofsTest do
     law(equal_subtype(left, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.equal?(left, right) == (Descr.subtype?(left, right) and Descr.subtype?(right, left)),
       proof: ~LEAN"""
@@ -1526,7 +1584,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «equal_subtype:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1546,7 +1604,7 @@ defmodule STTDescrProofsTest do
     law(disjoint_empty(left, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures: Descr.disjoint?(left, right) == Descr.empty?(Descr.bare_intersection(left, right)),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
@@ -1554,7 +1612,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «disjoint_empty:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1574,7 +1632,7 @@ defmodule STTDescrProofsTest do
     law(union_commutative(left, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures: Descr.equal?(Descr.bare_union(left, right), Descr.bare_union(right, left)),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
@@ -1582,7 +1640,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «union_commutative:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1606,7 +1664,7 @@ defmodule STTDescrProofsTest do
     law(intersection_commutative(left, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.equal?(Descr.bare_intersection(left, right), Descr.bare_intersection(right, left)),
       proof: ~LEAN"""
@@ -1615,7 +1673,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «intersection_commutative:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1639,7 +1697,7 @@ defmodule STTDescrProofsTest do
     law(union_associative(left, middle, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(middle, {depth, node}) and
-          arrows_gradual?(right, {depth, node}) and depth?(depth),
+          arrows_gradual?(right, {depth, node}) and (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.equal?(
           Descr.bare_union(Descr.bare_union(left, middle), right),
@@ -1651,7 +1709,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «union_associative:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1678,7 +1736,7 @@ defmodule STTDescrProofsTest do
     law(intersection_associative(left, middle, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(middle, {depth, node}) and
-          arrows_gradual?(right, {depth, node}) and depth?(depth),
+          arrows_gradual?(right, {depth, node}) and (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.equal?(
           Descr.bare_intersection(Descr.bare_intersection(left, middle), right),
@@ -1690,7 +1748,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «intersection_associative:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1715,7 +1773,7 @@ defmodule STTDescrProofsTest do
     )
 
     law(union_idempotent(descr, depth, node),
-      requires: arrows_gradual?(descr, {depth, node}) and depth?(depth),
+      requires: arrows_gradual?(descr, {depth, node}) and (depth?(depth) and tuple_list_node?(node)),
       ensures: Descr.equal?(Descr.bare_union(descr, descr), descr),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
@@ -1723,7 +1781,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «union_idempotent:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1743,7 +1801,7 @@ defmodule STTDescrProofsTest do
     )
 
     law(intersection_idempotent(descr, depth, node),
-      requires: arrows_gradual?(descr, {depth, node}) and depth?(depth),
+      requires: arrows_gradual?(descr, {depth, node}) and (depth?(depth) and tuple_list_node?(node)),
       ensures: Descr.equal?(Descr.bare_intersection(descr, descr), descr),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
@@ -1751,7 +1809,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «intersection_idempotent:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1773,7 +1831,7 @@ defmodule STTDescrProofsTest do
     law(union_absorption(left, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures: Descr.equal?(Descr.bare_union(left, Descr.bare_intersection(left, right)), left),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
@@ -1781,7 +1839,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «union_absorption:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1805,7 +1863,7 @@ defmodule STTDescrProofsTest do
     law(intersection_absorption(left, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures: Descr.equal?(Descr.bare_intersection(left, Descr.bare_union(left, right)), left),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
@@ -1813,7 +1871,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «intersection_absorption:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1837,7 +1895,7 @@ defmodule STTDescrProofsTest do
     law(union_intersection_distributive(descr, left, right, depth, node),
       requires:
         arrows_gradual?(descr, {depth, node}) and arrows_gradual?(left, {depth, node}) and
-          arrows_gradual?(right, {depth, node}) and depth?(depth),
+          arrows_gradual?(right, {depth, node}) and (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.equal?(
           Descr.bare_union(descr, Descr.bare_intersection(left, right)),
@@ -1849,7 +1907,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «union_intersection_distributive:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1877,7 +1935,7 @@ defmodule STTDescrProofsTest do
     law(subtype_union(left, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures: Descr.subtype?(left, right) == Descr.equal?(Descr.bare_union(left, right), right),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on, and the
@@ -1885,7 +1943,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «subtype_union:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1906,7 +1964,7 @@ defmodule STTDescrProofsTest do
     law(subtype_intersection(left, right, depth, node),
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.subtype?(left, right) == Descr.equal?(Descr.bare_intersection(left, right), left),
       proof: ~LEAN"""
@@ -1915,7 +1973,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «subtype_intersection:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1936,13 +1994,13 @@ defmodule STTDescrProofsTest do
     law(subtype_difference(left, right, depth, node),
       requires:
         arrows_static?(left, {depth, node}) and arrows_static?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures: Descr.subtype?(left, right) == Descr.empty?(Descr.bare_difference(left, right)),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on.
       open Lynx Lynx.Term in
       simp only [«subtype_difference:requires/4», Term.true, Lynx.Except.andAlso_eq_true] at requires
-      obtain ⟨d, rfl⟩ := Nest.depth_nat requires.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl requires.2
       refine ⟨100 + 24 * d, fun depth deep => ?_⟩
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
       replace requires := requires.1
@@ -1958,7 +2016,7 @@ defmodule STTDescrProofsTest do
     law(difference_partition(left, right, depth, node),
       requires:
         arrows_static?(left, {depth, node}) and arrows_static?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.equal?(
           Descr.bare_union(
@@ -1971,7 +2029,7 @@ defmodule STTDescrProofsTest do
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on.
       open Lynx Lynx.Term in
       simp only [«difference_partition:requires/4», Term.true, Lynx.Except.andAlso_eq_true] at requires
-      obtain ⟨d, rfl⟩ := Nest.depth_nat requires.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl requires.2
       refine ⟨100 + 24 * d, fun depth deep => ?_⟩
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
       replace requires := requires.1
@@ -1994,13 +2052,13 @@ defmodule STTDescrProofsTest do
     law(difference_disjoint(left, right, depth, node),
       requires:
         arrows_static?(left, {depth, node}) and arrows_static?(right, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures: Descr.disjoint?(Descr.bare_difference(left, right), right),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on.
       open Lynx Lynx.Term in
       simp only [«difference_disjoint:requires/4», Term.true, Lynx.Except.andAlso_eq_true] at requires
-      obtain ⟨d, rfl⟩ := Nest.depth_nat requires.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl requires.2
       refine ⟨100 + 24 * d, fun depth deep => ?_⟩
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
       replace requires := requires.1
@@ -2016,13 +2074,13 @@ defmodule STTDescrProofsTest do
     )
 
     law(negation_involutive(descr, depth, node),
-      requires: arrows_static?(descr, {depth, node}) and depth?(depth),
+      requires: arrows_static?(descr, {depth, node}) and (depth?(depth) and tuple_list_node?(node)),
       ensures: Descr.equal?(Descr.bare_negation(Descr.bare_negation(descr)), descr),
       proof: ~LEAN"""
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on.
       open Lynx Lynx.Term in
       simp only [«negation_involutive:requires/3», Term.true, Lynx.Except.andAlso_eq_true] at requires
-      obtain ⟨d, rfl⟩ := Nest.depth_nat requires.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl requires.2
       refine ⟨100 + 24 * d, fun depth deep => ?_⟩
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
       replace requires := requires.1
@@ -2038,7 +2096,7 @@ defmodule STTDescrProofsTest do
 
     law(tuple_fetch_sound(tuple, index, depth, node),
       requires:
-        arrows_static?(tuple, {depth, node}) and depth?(depth) and is_integer(index) and
+        arrows_static?(tuple, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and is_integer(index) and
           match?({false, _}, Descr.tuple_fetch(tuple, index)),
       ensures:
         Descr.subtype?(
@@ -2053,7 +2111,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «tuple_fetch_sound:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -2101,7 +2159,7 @@ defmodule STTDescrProofsTest do
     law(tuple_fetch_least(tuple, index, element, depth, node),
       requires:
         arrows_static?(tuple, {depth + 1, node}) and arrows_static?(element, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_integer(index) and match?({false, _}, Descr.tuple_fetch(tuple, index)) and
           Descr.subtype?(
             tuple,
@@ -2120,7 +2178,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -2172,7 +2230,7 @@ defmodule STTDescrProofsTest do
 
     law(tuple_fetch_badindex(tuple, index, depth, node),
       requires:
-        arrows_static?(tuple, {depth, node}) and depth?(depth) and is_integer(index) and
+        arrows_static?(tuple, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and is_integer(index) and
           index >= 0 and
           Descr.subtype?(tuple, Descr.tuple()) and not Descr.empty?(tuple),
       ensures:
@@ -2184,7 +2242,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «tuple_fetch_badindex:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -2256,7 +2314,7 @@ defmodule STTDescrProofsTest do
 
     law(map_fetch_key_sound(map, key, depth, node),
       requires:
-        arrows_static?(map, {depth, node}) and depth?(depth) and is_atom(key) and
+        arrows_static?(map, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and is_atom(key) and
           match?({false, _}, Descr.map_fetch_key(map, key)),
       ensures:
         Descr.subtype?(
@@ -2269,7 +2327,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «map_fetch_key_sound:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -2302,7 +2360,7 @@ defmodule STTDescrProofsTest do
     law(map_fetch_key_least(map, key, value, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_atom(key) and match?({false, _}, Descr.map_fetch_key(map, key)) and
           Descr.subtype?(map, Descr.open_map([{key, {value, false}}])),
       ensures: Descr.subtype?(elem(Descr.map_fetch_key(map, key), 1), value),
@@ -2318,7 +2376,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -2361,7 +2419,7 @@ defmodule STTDescrProofsTest do
 
     law(map_fetch_key_badkey(map, key, depth, node),
       requires:
-        arrows_static?(map, {depth, node}) and depth?(depth) and is_atom(key) and
+        arrows_static?(map, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and is_atom(key) and
           Descr.subtype?(map, Descr.open_map()) and not Descr.empty?(map),
       ensures:
         Descr.map_fetch_key(map, key) == :badkey ==
@@ -2372,7 +2430,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «map_fetch_key_badkey:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -2441,7 +2499,7 @@ defmodule STTDescrProofsTest do
     law(map_put_fetch(map, key, value, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_atom(key) and not Descr.empty?(value) and
           match?({:ok, _}, Descr.map_put_key(map, key, value)),
       ensures:
@@ -2462,7 +2520,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -2530,7 +2588,7 @@ defmodule STTDescrProofsTest do
     law(map_put_other(map, key, other, value, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_atom(key) and is_atom(other) and key != other and not Descr.empty?(value) and
           match?({:ok, _}, Descr.map_put_key(map, key, value)),
       ensures:
@@ -2553,7 +2611,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -2650,7 +2708,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_static?(left, {depth + 1, node}) and arrows_static?(right, {depth + 1, node}) and
           arrows_static?(small, {depth, node}) and arrows_static?(large, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_atom(key) and Descr.subtype?(left, right) and Descr.subtype?(small, large) and
           match?({:ok, _}, Descr.map_put_key(left, key, small)) and
           match?({:ok, _}, Descr.map_put_key(right, key, large)),
@@ -2671,7 +2729,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -2734,7 +2792,7 @@ defmodule STTDescrProofsTest do
     law(map_put_hold(map, key, value, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_atom(key) and not Descr.empty?(value) and
           match?({:ok, _}, Descr.map_put_key(map, key, value)),
       ensures:
@@ -2754,7 +2812,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -2811,7 +2869,7 @@ defmodule STTDescrProofsTest do
     law(map_put_idempotent(map, key, value, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_atom(key) and not Descr.empty?(value) and
           match?({:ok, _}, Descr.map_put_key(map, key, value)),
       ensures:
@@ -2831,7 +2889,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -2904,7 +2962,7 @@ defmodule STTDescrProofsTest do
     law(map_put_delete(map, key, value, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_atom(key) and not Descr.empty?(value) and
           match?({:ok, _}, Descr.map_put_key(map, key, value)),
       ensures:
@@ -2933,7 +2991,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -3009,7 +3067,7 @@ defmodule STTDescrProofsTest do
         arrows_static?(left, {depth + 1, node}) and arrows_static?(right, {depth + 1, node}) and
           arrows_static?(small_key, {depth, node}) and arrows_static?(large_key, {depth, node}) and
           arrows_static?(small, {depth, node}) and arrows_static?(large, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           Descr.subtype?(left, right) and Descr.subtype?(small_key, large_key) and
           Descr.subtype?(small, large) and
           match?({:ok, _}, Descr.map_put(left, small_key, small)) and
@@ -3030,7 +3088,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -3107,7 +3165,7 @@ defmodule STTDescrProofsTest do
     law(map_put_within(map, atom, key, value, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          arrows_static?(value, {depth, node}) and depth?(depth) and is_atom(atom) and
+          arrows_static?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and is_atom(atom) and
           Descr.subtype?(Descr.atom([atom]), key) and
           match?({:ok, _}, Descr.map_put_key(map, atom, value)) and
           match?({:ok, _}, Descr.map_put(map, key, value)),
@@ -3127,7 +3185,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -3192,7 +3250,7 @@ defmodule STTDescrProofsTest do
     law(map_put_get(map, key, value, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          arrows_static?(value, {depth, node}) and depth?(depth) and not Descr.empty?(key) and
+          arrows_static?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and not Descr.empty?(key) and
           not Descr.empty?(value) and match?({:ok, _}, Descr.map_put(map, key, value)) and
           not Descr.empty?(elem(Descr.map_put(map, key, value), 1)),
       ensures:
@@ -3212,7 +3270,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -3309,7 +3367,7 @@ defmodule STTDescrProofsTest do
     law(map_put_other_atom(map, key, other, value, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          arrows_static?(value, {depth, node}) and depth?(depth) and is_atom(other) and
+          arrows_static?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and is_atom(other) and
           Descr.disjoint?(Descr.atom([other]), key) and
           match?({:ok, _}, Descr.map_put(map, key, value)) and
           not Descr.empty?(elem(Descr.map_put(map, key, value), 1)),
@@ -3329,7 +3387,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -3423,7 +3481,7 @@ defmodule STTDescrProofsTest do
     law(map_put_other_kind(map, key, kind, value, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          arrows_static?(value, {depth, node}) and depth?(depth) and keys?([], [kind]) and
+          arrows_static?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and keys?([], [kind]) and
           Descr.disjoint?(key_type([], [kind]), key) and
           match?({:ok, _}, Descr.map_put(map, key, value)) and
           not Descr.empty?(elem(Descr.map_put(map, key, value), 1)),
@@ -3443,7 +3501,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -3579,7 +3637,7 @@ defmodule STTDescrProofsTest do
     law(map_update_force_atoms(map, atoms, value, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           keys?(atoms, []) and atoms != [] and :lists.usort(atoms) == atoms and
           not Descr.empty?(value) and
           match?({:ok, _}, Descr.map_put(map, Descr.atom(atoms), value)),
@@ -3604,7 +3662,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -3680,7 +3738,7 @@ defmodule STTDescrProofsTest do
     law(map_update_missing_atoms(map, atoms, value, mode, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           keys?(atoms, []) and atoms != [] and :lists.usort(atoms) == atoms and
           not Descr.empty?(value) and
           mode in [:keep, :reject] and
@@ -3712,7 +3770,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -3871,7 +3929,7 @@ defmodule STTDescrProofsTest do
     law(map_update_force_put(map, key, value, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          arrows_static?(value, {depth, node}) and depth?(depth) and not Descr.empty?(value) and
+          arrows_static?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and not Descr.empty?(value) and
           match?({:ok, _}, Descr.map_put(map, key, value)),
       ensures:
         case Descr.map_update(map, key, value, :force, true) do
@@ -3890,7 +3948,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -3931,7 +3989,7 @@ defmodule STTDescrProofsTest do
     law(map_update_old(map, key, value, mode, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          arrows_static?(value, {depth, node}) and depth?(depth) and
+          arrows_static?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and
           mode in [:force, :keep, :reject] and
           not Descr.empty?(value) and
           match?({_, _, _}, Descr.map_update(map, key, value, mode, true)),
@@ -3951,7 +4009,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -4063,7 +4121,7 @@ defmodule STTDescrProofsTest do
     law(map_update_within(map, atom, key, value, mode, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          arrows_static?(value, {depth, node}) and depth?(depth) and
+          arrows_static?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and
           mode in [:force, :keep, :reject] and
           is_atom(atom) and Descr.subtype?(Descr.atom([atom]), key) and not Descr.empty?(value) and
           match?({_, _, _}, Descr.map_update(map, Descr.atom([atom]), value, mode, true)) and
@@ -4084,7 +4142,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -4209,7 +4267,7 @@ defmodule STTDescrProofsTest do
         arrows_static?(left, {depth + 1, node}) and arrows_static?(right, {depth + 1, node}) and
           arrows_static?(small_key, {depth, node}) and arrows_static?(large_key, {depth, node}) and
           arrows_static?(small, {depth, node}) and arrows_static?(large, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           mode in [:force, :keep, :reject] and Descr.subtype?(left, right) and
           Descr.subtype?(small_key, large_key) and Descr.subtype?(small, large) and
           not Descr.empty?(small) and
@@ -4231,7 +4289,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -4369,7 +4427,7 @@ defmodule STTDescrProofsTest do
     law(map_delete_within(map, atom, key, mode, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           mode in [:force, :keep, :reject] and is_atom(atom) and
           Descr.subtype?(Descr.atom([atom]), key) and
           match?({_, _, _}, Descr.map_update(map, Descr.atom([atom]), :delete, mode, true)) and
@@ -4390,7 +4448,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -4491,7 +4549,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_static?(left, {depth + 1, node}) and arrows_static?(right, {depth + 1, node}) and
           arrows_static?(small_key, {depth, node}) and arrows_static?(large_key, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           mode in [:force, :keep, :reject] and Descr.subtype?(left, right) and
           Descr.subtype?(small_key, large_key) and
           match?({_, _, _}, Descr.map_update(left, small_key, :delete, mode, true)) and
@@ -4512,7 +4570,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -4610,7 +4668,7 @@ defmodule STTDescrProofsTest do
     law(map_delete_old(map, key, mode, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           mode in [:force, :keep, :reject] and
           match?({_, _, _}, Descr.map_update(map, key, :delete, mode, true)),
       ensures:
@@ -4629,7 +4687,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -4702,7 +4760,7 @@ defmodule STTDescrProofsTest do
     law(map_put_gradual_atom(map, atom, key, value, depth, node),
       requires:
         arrows_gradual?(map, {depth + 1, node}) and arrows_gradual?(key, {depth, node}) and
-          arrows_gradual?(value, {depth, node}) and depth?(depth) and is_atom(atom) and
+          arrows_gradual?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and is_atom(atom) and
           Descr.subtype?(Descr.atom([atom]), Descr.upper_bound(key)) and
           match?(
             {:ok, _},
@@ -4725,7 +4783,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -4879,7 +4937,7 @@ defmodule STTDescrProofsTest do
     law(map_put_gradual_upper(map, key, value, depth, node),
       requires:
         arrows_gradual?(map, {depth + 1, node}) and arrows_gradual?(key, {depth, node}) and
-          arrows_gradual?(value, {depth, node}) and depth?(depth) and
+          arrows_gradual?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and
           match?({:ok, _}, Descr.map_put(map, key, value)) and
           match?(
             {:ok, _},
@@ -4912,7 +4970,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -5043,7 +5101,7 @@ defmodule STTDescrProofsTest do
     law(map_update_gradual_upper(map, key, value, mode, depth, node),
       requires:
         arrows_gradual?(map, {depth + 1, node}) and arrows_gradual?(key, {depth, node}) and
-          arrows_gradual?(value, {depth, node}) and depth?(depth) and
+          arrows_gradual?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and
           mode in [:force, :keep, :reject] and
           not Descr.empty?(value) and
           match?({_, _, _}, Descr.map_update(map, key, value, mode, true)) and
@@ -5082,7 +5140,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -5346,7 +5404,7 @@ defmodule STTDescrProofsTest do
     law(map_delete_gradual_upper(map, key, mode, depth, node),
       requires:
         arrows_gradual?(map, {depth + 1, node}) and arrows_gradual?(key, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           mode in [:force, :keep, :reject] and
           match?({_, _, _}, Descr.map_update(map, key, :delete, mode, true)) and
           match?(
@@ -5372,7 +5430,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -5489,7 +5547,7 @@ defmodule STTDescrProofsTest do
     law(map_update_lower_static(map, key, value, mode, depth, node),
       requires:
         arrows_gradual?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          arrows_static?(value, {depth, node}) and depth?(depth) and
+          arrows_static?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and
           mode in [:force, :keep, :reject] and
           not Descr.empty?(value) and
           match?({_, _, _}, Descr.map_update(map, key, value, mode, true)) and
@@ -5510,7 +5568,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -5605,7 +5663,7 @@ defmodule STTDescrProofsTest do
     law(map_delete_lower_static(map, key, mode, depth, node),
       requires:
         arrows_gradual?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           mode in [:force, :keep, :reject] and
           match?({_, _, _}, Descr.map_update(map, key, :delete, mode, true)) and
           match?({_, _, _}, Descr.map_update(Descr.lower_bound(map), key, :delete, mode, true)),
@@ -5625,7 +5683,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -5704,7 +5762,7 @@ defmodule STTDescrProofsTest do
     law(map_put_upper_static_key(map, key, value, depth, node),
       requires:
         arrows_gradual?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          arrows_gradual?(value, {depth, node}) and depth?(depth) and
+          arrows_gradual?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and
           match?({:ok, _}, Descr.map_put(map, key, value)) and
           match?({:ok, _}, Descr.map_put(Descr.upper_bound(map), key, Descr.upper_bound(value))),
       ensures:
@@ -5723,7 +5781,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -5848,7 +5906,7 @@ defmodule STTDescrProofsTest do
     law(map_put_lower_static(map, key, value, depth, node),
       requires:
         arrows_gradual?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          arrows_static?(value, {depth, node}) and depth?(depth) and
+          arrows_static?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and
           match?({:ok, _}, Descr.map_put(map, key, value)),
       ensures:
         Descr.equal?(
@@ -5866,7 +5924,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -5962,7 +6020,7 @@ defmodule STTDescrProofsTest do
     law(map_update_force(map, key, value, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_atom(key) and not Descr.empty?(value) and
           match?({:ok, _}, Descr.map_put_key(map, key, value)),
       ensures:
@@ -5986,7 +6044,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -6062,7 +6120,7 @@ defmodule STTDescrProofsTest do
     law(map_update_missing(map, key, value, mode, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_atom(key) and mode in [:keep, :reject] and not Descr.empty?(value) and
           match?({:ok, _}, Descr.map_put_key(map, key, value)),
       ensures:
@@ -6090,7 +6148,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -6196,7 +6254,7 @@ defmodule STTDescrProofsTest do
     law(map_update_found(map, key, atoms, value, mode, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          arrows_static?(value, {depth, node}) and depth?(depth) and mode in [:keep, :reject] and
+          arrows_static?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and mode in [:keep, :reject] and
           unnamed_keys?(key, atoms) and not Descr.empty?(value) and
           Descr.map_update(map, key, value, mode, true) != :badmap,
       ensures:
@@ -6213,7 +6271,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -6346,7 +6404,7 @@ defmodule STTDescrProofsTest do
     law(map_delete_found(map, key, atoms, mode, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           mode in [:keep, :reject] and unnamed_keys?(key, atoms) and
           Descr.map_update(map, key, :delete, mode, true) != :badmap,
       ensures:
@@ -6363,7 +6421,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -6469,7 +6527,7 @@ defmodule STTDescrProofsTest do
     law(map_update_baddomain(map, key, value, mode, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          arrows_static?(value, {depth, node}) and depth?(depth) and
+          arrows_static?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and
           mode in [:force, :keep, :reject] and
           not Descr.empty?(value) and
           match?({_, _, _}, Descr.map_update(map, key, value, mode, true)),
@@ -6491,7 +6549,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -6605,7 +6663,7 @@ defmodule STTDescrProofsTest do
     law(map_delete_baddomain(map, key, mode, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           mode in [:force, :keep, :reject] and
           match?({_, _, _}, Descr.map_update(map, key, :delete, mode, true)),
       ensures:
@@ -6626,7 +6684,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -6709,7 +6767,7 @@ defmodule STTDescrProofsTest do
     law(map_put_badmap(map, key, value, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_atom(key),
       ensures:
         Descr.map_put_key(map, key, value) == :badmap ==
@@ -6724,7 +6782,7 @@ defmodule STTDescrProofsTest do
       rw [hp, Lynx.Except.ok_bind] at requires
       simp only [Lynx.Except.andAlso_eq_true] at requires
       obtain ⟨⟨⟨ht, hel⟩, hd⟩, hi⟩ := requires
-      obtain ⟨d, rfl⟩ := Nest.depth_nat hd
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl hd
       simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
       subst hp
       have ht : «arrows_static?/2» map (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
@@ -6773,7 +6831,7 @@ defmodule STTDescrProofsTest do
     law(tuple_insert_fetch(tuple, index, value, depth, node),
       requires:
         arrows_static?(tuple, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_integer(index) and not Descr.empty?(value) and
           is_map(Descr.tuple_insert_at(tuple, index, value)),
       ensures:
@@ -6794,7 +6852,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -6873,7 +6931,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_static?(left, {depth + 1, node}) and arrows_static?(right, {depth + 1, node}) and
           arrows_static?(small, {depth, node}) and arrows_static?(large, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_integer(index) and Descr.subtype?(left, right) and Descr.subtype?(small, large) and
           is_map(Descr.tuple_insert_at(left, index, small)) and
           is_map(Descr.tuple_insert_at(right, index, large)),
@@ -6894,7 +6952,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -6977,7 +7035,7 @@ defmodule STTDescrProofsTest do
     law(tuple_insert_delete(tuple, index, value, depth, node),
       requires:
         arrows_static?(tuple, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_integer(index) and not Descr.empty?(value) and
           is_map(Descr.tuple_insert_at(tuple, index, value)),
       ensures:
@@ -6997,7 +7055,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -7088,7 +7146,7 @@ defmodule STTDescrProofsTest do
     law(tuple_insert_other(tuple, index, other, value, depth, node),
       requires:
         arrows_static?(tuple, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_integer(index) and is_integer(other) and other != index and not Descr.empty?(value) and
           is_map(Descr.tuple_insert_at(tuple, index, value)),
       ensures:
@@ -7108,7 +7166,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -7184,7 +7242,7 @@ defmodule STTDescrProofsTest do
     law(tuple_replace_fetch(tuple, index, value, depth, node),
       requires:
         arrows_static?(tuple, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_integer(index) and not Descr.empty?(value) and
           is_map(Descr.tuple_replace_at(tuple, index, value)),
       ensures:
@@ -7205,7 +7263,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -7281,7 +7339,7 @@ defmodule STTDescrProofsTest do
     law(tuple_replace_other(tuple, index, other, value, depth, node),
       requires:
         arrows_static?(tuple, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_integer(index) and is_integer(other) and other != index and not Descr.empty?(value) and
           is_map(Descr.tuple_replace_at(tuple, index, value)),
       ensures:
@@ -7301,7 +7359,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -7384,7 +7442,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_static?(left, {depth + 1, node}) and arrows_static?(right, {depth + 1, node}) and
           arrows_static?(small, {depth, node}) and arrows_static?(large, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_integer(index) and Descr.subtype?(left, right) and Descr.subtype?(small, large) and
           is_map(Descr.tuple_replace_at(left, index, small)) and
           is_map(Descr.tuple_replace_at(right, index, large)),
@@ -7405,7 +7463,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -7485,7 +7543,7 @@ defmodule STTDescrProofsTest do
     law(tuple_replace_badindex(tuple, index, value, depth, node),
       requires:
         arrows_static?(tuple, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_integer(index) and index >= 0 and Descr.subtype?(tuple, Descr.tuple()) and
           not Descr.empty?(tuple),
       ensures:
@@ -7511,7 +7569,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -7594,7 +7652,7 @@ defmodule STTDescrProofsTest do
     law(tuple_replace_idempotent(tuple, index, value, depth, node),
       requires:
         arrows_static?(tuple, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_integer(index) and not Descr.empty?(value) and
           is_map(Descr.tuple_replace_at(tuple, index, value)),
       ensures:
@@ -7614,7 +7672,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -7692,7 +7750,7 @@ defmodule STTDescrProofsTest do
     law(tuple_replace_hold(tuple, index, value, depth, node),
       requires:
         arrows_static?(tuple, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_integer(index) and is_map(Descr.tuple_replace_at(tuple, index, value)),
       ensures:
         Descr.subtype?(
@@ -7714,7 +7772,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -7786,7 +7844,7 @@ defmodule STTDescrProofsTest do
     law(tuple_delete_subtype(left, right, index, depth, node),
       requires:
         arrows_static?(left, {depth, node}) and arrows_static?(right, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_integer(index) and Descr.subtype?(left, right) and
           is_map(Descr.tuple_delete_at(left, index)) and
           is_map(Descr.tuple_delete_at(right, index)),
@@ -7798,7 +7856,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «tuple_delete_subtype:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -7854,7 +7912,7 @@ defmodule STTDescrProofsTest do
 
     law(tuple_delete_fetch(tuple, index, other, depth, node),
       requires:
-        arrows_static?(tuple, {depth, node}) and depth?(depth) and is_integer(index) and
+        arrows_static?(tuple, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and is_integer(index) and
           is_integer(other) and
           is_map(Descr.tuple_delete_at(tuple, index)),
       ensures:
@@ -7868,7 +7926,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «tuple_delete_fetch:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -7916,7 +7974,7 @@ defmodule STTDescrProofsTest do
 
     law(tuple_delete_sound(tuple, index, depth, node),
       requires:
-        arrows_static?(tuple, {depth, node}) and depth?(depth) and is_integer(index) and
+        arrows_static?(tuple, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and is_integer(index) and
           is_map(Descr.tuple_delete_at(tuple, index)),
       ensures:
         Descr.subtype?(
@@ -7932,7 +7990,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «tuple_delete_sound:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -8002,7 +8060,7 @@ defmodule STTDescrProofsTest do
     law(tuple_delete_least(tuple, index, other, depth, node),
       requires:
         arrows_static?(tuple, {depth, node}) and arrows_static?(other, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           is_integer(index) and is_map(Descr.tuple_delete_at(tuple, index)) and
           is_map(Descr.tuple_insert_at(other, index, Descr.term())) and
           Descr.subtype?(tuple, Descr.tuple_insert_at(other, index, Descr.term())),
@@ -8013,7 +8071,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «tuple_delete_least:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -8078,7 +8136,7 @@ defmodule STTDescrProofsTest do
 
     law(tuple_delete_badindex(tuple, index, depth, node),
       requires:
-        arrows_static?(tuple, {depth, node}) and depth?(depth) and is_integer(index) and
+        arrows_static?(tuple, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and is_integer(index) and
           index >= 0 and
           Descr.subtype?(tuple, Descr.tuple()) and not Descr.empty?(tuple),
       ensures:
@@ -8098,7 +8156,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «tuple_delete_badindex:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -8170,7 +8228,7 @@ defmodule STTDescrProofsTest do
 
     law(tuple_values_sound(tuple, index, depth, node),
       requires:
-        arrows_static?(tuple, {depth, node}) and depth?(depth) and is_integer(index) and
+        arrows_static?(tuple, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and is_integer(index) and
           index >= 0 and
           Descr.tuple_values(tuple) != :badtuple,
       ensures:
@@ -8187,7 +8245,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «tuple_values_sound:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -8258,7 +8316,7 @@ defmodule STTDescrProofsTest do
     law(tuple_values_least(tuple, sizes, value, depth, node),
       requires:
         arrows_static?(tuple, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           sizes?(sizes) and Descr.tuple_values(tuple) != :badtuple and
           Descr.subtype?(tuple, closed_tuples(sizes, value)),
       ensures: Descr.subtype?(Descr.tuple_values(tuple), value),
@@ -8274,7 +8332,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -8337,7 +8395,7 @@ defmodule STTDescrProofsTest do
     )
 
     law(tuple_values_badtuple(tuple, depth, node),
-      requires: arrows_static?(tuple, {depth, node}) and depth?(depth),
+      requires: arrows_static?(tuple, {depth, node}) and (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.tuple_values(tuple) == :badtuple ==
           (Descr.empty?(tuple) or not Descr.subtype?(tuple, Descr.tuple())),
@@ -8345,7 +8403,7 @@ defmodule STTDescrProofsTest do
       -- The type nests at most `d` levels, so the proofs run from the bound of level `d` on.
       simp only [«tuple_values_badtuple:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
       obtain ⟨hs, hdep⟩ := requires
-      obtain ⟨d, rfl⟩ := Nest.depth_nat hdep
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl hdep
       refine ⟨100 + 24 * d, fun depth deep => ?_⟩
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
       have hm : (Nest.level node d).K + 25 ≤ δ + 100 := by rw [Nest.level_K]; omega
@@ -8402,7 +8460,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(tuple, {depth + 1, node}) and arrows_gradual?(value, {depth, node}) and
           not Descr.empty?(value) and
-          depth?(depth) and is_integer(index) and
+          (depth?(depth) and tuple_list_node?(node)) and is_integer(index) and
           index >= 0 and is_map(Descr.tuple_insert_at(tuple, index, value)) and
           is_map(Descr.tuple_insert_at(Descr.upper_bound(tuple), index, Descr.upper_bound(value))),
       ensures:
@@ -8421,7 +8479,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -8501,7 +8559,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(tuple, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
           not Descr.empty?(value) and
-          depth?(depth) and is_integer(index) and
+          (depth?(depth) and tuple_list_node?(node)) and is_integer(index) and
           index >= 0 and is_map(Descr.tuple_insert_at(tuple, index, value)) and
           is_map(Descr.tuple_insert_at(Descr.lower_bound(tuple), index, value)),
       ensures:
@@ -8520,7 +8578,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -8591,7 +8649,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(tuple, {depth + 1, node}) and arrows_gradual?(value, {depth, node}) and
           not Descr.empty?(value) and
-          depth?(depth) and is_integer(index) and
+          (depth?(depth) and tuple_list_node?(node)) and is_integer(index) and
           index >= 0 and is_map(Descr.tuple_replace_at(tuple, index, value)) and
           is_map(
             Descr.tuple_replace_at(Descr.upper_bound(tuple), index, Descr.upper_bound(value))
@@ -8612,7 +8670,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -8704,7 +8762,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(tuple, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
           not Descr.empty?(value) and
-          depth?(depth) and is_integer(index) and
+          (depth?(depth) and tuple_list_node?(node)) and is_integer(index) and
           index >= 0 and is_map(Descr.tuple_replace_at(tuple, index, value)) and
           is_map(Descr.tuple_replace_at(Descr.lower_bound(tuple), index, value)),
       ensures:
@@ -8723,7 +8781,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -8796,7 +8854,7 @@ defmodule STTDescrProofsTest do
 
     law(tuple_delete_upper(tuple, index, depth, node),
       requires:
-        arrows_gradual?(tuple, {depth + 1, node}) and depth?(depth) and is_integer(index) and
+        arrows_gradual?(tuple, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)) and is_integer(index) and
           index >= 0 and is_map(Descr.tuple_delete_at(tuple, index)) and
           is_map(Descr.tuple_delete_at(Descr.upper_bound(tuple), index)),
       ensures:
@@ -8815,7 +8873,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -8884,7 +8942,7 @@ defmodule STTDescrProofsTest do
 
     law(tuple_delete_lower(tuple, index, depth, node),
       requires:
-        arrows_gradual?(tuple, {depth + 1, node}) and depth?(depth) and is_integer(index) and
+        arrows_gradual?(tuple, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)) and is_integer(index) and
           index >= 0 and is_map(Descr.tuple_delete_at(tuple, index)) and
           is_map(Descr.tuple_delete_at(Descr.lower_bound(tuple), index)),
       ensures:
@@ -8903,7 +8961,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -8958,7 +9016,7 @@ defmodule STTDescrProofsTest do
 
     law(tuple_fetch_upper(tuple, index, depth, node),
       requires:
-        arrows_gradual?(tuple, {depth + 1, node}) and depth?(depth) and is_integer(index) and
+        arrows_gradual?(tuple, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)) and is_integer(index) and
           index >= 0 and match?({_, _}, Descr.tuple_fetch(tuple, index)) and
           match?({_, _}, Descr.tuple_fetch(Descr.upper_bound(tuple), index)),
       ensures:
@@ -8979,7 +9037,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -9084,7 +9142,7 @@ defmodule STTDescrProofsTest do
 
     law(tuple_fetch_lower(tuple, index, depth, node),
       requires:
-        arrows_gradual?(tuple, {depth + 1, node}) and depth?(depth) and is_integer(index) and
+        arrows_gradual?(tuple, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)) and is_integer(index) and
           index >= 0 and match?({_, _}, Descr.tuple_fetch(tuple, index)) and
           match?({_, _}, Descr.tuple_fetch(Descr.lower_bound(tuple), index)),
       ensures:
@@ -9105,7 +9163,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -9186,7 +9244,7 @@ defmodule STTDescrProofsTest do
 
     law(tuple_values_upper(tuple, depth, node),
       requires:
-        arrows_gradual?(tuple, {depth + 1, node}) and depth?(depth) and
+        arrows_gradual?(tuple, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)) and
           Descr.tuple_values(tuple) != :badtuple and
           Descr.tuple_values(Descr.upper_bound(tuple)) != :badtuple,
       ensures:
@@ -9205,7 +9263,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -9280,7 +9338,7 @@ defmodule STTDescrProofsTest do
 
     law(tuple_values_lower(tuple, depth, node),
       requires:
-        arrows_gradual?(tuple, {depth + 1, node}) and depth?(depth) and
+        arrows_gradual?(tuple, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)) and
           Descr.tuple_values(tuple) != :badtuple and
           Descr.tuple_values(Descr.lower_bound(tuple)) != :badtuple,
       ensures:
@@ -9299,7 +9357,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -9363,7 +9421,7 @@ defmodule STTDescrProofsTest do
     )
 
     law(map_get_fetch_key(map, key, depth, node),
-      requires: arrows_static?(map, {depth, node}) and depth?(depth) and is_atom(key),
+      requires: arrows_static?(map, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and is_atom(key),
       ensures:
         case {Descr.map_get(map, Descr.atom([key])), Descr.map_fetch_key(map, key)} do
           {{:ok, got}, {_, fetched}} ->
@@ -9385,7 +9443,7 @@ defmodule STTDescrProofsTest do
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on.
       simp only [«map_get_fetch_key:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
       obtain ⟨⟨hs, hd⟩, hi⟩ := requires
-      obtain ⟨d, rfl⟩ := Nest.depth_nat hd
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl hd
       refine ⟨100 + 24 * d, fun depth deep => ?_⟩
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
       have hm : (Nest.level node d).K + 25 ≤ δ + 100 := by rw [Nest.level_K]; omega
@@ -9451,7 +9509,7 @@ defmodule STTDescrProofsTest do
 
     law(map_get_sound(map, atoms, kinds, depth, node),
       requires:
-        arrows_static?(map, {depth, node}) and depth?(depth) and keys?(atoms, kinds) and
+        arrows_static?(map, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and keys?(atoms, kinds) and
           match?({:ok, _}, Descr.map_get(map, key_type(atoms, kinds))),
       ensures:
         Descr.subtype?(
@@ -9464,7 +9522,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «map_get_sound:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -9499,7 +9557,7 @@ defmodule STTDescrProofsTest do
     law(map_get_least(map, atoms, kinds, value, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           keys?(atoms, kinds) and match?({:ok, _}, Descr.map_get(map, key_type(atoms, kinds))) and
           Descr.subtype?(map, keys_hold(atoms, kinds, value)),
       ensures: Descr.subtype?(elem(Descr.map_get(map, key_type(atoms, kinds)), 1), value),
@@ -9515,7 +9573,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -9559,7 +9617,7 @@ defmodule STTDescrProofsTest do
 
     law(map_get_error(map, atoms, kinds, depth, node),
       requires:
-        arrows_static?(map, {depth, node}) and depth?(depth) and keys?(atoms, kinds) and
+        arrows_static?(map, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and keys?(atoms, kinds) and
           Descr.subtype?(map, Descr.open_map()) and not Descr.empty?(map),
       ensures:
         Descr.map_get(map, key_type(atoms, kinds)) == :error ==
@@ -9570,7 +9628,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «map_get_error:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -9628,7 +9686,7 @@ defmodule STTDescrProofsTest do
     )
 
     law(map_get_badmap(map, atoms, kinds, depth, node),
-      requires: arrows_static?(map, {depth, node}) and depth?(depth) and keys?(atoms, kinds),
+      requires: arrows_static?(map, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and keys?(atoms, kinds),
       ensures:
         Descr.map_get(map, key_type(atoms, kinds)) == :badmap ==
           not (Descr.subtype?(map, Descr.open_map()) and not Descr.empty?(map)),
@@ -9636,7 +9694,7 @@ defmodule STTDescrProofsTest do
       -- The types nest at most `d` levels, so the proofs run from the bound of level `d` on.
       simp only [«map_get_badmap:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
       obtain ⟨⟨hs, hd⟩, hk⟩ := requires
-      obtain ⟨d, rfl⟩ := Nest.depth_nat hd
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl hd
       refine ⟨100 + 24 * d, fun depth deep => ?_⟩
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
       have hm : (Nest.level node d).K + 25 ≤ δ + 100 := by rw [Nest.level_K]; omega
@@ -9674,7 +9732,7 @@ defmodule STTDescrProofsTest do
 
     law(map_to_list_atom(map, key, depth, node),
       requires:
-        arrows_static?(map, {depth + 1, node}) and depth?(depth) and is_atom(key) and
+        arrows_static?(map, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)) and is_atom(key) and
           match?({:ok, _}, Descr.map_to_list(map)) and
           match?({:ok, _}, Descr.map_get(map, Descr.atom([key]))),
       ensures:
@@ -9696,7 +9754,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 2)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -9764,7 +9822,7 @@ defmodule STTDescrProofsTest do
 
     law(map_to_list_kind(map, kind, depth, node),
       requires:
-        arrows_static?(map, {depth + 1, node}) and depth?(depth) and keys?([], [kind]) and
+        arrows_static?(map, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)) and keys?([], [kind]) and
           kind != :atom and
           match?({:ok, _}, Descr.map_to_list(map)) and
           match?({:ok, _}, Descr.map_get(map, key_type([], [kind]))),
@@ -9787,7 +9845,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 2)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -9865,7 +9923,7 @@ defmodule STTDescrProofsTest do
 
     law(map_to_list_values(map, depth, node),
       requires:
-        arrows_static?(map, {depth + 1, node}) and depth?(depth) and
+        arrows_static?(map, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)) and
           match?({:ok, _}, Descr.map_to_list(map)) and
           match?({:ok, _}, Descr.map_get(map, Descr.term())),
       ensures:
@@ -9885,7 +9943,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
       refine ⟨max bound (100 + 24 * (d + 2)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -9938,7 +9996,7 @@ defmodule STTDescrProofsTest do
 
     law(map_to_list_empty(map, depth, node),
       requires:
-        arrows_static?(map, {depth + 1, node}) and depth?(depth) and
+        arrows_static?(map, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)) and
           match?({:ok, _}, Descr.map_to_list(map)),
       ensures:
         Descr.subtype?(elem(Descr.map_to_list(map), 1), Descr.empty_list()) ==
@@ -9955,7 +10013,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.2
       refine ⟨max bound (100 + 24 * (d + 2)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -10006,7 +10064,7 @@ defmodule STTDescrProofsTest do
 
     law(map_to_list_nil(map, depth, node),
       requires:
-        arrows_static?(map, {depth + 1, node}) and depth?(depth) and
+        arrows_static?(map, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)) and
           match?({:ok, _}, Descr.map_to_list(map)),
       ensures:
         Descr.subtype?(Descr.empty_list(), elem(Descr.map_to_list(map), 1)) ==
@@ -10023,7 +10081,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.2
       refine ⟨max bound (100 + 24 * (d + 2)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -10085,7 +10143,7 @@ defmodule STTDescrProofsTest do
     )
 
     law(map_to_list_badmap(map, depth, node),
-      requires: arrows_static?(map, {depth + 1, node}) and depth?(depth),
+      requires: arrows_static?(map, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)),
       ensures:
         Descr.map_to_list(map) == :badmap ==
           not (Descr.subtype?(map, Descr.open_map()) and not Descr.empty?(map)),
@@ -10098,7 +10156,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind, Lynx.Except.andAlso_eq_true] at requires
       obtain ⟨hs, hd⟩ := requires
-      obtain ⟨d, rfl⟩ := Nest.depth_nat hd
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl ((Lynx.Except.andAlso_eq_true _ _ _).mp hd)
       simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
       subst hp
       have hs : «arrows_static?/2» map (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
@@ -10136,12 +10194,12 @@ defmodule STTDescrProofsTest do
     )
 
     law(map_constructor_closed_open(pairs, depth, node),
-      requires: map_pairs?(pairs, {depth, node}) and depth?(depth),
+      requires: map_pairs?(pairs, {depth, node}) and (depth?(depth) and tuple_list_node?(node)),
       ensures: Descr.subtype?(Descr.closed_map(pairs), Descr.open_map(pairs)),
       proof: ~LEAN"""
       simp only [«map_constructor_closed_open:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
       obtain ⟨hp, hd⟩ := requires
-      obtain ⟨d, rfl⟩ := Nest.depth_nat hd
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl hd
       obtain ⟨fs, rfl, hfs⟩ := Nest.map_pairs_ok (t := node) (d := d) _ hp
       refine ⟨(Nest.level node (d + 1)).K + 26, fun depth' deep => ?_⟩
       obtain ⟨m, rfl⟩ : ∃ m, depth' = m + 1 := ⟨depth' - 1, by omega⟩
@@ -10162,7 +10220,7 @@ defmodule STTDescrProofsTest do
 
     law(map_constructor_atom(tag, pairs, key, depth, node),
       requires:
-        tag in [:open, :closed] and map_pairs?(pairs, {depth, node}) and depth?(depth) and
+        tag in [:open, :closed] and map_pairs?(pairs, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and
           is_atom(key),
       ensures:
         Descr.subtype?(
@@ -10174,7 +10232,7 @@ defmodule STTDescrProofsTest do
         at requires
       obtain ⟨⟨⟨ht, hp⟩, hd⟩, hk⟩ := requires
       obtain ⟨s, rfl, hs⟩ := Nest.tag_ok ht
-      obtain ⟨d, rfl⟩ := Nest.depth_nat hd
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl hd
       obtain ⟨fs, rfl, hfs⟩ := Nest.map_pairs_ok (t := node) (d := d) _ hp
       obtain ⟨k, rfl⟩ := Nest.is_atom_true hk
       refine ⟨(Nest.level node (d + 1)).K + 26, fun depth' deep => ?_⟩
@@ -10188,7 +10246,7 @@ defmodule STTDescrProofsTest do
       requires:
         tag in [:open, :closed] and map_pairs?(pairs, {depth, node}) and
           arrows_static?(value, {depth, node}) and
-          depth?(depth) and is_atom(key) and is_boolean(optional) and
+          (depth?(depth) and tuple_list_node?(node)) and is_atom(key) and is_boolean(optional) and
           not Descr.empty?(construct(tag, pairs)) and
           Descr.subtype?(construct(tag, pairs), Descr.open_map([{key, {value, optional}}])),
       ensures:
@@ -10201,7 +10259,7 @@ defmodule STTDescrProofsTest do
         Except.ok.injEq] at checked
       obtain ⟨⟨⟨⟨⟨⟨⟨ht, hp⟩, hv⟩, hd⟩, hk⟩, ho⟩, -⟩, -⟩ := checked
       obtain ⟨s, rfl, hs⟩ := Nest.tag_ok ht
-      obtain ⟨d, rfl⟩ := Nest.depth_nat hd
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl hd
       obtain ⟨fs, rfl, hfs⟩ := Nest.map_pairs_ok (t := node) (d := d) _ hp
       obtain ⟨k, rfl⟩ := Nest.is_atom_true hk
       obtain ⟨o, rfl⟩ := Nest.is_boolean_true ho
@@ -10220,7 +10278,7 @@ defmodule STTDescrProofsTest do
 
     law(map_constructor_kind(tag, pairs, kind, depth, node),
       requires:
-        tag in [:open, :closed] and map_pairs?(pairs, {depth, node}) and depth?(depth) and
+        tag in [:open, :closed] and map_pairs?(pairs, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and
           keys?([], [kind]) and
           kind != :atom,
       ensures:
@@ -10233,7 +10291,7 @@ defmodule STTDescrProofsTest do
         at requires
       obtain ⟨⟨⟨⟨ht, hp⟩, hd⟩, hk⟩, hn⟩ := requires
       obtain ⟨s, rfl, hs⟩ := Nest.tag_ok ht
-      obtain ⟨d, rfl⟩ := Nest.depth_nat hd
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl hd
       obtain ⟨fs, rfl, hfs⟩ := Nest.map_pairs_ok (t := node) (d := d) _ hp
       obtain ⟨-, ks, -, e, -, hks⟩ := Nest.keys_ok hk
       obtain rfl := list_inj e
@@ -10249,7 +10307,7 @@ defmodule STTDescrProofsTest do
       requires:
         tag in [:open, :closed] and map_pairs?(pairs, {depth, node}) and
           arrows_static?(value, {depth, node}) and
-          depth?(depth) and keys?([], [kind]) and kind != :atom and
+          (depth?(depth) and tuple_list_node?(node)) and keys?([], [kind]) and kind != :atom and
           not Descr.empty?(construct(tag, pairs)) and
           Descr.subtype?(construct(tag, pairs), Descr.open_map([{[kind], value}])),
       ensures: Descr.subtype?(domain_value(tag, pairs, kind), value),
@@ -10260,7 +10318,7 @@ defmodule STTDescrProofsTest do
         Except.ok.injEq] at checked
       obtain ⟨⟨⟨⟨⟨⟨⟨ht, hp⟩, hv⟩, hd⟩, hk⟩, hn⟩, -⟩, -⟩ := checked
       obtain ⟨s, rfl, hs⟩ := Nest.tag_ok ht
-      obtain ⟨d, rfl⟩ := Nest.depth_nat hd
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl hd
       obtain ⟨fs, rfl, hfs⟩ := Nest.map_pairs_ok (t := node) (d := d) _ hp
       obtain ⟨-, ks, -, e, -, hks⟩ := Nest.keys_ok hk
       obtain rfl := list_inj e
@@ -10281,7 +10339,7 @@ defmodule STTDescrProofsTest do
     law(fun_apply_subtype(fun, args, static?, depth, node),
       requires:
         arrows_static?(fun, {depth + 1, node}) and arguments?(args, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           match?({:ok, _}, Descr.fun_apply(fun, args, static?)),
       ensures: Descr.subtype?(fun, Descr.fun(args, elem(Descr.fun_apply(fun, args, static?), 1))),
       proof: ~LEAN"""
@@ -10296,7 +10354,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
@@ -10325,7 +10383,7 @@ defmodule STTDescrProofsTest do
     law(fun_apply_arity(fun, args, static?, depth, node),
       requires:
         arrows_static?(fun, {depth + 1, node}) and arguments?(args, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           match?({:ok, _}, Descr.fun_apply(fun, args, static?)),
       ensures: Descr.subtype?(fun, Descr.fun(length(args))),
       proof: ~LEAN"""
@@ -10340,7 +10398,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
@@ -10369,7 +10427,7 @@ defmodule STTDescrProofsTest do
     law(fun_apply_domain(fun, args, static?, depth, node),
       requires:
         arrows_static?(fun, {depth + 1, node}) and arguments?(args, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           inhabited?(args) and not Descr.empty?(fun) and
           Descr.subtype?(fun, Descr.fun(args, Descr.term())),
       ensures: match?({:ok, _}, Descr.fun_apply(fun, args, static?)),
@@ -10385,7 +10443,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
@@ -10405,7 +10463,7 @@ defmodule STTDescrProofsTest do
     law(fun_apply_badfun(fun, args, static?, depth, node),
       requires:
         arrows_static?(fun, {depth + 1, node}) and arguments?(args, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           inhabited?(args) and (Descr.empty?(fun) or not Descr.subtype?(fun, Descr.fun())),
       ensures: Descr.fun_apply(fun, args, static?) == :badfun,
       proof: ~LEAN"""
@@ -10420,7 +10478,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
@@ -10441,7 +10499,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(fun, {depth + 1, node}) and gradual_arguments?(args, {depth, node}) and
           is_boolean(static?) and
-          arrows_static?(g, {depth + 1, node}) and arguments?(ss, {depth, node}) and depth?(depth) and
+          arrows_static?(g, {depth + 1, node}) and arguments?(ss, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and
           materializes?(g, fun) and all_materialize?(ss, args) and
           match?({:ok, _}, Descr.fun_apply(fun, args, static?)) and
           match?({:ok, _}, Descr.fun_apply(g, ss, static?)),
@@ -10462,7 +10520,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
@@ -10534,7 +10592,7 @@ defmodule STTDescrProofsTest do
     law(fun_apply_upper(fun, args, others, static?, depth, node),
       requires:
         arrows_gradual?(fun, {depth + 1, node}) and gradual_arguments?(args, {depth, node}) and
-          gradual_arguments?(others, {depth, node}) and is_boolean(static?) and depth?(depth) and
+          gradual_arguments?(others, {depth, node}) and is_boolean(static?) and (depth?(depth) and tuple_list_node?(node)) and
           uppers_in?(args, others) and match?({:ok, _}, Descr.fun_apply(fun, args, static?)) and
           match?({:ok, _}, Descr.fun_apply(fun, others, static?)),
       ensures:
@@ -10554,7 +10612,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
@@ -10616,7 +10674,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(fun, {depth + 1, node}) and gradual_arguments?(args, {depth, node}) and
           arrows_gradual?(fun2, {depth + 1, node}) and gradual_arguments?(args2, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           precise?(fun, fun2) and all_precise?(args, args2) and
           match?({:ok, _}, Descr.fun_apply(fun, args, false)),
       ensures:
@@ -10636,7 +10694,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
@@ -10698,7 +10756,7 @@ defmodule STTDescrProofsTest do
     law(fun_apply_modes(fun, args, depth, node),
       requires:
         arrows_gradual?(fun, {depth + 1, node}) and gradual_arguments?(args, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           (match?({:ok, _}, Descr.fun_apply(fun, args, true)) or
              match?({:ok, _}, Descr.fun_apply(fun, args, false))),
       ensures:
@@ -10720,7 +10778,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
@@ -10772,7 +10830,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           arrows_gradual?(left2, {depth, node}) and
-          arrows_gradual?(right2, {depth, node}) and depth?(depth) and precise?(left, left2) and
+          arrows_gradual?(right2, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and precise?(left, left2) and
           precise?(right, right2),
       ensures: precise?(Descr.bare_union(left, right), Descr.bare_union(left2, right2)),
       proof: ~LEAN"""
@@ -10780,7 +10838,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «union_precise:requires/6», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
@@ -10801,7 +10859,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           arrows_gradual?(left2, {depth, node}) and
-          arrows_gradual?(right2, {depth, node}) and depth?(depth) and precise?(left, left2) and
+          arrows_gradual?(right2, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and precise?(left, left2) and
           precise?(right, right2),
       ensures:
         precise?(Descr.bare_intersection(left, right), Descr.bare_intersection(left2, right2)),
@@ -10810,7 +10868,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «intersection_precise:requires/6», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
@@ -10831,7 +10889,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}) and
           arrows_gradual?(left2, {depth, node}) and
-          arrows_gradual?(right2, {depth, node}) and depth?(depth) and precise?(left, left2) and
+          arrows_gradual?(right2, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and precise?(left, left2) and
           precise?(right, right2),
       ensures: precise?(Descr.bare_difference(left, right), Descr.bare_difference(left2, right2)),
       proof: ~LEAN"""
@@ -10839,7 +10897,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «difference_precise:requires/6», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
@@ -10859,14 +10917,14 @@ defmodule STTDescrProofsTest do
     law(negation_precise(descr, descr2, depth, node),
       requires:
         arrows_gradual?(descr, {depth, node}) and arrows_gradual?(descr2, {depth, node}) and
-          depth?(depth) and precise?(descr, descr2),
+          (depth?(depth) and tuple_list_node?(node)) and precise?(descr, descr2),
       ensures: precise?(Descr.bare_negation(descr), Descr.bare_negation(descr2)),
       proof: ~LEAN"""
       -- The bounds of the results are the bounds' negations, which keep the order of precision.
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «negation_precise:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.2
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       have requires := requires depth hb
@@ -10885,7 +10943,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(tuple, {depth + 1, node}) and arrows_gradual?(value, {depth, node}) and
           arrows_gradual?(tuple2, {depth + 1, node}) and
-          arrows_gradual?(value2, {depth, node}) and depth?(depth) and is_integer(index) and
+          arrows_gradual?(value2, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and is_integer(index) and
           index >= 0 and
           not Descr.empty?(value) and precise?(tuple, tuple2) and precise?(value, value2) and
           is_map(Descr.tuple_insert_at(tuple, index, value)),
@@ -10907,7 +10965,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       simp only [hp, Lynx.Except.ok_bind, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -10954,7 +11012,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_gradual?(tuple, {depth + 1, node}) and arrows_gradual?(value, {depth, node}) and
           arrows_gradual?(tuple2, {depth + 1, node}) and
-          arrows_gradual?(value2, {depth, node}) and depth?(depth) and is_integer(index) and
+          arrows_gradual?(value2, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and is_integer(index) and
           index >= 0 and
           not Descr.empty?(value) and precise?(tuple, tuple2) and precise?(value, value2) and
           is_map(Descr.tuple_replace_at(tuple, index, value)),
@@ -10976,7 +11034,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       simp only [hp, Lynx.Except.ok_bind, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -11023,7 +11081,7 @@ defmodule STTDescrProofsTest do
     law(tuple_delete_precise(tuple, index, tuple2, depth, node),
       requires:
         arrows_gradual?(tuple, {depth + 1, node}) and arrows_gradual?(tuple2, {depth + 1, node}) and
-          depth?(depth) and is_integer(index) and
+          (depth?(depth) and tuple_list_node?(node)) and is_integer(index) and
           index >= 0 and precise?(tuple, tuple2) and is_map(Descr.tuple_delete_at(tuple, index)),
       ensures:
         case Descr.tuple_delete_at(tuple2, index) do
@@ -11040,7 +11098,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       simp only [hp, Lynx.Except.ok_bind, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -11080,7 +11138,7 @@ defmodule STTDescrProofsTest do
     law(tuple_values_precise(tuple, tuple2, depth, node),
       requires:
         arrows_gradual?(tuple, {depth + 1, node}) and arrows_gradual?(tuple2, {depth + 1, node}) and
-          depth?(depth) and precise?(tuple, tuple2) and
+          (depth?(depth) and tuple_list_node?(node)) and precise?(tuple, tuple2) and
           Descr.tuple_values(tuple) != :badtuple,
       ensures:
         case Descr.tuple_values(tuple2) do
@@ -11097,7 +11155,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       simp only [hp, Lynx.Except.ok_bind, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -11133,7 +11191,7 @@ defmodule STTDescrProofsTest do
     law(tuple_fetch_precise(tuple, index, tuple2, depth, node),
       requires:
         arrows_gradual?(tuple, {depth + 1, node}) and arrows_gradual?(tuple2, {depth + 1, node}) and
-          depth?(depth) and is_integer(index) and
+          (depth?(depth) and tuple_list_node?(node)) and is_integer(index) and
           index >= 0 and precise?(tuple, tuple2) and kept_dynamic?(tuple, tuple2) and
           match?({_, _}, Descr.tuple_fetch(tuple, index)),
       ensures:
@@ -11155,7 +11213,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       simp only [hp, Lynx.Except.ok_bind, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -11209,7 +11267,7 @@ defmodule STTDescrProofsTest do
     law(map_get_precise(map, key, map2, depth, node),
       requires:
         arrows_gradual?(map, {depth + 1, node}) and arrows_gradual?(key, {depth, node}) and
-          arrows_gradual?(map2, {depth + 1, node}) and depth?(depth) and
+          arrows_gradual?(map2, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)) and
           precise?(map, map2) and kept_dynamic?(map, map2) and
           match?({:ok, _}, Descr.map_get(map, key)),
       ensures:
@@ -11228,7 +11286,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -11269,7 +11327,7 @@ defmodule STTDescrProofsTest do
         arrows_gradual?(map, {depth + 1, node}) and arrows_gradual?(key, {depth, node}) and
           arrows_gradual?(value, {depth, node}) and
           arrows_gradual?(map2, {depth + 1, node}) and arrows_gradual?(value2, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           precise?(map, map2) and kept_dynamic?(map, map2) and precise?(value, value2) and
           kept_dynamic?(value, value2) and match?({:ok, _}, Descr.map_put(map, key, value)),
       ensures:
@@ -11288,7 +11346,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -11364,7 +11422,7 @@ defmodule STTDescrProofsTest do
         arrows_gradual?(map, {depth + 1, node}) and arrows_gradual?(key, {depth, node}) and
           arrows_gradual?(value, {depth, node}) and
           arrows_gradual?(map2, {depth + 1, node}) and arrows_gradual?(value2, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           mode in [:force, :keep, :reject] and not Descr.empty?(value) and precise?(map, map2) and
           kept_dynamic?(map, map2) and precise?(value, value2) and kept_dynamic?(value, value2) and
           match?({_, _, _}, Descr.map_update(map, key, value, mode, true)),
@@ -11388,7 +11446,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -11540,7 +11598,7 @@ defmodule STTDescrProofsTest do
     law(map_to_list_precise(map, map2, depth, node),
       requires:
         arrows_gradual?(map, {depth + 1, node}) and arrows_gradual?(map2, {depth + 1, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           precise?(map, map2) and kept_dynamic?(map, map2) and
           match?({:ok, _}, Descr.map_to_list(map)),
       ensures:
@@ -11559,7 +11617,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 2)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -11601,7 +11659,7 @@ defmodule STTDescrProofsTest do
     law(map_get_upper_key(map, key, depth, node),
       requires:
         arrows_gradual?(map, {depth + 1, node}) and arrows_gradual?(key, {depth, node}) and
-          depth?(depth),
+          (depth?(depth) and tuple_list_node?(node)),
       ensures:
         case {Descr.map_get(map, key), Descr.map_get(map, Descr.upper_bound(key))} do
           {{:ok, value}, {:ok, value2}} -> Descr.equal?(value, value2)
@@ -11618,7 +11676,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -11654,7 +11712,7 @@ defmodule STTDescrProofsTest do
     law(map_put_upper_key(map, key, value, depth, node),
       requires:
         arrows_gradual?(map, {depth + 1, node}) and arrows_gradual?(key, {depth, node}) and
-          arrows_gradual?(value, {depth, node}) and depth?(depth) and
+          arrows_gradual?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and
           match?({:ok, _}, Descr.map_put(map, key, value)),
       ensures:
         case Descr.map_put(map, Descr.upper_bound(key), value) do
@@ -11672,7 +11730,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -11727,7 +11785,7 @@ defmodule STTDescrProofsTest do
     law(map_update_upper_key(map, key, value, mode, depth, node),
       requires:
         arrows_gradual?(map, {depth + 1, node}) and arrows_gradual?(key, {depth, node}) and
-          arrows_gradual?(value, {depth, node}) and depth?(depth) and
+          arrows_gradual?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and
           mode in [:force, :keep, :reject] and
           not Descr.empty?(value) and
           match?({_, _, _}, Descr.map_update(map, key, value, mode, true)),
@@ -11751,7 +11809,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -11866,7 +11924,7 @@ defmodule STTDescrProofsTest do
     law(map_delete_upper_key(map, key, mode, depth, node),
       requires:
         arrows_gradual?(map, {depth + 1, node}) and arrows_gradual?(key, {depth, node}) and
-          depth?(depth) and
+          (depth?(depth) and tuple_list_node?(node)) and
           mode in [:force, :keep, :reject] and
           match?({_, _, _}, Descr.map_update(map, key, :delete, mode, true)),
       ensures:
@@ -11889,7 +11947,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -11946,7 +12004,7 @@ defmodule STTDescrProofsTest do
     law(map_delete_precise(map, key, mode, map2, depth, node),
       requires:
         arrows_gradual?(map, {depth + 1, node}) and arrows_gradual?(key, {depth, node}) and
-          arrows_gradual?(map2, {depth + 1, node}) and depth?(depth) and
+          arrows_gradual?(map2, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)) and
           mode in [:force, :keep, :reject] and precise?(map, map2) and kept_dynamic?(map, map2) and
           match?({_, _, _}, Descr.map_update(map, key, :delete, mode, true)),
       ensures:
@@ -11969,7 +12027,7 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
       simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl⟩ := Nest.depth_nat checked.1.1.1.1.2
+      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩

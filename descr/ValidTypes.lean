@@ -5190,9 +5190,9 @@ theorem canonical_envT : Canonical envT := by
 /-- The recursive node of the laws, with key `k`. -/
 def NodeAt (k : Int) (e : Term) : Prop := e = .tuple #[.integer k, varT, envT]
 
-theorem recursive_node_shape {e : Term} (h : «recursive_node?/1» e = .ok Term.true) :
+theorem recursive_node_shape {e : Term} (h : «tuple_list_node?/1» e = .ok Term.true) :
     ∃ k S, e = .tuple #[.integer k, varT, .map S] ∧ compareExact (fuel (.map S) envT) (.map S) envT = .eq := by
-  unfold «recursive_node?/1» at h
+  unfold «tuple_list_node?/1» at h
   split at h
   · rename_i k env
     simp only [tuple_list_run, Lynx.Except.ok_bind, pure, Except.pure, Erlang.erlang.«=:=/2», equalExact_eq_decide] at h
@@ -5213,7 +5213,10 @@ def nodeKey : Term → Int
 
 /-- The recursive nodes the laws accept: canonical nodes equal to their node `t`. -/
 def IsT (t e : Term) : Prop :=
-  compareExact (fuel e t) e t = .eq ∧ «recursive_node?/1» e = .ok Term.true ∧ Canonical e
+  compareExact (fuel e t) e t = .eq ∧ «tuple_list_node?/1» e = .ok Term.true ∧ Canonical e
+
+/-- The laws not yet proved for every recursive node take the canonical recursive tuple as their node. -/
+def TLN (t : Term) : Prop := «tuple_list_node?/1» t = .ok Term.true ∧ Canonical t
 
 /-- Accepted nodes hash as `t` does in expansion literals. -/
 theorem IsT.hash {t e : Term} (h : IsT t e) :
@@ -5363,14 +5366,15 @@ theorem nest_map (hE : NestedOk E depth) (X : List (Term × Term)) (cX : Canonic
       first | exact f | exact f.1 | exact f.2 | (simp at qp)
 
 /-- The node clause of `nested?/2` accepts only the node of the depth. -/
-theorem nested_node {e t : Term} {d : Nat} (ce : Canonical e) (h : «nested?/2» e (.tuple #[.integer d, t]) = .ok Term.true)
+theorem nested_node {e t : Term} {d : Nat} (tn : TLN t) (ce : Canonical e)
+    (h : «nested?/2» e (.tuple #[.integer d, t]) = .ok Term.true)
     (shape : ∃ a b c, e = .tuple #[a, b, c]) : IsT t e := by
   obtain ⟨a, b, c, rfl⟩ := shape
   unfold «nested?/2» at h
   simp only [Lynx.Except.guard, Erlang.erlang.«=:=/2», equalExact_eq_decide] at h
   by_cases hc : Term.compareExact (Term.fuel (Term.tuple #[a, b, c]) t) (Term.tuple #[a, b, c]) t = .eq
-  · simp only [hc] at h
-    exact ⟨hc, by simpa [Lynx.Except.tryWith] using h, ce⟩
+  · have e := eq_of_canonical ce tn.2 hc
+    exact ⟨hc, e ▸ tn.1, ce⟩
   · simp [hc, Term.true, Term.false] at h
     split at h
     · simp [«valid?/1»] at h
@@ -5378,10 +5382,10 @@ theorem nested_node {e t : Term} {d : Nat} (ce : Canonical e) (h : «nested?/2»
     · simp at h
 
 /-- `nested?/2` accepts nested types of its depth. -/
-theorem nested_spec (t : Term) : ∀ (d : Nat), NestedOk (Nest t d) (.tuple #[.integer d, t])
+theorem nested_spec (t : Term) (tn : TLN t) : ∀ (d : Nat), NestedOk (Nest t d) (.tuple #[.integer d, t])
   | d, e, ce, h => by
     by_cases shape : ∃ a b c, e = .tuple #[a, b, c]
-    · cases d <;> exact Or.inr (nested_node ce h shape)
+    · cases d <;> exact Or.inr (nested_node tn ce h shape)
     have notNode : ∀ a b c, e ≠ .tuple #[a, b, c] := fun a b c he => shape ⟨a, b, c, he⟩
     cases d with
     | zero =>
@@ -5427,7 +5431,7 @@ theorem nested_spec (t : Term) : ∀ (d : Nat), NestedOk (Nest t d) (.tuple #[.i
         have sub : Erlang.erlang.«-/2» (.integer ↑(d + 1)) (.integer 1) = .ok (.integer ↑d) := by
           rw [Erlang.erlang.«-/2_integers»]; congr 2; omega
         rw [sub, Lynx.Except.ok_bind] at h
-        exact Or.inl (Or.inr ⟨X, rfl, nest_map (nested_spec t d) X ce h⟩)
+        exact Or.inl (Or.inr ⟨X, rfl, nest_map (nested_spec t tn d) X ce h⟩)
       case tuple ts =>
         obtain ⟨l⟩ := ts
         exact absurd h (notMap (fun _ h => by cases h) notNode (fun h => by cases h))
@@ -5492,7 +5496,7 @@ theorem negatable_fields_spec (hE : NestedOk E depth) (es : List (Term × Term))
     · exact head
     · exact ih (fun q mq => ces q (List.mem_cons_of_mem _ mq)) valid.2 p member
 
-theorem negatable_map (t : Term) (depth : Nat) (descr : Term) (cd : Canonical descr)
+theorem negatable_map (t : Term) (tn : TLN t) (depth : Nat) (descr : Term) (cd : Canonical descr)
     (valid : «negatable?/2» descr (.tuple #[.integer depth, t]) = .ok Term.true) :
     descr = .atom "term" ∨ ∃ X, descr = .map X ∧ Negatable (Nest t depth) X := by
   cases descr
@@ -5505,7 +5509,7 @@ theorem negatable_map (t : Term) (depth : Nat) (descr : Term) (cd : Canonical de
   refine Or.inr ?_
   simp [«negatable?/2», Term.true] at valid
   simp only [Erlang.maps.«to_list/1», Lynx.Except.ok_bind] at valid
-  have each := negatable_fields_spec (nested_spec t depth) (mapEntries X)
+  have each := negatable_fields_spec (nested_spec t tn depth) (mapEntries X)
     (fun q mq => (canon_map cd q (mem_of_mem_mapEntries mq)).2) valid
   have entry (q w : Term) (lookup : mapLookup X q = some w) :
       ∃ p ∈ mapEntries X, compareExact (fuel q p.1) q p.1 = .eq ∧ p.2 = w :=

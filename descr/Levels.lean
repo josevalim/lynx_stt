@@ -1664,15 +1664,24 @@ theorem depth_nat {depth : Term} (h : «depth?/1» depth = .ok Term.true) : ∃ 
   rename_i z
   exact ⟨z.toNat, by simp only [Term.integer.injEq]; omega⟩
 
+/-- The depths of the laws not yet proved for every recursive node are natural numbers, and their node is the
+recursive tuple. -/
+theorem depth_tl {depth t : Term}
+    (h : «depth?/1» depth = .ok Term.true ∧ «tuple_list_node?/1» t = .ok Term.true) (ct : Canonical t := by assumption) :
+    ∃ n : Nat, depth = .integer n ∧ TLN t :=
+  let ⟨n, e⟩ := depth_nat h.1
+  ⟨n, e, h.2, ct⟩
+
 theorem negatable_cases (t : Term) (n : Nat) (descr : Term)
-    (h : «negatable?/2» descr (.tuple #[.integer n, t]) = .ok Term.true) (cd : Canonical descr := by assumption) :
+    (h : «negatable?/2» descr (.tuple #[.integer n, t]) = .ok Term.true) (cd : Canonical descr := by assumption)
+    (tn : TLN t := by assumption) :
     descr = .atom "term" ∨ ∃ X, descr = .map X ∧ Negatable (Nest t n) X :=
-  negatable_map t n descr cd h
+  negatable_map t tn n descr cd h
 
 /-- The types of `opt_negatable?/2` are top-level types over the element types of their depth. -/
 theorem opt_negatable_tc (t : Term) (n : Nat) (descr : Term)
-    (h : «opt_negatable?/2» descr (.tuple #[.integer n, t]) = .ok Term.true) (cd : Canonical descr) :
-    TCF (level t n) descr := by
+    (h : «opt_negatable?/2» descr (.tuple #[.integer n, t]) = .ok Term.true) (cd : Canonical descr)
+    (tn : TLN t := by assumption) : TCF (level t n) descr := by
   unfold «opt_negatable?/2» at h
   split at h
   · exact Or.inl rfl
@@ -3349,7 +3358,8 @@ end
 /-- Static types whose function types `arrows?/2` accepts, arrows between nested types, are element types of the
 next level. -/
 theorem arrows_de {t : Term} {n : Nat} {b : Term} (hb : TCF (level t n) b)
-    (h : «arrows?/2» b (.tuple #[.integer n, t]) = .ok (.atom "true")) (cb : Canonical b) : DE (level t n).E b := by
+    (h : «arrows?/2» b (.tuple #[.integer n, t]) = .ok (.atom "true")) (cb : Canonical b) (tn : TLN t := by assumption) :
+    DE (level t n).E b := by
   refine de_of_tc hb fun X x e hx => ?_
   subst e
   have cx : Canonical x := by
@@ -3359,7 +3369,7 @@ theorem arrows_de {t : Term} {n : Nat} {b : Term} (hb : TCF (level t n) b)
   simp only [getMapKeys_single, hx] at h
   obtain ⟨hn, hk⟩ := (Lynx.Except.andAlso_eq_true _ _ _).mp h
   have ff : FField (Nest t n) x := by
-    rcases nested_field_spec (nested_spec t n) _ _ cx hn with ⟨e, -⟩ | ⟨e, -⟩ | ⟨-, ff⟩ | ⟨e, -⟩ | ⟨e, -⟩ | ⟨e, -⟩
+    rcases nested_field_spec (nested_spec t tn n) _ _ cx hn with ⟨e, -⟩ | ⟨e, -⟩ | ⟨-, ff⟩ | ⟨e, -⟩ | ⟨e, -⟩ | ⟨e, -⟩
     all_goals first | exact ff | simp at e
   have fq := keyed_fields_spec (keyed_spec n) Bool.true [(.atom "fun", x)] (by simpa [Term.list, boolAtom] using hk)
     _ (List.mem_singleton_self _)
@@ -4083,7 +4093,7 @@ variable {t : Term} {n : Nat}
 
 /-- The static types of the laws are element types of the next level. -/
 theorem arrows_static_ok {a : Term} (h : «arrows_static?/2» a (.tuple #[.integer n, t]) = .ok (.atom "true"))
-    (ca : Canonical a := by assumption) : DE (level t n).E a := by
+    (ca : Canonical a := by assumption) (tn : TLN t := by assumption) : DE (level t n).E a := by
   unfold «arrows_static?/2» at h
   simp only [Lynx.Except.andAlso_eq_true] at h
   exact arrows_de (opt_negatable_tc t n a (by simpa [Term.true] using h.1) ca) h.2 ca
@@ -4092,7 +4102,7 @@ theorem arrows_static_ok {a : Term} (h : «arrows_static?/2» a (.tuple #[.integ
 static one. -/
 theorem arrows_gradual_gc {m : Nat} (hm : (level t n).K + 15 ≤ m) (descr : Term)
     (h : «arrows_gradual?/2» (D m) descr (.tuple #[.integer n, t]) = .ok Term.true)
-    (cd : Canonical descr := by assumption) : GC (level t n) descr := by
+    (cd : Canonical descr := by assumption) (tn : TLN t := by assumption) : GC (level t n) descr := by
   have static : «arrows_static?/2» descr (.tuple #[.integer n, t]) = .ok Term.true → GC (level t n) descr := fun h =>
     GC.tc (arrows_static_ok (by simpa [Term.true] using h) cd)
   unfold «arrows_gradual?/2» at h
@@ -4126,7 +4136,7 @@ theorem arrows_gradual_gc {m : Nat} (hm : (level t n).K + 15 ≤ m) (descr : Ter
 the next level. -/
 theorem arrows_gradual_ok {m : Nat} (hm : (level t n).K + 15 ≤ m) {a : Term}
     (h : «arrows_gradual?/2» (D m) a (.tuple #[.integer n, t]) = .ok (.atom "true"))
-    (ca : Canonical a := by assumption) :
+    (ca : Canonical a := by assumption) (tn : TLN t := by assumption) :
     GC (level t n) a ∧ DE (level t n).E (lower a) ∧ DE (level t n).E (upper a) :=
   let ga := arrows_gradual_gc hm a h ca
   ⟨ga, ga.low_tc, ga.up_tc⟩

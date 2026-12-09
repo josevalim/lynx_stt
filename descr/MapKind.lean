@@ -5840,7 +5840,7 @@ def ComboMap (nd : Term) (X : List (Term × Term)) : Prop :=
 
 theorem isT_map {nd : Term} {X : List (Term × Term)} : ¬IsT nd (.map X) := by
   rintro ⟨-, h⟩
-  unfold «recursive_node?/1» at h
+  unfold «tuple_list_node?/1» at h
   simp at h
 
 theorem combo_map {nd : Term} {X : List (Term × Term)} : Combo nd (.map X) ↔ ComboMap nd X := by
