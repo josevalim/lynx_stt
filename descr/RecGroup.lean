@@ -122,9 +122,8 @@ theorem expOf_spec {k : Int} {S : List (Term × Term)} {A : List Term} (env : En
   simp only [expOf, ex, dif_pos]
   exact Classical.choose_spec ex
 
-/-- Contractive equations, whose nodes do not expand to the empty map, give a group that terminates its checks. -/
-theorem group_ok {k : Int} {S : List (Term × Term)} {A : List Term} (env : EnvOk S A) {n : Term} (hn : VarOf S n)
-    (ne : ∀ a ∈ groupArgs A n, expOf k S A a ≠ .map []) :
+/-- Contractive equations give a group that terminates its checks. -/
+theorem group_ok {k : Int} {S : List (Term × Term)} {A : List Term} (env : EnvOk S A) {n : Term} (hn : VarOf S n) :
     ∃ L N, GroupOk (groupNodes k S A n) L N 3 := by
   obtain ⟨T, term, -⟩ := unfolded_term_fields
   obtain ⟨T', tail, -⟩ := tail_term
@@ -148,7 +147,7 @@ theorem group_ok {k : Int} {S : List (Term × Term)} {A : List Term} (env : EnvO
     have hr := inTs (expOf k S A a) (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨a, ma, rfl⟩)))
     rcases spec.1 with e | ⟨R, e, nR⟩
     · exact Or.inl e
-    · refine Or.inr ⟨R, e, fun eR => ne a ma (by rw [e, eR]), ?_⟩
+    · refine Or.inr ⟨R, e, ?_⟩
       rw [e] at hr
       refine NestFields.mono (fun x ⟨hx, hd⟩ => ⟨hd, ?_⟩) (nest_hashD nR hr)
       rcases hx with hx | ⟨b, mb, -, nb, rfl⟩
@@ -160,14 +159,14 @@ theorem root_mem {k : Int} {S : List (Term × Term)} {A : List Term} {n : Term} 
     .tuple #[.integer k, .tuple #[.atom "var", n], .map S] ∈ groupNodes k S A n :=
   List.mem_map.mpr ⟨_, List.mem_cons_self, rfl⟩
 
-/-- Termination of the checks on recursive types: for contractive equations whose nodes do not expand to the empty
-map, the element types holding the root node decide emptiness, subtyping, and disjointness at every seen set, with the
-same results at every call depth from some `K`. -/
+/-- Termination of the checks on recursive types: for contractive equations, the element types holding the root node
+decide emptiness, subtyping, and disjointness at every seen set, with the same results at every call depth from some
+`K`. -/
 theorem group_terminates {k : Int} {S : List (Term × Term)} {A : List Term} (env : EnvOk S A) {n : Term}
-    (hn : VarOf S n) (ne : ∀ a ∈ groupArgs A n, expOf k S A a ≠ .map []) :
+    (hn : VarOf S n) :
     ∃ (E : Term → Prop) (K : Nat), E (.tuple #[.integer k, .tuple #[.atom "var", n], .map S]) ∧ ElemOk E K ∧
       ElemDisj E K := by
-  obtain ⟨L, N, g⟩ := group_ok (k := k) env hn ne
+  obtain ⟨L, N, g⟩ := group_ok (k := k) env hn
   obtain ⟨ops, jops⟩ := totOk_elemOk (group_totOk g)
   exact ⟨_, _, ⟨(g.nodes _ root_mem).2.2.1, Or.inr (Or.inl root_mem)⟩, ops, jops⟩
 
