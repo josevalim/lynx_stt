@@ -100,4 +100,133 @@ theorem finite_nsem {E : Term → Prop} (Ts : List Term) (hT : ∀ t ∈ Ts, Map
 
 end
 
+
+theorem GVal.wf_of {v : GVal} (hl : GVal.Local v) (hc : ∀ c, GVal.Comp c v → GVal.WF c) : GVal.WF v := by
+  intro u r
+  cases r with
+  | refl => exact hl
+  | step r c => exact hc _ c u r
+
+theorem toW_sub (w : GW) : toW w.1 = w := by
+  obtain ⟨v, hv⟩ := w
+  simp [toW, hv]
+
+theorem map_toW_val : ∀ vs : List GW, (vs.map Subtype.val).map toW = vs
+  | [] => rfl
+  | w :: ws => by rw [List.map_cons, List.map_cons, toW_sub, map_toW_val ws]
+
+/-- The tuple of well-formed values. -/
+def gwTup (vs : List GW) : GW :=
+  ⟨.tup (vs.map Subtype.val), GVal.wf_of trivial fun c hc => by
+    obtain ⟨w, -, rfl⟩ := List.mem_map.mp (show c ∈ vs.map Subtype.val from hc); exact w.2⟩
+
+/-- The non-empty list of well-formed values ending in a well-formed value that is not a list. -/
+def gwLst (xs : List GW) (last : GW) (ne : xs ≠ []) (nl : ¬tlw last) : GW :=
+  ⟨.lst (xs.map Subtype.val) last.1, GVal.wf_of ⟨fun h => ne (List.map_eq_nil_iff.mp h), nl⟩ fun c hc => by
+    rcases (show c ∈ xs.map Subtype.val ∨ c = last.1 from hc) with hc | rfl
+    · obtain ⟨w, -, rfl⟩ := List.mem_map.mp hc; exact w.2
+    · exact last.2⟩
+
+/-- The map of well-formed values at finitely many keys. -/
+def gwMp (fs : List (MKey × GW)) : GW :=
+  ⟨.mp (fs.map fun e => (e.1, e.2.1)), GVal.wf_of trivial fun c hc => by
+    obtain ⟨k, hk⟩ := (show ∃ k, (k, c) ∈ fs.map fun e => (e.1, e.2.1) from hc)
+    obtain ⟨e, -, he⟩ := List.mem_map.mp hk
+    simp only [Prod.mk.injEq] at he
+    rw [← he.2]; exact e.2.2⟩
+
+/-- The function of no arguments and no rows. -/
+def gwFn : GW := ⟨.fn 0 [], GVal.wf_of (by simp [GVal.Local]) fun _ hc => by
+  obtain ⟨r, mr, -⟩ := (show ∃ r ∈ ([] : List (List (Option GVal) × Option GVal)), _ from hc); simp at mr⟩
+
+def gwBit (i : Nat) (h : i < 8) : GW := ⟨.bit i, GVal.wf_of h fun c hc => hc.elim⟩
+
+section
+variable {Nd L : List Term} {N : Nat} {exp : Term → Term}
+
+theorem gptW_tup (vs : List GW) :
+    (gptW (E0 Nd L N) Nd exp (gwTup vs)).1 = ("tuple", (0, .nil, valT (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) vs)) := by
+  simp only [gptW, gwTup, gpoint]
+  congr 3
+  conv => rhs; rw [← map_toW_val vs, valT_map]
+  exact valT_congr fun x mx a => by
+    obtain ⟨w, -, rfl⟩ := List.mem_map.mp mx
+    rw [gdw, toW_sub]
+
+theorem gptW_lst (xs : List GW) (last : GW) (ne : xs ≠ []) (nl : ¬tlw last) :
+    (gptW (E0 Nd L N) Nd exp (gwLst xs last ne nl)).1 =
+      ("list", (0, .nil, valL (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) ⟨xs, last⟩)) := by
+  simp only [gptW, gwLst, gpoint]
+  congr 3
+  conv => rhs; rw [← map_toW_val xs, ← toW_sub last, valL_map]
+  exact valL_congr fun x mx a => by
+    rcases mx with mx | rfl
+    · obtain ⟨w, -, rfl⟩ := List.mem_map.mp mx
+      rw [gdw, toW_sub]
+    · rw [gdw, toW_sub]
+
+theorem gptW_fn : (gptW (E0 Nd L N) Nd exp gwFn).1.1 = "fun" := rfl
+
+theorem gptW_atm (q : Term) : (gptW (E0 Nd L N) Nd exp ⟨.atm q, wf_atm q⟩).1 = ("atom", (0, q, fun _ => Bool.false)) :=
+  rfl
+
+theorem gptW_bit (i : Nat) (h : i < 8) :
+    (gptW (E0 Nd L N) Nd exp (gwBit i h)).1 = ("bitmap", (i, .nil, fun _ => Bool.false)) := rfl
+
+end
+
+
+/-- Map valuations of finitely many keys. -/
+def gmwW (fs : List (MKey × GW)) : MW GW := fun q => (fs.find? fun e => decide (e.1 = q)).map Prod.snd
+
+/-- The keys of a valuation kept by a finite list. -/
+def keepMW (w : MW GW) (Q : List MKey) : List (MKey × GW) := Q.filterMap fun q => (w q).map fun v => (q, v)
+
+theorem gmwW_keep (w : MW GW) : ∀ Q : List MKey, gmwW (keepMW w Q) = restrictMW w Q
+  | [] => by funext q; simp [gmwW, keepMW, restrictMW]
+  | q₀ :: Q => by
+    funext q
+    have ih := congrFun (gmwW_keep w Q) q
+    simp only [gmwW, keepMW, restrictMW] at ih ⊢
+    cases hq₀ : w q₀ with
+    | none =>
+      simp only [List.filterMap_cons, hq₀, Option.map_none]
+      rw [ih]
+      by_cases e : q = q₀
+      · subst e; simp [hq₀]
+      · simp [e]
+    | some v =>
+      simp only [List.filterMap_cons, hq₀, Option.map_some, List.find?_cons]
+      by_cases e : q₀ = q
+      · subst e; simp [hq₀]
+      · simp only [e, decide_false]
+        rw [ih]
+        simp [Ne.symm e]
+
+theorem gmw_gwMp (fs : List (MKey × GW)) (q : MKey) :
+    gmw (fs.map fun e => (e.1, e.2.1)) q = (gmwW fs q).map Subtype.val := by
+  simp only [gmw, gmwW, List.find?_map, Option.map_map]
+  rfl
+
+section
+variable {Nd L : List Term} {N : Nat} {exp : Term → Term}
+
+theorem gptW_mp (fs : List (MKey × GW)) :
+    (gptW (E0 Nd L N) Nd exp (gwMp fs)).1 =
+      ("map", (0, .nil, valM (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) (gmwW fs))) := by
+  simp only [gptW, gwMp, gpoint]
+  congr 3
+  have e : gmwW fs = fun q => ((gmwW fs q).map Subtype.val).map toW := by
+    funext q; cases gmwW fs q <;> simp [toW_sub]
+  rw [e, valM_map]
+  have e' : (fun q => (gmwW fs q).map Subtype.val) = gmw (fs.map fun e => (e.1, e.2.1)) := by
+    funext q; rw [gmw_gwMp]
+  rw [e']
+  exact valM_congr fun k x hx a => by
+    rw [gmw_gwMp] at hx
+    obtain ⟨y, -, rfl⟩ := Option.map_eq_some_iff.mp hx
+    rw [gdw, toW_sub]
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
