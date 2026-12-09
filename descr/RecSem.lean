@@ -115,16 +115,20 @@ theorem mapOps (K : Nat) : KindOps K "map" (MField E) (ValMN E den) where
 
 end
 
+theorem DescrC.mono_fun {Fn Fn' TF LF MF : Term → Prop} {X : List (Term × Term)} (sX : DescrC Fn TF LF MF X)
+    (h : ∀ {x}, Fn x → Fn' x) : DescrC Fn' TF LF MF X :=
+  ⟨sX.keys, fun name w hw => (sX.fields name w hw).imp id fun r => r.imp id fun r => r.imp (fun ⟨e, f⟩ => ⟨e, h f⟩) id⟩
+
 /-- Semantic element types of a group: the top type, its nodes, and maps over the fields of the semantic layer whose
 literals hold basic types and nodes, under the deep invariant. -/
-def ELd (Nd L : List Term) (N : Nat) (x : Term) : Prop :=
+def ELd (Fn : Term → Prop) (Nd L : List Term) (N : Nat) (x : Term) : Prop :=
   HashD N (· ∈ L) x ∧ (x = .atom "term" ∨ x ∈ Nd ∨
-    ∃ M, x = .map M ∧ DescrC (FunA (E0 Nd L N)) (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) M)
+    ∃ M, x = .map M ∧ DescrC Fn (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) M)
 
 section
-variable {Nd L : List Term} {N : Nat}
+variable {Fn : Term → Prop} {Nd L : List Term} {N : Nat}
 
-theorem e0_eld {e : Term} (h : E0 Nd L N e) : ELd Nd L N e := by
+theorem e0_eld {e : Term} (h : E0 Nd L N e) : ELd Fn Nd L N e := by
   refine ⟨h.1, ?_⟩
   rcases h.2 with (rfl | ⟨X, rfl, v⟩) | mn
   · exact Or.inl rfl
@@ -132,25 +136,33 @@ theorem e0_eld {e : Term} (h : E0 Nd L N e) : ELd Nd L N e := by
   · exact Or.inr (Or.inl mn)
 
 /-- Semantic element types are element types of the termination layer. -/
-theorem eld_el {x : Term} (h : ELd Nd L N x) : EL Nd L N x := by
+theorem eld_el (hf : ∀ {x}, Fn x → FunA (E0 Nd L N) x) {x : Term} (h : ELd Fn Nd L N x) : EL Nd L N x := by
   refine ⟨h.1, ?_⟩
   rcases h.2 with rfl | mn | ⟨M, rfl, sM⟩
   · exact Or.inl rfl
   · exact Or.inr (Or.inl mn)
-  · exact Or.inr (Or.inr ⟨M, rfl, descr_nestFields sM⟩)
+  · exact Or.inr (Or.inr ⟨M, rfl, descr_nestFields (sM.mono_fun hf)⟩)
 
 end
 
-/-- What the semantics of a group needs of its nodes: they have the shape of nodes, nodes equal by comparison are
-equal, and nodes expand to semantic types that are not nodes. -/
-structure NodesOk (Nd L : List Term) (N : Nat) (exp : Term → Term) : Prop where
+/-- What the function fields of the semantic types need: plain operations, the top function type, and being function
+types of the literal elements. -/
+structure FunClass (E Fn : Term → Prop) : Prop where
+  ops : FunCOps 1 Fn True
+  top : Fn funTopT
+  funA : ∀ {x}, Fn x → FunA E x
+
+/-- What the semantics of a group needs of its nodes: their function fields make a class, they have the shape of
+nodes, nodes equal by comparison are equal, and nodes expand to semantic types that are not nodes. -/
+structure NodesOk (Fn : Term → Prop) (Nd L : List Term) (N : Nat) (exp : Term → Term) : Prop where
+  fn : FunClass (E0 Nd L N) Fn
   shape : ∀ n ∈ Nd, IsNode n
   distinct : ∀ n ∈ Nd, ∀ n' ∈ Nd, Term.compare (Term.fuel n n') n n' = .eq → n = n'
-  expd : ∀ n ∈ Nd, ELd Nd L N (exp n) ∧ exp n ∉ Nd
+  expd : ∀ n ∈ Nd, ELd Fn Nd L N (exp n) ∧ exp n ∉ Nd
   run : ∀ n ∈ Nd, ∀ m, 3 ≤ m → Elixir.Module.Types.Descr.«expand_node/1» (D m) n = .ok (exp n)
 
 section
-variable {Nd L : List Term} {N : Nat} {exp : Term → Term} (no : NodesOk Nd L N exp)
+variable {Fn : Term → Prop} {Nd L : List Term} {N : Nat} {exp : Term → Term} (no : NodesOk Fn Nd L N exp)
 include no
 
 theorem term_notin : Term.atom "term" ∉ Nd := fun m => by
@@ -160,7 +172,7 @@ theorem map_notin (X : List (Term × Term)) : Term.map X ∉ Nd := fun m => by
   obtain ⟨k, x, S, e⟩ := no.shape _ m; cases e
 
 /-- Types equal by comparison hold the same well-formed values. -/
-theorem gdw_resp {e e' : Term} (he : ELd Nd L N e) (he' : ELd Nd L N e')
+theorem gdw_resp {e e' : Term} (he : ELd Fn Nd L N e) (he' : ELd Fn Nd L N e')
     (c : Term.compare (Term.fuel e e') e e' = .eq) (w : GW) (d : gdw (E0 Nd L N) Nd exp e' w) :
     gdw (E0 Nd L N) Nd exp e w := by
   rcases he.2 with rfl | mn | ⟨A, rfl, sA⟩
@@ -179,7 +191,7 @@ theorem gdw_resp {e e' : Term} (he : ELd Nd L N e) (he' : ELd Nd L N e')
       rw [Term.compare_step] at c; simp [Compare.compareStep] at c
     · rw [gdw_denD _ _ _ (map_notin no A), denD_map]
       rw [gdw_denD _ _ _ (map_notin no B), denD_map] at d
-      rw [descr_congr (FV := FVal (E0 Nd L N) (gdw (E0 Nd L N) Nd exp)) (kindsCongr _ _ tlw) (fun f => FunA.funF f) sA sB c
+      rw [descr_congr (FV := FVal (E0 Nd L N) (gdw (E0 Nd L N) Nd exp)) (kindsCongr _ _ tlw) (fun f => no.fn.ops.funF f) sA sB c
         _ _ (gptW _ _ _ w).2.2]
       exact d
 
@@ -187,7 +199,7 @@ end
 
 
 section
-variable {Nd L : List Term} {N : Nat} {exp : Term → Term} (no : NodesOk Nd L N exp)
+variable {Fn : Term → Prop} {Nd L : List Term} {N : Nat} {exp : Term → Term} (no : NodesOk Fn Nd L N exp)
 include no
 
 /-- The literal elements of the group satisfy what the semantics of literals need. -/
@@ -223,8 +235,11 @@ theorem funOps {E : Term → Prop} (K : Nat) : FunCOps (K + 1) (FunA E) True whe
     rw [run'] at run; cases run
     exact ⟨(k kw).1, fun _ => (k kw).2⟩
 
+/-- The function fields of any element types. -/
+theorem funA_class {E : Term → Prop} : FunClass E (FunA E) := ⟨funOps 0, funA_top, id⟩
+
 section
-variable {Nd L : List Term} {N : Nat} {exp : Term → Term} (no : NodesOk Nd L N exp)
+variable {Fn : Term → Prop} {Nd L : List Term} {N : Nat} {exp : Term → Term} (no : NodesOk Fn Nd L N exp)
 include no
 
 /-- The plain operations of the fields of the group. -/
@@ -239,24 +254,24 @@ end
 
 
 section
-variable {Nd L : List Term} {N : Nat} {exp : Term → Term} (no : NodesOk Nd L N exp)
+variable {Fn : Term → Prop} {Nd L : List Term} {N : Nat} {exp : Term → Term} (no : NodesOk Fn Nd L N exp)
 include no
 
 /-- The unfolded top type holds every well-formed value. -/
 theorem gdw_unfolded_term {T : List (Term × Term)} (term : Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T))
     (w : GW) : gdw (E0 Nd L N) Nd exp (.map T) w ∧
-      DescrC (FunA (E0 Nd L N)) (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) T := by
+      DescrC Fn (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) T := by
   obtain ⟨T', term', sT, -, -, all⟩ := termC (FV := FVal (E0 Nd L N) (gdw (E0 Nd L N) Nd exp)) (groupOps no 0)
-    (Fn := FunA (E0 Nd L N)) funA_top
+    (Fn := Fn) no.fn.top
   rw [term] at term'; cases term'
   refine ⟨?_, sT⟩
   rw [gdw_denD _ _ _ (map_notin no T), denD_map]
   exact all _ (gptW _ _ _ w).2.1 _ (gptW _ _ _ w).2.2
 
 /-- Semantic types other than the top type unfold to maps over the semantic fields holding the same values. -/
-theorem eld_unf {a : Term} (ha : ELd Nd L N a) (nt : a ≠ .atom "term") :
+theorem eld_unf {a : Term} (ha : ELd Fn Nd L N a) (nt : a ≠ .atom "term") :
     ∃ A, (∀ m, 3 ≤ m → Unf (D m) a A) ∧
-      DescrC (FunA (E0 Nd L N)) (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) A ∧
+      DescrC Fn (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) A ∧
       (∀ w, gdw (E0 Nd L N) Nd exp a w ↔ gdw (E0 Nd L N) Nd exp (.map A) w) := by
   obtain ⟨T, term, -⟩ := unfolded_term_fields
   rcases ha.2 with rfl | mn | ⟨M, rfl, sM⟩
@@ -277,7 +292,7 @@ end
 
 
 section
-variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K) (no : NodesOk Nd L N exp)
+variable {Fn : Term → Prop} {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K) (no : NodesOk Fn Nd L N exp)
 include g no
 
 theorem gdw_map_iff {X : List (Term × Term)} (w : GW) :
@@ -287,8 +302,8 @@ theorem gdw_map_iff {X : List (Term × Term)} (w : GW) :
   rw [gdw_denD _ _ _ (map_notin no X), denD_map]
 
 /-- Intersections of semantic types are semantic types holding the values of both. -/
-theorem eld_inter {a b : Term} (ha : ELd Nd L N a) (hb : ELd Nd L N b) :
-    ∃ c, ELd Nd L N c ∧ (∀ m, K + 3 ≤ m → Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c) ∧
+theorem eld_inter {a b : Term} (ha : ELd Fn Nd L N a) (hb : ELd Fn Nd L N b) :
+    ∃ c, ELd Fn Nd L N c ∧ (∀ m, K + 3 ≤ m → Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c) ∧
       ∀ w, gdw (E0 Nd L N) Nd exp c w ↔ gdw (E0 Nd L N) Nd exp a w ∧ gdw (E0 Nd L N) Nd exp b w := by
   have hK := g.hK
   by_cases ta : a = .atom "term"
@@ -301,8 +316,8 @@ theorem eld_inter {a b : Term} (ha : ELd Nd L N a) (hb : ELd Nd L N b) :
   obtain ⟨A, uA, sA, eA⟩ := eld_unf no ha ta
   obtain ⟨B, uB, sB, eB⟩ := eld_unf no hb tb
   obtain ⟨I, runI, sI, semI, -⟩ := descr_inter (FV := FVal (E0 Nd L N) (gdw (E0 Nd L N) Nd exp))
-    (groupOps no 1) (funOps 0) (m := K + 2) (by omega) sA sB
-  obtain ⟨c, hc, runc⟩ := el_inter g (eld_el ha) (eld_el hb)
+    (groupOps no 1) no.fn.ops (m := K + 2) (by omega) sA sB
+  obtain ⟨c, hc, runc⟩ := el_inter g (eld_el no.fn.funA ha) (eld_el no.fn.funA hb)
   have e₁ : Elixir.Module.Types.Descr.«bare_intersection/2» (D (K + 3)) a b = .ok (.map I) := by
     rw [unf_inter _ (uA _ (by omega)) (uB _ (by omega)) ta tb]; exact runI
   have e₂ := runc (K + 3) (by omega)
@@ -318,7 +333,7 @@ theorem DescrC.congr {Fn TF LF MF : Term → Prop} {X Y : List (Term × Term)} (
   ⟨fun q hq => sY.keys q (by rw [← h]; exact hq), fun name w hw => sY.fields name w (by rw [← h]; exact hw)⟩
 
 section
-variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K) (no : NodesOk Nd L N exp)
+variable {Fn : Term → Prop} {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K) (no : NodesOk Fn Nd L N exp)
 include g no
 
 theorem gdw_none (w : GW) : ¬gdw (E0 Nd L N) Nd exp (.map []) w := by
@@ -328,7 +343,7 @@ theorem gdw_lookup_congr {X Y : List (Term × Term)} (h : ∀ q, mapLookup X q =
     gdw (E0 Nd L N) Nd exp (.map X) w ↔ gdw (E0 Nd L N) Nd exp (.map Y) w := by
   rw [gdw_map_iff g no, gdw_map_iff g no, h]
 
-theorem eld_ne_none {a : Term} (ha : ELd Nd L N a) (nt : a ≠ .atom "term") (ne : a ≠ .map []) :
+theorem eld_ne_none {a : Term} (ha : ELd Fn Nd L N a) (nt : a ≠ .atom "term") (ne : a ≠ .map []) :
     Term.compare (Term.fuel a (.map [])) a (.map []) ≠ .eq := by
   rcases ha.2 with rfl | mn | ⟨M, rfl, -⟩
   · exact absurd rfl nt
@@ -336,8 +351,8 @@ theorem eld_ne_none {a : Term} (ha : ELd Nd L N a) (nt : a ≠ .atom "term") (ne
   · exact map_ne_none fun e => ne (by rw [e])
 
 /-- Unions of semantic types are semantic types holding the values of either. -/
-theorem eld_union {a b : Term} (ha : ELd Nd L N a) (hb : ELd Nd L N b) :
-    ∃ c, ELd Nd L N c ∧ (∀ m, K + 3 ≤ m → Elixir.Module.Types.Descr.«bare_union/2» (D m) a b = .ok c) ∧
+theorem eld_union {a b : Term} (ha : ELd Fn Nd L N a) (hb : ELd Fn Nd L N b) :
+    ∃ c, ELd Fn Nd L N c ∧ (∀ m, K + 3 ≤ m → Elixir.Module.Types.Descr.«bare_union/2» (D m) a b = .ok c) ∧
       ∀ w, gdw (E0 Nd L N) Nd exp c w ↔ gdw (E0 Nd L N) Nd exp a w ∨ gdw (E0 Nd L N) Nd exp b w := by
   have hK := g.hK
   have tt := fun w => gden_term (E := E0 Nd L N) (exp := exp) (term_notin no) w
@@ -356,10 +371,10 @@ theorem eld_union {a b : Term} (ha : ELd Nd L N a) (hb : ELd Nd L N b) :
       fun w => ⟨Or.inl, fun h => h.elim id (fun h' => absurd h' (gdw_none g no w))⟩⟩
   obtain ⟨A, uA, sA, eA⟩ := eld_unf no ha ta
   obtain ⟨B, uB, sB, eB⟩ := eld_unf no hb tb
-  obtain ⟨c, hc, runc⟩ := el_union g (eld_el ha) (eld_el hb)
+  obtain ⟨c, hc, runc⟩ := el_union g (eld_el no.fn.funA ha) (eld_el no.fn.funA hb)
   by_cases ne : A ≠ [] ∧ B ≠ []
   · obtain ⟨U, runU, sU, semU, -⟩ := descr_union (FV := FVal (E0 Nd L N) (gdw (E0 Nd L N) Nd exp))
-      (groupOps no 1) (funOps 0) (m := K + 2) (by omega) sA sB
+      (groupOps no 1) no.fn.ops (m := K + 2) (by omega) sA sB
     have e₁ : Elixir.Module.Types.Descr.«bare_union/2» (D (K + 3)) a b = .ok (.map U) := by
       rw [unf_union _ (uA _ (by omega)) (uB _ (by omega)) ta tb ea eb ne.1 ne.2]; exact runU
     have e₂ := runc (K + 3) (by omega)
@@ -410,16 +425,16 @@ theorem diff_maps_dyn (d : Dispatcher) {A B : List (Term × Term)} (sA : mapLook
     Lynx.Except.orElse, isMember]
 
 section
-variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K) (no : NodesOk Nd L N exp)
+variable {Fn : Term → Prop} {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K) (no : NodesOk Fn Nd L N exp)
 include g no
 
 /-- Differences of semantic types are semantic types holding the values of the first and not the second. -/
-theorem eld_diff {a b : Term} (ha : ELd Nd L N a) (hb : ELd Nd L N b) :
-    ∃ c, ELd Nd L N c ∧ (∀ m, K + 3 ≤ m → Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c) ∧
+theorem eld_diff {a b : Term} (ha : ELd Fn Nd L N a) (hb : ELd Fn Nd L N b) :
+    ∃ c, ELd Fn Nd L N c ∧ (∀ m, K + 3 ≤ m → Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c) ∧
       ∀ w, gdw (E0 Nd L N) Nd exp c w ↔ gdw (E0 Nd L N) Nd exp a w ∧ ¬gdw (E0 Nd L N) Nd exp b w := by
   have hK := g.hK
   have tt := fun w => gden_term (E := E0 Nd L N) (exp := exp) (term_notin no) w
-  have none : ELd Nd L N (.map []) := ⟨hashD_map.mpr fun e me => by simp at me,
+  have none : ELd Fn Nd L N (.map []) := ⟨hashD_map.mpr fun e me => by simp at me,
     Or.inr (Or.inr ⟨[], rfl, ⟨fun q h => by simp [mapLookup] at h, fun name w h => by simp [mapLookup] at h⟩⟩)⟩
   by_cases tb : b = .atom "term"
   · subst tb
@@ -429,7 +444,7 @@ theorem eld_diff {a b : Term} (ha : ELd Nd L N a) (hb : ELd Nd L N b) :
   · subst eb
     exact ⟨a, ha, fun m _ => diff_none_r _ _, fun w => ⟨fun h => ⟨h, gdw_none g no w⟩, fun h => h.1⟩⟩
   obtain ⟨B, uB, sB, eB⟩ := eld_unf no hb tb
-  obtain ⟨c, hc, runc⟩ := el_diff g (eld_el ha) (eld_el hb)
+  obtain ⟨c, hc, runc⟩ := el_diff g (eld_el no.fn.funA ha) (eld_el no.fn.funA hb)
   by_cases nB : B = []
   · subst nB
     have nb : ∀ w, ¬gdw (E0 Nd L N) Nd exp b w := fun w h => gdw_none g no w ((eB w).mp h)
@@ -443,13 +458,13 @@ theorem eld_diff {a b : Term} (ha : ELd Nd L N a) (hb : ELd Nd L N b) :
     rw [diff_empty_unf _ (uA _ (by omega)) (uB _ (by omega)) ta tb eb sA.static] at e₂; cases e₂
     exact ⟨_, ⟨hc.1, Or.inr (Or.inr ⟨A, rfl, sA⟩)⟩, fun m hm => runc m (by omega),
       fun w => ⟨fun h => ⟨(eA w).mpr h, nb w⟩, fun h => (eA w).mp h.1⟩⟩
-  have semO : ∀ {A : List (Term × Term)}, DescrC (FunA (E0 Nd L N)) (TField (E0 Nd L N)) (LF (E0 Nd L N))
+  have semO : ∀ {A : List (Term × Term)}, DescrC Fn (TField (E0 Nd L N)) (LF (E0 Nd L N))
       (MField (E0 Nd L N)) A → ∃ O, Elixir.Module.Types.Descr.«bare_difference/2» (D (K + 3)) (.map A) (.map B) =
-        .ok (.map O) ∧ DescrC (FunA (E0 Nd L N)) (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) O ∧
+        .ok (.map O) ∧ DescrC Fn (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) O ∧
         ∀ w, gdw (E0 Nd L N) Nd exp (.map O) w ↔ gdw (E0 Nd L N) Nd exp (.map A) w ∧ ¬gdw (E0 Nd L N) Nd exp (.map B) w := by
     intro A sA
     obtain ⟨O, runO, sO, semO, -⟩ := descr_diff (FV := FVal (E0 Nd L N) (gdw (E0 Nd L N) Nd exp))
-      (groupOps no 1) (funOps 0) (m := K + 1) (by omega) sA sB
+      (groupOps no 1) no.fn.ops (m := K + 1) (by omega) sA sB
     refine ⟨O, runO, sO, fun w => ?_⟩
     rw [gdw_map_iff g no, gdw_map_iff g no, gdw_map_iff g no, semO _ _ (gptW _ _ _ w).2.2]
     simp [Bool.and_eq_true]
