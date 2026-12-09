@@ -93,4 +93,82 @@ theorem nest_hashD {M : List (Term × Term)} (nM : NestFields E M) (hM : HashD N
 
 end
 
+
+/-! The group of a node: its nodes are the root and the nodes of the non-basic constructor arguments. -/
+
+open Classical in
+/-- The arguments whose nodes the group holds: the root variable and the non-basic constructor arguments. -/
+noncomputable def groupArgs (A : List Term) (n : Term) : List Term :=
+  .tuple #[.atom "var", n] :: A.filter fun a => !decide (ElemTerm a)
+
+noncomputable def groupNodes (k : Int) (S : List (Term × Term)) (A : List Term) (n : Term) : List Term :=
+  (groupArgs A n).map fun a => .tuple #[.integer k, a, .map S]
+
+/-- What a node of the group expands to. -/
+def ExpOf (k : Int) (S : List (Term × Term)) (A : List Term) (a r : Term) : Prop :=
+  NestC (REl k S A) r ∧ ∀ m, 3 ≤ m → Elixir.Module.Types.Descr.«expand_node/1» (D m) (.tuple #[.integer k, a, .map S]) = .ok r
+
+open Classical in
+noncomputable def expOf (k : Int) (S : List (Term × Term)) (A : List Term) (a : Term) : Term :=
+  if h : ∃ r, ExpOf k S A a r then Classical.choose h else .nil
+
+theorem expOf_spec {k : Int} {S : List (Term × Term)} {A : List Term} (env : EnvOk S A) {n : Term} (hn : VarOf S n)
+    {a : Term} (ma : a ∈ groupArgs A n) : ExpOf k S A a (expOf k S A a) := by
+  have syn : Syn (VarOf S) A Bool.true a := by
+    rcases List.mem_cons.mp ma with rfl | ma
+    · exact .var _ hn
+    · exact env.2.1 a (List.mem_filter.mp ma).1
+  have ex : ∃ r, ExpOf k S A a r := rexpand_node_run env syn
+  simp only [expOf, ex, dif_pos]
+  exact Classical.choose_spec ex
+
+/-- Contractive equations, whose nodes do not expand to the empty map, give a group that terminates its checks. -/
+theorem group_ok {k : Int} {S : List (Term × Term)} {A : List Term} (env : EnvOk S A) {n : Term} (hn : VarOf S n)
+    (ne : ∀ a ∈ groupArgs A n, expOf k S A a ≠ .map []) :
+    ∃ L N, GroupOk (groupNodes k S A n) L N 3 := by
+  obtain ⟨T, term, -⟩ := unfolded_term_fields
+  obtain ⟨T', tail, -⟩ := tail_term
+  obtain ⟨h₀, leaf⟩ := leaf_new_term
+  let Ts : List Term := groupNodes k S A n ++ (groupArgs A n).map (expOf k S A) ++
+    [.map T, .map T', .tuple #[.integer h₀, .atom "open", Term.list [.atom "term"]]]
+  obtain ⟨L, N₀, hTs, hL⟩ := closed_list id Ts fun t _ => exists_closed t
+  let N := max N₀ (2 ^ 32)
+  have up : ∀ {t}, HashD N₀ (· ∈ L) t → HashD N (· ∈ L) t := fun h => closed_mono (fun _ m => m) (Nat.le_max_left _ _) h
+  have inTs : ∀ t ∈ Ts, HashD N (· ∈ L) t := fun t m => up (hTs t m)
+  refine ⟨L, N, ⟨Nat.le_max_right _ _, Nat.le_refl _, fun t m => up (hL t m), fun v hv => ?_, fun T₁ h₁ => ?_,
+    fun T₁ h₁ => ?_, fun nd mnd => ?_⟩⟩
+  · rw [leaf] at hv; cases hv
+    exact (hashD_tuple3.mp (inTs _ (by simp [Ts]))).2.2.2 h₀ rfl
+  · rw [term] at h₁; cases h₁; exact inTs _ (by simp [Ts])
+  · have := (h₁ (D 0)).symm.trans (tail (D 0)); cases this; exact inTs _ (by simp [Ts])
+  · obtain ⟨a, ma, rfl⟩ := List.mem_map.mp mnd
+    have spec := expOf_spec (k := k) env hn ma
+    refine ⟨⟨_, _, _, rfl⟩, Or.inr (Or.inr ⟨k, a, S, rfl⟩), inTs _ (List.mem_append_left _ (List.mem_append_left _ mnd)),
+      expOf k S A a, spec.2, inTs _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨a, ma, rfl⟩))), ?_⟩
+    have hr := inTs (expOf k S A a) (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨a, ma, rfl⟩)))
+    rcases spec.1 with e | ⟨R, e, nR⟩
+    · exact Or.inl e
+    · refine Or.inr ⟨R, e, fun eR => ne a ma (by rw [e, eR]), ?_⟩
+      rw [e] at hr
+      refine NestFields.mono (fun x ⟨hx, hd⟩ => ⟨hd, ?_⟩) (nest_hashD nR hr)
+      rcases hx with hx | ⟨b, mb, -, nb, rfl⟩
+      · exact Or.inl hx
+      · exact Or.inr (List.mem_map.mpr ⟨b, List.mem_cons_of_mem _ (List.mem_filter.mpr ⟨mb, by simpa using nb⟩), rfl⟩)
+
+
+theorem root_mem {k : Int} {S : List (Term × Term)} {A : List Term} {n : Term} :
+    .tuple #[.integer k, .tuple #[.atom "var", n], .map S] ∈ groupNodes k S A n :=
+  List.mem_map.mpr ⟨_, List.mem_cons_self, rfl⟩
+
+/-- Termination of the checks on recursive types: for contractive equations whose nodes do not expand to the empty
+map, the element types holding the root node decide emptiness, subtyping, and disjointness at every seen set, with the
+same results at every call depth from some `K`. -/
+theorem group_terminates {k : Int} {S : List (Term × Term)} {A : List Term} (env : EnvOk S A) {n : Term}
+    (hn : VarOf S n) (ne : ∀ a ∈ groupArgs A n, expOf k S A a ≠ .map []) :
+    ∃ (E : Term → Prop) (K : Nat), E (.tuple #[.integer k, .tuple #[.atom "var", n], .map S]) ∧ ElemOk E K ∧
+      ElemDisj E K := by
+  obtain ⟨L, N, g⟩ := group_ok (k := k) env hn ne
+  obtain ⟨ops, jops⟩ := totOk_elemOk (group_totOk g)
+  exact ⟨_, _, ⟨(g.nodes _ root_mem).2.2.1, Or.inr (Or.inl root_mem)⟩, ops, jops⟩
+
 end Elixir.STTDescrProofsTest.Nest
