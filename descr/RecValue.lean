@@ -333,4 +333,35 @@ theorem gden_denD {X : List (Term × Term)} (hn : Term.map X ∉ Nd) (v : GVal) 
 
 end
 
+
+/-! Fields equal by comparison hold the same points, for any element types and values. -/
+
+theorem listTop_congr {x x' : Term} (e : Term.compare (Term.fuel x x') x x' = .eq) : isListTop x = isListTop x' := by
+  have one : ∀ {a b : Term}, Term.compare (Term.fuel a b) a b = .eq → isListTop a = Bool.true →
+      isListTop b = Bool.true := by
+    intro a b e h
+    obtain ⟨k, rfl⟩ := (listTop_iff a).mp h
+    obtain ⟨b₀, b₁, b₂, rfl, -, e₁, e₂⟩ := tuple3_cmp e
+    have h₁ := (compare_eq_atom b₁ "term").mp (Lynx.Term.compare_eq_symm e₁)
+    have h₂ := (compare_eq_atom b₂ "term").mp (Lynx.Term.compare_eq_symm e₂)
+    subst h₁ h₂
+    exact (listTop_iff _).mpr ⟨_, rfl⟩
+  cases h : isListTop x <;> cases h' : isListTop x'
+  · rfl
+  · have := one (Lynx.Term.compare_eq_symm e) h'; rw [h] at this; cases this
+  · have := one e h; rw [h'] at this; cases this
+  · rfl
+
+theorem kindsCongr {V : Type} (E : Term → Prop) (den : Term → V → Prop) (tl : V → Prop) :
+    KindsCongr (TField E) (LF E) (MField E) (ValT E den) (ValLN E den tl) (ValMN E den) where
+  t := ⟨fun fx fx' e p ⟨v, hv⟩ => by
+    rw [dn_tuple, dn_tuple, hv]
+    exact denO_congr tlit_not fx fx' e (valT_resp v)⟩
+  l := ⟨fun fx fx' e p ⟨v, _, hv⟩ => by
+    rw [dn_list, dn_list, hv]
+    simp only [denL, listTop_congr e, eval_congr_cmp fx (valL_resp v) e]⟩
+  m := ⟨fun fx fx' e p ⟨w, hw⟩ => by
+    rw [dn_mapW hw, dn_mapW hw]
+    exact denMF_resp fx fx' e w⟩
+
 end Elixir.STTDescrProofsTest.Nest
