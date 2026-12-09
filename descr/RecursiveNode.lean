@@ -1265,7 +1265,7 @@ theorem pureFun (t : Term) : ElemFun (Pure t) 10 := by
   obtain ⟨sub, disj⟩ := pure_sub_disj t
   have succ : ∀ m, 2 ≤ m → ∃ m', m = m' + 1 ∧ 1 ≤ m' := fun m hm => ⟨m - 1, by omega, by omega⟩
   have expC : ∀ {e}, IsT t e → PureC t (expN e (keyOf t)) := fun he => Or.inr ⟨_, rfl, expN_pure he⟩
-  refine ⟨fun {a} ha => ?_, fun {a b} ha hb => ?_, fun {a b} ha hb => ?_, fun {a b} ha hb => ?_⟩
+  refine ⟨fun {a} ha => ?_, fun {a b} ha hb => ?_, fun {a b} ha hb _ => ?_, fun {a b} ha hb _ => ?_⟩
   · rcases ha with rfl | ha | ⟨A, rfl, pA⟩
     · exact Or.inl rfl
     · exact Or.inr (Or.inr ⟨_, _, ha.eq⟩)
@@ -1539,7 +1539,7 @@ theorem addFun (hC : ∀ {a}, C a → a = .atom "term" ∨ ∃ X, a = .map X ∧
       · cases e
       · cases e; exact sY
     · obtain ⟨S, rfl, -⟩ := hx.node; cases e
-  refine ⟨fun {a} ha => ?_, fun {a b} ha hb => ?_, fun {a b} ha hb => ?_, fun {a b} ha hb => ?_⟩
+  refine ⟨fun {a} ha => ?_, fun {a b} ha hb => ?_, fun {a b} ha hb _ => ?_, fun {a b} ha hb _ => ?_⟩
   · rcases ha with ha | ha
     · exact fops.static ha
     · exact Or.inr (Or.inr ⟨_, _, ha.eq⟩)
