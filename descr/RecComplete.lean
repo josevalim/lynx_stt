@@ -540,4 +540,78 @@ theorem map_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N
 
 end
 
+
+section
+variable {Nd L : List Term} {N : Nat}
+
+/-- Lazily checked fields are BDDs. -/
+theorem lazy_bdd {name : String} {x : Term}
+    (fx : FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) name x)
+    (lz : name = "tuple" ∨ name = "map" ∨ name = "list") : ∃ ok : Term → Prop, Bdd ok x := by
+  have oleaf : ∀ {ok : Term → Prop} {w : Term}, OField ok w → ∃ ok' : Term → Prop, Bdd ok' w := by
+    intro ok w f
+    rcases f with ⟨k, rfl⟩ | wb
+    · exact ⟨fun _ => True, Bdd.leaf_iff.mpr trivial⟩
+    · exact ⟨ok, wb⟩
+  rcases lz with rfl | rfl | rfl
+  · exact oleaf (fieldC_tuple fx)
+  · exact oleaf (fieldC_map fx)
+  · exact ⟨_, fieldC_list fx⟩
+
+theorem lazy_univ {name : String} {x : Term}
+    (fx : FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) name x)
+    (lz : name = "tuple" ∨ name = "map" ∨ name = "list") (hx : HashD N (· ∈ L) x) :
+    .cons (.atom name) x ∈ univ Nd L N :=
+  let ⟨_, wb⟩ := lazy_bdd fx lz
+  univ_kind lz (mem_bdds_of_hashD wb hx)
+
+theorem lazy_disj_univ {name : String} {x y : Term}
+    (fx : FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) name x)
+    (fy : FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) name y)
+    (lz : name = "tuple" ∨ name = "map" ∨ name = "list") (hx : HashD N (· ∈ L) x) (hy : HashD N (· ∈ L) y) :
+    disjKey name x y ∈ univ Nd L N :=
+  let ⟨_, wx⟩ := lazy_bdd fx lz
+  let ⟨_, wy⟩ := lazy_bdd fy lz
+  univ_disj (by rcases lz with h | h | h <;> simp [h]) (mem_bdds_of_hashD wx hx) (mem_bdds_of_hashD wy hy)
+
+end
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+/-- A field without values is found empty, when the checks below the seen set are complete. -/
+theorem kind_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K') {S : List (Term × Term)}
+    (hS : AllEmpty Nd L N exp S)
+    (IH : ∀ S', AllEmpty Nd L N exp S' → left (univ Nd L N) S' < left (univ Nd L N) S →
+      CompAt Nd L N exp (K' + 12) S')
+    {name : String} {x : Term}
+    (fx : FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) name x)
+    (hx : HashD N (· ∈ L) x) (none : ∀ w, ¬keyDen Nd L N exp (.cons (.atom name) x) w) {m : Nat}
+    (hm : K' + 16 ≤ m) :
+    Elixir.Module.Types.Descr.«empty_key?/3» (D m) (.atom name) x (.map S) = .ok (.atom "true") := by
+  rcases fieldC_cases fx with rfl | rfl | rfl | rfl | rfl | rfl
+  · exfalso
+    obtain ⟨i, lt, hi⟩ := bit_point (fieldC_bitmap fx)
+    exact none (gwBit i lt) (Or.inr (Or.inl ⟨"bitmap", x, rfl, by rw [gptW_bit], by rw [gptW_bit, dn_bitmap]; exact hi⟩))
+  · exfalso
+    obtain ⟨⟨p₀, S₀, -, -⟩, q, hq⟩ := fieldC_atom fx
+    exact none ⟨.atm q, wf_atm q⟩ (Or.inr (Or.inl ⟨"atom", x, rfl, by rw [gptW_atm], by
+      rw [gptW_atm, dn_atom]; simpa using hq⟩))
+  · exfalso
+    have := fieldC_fun fx
+    subst this
+    exact none gwFn (Or.inr (Or.inl ⟨"fun", funTopT, rfl, gptW_fn, by
+      simp [gptW, gwFn, gpoint, dn, arityOf, funTopT, mapLookup]⟩))
+  · simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using
+      list_comp g no hK ops dops jops hS IH (fieldC_list fx) (lazy_univ fx (by simp) hx) none (m := m) (by omega)
+  · simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using
+      tuple_comp g no hK ops dops jops hS IH (fieldC_tuple fx) (lazy_univ fx (by simp) hx) none (m := m) (by omega)
+  · simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using
+      map_comp g no hK ops dops jops hS IH (fieldC_map fx) (lazy_univ fx (by simp) hx) none (m := m) hm
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
