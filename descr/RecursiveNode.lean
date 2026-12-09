@@ -3716,7 +3716,7 @@ def LLitSem (den : Term → V → Prop) (lit : Term) (v : LV V) : Prop :=
 
 /-- Values that are non-empty lists, and the tail types without their non-empty lists. -/
 structure TailSem (E : Term → Prop) (den : Term → V → Prop) (tl : V → Prop) : Prop where
-  unfold : ∀ {e : Term}, E e → ∃ e', (∀ m, 1 ≤ m → Elixir.Module.Types.Descr.«list_tail_unfold/1» (D m) e = .ok e') ∧
+  unfold : ∀ {e : Term}, E e → ∃ e', (∀ m, 3 ≤ m → Elixir.Module.Types.Descr.«list_tail_unfold/1» (D m) e = .ok e') ∧
     E e' ∧
     ∀ v, den e' v ↔ den e v ∧ ¬tl v
   witness : ∃ v, ¬tl v
@@ -5180,7 +5180,7 @@ theorem EF.semS (ef : EF nd E V den tl K) (N : Nat) : ElemSemS (EB E N) K V den 
     exact h N ha.2 hb.2 hS
 
 theorem EF.tsem (ef : EF nd E V den tl K) (N : Nat) : TailSem (EB E N) den tl :=
-  ⟨fun he => let ⟨e', run, he', h, hl⟩ := ef.tail he.1; ⟨e', run, ⟨he', by have := he.2; omega⟩, h⟩, ef.tl_witness⟩
+  ⟨fun he => let ⟨e', run, he', h, hl⟩ := ef.tail he.1; ⟨e', fun m hm => run m (by omega), ⟨he', by have := he.2; omega⟩, h⟩, ef.tl_witness⟩
 
 end
 
