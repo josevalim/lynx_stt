@@ -942,7 +942,7 @@ defmodule STTDescrProofsTest do
     law(intersection_negation_empty(descr, depth, node),
       requires:
         (negatable?(descr, {depth, node}) or arrows_gradual?(descr, {depth, node})) and
-          (depth?(depth) and tuple_list_node?(node)),
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))),
       ensures:
         Descr.empty?(
           Descr.lower_bound(Descr.bare_intersection(descr, Descr.bare_negation(descr)))
@@ -952,8 +952,20 @@ defmodule STTDescrProofsTest do
       -- precondition from its own bound.
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
-      simp only [Lynx.apply_eq, «intersection_negation_empty:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
+      simp only [Lynx.apply_eq, «intersection_negation_empty:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+        Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.2
+      rotate_left
+      -- Any recursive node: negatable inputs nest over the node's group, where the checks run, and gradual
+      -- inputs are gradual types of the group, where negation crosses the bounds.
+      · obtain ⟨B, law⟩ := Nest.group_inter_neg_law canonical_node rn d descr canonical_descr
+        refine ⟨max bound B, fun depth deep => ?_⟩
+        obtain ⟨hb, hB⟩ := Nat.max_le.mp deep
+        have requires := requires depth hb
+        simp only [Lynx.apply_eq, «intersection_negation_empty:requires/3», Lynx.Term.true, Lynx.Except.orElse_eq_true,
+          Lynx.Except.andAlso_eq_true] at requires
+        simp only [Lynx.apply_eq, «intersection_negation_empty:ensures/3»]
+        exact law depth hB (requires.1.imp id (·.2))
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1023,7 +1035,7 @@ defmodule STTDescrProofsTest do
     law(union_negation_term(descr, depth, node),
       requires:
         (negatable?(descr, {depth, node}) or arrows_gradual?(descr, {depth, node})) and
-          (depth?(depth) and tuple_list_node?(node)),
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))),
       ensures:
         Descr.subtype?(
           Descr.term(),
@@ -1034,8 +1046,20 @@ defmodule STTDescrProofsTest do
       -- precondition from its own bound.
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
-      simp only [Lynx.apply_eq, «union_negation_term:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
+      simp only [Lynx.apply_eq, «union_negation_term:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+        Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.2
+      rotate_left
+      -- Any recursive node: negatable inputs nest over the node's group, where the checks run, and gradual
+      -- inputs are gradual types of the group, where negation crosses the bounds.
+      · obtain ⟨B, law⟩ := Nest.group_union_neg_law canonical_node rn d descr canonical_descr
+        refine ⟨max bound B, fun depth deep => ?_⟩
+        obtain ⟨hb, hB⟩ := Nat.max_le.mp deep
+        have requires := requires depth hb
+        simp only [Lynx.apply_eq, «union_negation_term:requires/3», Lynx.Term.true, Lynx.Except.orElse_eq_true,
+          Lynx.Except.andAlso_eq_true] at requires
+        simp only [Lynx.apply_eq, «union_negation_term:ensures/3»]
+        exact law depth hB (requires.1.imp id (·.2))
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -1102,7 +1126,7 @@ defmodule STTDescrProofsTest do
       requires:
         ((negatable?(left, {depth, node}) and negatable?(right, {depth, node})) or
            (arrows_gradual?(left, {depth, node}) and arrows_gradual?(right, {depth, node}))) and
-          (depth?(depth) and tuple_list_node?(node)),
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))),
       ensures:
         Descr.equal?(
           Descr.bare_negation(Descr.bare_union(left, right)),
@@ -1113,8 +1137,20 @@ defmodule STTDescrProofsTest do
       -- precondition from its own bound.
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
-      simp only [Lynx.apply_eq, «de_morgan_union:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.2
+      simp only [Lynx.apply_eq, «de_morgan_union:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+        Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.2
+      rotate_left
+      -- Any recursive node: negatable inputs nest over the node's group, where the checks run, and gradual
+      -- inputs are gradual types of the group, where negation crosses the bounds.
+      · obtain ⟨B, law⟩ := Nest.group_de_morgan_union_law canonical_node rn d left right canonical_left canonical_right
+        refine ⟨max bound B, fun depth deep => ?_⟩
+        obtain ⟨hb, hB⟩ := Nat.max_le.mp deep
+        have requires := requires depth hb
+        simp only [Lynx.apply_eq, «de_morgan_union:requires/4», Lynx.Term.true, Lynx.Except.orElse_eq_true,
+          Lynx.Except.andAlso_eq_true] at requires
+        simp only [Lynx.apply_eq, «de_morgan_union:ensures/4»]
+        exact law depth hB (requires.1.imp id (·.2))
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
