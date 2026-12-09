@@ -370,4 +370,73 @@ theorem tuple_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L
 
 end
 
+
+theorem list_empty_seen {d : Dispatcher} {x : Term} {S : List (Term × Term)}
+    (nt : x ≠ .tuple #[.integer 46675407, .atom "term", .atom "term"])
+    (seen : seenK S (.cons (.atom "list") x) = Bool.true) :
+    Elixir.Module.Types.Descr.«list_empty?/2» d x (.map S) = .ok (.atom "true") := by
+  simp only [seenK] at seen
+  unfold Elixir.Module.Types.Descr.«list_empty?/2»
+  split
+  · exact absurd rfl nt
+  · unfold Elixir.Module.Types.Descr.«bdd_empty?/3»
+    simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», seen, Term.true]
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+/-- A list field without values is found empty, when the checks below the seen set are complete. -/
+theorem list_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K') {S : List (Term × Term)}
+    (hS : AllEmpty Nd L N exp S)
+    (IH : ∀ S', AllEmpty Nd L N exp S' → left (univ Nd L N) S' < left (univ Nd L N) S →
+      CompAt Nd L N exp (K' + 12) S')
+    {x : Term} (fx : LF (E0 Nd L N) x) (hU : .cons (.atom "list") x ∈ univ Nd L N)
+    (none : ∀ w, ¬keyDen Nd L N exp (.cons (.atom "list") x) w) {m : Nat} (hm : K' + 14 ≤ m) :
+    Elixir.Module.Types.Descr.«list_empty?/2» (D m) x (.map S) = .ok (.atom "true") := by
+  have nt : x ≠ .tuple #[.integer 46675407, .atom "term", .atom "term"] := by
+    rintro rfl
+    refine none (gwLst [⟨.atm .nil, wf_atm _⟩] ⟨.atm .nil, wf_atm _⟩ (by simp) (by simp [tlw, GVal.IsList]))
+      (Or.inr (Or.inl ⟨"list", _, rfl, by simp [gptW, gwLst, gpoint], ?_⟩))
+    simp [gptW, gwLst, gpoint, dn, denL, isListTop]
+  cases seen : seenK S (.cons (.atom "list") x)
+  case true => exact list_empty_seen nt seen
+  have gk : GKey FunTop Nd L N (.cons (.atom "list") x) :=
+    Or.inr (Or.inl ⟨"list", x, rfl, Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, fx⟩)))⟩)
+  have put : Erlang.maps.«put/3» (.cons (.atom "list") x) (.atom "true") (.map S) =
+      .ok (.map (S ++ [(.cons (.atom "list") x, .atom "true")])) := by
+    simp [Erlang.maps.«put/3», mapPut_fresh seen]
+  have hS₂ := allEmpty_put no hS gk none
+  obtain ⟨semS, -⟩ := exactAt g no hK ops dops jops hS₂ (IH _ hS₂ (put_left hU seen put))
+  have wx : Bdd (LLit (ELd FunTop Nd L N)) x := fx.mono fun t ht => by
+    obtain ⟨k, a, b, rfl, ha, hb⟩ := ht
+    exact ⟨k, a, b, rfl, e0_eld ha, e0_eld hb⟩
+  have tsem : TailSem (ELd FunTop Nd L N) (gdw (E0 Nd L N) Nd exp) tlw :=
+    ⟨fun he => eld_tail g no he⟩
+  refine list_empty_val (ops.mono (by omega)) (dops.mono (by omega)) semS tsem
+    ⟨⟨.atm .nil, wf_atm _⟩, by simp [tlw, GVal.IsList]⟩ (m := m) (by omega) wx S
+    (fun S' put' => by rw [put] at put'; cases put'; rfl) fun v ne nl => ?_
+  cases e : eval (valL (ELd FunTop Nd L N) (gdw (E0 Nd L N) Nd exp) v) x
+  · rfl
+  · exfalso
+    obtain ⟨xs, last⟩ := v
+    refine none (gwLst xs last ne nl) (Or.inr (Or.inl ⟨"list", x, rfl, by rw [gptW_lst], ?_⟩))
+    rw [gptW_lst, dn_listL (e0Base no) fx rfl, dL, ← e]
+    refine eval_ext fx fun t ht => ?_
+    have resp : ∀ (a a' : Term) (y : GW), ELd FunTop Nd L N a → ELd FunTop Nd L N a' →
+        Term.compare (Term.fuel a a') a a' = .eq → gdw (E0 Nd L N) Nd exp a' y → gdw (E0 Nd L N) Nd exp a y :=
+      fun a a' y ha ha' c d => gdw_resp no ha ha' c y d
+    have ht' : LLit (ELd FunTop Nd L N) t := by
+      obtain ⟨k, a, b, rfl, ha, hb⟩ := ht
+      exact ⟨k, a, b, rfl, e0_eld ha, e0_eld hb⟩
+    have i₁ := valL_iffR resp ht' (v := ⟨xs, last⟩)
+    have i₂ := valL_iffR (E := E0 Nd L N) (fun a a' y ha ha' c d => resp a a' y (e0_eld ha) (e0_eld ha') c d) ht
+      (v := ⟨xs, last⟩)
+    cases h₁ : valL (ELd FunTop Nd L N) (gdw (E0 Nd L N) Nd exp) ⟨xs, last⟩ t <;>
+      cases h₂ : valL (E0 Nd L N) (gdw (E0 Nd L N) Nd exp) ⟨xs, last⟩ t <;> simp_all
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
