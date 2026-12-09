@@ -189,6 +189,70 @@ theorem tuple_walk_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSou
 
 end
 
+
+section
+variable {E : Term → Prop} {K : Nat} {V : Type} {den : Term → V → Prop} {Safe : List (Term × Term) → Prop}
+  {tl : V → Prop}
+
+/-- Walking two list BDDs answers true only when no list satisfies both, under sound element checks. -/
+theorem nl_walk_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSoundS E K V den Safe)
+    (tsem : TailSem E den tl) {S : List (Term × Term)} (hS : Safe S) {m : Nat} (hm : K + 2 ≤ m) {x y : Term}
+    {okx oky : Term → Prop} (wx : Bdd okx x) (lx : ∀ t, okx t → LLit E t) (wy : Bdd oky y)
+    (ly : ∀ t, oky t → LLit E t) :
+    ∃ b : Bool, Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "list") (.tuple #[.atom "term", .atom "term"])
+        .nil x y (.map S) = .ok (boolAtom b) ∧
+      (b = Bool.true → ∀ v : LV V, v.xs ≠ [] → ¬tl v.last →
+        (eval (valL E den v) x && eval (valL E den v) y) = Bool.false) := by
+  have inter : ∀ p t, ListPos E p → LLit E t →
+      (Elixir.Module.Types.Descr.«bdd_line_intersection/4» (D m) (.atom "list") p t (.map S) = .ok (.atom "empty") ∧
+          ∀ v : LV V, (v.xs ≠ [] ∧ ¬tl v.last) → InPosL den p v → ¬LLitSem den t v) ∨
+        ∃ p', ListPos E p' ∧ (∃ a b, p' = .tuple #[a, b]) ∧
+          Elixir.Module.Types.Descr.«bdd_line_intersection/4» (D m) (.atom "list") p t (.map S) = .ok p' ∧
+          ∀ v : LV V, (v.xs ≠ [] ∧ ¬tl v.last) → (InPosL den p' v ↔ InPosL den p v ∧ LLitSem den t v) := by
+    intro p t hp ht
+    rcases list_inter_val ops sem.toElemSound (show K ≤ m by omega) S hS hp ht with ⟨run, none⟩ |
+      ⟨a, b, ha, hb, run, sem'⟩
+    · exact Or.inl ⟨run, fun v g => none v g.1⟩
+    · exact Or.inr ⟨_, ⟨a, b, rfl, ha, hb⟩, ⟨a, b, rfl⟩, run, fun v _ => sem' v⟩
+  have hval : ∀ (v : LV V) t, LLit E t → (valL E den v t = Bool.true ↔ LLitSem den t v) :=
+    fun v t ht => valL_iff sem.toElemSemOps ht
+  have line : ∀ pos negs, ListPos E pos → (∀ N ∈ negs, LLit E N) → ∃ b : Bool,
+      Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "list") pos (Term.list negs) (.atom "bdd_top")
+        (.atom "bdd_top") (.map S) = .ok (boolAtom b) ∧
+      (b = Bool.true → ∀ v : LV V, (v.xs ≠ [] ∧ ¬tl v.last) → InPosL den pos v → (∀ N ∈ negs, ¬LLitSem den N v) →
+        eval (valL E den v) (.atom "bdd_top") = Bool.false) := by
+    intro pos negs hp hn
+    obtain ⟨a, b, rfl, ha, hb⟩ := hp
+    obtain ⟨r, hr⟩ := line_list_total ops dops tsem.ok S ha hb hn
+    have run := hr m hm
+    dsimp only at run
+    refine ⟨r, by rw [lines_top, line_empty_list]; exact run, fun e v g hv hneg => ?_⟩
+    subst e
+    obtain ⟨hxs, hl⟩ := inPosL_iff.mp hv
+    obtain ⟨N, mN, hN⟩ := nl_line_sound ops dops sem tsem S hS ha hb hn hm run v.xs g.1 hxs v.last hl g.2
+    exact absurd hN (hneg N mN)
+  have next : ∀ pos negs, ListPos E pos → (∀ N ∈ negs, LLit E N) → ∃ b : Bool,
+      Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "list") pos (Term.list negs) (.atom "bdd_top") y
+        (.map S) = .ok (boolAtom b) ∧
+      (b = Bool.true → ∀ v : LV V, (v.xs ≠ [] ∧ ¬tl v.last) → InPosL den pos v → (∀ N ∈ negs, ¬LLitSem den N v) →
+        eval (valL E den v) y = Bool.false) := by
+    intro pos negs hp hn
+    by_cases yt : y = .atom "bdd_top"
+    · subst yt; exact line pos negs hp hn
+    · obtain ⟨b, run, ex⟩ := walk_sound_next (D m) (.atom "list") (.map S) (.atom "bdd_top") (ListPos E) (LLit E)
+        (fun v : LV V => v.xs ≠ [] ∧ ¬tl v.last) (InPosL den) (LLitSem den) (valL E den) hval inter line oky y wy ly
+        pos negs hp hn
+      refine ⟨b, by rw [lines_top_next _ _ _ _ _ _ yt]; exact run, fun hb v g hv hneg => ?_⟩
+      have := ex hb v g hv hneg
+      simpa using this
+  obtain ⟨b, run, ex⟩ := walk_sound_next (D m) (.atom "list") (.map S) y (ListPos E) (LLit E)
+    (fun v : LV V => v.xs ≠ [] ∧ ¬tl v.last) (InPosL den) (LLitSem den) (valL E den) hval inter next okx x wx lx
+    (.tuple #[.atom "term", .atom "term"]) [] ⟨_, _, rfl, ops.term, ops.term⟩ (by simp)
+  exact ⟨b, by simpa [Term.list] using run, fun hb v ne nl =>
+    ex hb v ⟨ne, nl⟩ (inPosL_iff.mpr ⟨fun x _ => sem.term x, sem.term _⟩) (by simp)⟩
+
+end
+
 /-- The size of a value. -/
 noncomputable def sz (w : GW) : Nat := sizeOf w.1
 
@@ -1313,6 +1377,61 @@ theorem tuple_disj_step {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop
       obtain ⟨rfl, rfl, rfl⟩ := e
       obtain ⟨v', ev⟩ := tuple_eval_lift no hn
       have := ex rfl v'
+      rw [ev x fx, ev y fy, hdx, hdy] at this
+      cases this
+
+end
+
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+omit g in
+/-- The components of a list value below its size evaluate list fields as the value's point does. -/
+theorem list_eval_lift {w : GW} (hn : (gptW (E0 Nd L N) Nd exp w).1.1 = "list") :
+    ∃ v' : LV (GWB (sz w)), v'.xs ≠ [] ∧ ¬tlw v'.last.1 ∧ ∀ x, LF (E0 Nd L N) x →
+      eval (valL (ELd FunTop Nd L N) (fun a y => gdw (E0 Nd L N) Nd exp a y.1) v') x =
+        dn "list" (some x) (gptW (E0 Nd L N) Nd exp w).1.2 := by
+  obtain ⟨xs, last, hv, hρ⟩ := point_list hn
+  obtain ⟨v', ne, ntl, e₂, agree⟩ := list_lift no hv
+  refine ⟨v', ne, ntl, fun x fx => ?_⟩
+  rw [dn_listL (e0Base no) fx (hρ.trans e₂), dL, eval_ext fx fun t ht => (agree t ht).symm]
+
+theorem list_disj_step {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K') {x y : Term}
+    (fx : LF (E0 Nd L N) x) (fy : LF (E0 Nd L N) y) {S : List (Term × Term)} {n : Nat}
+    (gS : GoodB FunTop Nd L N exp S n) {w : GW} (hx : keyDen Nd L N exp (.cons (.atom "list") x) w)
+    (hy : keyDen Nd L N exp (.cons (.atom "list") y) w) (lt : sz w < n) {m : Nat} (hm : K' + 4 ≤ m) :
+    Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) (.atom "list") x y (.map S) = .ok (.atom "false") := by
+  have nb : ∀ {z}, keyDen Nd L N exp (.cons (.atom "list") z) w → z ≠ .atom "bdd_bot" := fun h e => by
+    subst e
+    have := (keyDen_kind no h).2
+    simp [dn, denL, eval] at this
+    obtain ⟨k, e⟩ := (listTop_iff _).mp this
+    cases e
+  have fC : ∀ {z}, LF (E0 Nd L N) z →
+      FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) "list" z := fun f =>
+    Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, f⟩)))
+  have wl : ∀ {z}, LF (E0 Nd L N) z → Bdd (LLit (ELd FunTop Nd L N)) z := fun f => f.mono fun t ht => by
+    obtain ⟨k, a, b, rfl, ha, hb⟩ := ht
+    exact ⟨k, a, b, rfl, e0_eld ha, e0_eld hb⟩
+  refine disj_frame g no hK ops dops jops (fC fx) (fC fy) rfl (nb hx) (nb hy) gS hx hy lt hm fun w₁ h₁ gS₂ => ?_
+  have sem := soundB g no hK (sound_all g no hK ops dops jops (sz w₁))
+  obtain ⟨b, run, ex⟩ := nl_walk_sound ops dops sem (tailB g no (sz w₁)) gS₂ (m := m) (by omega) (wl fx)
+    (fun _ h => h) (wl fy) (fun _ h => h)
+  cases b
+  · exact run
+  · exfalso
+    rcases h₁ with ⟨mk, -⟩ | ⟨K₁, z, e, -⟩ | ⟨K₁, x₁, y₁, e, hn, hdx, hdy⟩
+    · obtain ⟨k, z, S', e⟩ := no.shape _ mk; simp [disjKey] at e
+    · simp [disjKey] at e
+    · simp only [disjKey, Term.cons.injEq, Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, Term.atom.injEq,
+        and_true, true_and] at e
+      obtain ⟨rfl, rfl, rfl⟩ := e
+      obtain ⟨v', ne, ntl, ev⟩ := list_eval_lift no hn
+      have := ex rfl v' ne ntl
       rw [ev x fx, ev y fy, hdx, hdy] at this
       cases this
 
