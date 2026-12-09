@@ -145,4 +145,90 @@ theorem fieldKeys_of {E : Term → Prop} {Nd L : List Term} {N : Nat} {name : St
       exact univ_arity ((hR en me).2.2 n ke) (mem_bdds_of_hashD wb hb)
     all_goals subst nf; simp at e
 
+
+/-! The operations on nodes are the operations on what they unfold to. -/
+
+theorem triple_ne_none {x y z : Term} :
+    Term.compare (Term.fuel (.tuple #[x, y, z]) (.map [])) (.tuple #[x, y, z]) (.map []) ≠ .eq := by
+  rw [Term.compare_step]; simp [Compare.compareStep]
+
+theorem unf_inter (d : Dispatcher) {a b : Term} {A B : List (Term × Term)} (ha : Unf d a A) (hb : Unf d b B)
+    (na : a ≠ .atom "term") (nb : b ≠ .atom "term") :
+    Elixir.Module.Types.Descr.«bare_intersection/2» d a b =
+      Elixir.Module.Types.Descr.«bare_intersection/2» d (.map A) (.map B) := by
+  rw [Elixir.Module.Types.Descr.«bare_intersection/2».eq_def, Elixir.Module.Types.Descr.«bare_intersection/2».eq_def]
+  rcases ha with ⟨rfl, ta⟩ | rfl | ⟨⟨x, y, z, rfl⟩, r, ra, ⟨rfl, ta⟩ | rfl⟩
+  · exact absurd rfl na
+  all_goals
+    rcases hb with ⟨rfl, tb⟩ | rfl | ⟨⟨x', y', z', rfl⟩, r', rb, ⟨rfl, tb⟩ | rfl⟩
+    · exact absurd rfl nb
+    all_goals (try (have e := ta.symm.trans tb; simp only [Except.ok.injEq, Term.map.injEq] at e; subst e))
+    all_goals simp [*, unfold_map, unfold_term]
+
+theorem unf_union (d : Dispatcher) {a b : Term} {A B : List (Term × Term)} (ha : Unf d a A) (hb : Unf d b B)
+    (na : a ≠ .atom "term") (nb : b ≠ .atom "term") (ea : a ≠ .map []) (eb : b ≠ .map []) (nA : A ≠ [])
+    (nB : B ≠ []) :
+    Elixir.Module.Types.Descr.«bare_union/2» d a b = Elixir.Module.Types.Descr.«bare_union/2» d (.map A) (.map B) := by
+  have hA := map_ne_none nA
+  have hB := map_ne_none nB
+  rw [Elixir.Module.Types.Descr.«bare_union/2».eq_def, Elixir.Module.Types.Descr.«bare_union/2».eq_def]
+  rcases ha with ⟨rfl, ta⟩ | rfl | ⟨⟨x, y, z, rfl⟩, r, ra, ⟨rfl, ta⟩ | rfl⟩
+  · exact absurd rfl na
+  all_goals
+    rcases hb with ⟨rfl, tb⟩ | rfl | ⟨⟨x', y', z', rfl⟩, r', rb, ⟨rfl, tb⟩ | rfl⟩
+    · exact absurd rfl nb
+    all_goals (try (have e := ta.symm.trans tb; simp only [Except.ok.injEq, Term.map.injEq] at e; subst e))
+    all_goals simp [*, unfold_map, unfold_term, Erlang.erlang.«==/2», Lynx.Except.guard, triple_ne_none]
+
+theorem unf_diff (d : Dispatcher) {a b : Term} {A B : List (Term × Term)} (ha : Unf d a A) (hb : Unf d b B)
+    (na : a ≠ .atom "term") (nb : b ≠ .atom "term") (eb : b ≠ .map []) (nB : B ≠ []) :
+    Elixir.Module.Types.Descr.«bare_difference/2» d a b =
+      Elixir.Module.Types.Descr.«bare_difference/2» d (.map A) (.map B) := by
+  have hB := map_ne_none nB
+  rw [Elixir.Module.Types.Descr.«bare_difference/2».eq_def, Elixir.Module.Types.Descr.«bare_difference/2».eq_def]
+  rcases ha with ⟨rfl, ta⟩ | rfl | ⟨⟨x, y, z, rfl⟩, r, ra, ⟨rfl, ta⟩ | rfl⟩
+  · exact absurd rfl na
+  all_goals
+    rcases hb with ⟨rfl, tb⟩ | rfl | ⟨⟨x', y', z', rfl⟩, r', rb, ⟨rfl, tb⟩ | rfl⟩
+    · exact absurd rfl nb
+    all_goals (try (have e := ta.symm.trans tb; simp only [Except.ok.injEq, Term.map.injEq] at e; subst e))
+    all_goals simp [*, unfold_map, unfold_term, Erlang.erlang.«==/2», Lynx.Except.guard, triple_ne_none]
+
+
+/-! Monotonicity of nested fields in their element types. -/
+
+section
+variable {E E' : Term → Prop} (h : ∀ e, E e → E' e)
+include h
+
+theorem fieldValue_mono {v : Term} (hv : FieldValue E v) : FieldValue E' v :=
+  let ⟨t, o, e, ht⟩ := hv; ⟨t, o, e, h _ ht⟩
+
+theorem mapTag_mono {t : Term} (ht : MapTag E t) : MapTag E' t := by
+  rcases ht with e | e | ⟨dl, e, hl⟩
+  · exact Or.inl e
+  · exact Or.inr (Or.inl e)
+  · exact Or.inr (Or.inr ⟨dl, e, fun x mx => h _ (hl x mx)⟩)
+
+theorem NField.mono {name : String} {w : Term} (hw : NField E name w) : NField E' name w := by
+  rcases hw with b | ⟨e, pos, R, ew, bR⟩ | ⟨e, f⟩ | ⟨e, f⟩ | ⟨e, f⟩
+  · exact Or.inl b
+  · refine Or.inr (Or.inl ⟨e, pos, R, ew, fun q v hv => (bR q v hv).mono fun t ⟨n, eq, k, args, ret, et, len, ha, hr⟩ =>
+      ⟨n, eq, k, args, ret, et, len, fun a ma => h _ (ha a ma), h _ hr⟩⟩)
+  · refine Or.inr (Or.inr (Or.inl ⟨e, ?_⟩))
+    rcases f with top | wb
+    · exact Or.inl top
+    · exact Or.inr (wb.mono fun t ⟨⟨k, tag, l, et, g, hl⟩, nt⟩ => ⟨⟨k, tag, l, et, g, fun x mx => h _ (hl x mx)⟩, nt⟩)
+  · refine Or.inr (Or.inr (Or.inr (Or.inl ⟨e, ?_⟩)))
+    rcases f with top | wb
+    · exact Or.inl top
+    · exact Or.inr (wb.mono fun t ⟨⟨k, tag, l, et, g, hl⟩, nt⟩ =>
+        ⟨⟨k, tag, l, et, mapTag_mono h g, fun x mx => fieldValue_mono h (hl x mx)⟩, nt⟩)
+  · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨e, f.mono fun t ⟨k, a, b, et, ha, hb⟩ => ⟨k, a, b, et, h _ ha, h _ hb⟩⟩)))
+
+theorem NestFields.mono {M : List (Term × Term)} (nM : NestFields E M) : NestFields E' M :=
+  ⟨nM.keys, fun name w hw => NField.mono h (nM.fields name w hw)⟩
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
