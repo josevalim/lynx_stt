@@ -25,7 +25,8 @@ inductive HashD (N : Nat) (Lf : Term → Prop) : Term → Prop
   | tuple (l : List Term) : (∀ x ∈ l, HashD N Lf x) →
       (∀ (h : Int) (a b c d : Term), l = [.integer h, a, b, c, d] → h.natAbs < N) →
       (∀ (k : Int) (x y : Term), l = [.integer k, x, y] → Lf (.tuple ⟨l⟩)) → HashD N Lf (.tuple ⟨l⟩)
-  | map (es : List (Term × Term)) : (∀ e ∈ es, HashD N Lf e.1) → (∀ e ∈ es, HashD N Lf e.2) → HashD N Lf (.map es)
+  | map (es : List (Term × Term)) : (∀ e ∈ es, HashD N Lf e.1) → (∀ e ∈ es, HashD N Lf e.2) →
+      (∀ e ∈ es, ∀ i : Int, e.1 = .integer i → i.natAbs < N) → HashD N Lf (.map es)
   | nil : HashD N Lf .nil
   | cons (a b : Term) : HashD N Lf a → HashD N Lf b → HashD N Lf (.cons a b)
   | bitstring (bs : ByteArray) (lb : Fin 8) (v : Bitstring.Valid bs lb) : HashD N Lf (.bitstring bs lb v)
@@ -346,15 +347,21 @@ theorem diff_hashD {N : Nat} {Lf : Term → Prop} (hN : 2 ^ 32 ≤ N) :
 /-! Library functions keep node hashes: their results are built from the entries of their arguments and from what
 their callbacks return. -/
 
+/-- Map keys that are integers lie in `(-N, N)`. -/
+def KeyB (N : Nat) (k : Term) : Prop := ∀ i : Int, k = .integer i → i.natAbs < N
+
+@[simp] theorem keyB_atom {N : Nat} {s : String} : KeyB N (.atom s) := fun _ h => by cases h
+
 /-- Entries whose keys and values keep node hashes. -/
-def HashDE (N : Nat) (Lf : Term → Prop) (es : List (Term × Term)) : Prop := ∀ e ∈ es, HashD N Lf e.1 ∧ HashD N Lf e.2
+def HashDE (N : Nat) (Lf : Term → Prop) (es : List (Term × Term)) : Prop :=
+  ∀ e ∈ es, HashD N Lf e.1 ∧ HashD N Lf e.2 ∧ KeyB N e.1
 
 theorem hashD_map {N : Nat} {Lf : Term → Prop} {es : List (Term × Term)} : HashD N Lf (.map es) ↔ HashDE N Lf es := by
   constructor
-  · intro h; cases h; rename_i h₁ h₂; exact fun e me => ⟨h₁ e me, h₂ e me⟩
-  · intro h; exact .map es (fun e me => (h e me).1) (fun e me => (h e me).2)
+  · intro h; cases h; rename_i h₁ h₂ h₃; exact fun e me => ⟨h₁ e me, h₂ e me, h₃ e me⟩
+  · intro h; exact .map es (fun e me => (h e me).1) (fun e me => (h e me).2.1) (fun e me => (h e me).2.2)
 
-theorem HashDE.cons {N : Nat} {Lf : Term → Prop} {e : Term × Term} {es : List (Term × Term)} (he : HashD N Lf e.1 ∧ HashD N Lf e.2)
+theorem HashDE.cons {N : Nat} {Lf : Term → Prop} {e : Term × Term} {es : List (Term × Term)} (he : HashD N Lf e.1 ∧ HashD N Lf e.2 ∧ KeyB N e.1)
     (hs : HashDE N Lf es) : HashDE N Lf (e :: es) := by
   intro x mx
   rcases List.mem_cons.mp mx with rfl | mx
@@ -367,24 +374,39 @@ theorem HashDE.tail {N : Nat} {Lf : Term → Prop} {e : Term × Term} {es : List
 theorem HashDE.sub {N : Nat} {Lf : Term → Prop} {es es' : List (Term × Term)} (h : HashDE N Lf es) (sub : ∀ e ∈ es', e ∈ es) :
     HashDE N Lf es' := fun e me => h e (sub e me)
 
-theorem hashDE_mapPut {N : Nat} {Lf : Term → Prop} {k v : Term} (hk : HashD N Lf k) (hv : HashD N Lf v) :
+theorem hashDE_mapPut {N : Nat} {Lf : Term → Prop} {k v : Term} (hk : HashD N Lf k) (hv : HashD N Lf v) (kb : KeyB N k) :
     ∀ es : List (Term × Term), HashDE N Lf es → HashDE N Lf (Term.mapPut k v es)
   | [], _ => by
     intro x mx
     simp only [Term.mapPut, List.mem_cons, List.mem_nil_iff, or_false] at mx
-    subst mx; exact ⟨hk, hv⟩
+    subst mx; exact ⟨hk, hv, kb⟩
   | e :: rest, h => by
     unfold Term.mapPut
     split
-    · exact HashDE.cons ⟨(h e List.mem_cons_self).1, hv⟩ h.tail
-    · exact HashDE.cons (h e List.mem_cons_self) (hashDE_mapPut hk hv rest h.tail)
+    · exact HashDE.cons ⟨(h e List.mem_cons_self).1, hv, (h e List.mem_cons_self).2.2⟩ h.tail
+    · exact HashDE.cons (h e List.mem_cons_self) (hashDE_mapPut hk hv kb rest h.tail)
+
+/-- Putting a key a map holds keeps its key. -/
+theorem hashDE_mapPut_present {N : Nat} {Lf : Term → Prop} {k v : Term} (hv : HashD N Lf v) :
+    ∀ es : List (Term × Term), (es.find? fun e => Term.equalExact (Term.fuel k e.1) k e.1).isSome →
+      HashDE N Lf es → HashDE N Lf (Term.mapPut k v es)
+  | [], hf, _ => by simp at hf
+  | e :: rest, hf, h => by
+    unfold Term.mapPut
+    split
+    · exact HashDE.cons ⟨(h e List.mem_cons_self).1, hv, (h e List.mem_cons_self).2.2⟩ h.tail
+    · rename_i ne
+      simp only [List.find?_cons] at hf
+      have ne' : Term.equalExact (Term.fuel k e.1) k e.1 = Bool.false := by simpa using ne
+      rw [ne'] at hf
+      exact HashDE.cons (h e List.mem_cons_self) (hashDE_mapPut_present hv rest hf h.tail)
 
 theorem hashDE_mapPutAll {N : Nat} {Lf : Term → Prop} : ∀ (ps es : List (Term × Term)), HashDE N Lf es → HashDE N Lf ps →
     HashDE N Lf (Term.mapPutAll es ps)
   | [], es, he, _ => by simpa [Term.mapPutAll] using he
   | p :: ps, es, he, hp => by
     have := hashDE_mapPutAll ps (Term.mapPut p.1 p.2 es)
-      (hashDE_mapPut (hp p List.mem_cons_self).1 (hp p List.mem_cons_self).2 es he) hp.tail
+      (hashDE_mapPut (hp p List.mem_cons_self).1 (hp p List.mem_cons_self).2.1 (hp p List.mem_cons_self).2.2 es he) hp.tail
     simpa [Term.mapPutAll] using this
 
 theorem hashDE_mapEntries {N : Nat} {Lf : Term → Prop} {es : List (Term × Term)} (h : HashDE N Lf es) : HashDE N Lf (Term.mapEntries es) :=
@@ -396,7 +418,7 @@ theorem hashDE_reverse {N : Nat} {Lf : Term → Prop} {es : List (Term × Term)}
 theorem hashD_lookup {N : Nat} {Lf : Term → Prop} {es : List (Term × Term)} {k v : Term} (h : HashDE N Lf es)
     (hl : (es.find? fun e => Term.equalExact (Term.fuel k e.1) k e.1).map Prod.snd = some v) : HashD N Lf v := by
   obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.mp hl
-  exact (h e (List.mem_of_find?_eq_some he)).2
+  exact (h e (List.mem_of_find?_eq_some he)).2.1
 
 theorem hashD_mapLookup {N : Nat} {Lf : Term → Prop} {es : List (Term × Term)} {k v : Term} (h : HashDE N Lf es)
     (hl : Term.mapLookup es k = some v) : HashD N Lf v := hashD_lookup h hl
@@ -424,12 +446,13 @@ theorem mapM_all {α β : Type} {ε : Type} {f : α → Except ε β} (P : α �
         · exact hf x (hx x List.mem_cons_self) _ fx
         · exact mapM_all P Q hf xs ys' (fun x' m => hx x' (List.mem_cons_of_mem _ m)) fxs z mz
 
-theorem RetD.mput {N : Nat} {Lf : Term → Prop} {k v m : Term} (hk : HashD N Lf k) (hv : HashD N Lf v) (hm : HashD N Lf m) :
+theorem RetD.mput {N : Nat} {Lf : Term → Prop} {k v m : Term} (hk : HashD N Lf k) (hv : HashD N Lf v) (kb : KeyB N k)
+    (hm : HashD N Lf m) :
     RetD N Lf (Erlang.maps.«put/3» k v m) := by
   rw [retD_iff]; intro r e
   unfold Erlang.maps.«put/3» at e
   split at e
-  · cases e; exact hashD_map.mpr (hashDE_mapPut hk hv _ (hashD_map.mp hm))
+  · cases e; exact hashD_map.mpr (hashDE_mapPut hk hv kb _ (hashD_map.mp hm))
   · cases e
 
 theorem RetD.mremove {N : Nat} {Lf : Term → Prop} {k m : Term} (hm : HashD N Lf m) : RetD N Lf (Erlang.maps.«remove/2» k m) := by
@@ -459,14 +482,14 @@ theorem RetD.mergeWith {N : Nat} {Lf : Term → Prop} {d : Dispatcher} {f l r : 
     have hr' := hashD_map.mp hr
     obtain ⟨ys, mm, e⟩ := bind_ok_inv e
     cases e
-    have all := mapM_all (fun (p : Term × Term) => HashD N Lf p.1 ∧ HashD N Lf p.2)
-      (fun (p : Term × Term) => HashD N Lf p.1 ∧ HashD N Lf p.2)
+    have all := mapM_all (fun (p : Term × Term) => HashD N Lf p.1 ∧ HashD N Lf p.2 ∧ KeyB N p.1)
+      (fun (p : Term × Term) => HashD N Lf p.1 ∧ HashD N Lf p.2 ∧ KeyB N p.1)
       (fun x hx y fy => by
         split at fy
         · rename_i value hv
           obtain ⟨w, dc, fy⟩ := bind_ok_inv (show _ >>= _ = _ from fy)
           cases fy
-          exact ⟨hx.1, retD_iff.mp (hc _ _ _ hx.1 (hashD_mapLookup hl' hv) hx.2) w dc⟩
+          exact ⟨hx.1, retD_iff.mp (hc _ _ _ hx.1 (hashD_mapLookup hl' hv) hx.2.1) w dc, hx.2.2⟩
         · cases fy; exact hx)
       _ ys (hashDE_mapEntries hr') mm
     exact hashD_map.mpr (hashDE_mapPutAll _ _ hl' (hashDE_reverse all))
@@ -483,15 +506,15 @@ theorem RetD.intersectWith {N : Nat} {Lf : Term → Prop} {d : Dispatcher} {f l 
     have hr' := hashD_map.mp hr
     obtain ⟨ys, mm, e⟩ := bind_ok_inv e
     cases e
-    have all := mapM_all (fun (p : Term × Term) => HashD N Lf p.1 ∧ HashD N Lf p.2)
-      (fun (o : Option (Term × Term)) => ∀ p, o = some p → HashD N Lf p.1 ∧ HashD N Lf p.2)
+    have all := mapM_all (fun (p : Term × Term) => HashD N Lf p.1 ∧ HashD N Lf p.2 ∧ KeyB N p.1)
+      (fun (o : Option (Term × Term)) => ∀ p, o = some p → HashD N Lf p.1 ∧ HashD N Lf p.2 ∧ KeyB N p.1)
       (fun x hx y fy => by
         split at fy
         · rename_i value hv
           obtain ⟨w, dc, fy⟩ := bind_ok_inv (show _ >>= _ = _ from fy)
           cases fy
           intro e he; cases he
-          exact ⟨hx.1, retD_iff.mp (hc _ _ _ hx.1 hx.2 (hashD_mapLookup hr' hv)) w dc⟩
+          exact ⟨hx.1, retD_iff.mp (hc _ _ _ hx.1 hx.2.1 (hashD_mapLookup hr' hv)) w dc, hx.2.2⟩
         · cases fy; intro e he; cases he)
       _ ys (hashDE_mapEntries hl') mm
     refine hashD_map.mpr fun e me => ?_
@@ -526,7 +549,8 @@ theorem RetD.sfilter {N : Nat} {Lf : Term → Prop} {a : Term} {keep : Term × T
   intro l hl
   refine hashD_map.mpr fun e me => ?_
   obtain ⟨e', me', rfl⟩ := List.mem_map.mp me
-  exact ⟨(hashDE_mapEntries (sh l hl) e' ((List.mem_filter.mp me').1)).1, .nil⟩
+  have h := hashDE_mapEntries (sh l hl) e' ((List.mem_filter.mp me').1)
+  exact ⟨h.1, .nil, h.2.2⟩
 
 theorem RetD.sintersection {N : Nat} {Lf : Term → Prop} {a b : Term} (ha : HashD N Lf a) : RetD N Lf (Erlang.sets.«intersection/2» a b) := by
   rw [retD_iff]; intro r e

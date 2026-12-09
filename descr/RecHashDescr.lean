@@ -138,7 +138,7 @@ theorem RetD.mupdate {N : Nat} {Lf : Term → Prop} {k v m : Term} (hk : HashD N
   unfold Erlang.maps.«update/3» at e
   split at e
   · split at e
-    · cases e; exact hashD_map.mpr (hashDE_mapPut hk hv _ (hashD_map.mp hm))
+    · rename_i hf; cases e; exact hashD_map.mpr (hashDE_mapPut_present hv _ hf (hashD_map.mp hm))
     · cases e
   · cases e
 
@@ -179,7 +179,13 @@ theorem hashD_getMapKeys {N : Nat} {Lf : Term → Prop} {ks : List Term} {m : Te
       exact hashD_lookup he hkx
   · simp at mx
 
-theorem pairList_hashDE {N : Nat} {Lf : Term → Prop} : ∀ t : Term, HashD N Lf t → ∀ ps, Term.pairList? t = some ps → HashDE N Lf ps
+/-- Entries whose keys and values keep node hashes, with keys of any size. -/
+def HashDP (N : Nat) (Lf : Term → Prop) (es : List (Term × Term)) : Prop := ∀ e ∈ es, HashD N Lf e.1 ∧ HashD N Lf e.2
+
+theorem HashDE.pairs {N : Nat} {Lf : Term → Prop} {es : List (Term × Term)} (h : HashDE N Lf es) : HashDP N Lf es :=
+  fun e me => ⟨(h e me).1, (h e me).2.1⟩
+
+theorem pairList_hashDE {N : Nat} {Lf : Term → Prop} : ∀ t : Term, HashD N Lf t → ∀ ps, Term.pairList? t = some ps → HashDP N Lf ps
   | .nil, _, ps, h => by simp [Term.pairList?] at h; subst h; intro e me; simp at me
   | .cons (.tuple ⟨[k, v]⟩) tail, ht, ps, h => by
     cases ht with
@@ -191,8 +197,10 @@ theorem pairList_hashDE {N : Nat} {Lf : Term → Prop} : ∀ t : Term, HashD N L
         rw [hp] at h
         simp only [Option.map_some, Option.some.injEq] at h
         subst h
-        refine HashDE.cons ?_ (pairList_hashDE tail htl ps' hp)
-        exact (hashD_tuple2.mp hh)
+        intro e me
+        rcases List.mem_cons.mp me with rfl | me
+        · exact hashD_tuple2.mp hh
+        · exact pairList_hashDE tail htl ps' hp e me
   | .cons (.tuple ⟨[]⟩) _, _, _, h | .cons (.tuple ⟨[_]⟩) _, _, _, h
   | .cons (.tuple ⟨_ :: _ :: _ :: _⟩) _, _, _, h => by simp [Term.pairList?] at h
   | .cons (.integer _) _, _, _, h | .cons (.float _) _, _, _, h | .cons (.atom _) _, _, _, h
@@ -206,7 +214,7 @@ theorem pairList_hashDE {N : Nat} {Lf : Term → Prop} : ∀ t : Term, HashD N L
 theorem RetD.mfold {N : Nat} {Lf : Term → Prop} {d : Dispatcher} {f init m : Term}
     (hc : ∀ a b c, HashD N Lf a → HashD N Lf b → HashD N Lf c → RetD N Lf (d.pure f #[a, b, c])) (hi : HashD N Lf init)
     (hm : HashD N Lf m) : RetD N Lf (Erlang.maps.«fold/3» d f init m : Except Exception Term) := by
-  have fold : ∀ (ps : List (Term × Term)) (acc : Term), HashDE N Lf ps → HashD N Lf acc →
+  have fold : ∀ (ps : List (Term × Term)) (acc : Term), HashDP N Lf ps → HashD N Lf acc →
       RetD N Lf (ps.foldlM (fun acc entry => (Dispatch.dispatch d f #[entry.1, entry.2, acc] : Except Exception Term)) acc) := by
     intro ps
     induction ps with
@@ -215,17 +223,20 @@ theorem RetD.mfold {N : Nat} {Lf : Term → Prop} {d : Dispatcher} {f init m : T
       intro acc hp ha
       simp only [List.foldlM_cons]
       exact RetD.bind (hc _ _ _ (hp p List.mem_cons_self).1 (hp p List.mem_cons_self).2 ha)
-        fun x hx => ih x hp.tail hx
+        fun x hx => ih x (fun e me => hp e (List.mem_cons_of_mem _ me)) hx
   unfold Erlang.maps.«fold/3»
   split
   · split
-    · exact fold _ _ (hashDE_mapEntries (hashD_map.mp ‹_›)) hi
+    · exact fold _ _ (hashDE_mapEntries (hashD_map.mp ‹_›)).pairs hi
     · exact RetD.pure hi
     · rename_i k v rest
       have h3 := hashD_tuple3.mp ‹HashD N Lf (.tuple #[k, v, rest])›
       split
       · rename_i ps hps
-        exact fold _ _ (HashDE.cons ⟨h3.1, h3.2.1⟩ (pairList_hashDE rest h3.2.2.1 ps hps)) hi
+        exact fold _ _ (fun e me => by
+          rcases List.mem_cons.mp me with rfl | me
+          · exact ⟨h3.1, h3.2.1⟩
+          · exact pairList_hashDE rest h3.2.2.1 ps hps e me) hi
       · exact RetD.error
     · split
       · rename_i ps hps
@@ -246,8 +257,8 @@ theorem filter_kept {N : Nat} {Lf : Term → Prop} {d : Dispatcher} {p : Term} :
   intro ps ks hp h
   obtain ⟨ys, mm, e⟩ := bind_ok_inv h
   cases e
-  have all := mapM_all (fun (q : Term × Term) => HashD N Lf q.1 ∧ HashD N Lf q.2)
-    (fun (o : Option (Term × Term)) => ∀ q, o = some q → HashD N Lf q.1 ∧ HashD N Lf q.2)
+  have all := mapM_all (fun (q : Term × Term) => HashD N Lf q.1 ∧ HashD N Lf q.2 ∧ KeyB N q.1)
+    (fun (o : Option (Term × Term)) => ∀ q, o = some q → HashD N Lf q.1 ∧ HashD N Lf q.2 ∧ KeyB N q.1)
     (fun x hx y fy => by
       obtain ⟨w, -, fy⟩ := bind_ok_inv fy
       split at fy
@@ -259,34 +270,36 @@ theorem filter_kept {N : Nat} {Lf : Term → Prop} {d : Dispatcher} {p : Term} :
   obtain ⟨o, mo, eo⟩ := List.mem_filterMap.mp (show q ∈ ys.filterMap id from mq)
   exact all o mo q eo
 
-theorem RetD.mfilter {N : Nat} {Lf : Term → Prop} {d : Dispatcher} {p m : Term} (hm : HashD N Lf m) :
-    RetD N Lf (Erlang.maps.«filter/2» d p m : Except Exception Term) := by
+theorem RetD.mfilter {N : Nat} {Lf : Term → Prop} {d : Dispatcher} {p : Term} {es : List (Term × Term)}
+    (hm : HashD N Lf (.map es)) : RetD N Lf (Erlang.maps.«filter/2» d p (.map es) : Except Exception Term) := by
   rw [retD_iff]; intro r e
   unfold Erlang.maps.«filter/2» at e
   split at e
-  · split at e
-    · obtain ⟨ks, hk, e⟩ := bind_ok_inv e
-      cases e
-      exact hashD_map.mpr (filter_kept _ ks (hashDE_mapEntries (hashD_map.mp hm)) hk)
-    · cases e; exact hashD_map.mpr (fun q mq => by simp at mq)
-    · rename_i k v rest
-      have h3 := hashD_tuple3.mp hm
-      split at e
-      · rename_i ps hps
-        obtain ⟨ks, hk, e⟩ := bind_ok_inv e
-        cases e
-        exact hashD_map.mpr (hashDE_mapPutAll _ _ (fun q mq => by simp at mq)
-          (filter_kept _ ks (HashDE.cons ⟨h3.1, h3.2.1⟩ (pairList_hashDE rest h3.2.2.1 ps hps)) hk))
-      · cases e
-    · split at e
-      · rename_i ps hps
-        obtain ⟨ks, hk, e⟩ := bind_ok_inv e
-        cases e
-        exact hashD_map.mpr (hashDE_mapPutAll _ _ (fun q mq => by simp at mq)
-          (filter_kept _ ks (pairList_hashDE _ hm ps hps) hk))
-      · cases e
+  · dsimp only at e
+    obtain ⟨ks, hk, e⟩ := bind_ok_inv e
+    cases e
+    exact hashD_map.mpr (filter_kept _ ks (hashDE_mapEntries (hashD_map.mp hm)) hk)
   · cases e
 
+theorem intersectWith_map {d : Dispatcher} {f l r x : Term}
+    (e : (Erlang.maps.«intersect_with/3» d f l r : Except Exception Term) = .ok x) : ∃ es, x = .map es := by
+  unfold Erlang.maps.«intersect_with/3» at e
+  split at e
+  · obtain ⟨ys, -, e⟩ := bind_ok_inv e
+    cases e; exact ⟨_, rfl⟩
+  all_goals cases e
+
+/-- Intersections of maps filtered afterwards, as `symmetrical_intersection/3` computes them. -/
+theorem RetD.interFilter {N : Nat} {Lf : Term → Prop} {d d' : Dispatcher} {f l r p : Term}
+    (hc : ∀ a b c, HashD N Lf a → HashD N Lf b → HashD N Lf c → RetD N Lf (d.pure f #[a, b, c])) (hl : HashD N Lf l)
+    (hr : HashD N Lf r) :
+    RetD N Lf ((Erlang.maps.«intersect_with/3» d f l r : Except Exception Term) >>= fun x =>
+      (Erlang.maps.«filter/2» d' p x : Except Exception Term)) := by
+  rw [retD_iff]
+  intro w hw
+  obtain ⟨x, hx, hw⟩ := bind_ok_inv hw
+  obtain ⟨es, rfl⟩ := intersectWith_map hx
+  exact retD_iff.mp (RetD.mfilter (retD_iff.mp (RetD.intersectWith hc hl hr) _ hx)) w hw
 
 theorem hashD_isMember {N : Nat} {Lf : Term → Prop} {x : Term} : ∀ l : List Term, HashD N Lf (Term.isMember x l)
   | [] => .atom _
@@ -368,6 +381,7 @@ macro "retd2" : tactic => `(tactic| repeat' (first
   | (with_reducible apply RetD.orElse)
   | (with_reducible apply RetD.guard)
   | (with_reducible apply RetD.bind_pure)
+  | (with_reducible apply RetD.interFilter (by assumption))
   | (with_reducible apply RetD.bind)
   | (with_reducible apply RetD.bindP)
   | (with_reducible apply RetP.bind)
@@ -394,8 +408,9 @@ macro "retd2" : tactic => `(tactic| repeat' (first
   | (with_reducible apply RetD.mergeWith (by assumption))
   | (with_reducible apply RetD.intersectWith (by assumption))
   | (with_reducible apply RetD.mput)
+  | (exact keyB_atom)
+  | contradiction
   | (with_reducible apply RetD.mupdate)
-  | (with_reducible apply RetD.mfilter)
   | (with_reducible apply RetD.mremove)
   | (with_reducible apply RetD.mget)
   | (with_reducible apply RetD.sunion)
@@ -498,7 +513,11 @@ theorem fun_ops_hashD (n : Nat) :
     refine retD_iff.mp ?_ v run
     unfold Elixir.Module.Types.Descr.«fun_repr_intersection/2» Elixir.Module.Types.Descr.«symmetrical_intersection/3»
     simp only [pure_bind]
-    exact RetD.bind (RetD.intersectWith cbI ha hb) fun x hx => RetD.mfilter hx
+    rw [retD_iff]
+    intro w hw
+    obtain ⟨x, hx, hw⟩ := bind_ok_inv hw
+    obtain ⟨es, rfl⟩ := intersectWith_map hx
+    exact retD_iff.mp (RetD.mfilter (retD_iff.mp (RetD.intersectWith cbI ha hb) _ hx)) w hw
   have reprD : Post2 N Lf (Elixir.Module.Types.Descr.«fun_repr_difference/2» (D n)) := by
     intro a b v run ha hb
     refine retD_iff.mp ?_ v run
