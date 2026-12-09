@@ -253,6 +253,71 @@ theorem nl_walk_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSoundS
 
 end
 
+
+section
+variable {E : Term → Prop} {K : Nat} {V : Type} {den : Term → V → Prop} {Safe : List (Term × Term) → Prop}
+
+/-- Walking two map BDDs answers true only when no map satisfies both, under sound element checks. -/
+theorem map_walk_sound (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSoundS E K V den Safe)
+    (jops : ElemDisj E K) {S : List (Term × Term)} (hS : Safe S) {m : Nat} (hm : K + 4 ≤ m) {x y : Term}
+    {okx oky : Term → Prop} (wx : Bdd okx x) (lx : ∀ t, okx t → MapLitV E t) (wy : Bdd oky y)
+    (ly : ∀ t, oky t → MapLitV E t) :
+    ∃ b : Bool, Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "map") (.tuple #[.atom "open", .nil])
+        .nil x y (.map S) = .ok (boolAtom b) ∧
+      (b = Bool.true → ∀ w : MW V, (eval (valM E den w) x && eval (valM E den w) y) = Bool.false) := by
+  have inter : ∀ p t, MapPosV E p → MapLitV E t →
+      (Elixir.Module.Types.Descr.«bdd_line_intersection/4» (D m) (.atom "map") p t (.map S) = .ok (.atom "empty") ∧
+          ∀ w : MW V, True → InPosM den p w → ¬NSem den t w) ∨
+        ∃ p', MapPosV E p' ∧ (∃ a b, p' = .tuple #[a, b]) ∧
+          Elixir.Module.Types.Descr.«bdd_line_intersection/4» (D m) (.atom "map") p t (.map S) = .ok p' ∧
+          ∀ w : MW V, True → (InPosM den p' w ↔ InPosM den p w ∧ NSem den t w) := by
+    intro p t hp ht
+    rw [line_inter_map]
+    rcases inter_val ops dops esem.toElemSound (m := m) (by omega) hS hp ht with ⟨run, none⟩ | ⟨p', run, hp', sem'⟩
+    · exact Or.inl ⟨run, fun w _ => none w⟩
+    · refine Or.inr ⟨p', hp', ?_, run, fun w _ => sem' w⟩
+      obtain ⟨tag, l, rfl, -⟩ := hp'
+      exact ⟨_, _, rfl⟩
+  have hval : ∀ (w : MW V) t, MapLitV E t → (valM E den w t = Bool.true ↔ NSem den t w) :=
+    fun w t ht => ⟨valM_lit ops dops esem.toElemSound ht, valM_true ht⟩
+  have line : ∀ pos negs, MapPosV E pos → (∀ N ∈ negs, MapLitV E N) → ∃ b : Bool,
+      Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "map") pos (Term.list negs) (.atom "bdd_top")
+        (.atom "bdd_top") (.map S) = .ok (boolAtom b) ∧
+      (b = Bool.true → ∀ w : MW V, True → InPosM den pos w → (∀ N ∈ negs, ¬NSem den N w) →
+        eval (valM E den w) (.atom "bdd_top") = Bool.false) := by
+    intro pos negs hp hn
+    obtain ⟨tag, l, rfl, gt, sl⟩ := hp
+    rw [lines_top, line_empty_map]
+    obtain ⟨b, hb⟩ := init_total ops dops jops S gt.plain (fun e me => (sl.1 e me).2) (fun t m => (hn t m).plain)
+    have run := hb m (by omega)
+    dsimp only at run
+    refine ⟨b, run, fun e w _ hw hneg => ?_⟩
+    subst e
+    obtain ⟨N, mN, hN⟩ := init_sound ops dops esem jops hm hS gt sl hn (by simpa [boolAtom] using run) w
+      (inPosM_iff.mp hw)
+    exact absurd hN (hneg N mN)
+  have next : ∀ pos negs, MapPosV E pos → (∀ N ∈ negs, MapLitV E N) → ∃ b : Bool,
+      Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "map") pos (Term.list negs) (.atom "bdd_top") y
+        (.map S) = .ok (boolAtom b) ∧
+      (b = Bool.true → ∀ w : MW V, True → InPosM den pos w → (∀ N ∈ negs, ¬NSem den N w) →
+        eval (valM E den w) y = Bool.false) := by
+    intro pos negs hp hn
+    by_cases yt : y = .atom "bdd_top"
+    · subst yt; exact line pos negs hp hn
+    · obtain ⟨b, run, ex⟩ := walk_sound_next (D m) (.atom "map") (.map S) (.atom "bdd_top") (MapPosV E)
+        (MapLitV E) (fun _ : MW V => True) (InPosM den) (NSem den) (valM E den) hval inter line oky y wy ly
+        pos negs hp hn
+      refine ⟨b, by rw [lines_top_next _ _ _ _ _ _ yt]; exact run, fun hb w g hw hneg => ?_⟩
+      have := ex hb w g hw hneg
+      simpa using this
+  obtain ⟨b, run, ex⟩ := walk_sound_next (D m) (.atom "map") (.map S) y (MapPosV E) (MapLitV E)
+    (fun _ : MW V => True) (InPosM den) (NSem den) (valM E den) hval inter next okx x wx lx
+    (.tuple #[.atom "open", .nil]) [] ⟨.atom "open", [], rfl, Or.inl rfl, by simp [FieldsV]⟩ (by simp)
+  exact ⟨b, by simpa [Term.list] using run, fun hb w =>
+    ex hb w trivial (inPosM_iff.mpr (msem_open_top w)) (by simp)⟩
+
+end
+
 /-- The size of a value. -/
 noncomputable def sz (w : GW) : Nat := sizeOf w.1
 
@@ -1432,6 +1497,65 @@ theorem list_disj_step {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop 
       obtain ⟨rfl, rfl, rfl⟩ := e
       obtain ⟨v', ne, ntl, ev⟩ := list_eval_lift no hn
       have := ex rfl v' ne ntl
+      rw [ev x fx, ev y fy, hdx, hdy] at this
+      cases this
+
+end
+
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+/-- The components of a map value below its size evaluate map fields as the value's point does. -/
+theorem map_eval_lift {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') {w : GW} (hn : (gptW (E0 Nd L N) Nd exp w).1.1 = "map") :
+    ∃ v' : MW (GWB (sz w)), ∀ x, MField (E0 Nd L N) x →
+      eval (valM (ELd FunTop Nd L N) (fun a y => gdw (E0 Nd L N) Nd exp a y.1) v') x =
+        dn "map" (some x) (gptW (E0 Nd L N) Nd exp w).1.2 := by
+  obtain ⟨fs, hv, hρ⟩ := point_map hn
+  obtain ⟨v', e₂, agree⟩ := map_lift g no hK ops dops hv
+  refine ⟨v', fun x fx => ?_⟩
+  rw [dn_map, hρ, e₂]
+  rcases fx with ⟨k, rfl⟩ | wx
+  · rw [eval_leaf, denO_top]
+    exact valM_true ⟨k, .atom "open", [], rfl, Or.inl rfl, by simp [FieldsV]⟩
+      (by rw [show (Term.nil) = fieldsTerm [] by simp [fieldsTerm, Term.list], nsem_lit]; exact msem_open_top v')
+  · rw [denO_bdd mlit_not wx, eval_ext wx fun t ht => (agree t ht.1).symm]
+
+theorem map_disj_step {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K') {x y : Term}
+    (fx : MField (E0 Nd L N) x) (fy : MField (E0 Nd L N) y) {S : List (Term × Term)} {n : Nat}
+    (gS : GoodB FunTop Nd L N exp S n) {w : GW} (hx : keyDen Nd L N exp (.cons (.atom "map") x) w)
+    (hy : keyDen Nd L N exp (.cons (.atom "map") y) w) (lt : sz w < n) {m : Nat} (hm : K' + 4 ≤ m) :
+    Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) (.atom "map") x y (.map S) = .ok (.atom "false") := by
+  have nb : ∀ {z}, keyDen Nd L N exp (.cons (.atom "map") z) w → z ≠ .atom "bdd_bot" := fun h e => by
+    subst e
+    have := (keyDen_kind no h).2
+    simp [dn, denO, isOpenTop, eval] at this
+  have fC : ∀ {z}, MField (E0 Nd L N) z →
+      FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) "map" z := fun f =>
+    Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, f⟩))))
+  have wl : ∀ {z}, MField (E0 Nd L N) z → Bdd (MapLitV (ELd FunTop Nd L N)) z := fun {z} f => by
+    rcases f with ⟨k, rfl⟩ | wz
+    · exact Bdd.leaf_iff.mpr ⟨k, .atom "open", [], rfl, Or.inl rfl, by simp [FieldsV]⟩
+    · exact wz.mono fun t ht => mapLitV_mono (fun e he => e0_eld he) ht.1
+  refine disj_frame g no hK ops dops jops (fC fx) (fC fy) rfl (nb hx) (nb hy) gS hx hy lt hm fun w₁ h₁ gS₂ => ?_
+  have sem := soundB g no hK (sound_all g no hK ops dops jops (sz w₁))
+  obtain ⟨b, run, ex⟩ := map_walk_sound ops dops sem jops gS₂ (m := m) hm (wl fx) (fun _ h => h) (wl fy)
+    (fun _ h => h)
+  cases b
+  · exact run
+  · exfalso
+    rcases h₁ with ⟨mk, -⟩ | ⟨K₁, z, e, -⟩ | ⟨K₁, x₁, y₁, e, hn, hdx, hdy⟩
+    · obtain ⟨k, z, S', e⟩ := no.shape _ mk; simp [disjKey] at e
+    · simp [disjKey] at e
+    · simp only [disjKey, Term.cons.injEq, Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, Term.atom.injEq,
+        and_true, true_and] at e
+      obtain ⟨rfl, rfl, rfl⟩ := e
+      obtain ⟨v', ev⟩ := map_eval_lift g no hK ops dops hn
+      have := ex rfl v'
       rw [ev x fx, ev y fy, hdx, hdy] at this
       cases this
 
