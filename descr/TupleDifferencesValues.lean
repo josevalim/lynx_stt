@@ -2054,7 +2054,7 @@ theorem tupleKind (ef : EF nd E V den tl K) : KindOk (K + 3) "tuple" (TField E) 
       fun p ⟨v, hv⟩ => by rw [dn_tupleT hv, dn_tupleT hv, dn_tupleT hv, sem]⟩
   opt_inter := by
     intro x y S m fx fy hm
-    obtain ⟨w, run, fw, sem⟩ := opt_tuple_inter_val ef.optBase id hm fx fy S (ef.optSeen _ _ _ _)
+    obtain ⟨w, run, fw, sem⟩ := opt_tuple_inter_val ef.optBase id id hm fx fy S (ef.optSeen _ _ _ _)
     refine ⟨w, by simpa [Elixir.Module.Types.Descr.«opt_intersection/4»] using run, fun _ => fw, fun p ⟨v, hv⟩ => ?_⟩
     cases k : kept (.atom "tuple", w)
     · rw [keptO_false k, dn_none, dn_tupleT hv, dn_tupleT hv, ← sem,
@@ -3158,12 +3158,15 @@ theorem nl_oi_node_leaf {d : Dispatcher} {S k a b h lit c u e : Term} (ny : NoTo
     | (exfalso; simp_all)
 
 /-- Optimized intersections of list literals hold the lists of both. -/
-theorem nl_oi_leaves_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {m : Nat} (hm : K + 1 ≤ m)
-    {x y : Term} (wx₀ : LF Ein x) (wy₀ : LF Ein y)
+theorem nl_oi_leaves_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {P : Term → Prop}
+    (hP : ∀ {t}, P t → LLit Ein t) {m : Nat} (hm : K + 1 ≤ m)
+    {x y : Term} (px : Bdd P x) (py : Bdd P y)
     (lx : ∃ k a b, x = .tuple #[k, a, b]) (ly : ∃ k a b, y = .tuple #[k, a, b]) (nx : NoTopL x) (ny : NoTopL y)
-    (S : List (Term × Term)) (oe : OptSeen (OptAt Ein Ein E V den K) S "list_intersection" (LLit Ein) (LLit Ein)) :
+    (S : List (Term × Term)) (oe : OptSeen (OptAt Ein Ein E V den K) S "list_intersection" P P) :
     ∃ r, Elixir.Module.Types.Descr.«opt_list_intersection/3» (D m) x y (.map S) = .ok r ∧ LF E r ∧
       ∀ v, ListVal tl v → dL E den r v = (dL E den x v && dL E den y v) := by
+  have wx₀ : LF Ein x := px.mono fun _ h => hP h
+  have wy₀ : LF Ein y := py.mono fun _ h => hP h
   have wx : LF E x := wx₀.mono fun _ => LLit.mono fun _ => inc
   have wy : LF E y := wy₀.mono fun _ => LLit.mono fun _ => inc
   obtain ⟨k₁, a₁, b₁, rfl⟩ := lx
@@ -3186,57 +3189,62 @@ theorem nl_oi_leaves_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a)
     simp only [Elixir.Module.Types.Descr.«bare_intersection/3»] at r'
     exact ⟨r, by rw [(nl_oi_leaves nx ny same).1 seen]; simpa using r', wr, fun v _ => sem v⟩
   · obtain ⟨r, run, wr, sem⟩ := nl_leaf_inter ef inc hm ha₁ hb₁ ha₂ hb₂ S'
-      (oe _ _ S' (Bdd.leaf_iff.mp wx₀) (Bdd.leaf_iff.mp wy₀) ok)
+      (oe _ _ S' (Bdd.leaf_iff.mp px) (Bdd.leaf_iff.mp py) ok)
     exact ⟨r, by rw [(nl_oi_leaves nx ny same).2 _ ok, run], wr, fun v lv => sem v lv.1⟩
 
 /-- Optimized intersections of a list BDD with a list literal, intersecting literals eagerly, hold the lists of
 both. -/
-theorem nl_oi_closed (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {m : Nat} (hm : K + 2 ≤ m)
-    {b leaf : Term} (wb : LF Ein b)
-    (wl₀ : LF Ein leaf) (ll : ∃ k a c, leaf = .tuple #[k, a, c]) (nl : NoTopL leaf) (S : List (Term × Term)) (f : Term)
+theorem nl_oi_closed (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {P : Term → Prop}
+    (hP : ∀ {t}, P t → LLit Ein t) {m : Nat} (hm : K + 2 ≤ m)
+    {b leaf : Term} (wb : Bdd P b)
+    (pl : Bdd P leaf) (ll : ∃ k a c, leaf = .tuple #[k, a, c]) (nl : NoTopL leaf) (S : List (Term × Term)) (f : Term)
     (hpure : ∀ n a, (D (n + 1)).pure f #[a, leaf] =
       Elixir.Module.Types.Descr.«opt_list_intersection/3» (D n) a leaf (.map S))
-    (oe : OptSeen (OptAt Ein Ein E V den K) S "list_intersection" (LLit Ein) (LLit Ein)) :
+    (oe : OptSeen (OptAt Ein Ein E V den K) S "list_intersection" P P) :
     ∃ r, Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3» (D m) b leaf f = .ok r ∧ LF E r ∧
       ∀ v, ListVal tl v → dL E den r v = (dL E den b v && dL E den leaf v) := by
+  have wl₀ : LF Ein leaf := pl.mono fun _ h => hP h
   obtain ⟨n, rfl, hn⟩ := succ_of_le (show K + 1 + 1 ≤ m by omega)
   have up : ∀ t, LLit Ein t → LLit E t := fun _ => LLit.mono fun _ => inc
   have wl : LF E leaf := wl₀.mono up
   obtain ⟨k, a', c, rfl⟩ := ll
   obtain ⟨k, rfl⟩ := leaf_int wl
   have lk : IsLeaf (.tuple #[.integer k, a', c]) := ⟨k, _, _, rfl⟩
-  have hf : ∀ a, LLit Ein a → ∃ r, (D (n + 1)).pure f #[a, .tuple #[.integer k, a', c]] = .ok r ∧ Bdd (LLit E) r ∧
+  have hf : ∀ a, P a → ∃ r, (D (n + 1)).pure f #[a, .tuple #[.integer k, a', c]] = .ok r ∧ Bdd (LLit E) r ∧
       ∀ ρ, (∃ v, ListVal tl v ∧ ρ = valL E den v) → eval ρ r = (ρ a && ρ (.tuple #[.integer k, a', c])) := by
     intro a ha
     rw [hpure]
     have ha₀ := ha
-    obtain ⟨ka, aa, ba, rfl, -, -⟩ := ha
+    obtain ⟨ka, aa, ba, rfl, -, -⟩ := hP ha
     by_cases ta : ∃ k', Term.tuple #[.integer ka, aa, ba] = .tuple #[k', .atom "term", .atom "term"]
     · obtain ⟨k', e⟩ := ta
       rw [e]
       refine ⟨.tuple #[.integer k, a', c], nl_oi_top_l, wl, fun ρ ⟨v, lv, ev⟩ => ?_⟩
       subst ev
-      have top := nl_top_dL ef.base (k := k') (by rw [← e]; exact Bdd.leaf_iff.mpr (up _ ha₀)) v
+      have top := nl_top_dL ef.base (k := k') (by rw [← e]; exact Bdd.leaf_iff.mpr (up _ (hP ha₀))) v
       simp only [dL, eval_leaf] at top
       rw [eval_leaf, top]; rfl
-    · obtain ⟨r, run, wr, sem⟩ := nl_oi_leaves_val ef inc (m := n) (by omega) (Bdd.leaf_iff.mpr ha₀) wl₀ ⟨_, _, _, rfl⟩
+    · obtain ⟨r, run, wr, sem⟩ := nl_oi_leaves_val ef inc hP (m := n) (by omega) (Bdd.leaf_iff.mpr ha₀) pl ⟨_, _, _, rfl⟩
         ⟨_, _, _, rfl⟩ (fun k e => ta ⟨k, e⟩) nl S oe
       refine ⟨r, run, wr, fun ρ ⟨v, lv, ev⟩ => ?_⟩
       subst ev
       have := sem v lv
       simp only [dL, eval_leaf] at this
       exact this
-  obtain ⟨r, run, wr, sem⟩ := closed_leaf_semI (D (n + 1)) f _ (LLit Ein) (LLit E) up
+  obtain ⟨r, run, wr, sem⟩ := closed_leaf_semI (D (n + 1)) f _ P (LLit E) (fun t h => up t (hP h))
     (fun ρ => ∃ v, ListVal tl v ∧ ρ = valL E den v) (fun ρ ⟨v, _, e⟩ => e ▸ valL_resp v) (Bdd.leaf_iff.mp wl) lk
-    hf (LLit Ein) b wb (fun _ h => h)
+    hf P b wb (fun _ h => h)
   exact ⟨r, run, wr, fun v lv => by simp only [dL]; rw [sem _ ⟨v, lv, rfl⟩, eval_leaf]⟩
 
 /-- Optimized intersections of list fields hold the lists of both. -/
-theorem nl_opt_inter (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {m : Nat} (hm : K + 2 ≤ m)
-    {x y : Term} (wx₀ : LF Ein x) (wy₀ : LF Ein y) (S : List (Term × Term))
-    (oe : OptSeen (OptAt Ein Ein E V den K) S "list_intersection" (LLit Ein) (LLit Ein)) :
+theorem nl_opt_inter (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {P : Term → Prop}
+    (hP : ∀ {t}, P t → LLit Ein t) {m : Nat} (hm : K + 2 ≤ m)
+    {x y : Term} (px : Bdd P x) (py : Bdd P y) (S : List (Term × Term))
+    (oe : OptSeen (OptAt Ein Ein E V den K) S "list_intersection" P P) :
     ∃ r, Elixir.Module.Types.Descr.«opt_intersection/4» (D m) (.atom "list") x y (.map S) = .ok r ∧ LF E r ∧
       ∀ v, ListVal tl v → dL E den r v = (dL E den x v && dL E den y v) := by
+  have wx₀ : LF Ein x := px.mono fun _ h => hP h
+  have wy₀ : LF Ein y := py.mono fun _ h => hP h
   have wx : LF E x := wx₀.mono fun _ => LLit.mono fun _ => inc
   have wy : LF E y := wy₀.mono fun _ => LLit.mono fun _ => inc
   simp only [Elixir.Module.Types.Descr.«opt_intersection/4»]
@@ -3258,13 +3266,13 @@ theorem nl_opt_inter (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {m 
   have ny : NoTopL y := fun k e => ty ⟨k, e⟩
   by_cases lx : ∃ k a b, x = .tuple #[k, a, b]
   · by_cases ly : ∃ k a b, y = .tuple #[k, a, b]
-    · exact nl_oi_leaves_val ef inc (by omega) wx₀ wy₀ lx ly nx ny S oe
+    · exact nl_oi_leaves_val ef inc hP (by omega) px py lx ly nx ny S oe
     rcases wy.shape with ey | ey | ⟨k₂, a₂, b₂, ey⟩ | ⟨h₂, lit₂, c₂, u₂, d₂, rfl⟩
     · obtain ⟨k, a, b, rfl⟩ := lx; subst ey; exact plain (nl_oi_leaf_atom nx)
     · obtain ⟨k, a, b, rfl⟩ := lx; subst ey; exact plain (nl_oi_leaf_atom nx)
     · exact absurd ⟨_, _, _, ey⟩ ly
     obtain ⟨k, a, b, rfl⟩ := lx
-    obtain ⟨r, run, wr, sem⟩ := nl_oi_closed ef inc hm wy₀ wx₀ ⟨_, _, _, rfl⟩ nx S _ (fun n a => by
+    obtain ⟨r, run, wr, sem⟩ := nl_oi_closed ef inc hP hm py px ⟨_, _, _, rfl⟩ nx S _ (fun n a => by
       rw [Erlang.program.«Elixir.Module.Types.Descr:-opt_list_intersection/3-fun-0-/2».pure]; rfl) oe
     exact ⟨r, by rw [nl_oi_leaf_node nx]; exact run, wr, fun v lv => by rw [sem v lv, Bool.and_comm]⟩
   by_cases ly : ∃ k a b, y = .tuple #[k, a, b]
@@ -3273,7 +3281,7 @@ theorem nl_opt_inter (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {m 
     · obtain ⟨k, a, b, rfl⟩ := ly; subst ex; exact plain (nl_oi_atom_leaf ny)
     · exact absurd ⟨_, _, _, ex⟩ lx
     obtain ⟨k, a, b, rfl⟩ := ly
-    obtain ⟨r, run, wr, sem⟩ := nl_oi_closed ef inc hm wx₀ wy₀ ⟨_, _, _, rfl⟩ ny S _ (fun n a => by
+    obtain ⟨r, run, wr, sem⟩ := nl_oi_closed ef inc hP hm px py ⟨_, _, _, rfl⟩ ny S _ (fun n a => by
       rw [Erlang.program.«Elixir.Module.Types.Descr:-opt_list_intersection/3-fun-1-/2».pure]; rfl) oe
     exact ⟨r, by rw [nl_oi_node_leaf ny]; exact run, wr, sem⟩
   exact plain (nl_oi_plain' nx ny (fun k a b e => lx ⟨k, a, b, e⟩) (fun k a b e => ly ⟨k, a, b, e⟩))
@@ -3337,11 +3345,14 @@ theorem nl_list_cmp (ef : OptBase E V den K) {n : Nat} (hn : K ≤ n) (a₁ a₂
       exact s₁ rfl x (h.1.1 x mx) (h.2.1 x mx)
 
 /-- Optimized differences of list fields hold the lists of the first and not the second. -/
-theorem nl_opt_diff (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {m : Nat} (hm : K + 1 ≤ m)
-    {x y : Term} (wx₀ : LF Ein x) (wy₀ : LF Ein y) (S : List (Term × Term))
-    (oe : OptSeen (OptAt Ein Ein E V den K) S "list_difference" (LLit Ein) (LLit Ein)) :
+theorem nl_opt_diff (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {P : Term → Prop}
+    (hP : ∀ {t}, P t → LLit Ein t) {m : Nat} (hm : K + 1 ≤ m)
+    {x y : Term} (px : Bdd P x) (py : Bdd P y) (S : List (Term × Term))
+    (oe : OptSeen (OptAt Ein Ein E V den K) S "list_difference" P P) :
     ∃ w, Elixir.Module.Types.Descr.«opt_difference/4» (D m) (.atom "list") x y (.map S) = .ok w ∧ LF E w ∧
       ∀ v, ListVal tl v → dL E den w v = (dL E den x v && !dL E den y v) := by
+  have wx₀ : LF Ein x := px.mono fun _ h => hP h
+  have wy₀ : LF Ein y := py.mono fun _ h => hP h
   have wx : LF E x := wx₀.mono fun _ => LLit.mono fun _ => inc
   have wy : LF E y := wy₀.mono fun _ => LLit.mono fun _ => inc
   obtain ⟨n, rfl, hn⟩ := succ_of_le hm
@@ -3410,7 +3421,7 @@ theorem nl_opt_diff (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {m :
   · rcases opt_bdd_seen_map S (.atom "list_difference") (.tuple #[.integer k₁, l₁, t₁])
         (.tuple #[.integer k₂, l₂, t₂]) with seen | ⟨S', ok⟩
     · exact viaBare (L₃ r₁ r₂ seen)
-    obtain ⟨c, hc, run, semc⟩ := (oe _ _ S' (Bdd.leaf_iff.mp wx₀) (Bdd.leaf_iff.mp wy₀) ok).opt_diff ht₁' ht₂'
+    obtain ⟨c, hc, run, semc⟩ := (oe _ _ S' (Bdd.leaf_iff.mp px) (Bdd.leaf_iff.mp py) ok).opt_diff ht₁' ht₂'
       (show K ≤ n + 1 by omega)
     obtain ⟨k, leaf⟩ := nl_leaf_new ef hl₁ hc
     refine ⟨.tuple #[.integer k, l₁, c], by rw [L₄ _ r₁ r₂ ok, run]; exact leaf,
@@ -3588,7 +3599,7 @@ theorem listKind (ef : EF nd E V den tl K) : KindOk (K + 2) "list" (LF E) (ValLN
       rw [dn_listL ef.base fw hv, dn_listL ef.base fx hv, dn_listL ef.base fy hv, sem]⟩
   opt_inter := by
     intro x y S m fx fy hm
-    obtain ⟨w, run, fw, sem⟩ := nl_opt_inter ef.optBase id (m := m) (by omega) fx fy S (ef.optSeen _ _ _ _)
+    obtain ⟨w, run, fw, sem⟩ := nl_opt_inter ef.optBase id id (m := m) (by omega) fx fy S (ef.optSeen _ _ _ _)
     refine ⟨w, run, fun _ => fw, fun p ⟨v, lv, hv⟩ => ?_⟩
     cases k : kept (.atom "list", w)
     · rw [keptO_false k, dn_none, dn_listL ef.base fx hv, dn_listL ef.base fy hv, ← sem v lv,
@@ -3596,7 +3607,7 @@ theorem listKind (ef : EF nd E V den tl K) : KindOk (K + 2) "list" (LF E) (ValLN
     · rw [keptO_true k, dn_listL ef.base fw hv, dn_listL ef.base fx hv, dn_listL ef.base fy hv, sem v lv]
   opt_diff := by
     intro x y S m fx fy hm
-    obtain ⟨w, run, fw, sem⟩ := nl_opt_diff ef.optBase id (m := m) (by omega) fx fy S (ef.optSeen _ _ _ _)
+    obtain ⟨w, run, fw, sem⟩ := nl_opt_diff ef.optBase id id (m := m) (by omega) fx fy S (ef.optSeen _ _ _ _)
     refine ⟨w, run, fun _ => fw, fun p ⟨v, lv, hv⟩ => ?_⟩
     cases k : kept (.atom "list", w)
     · rw [keptO_false k, dn_none, dn_listL ef.base fx hv, dn_listL ef.base fy hv, ← sem v lv,

@@ -6679,11 +6679,14 @@ theorem tlit_leaf {k : Int} {a b : Term} (h : TLit E (.tuple #[.integer k, a, b]
   exact ⟨t, l, rfl, rfl, g, hl, fun o => ⟨(key _ _ _ rfl).2 o (ne o), ne o⟩⟩
 
 /-- Optimized intersections of tuple literals hold the tuples of both. -/
-theorem opt_tuple_leaves_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {m : Nat} (hm : K + 2 ≤ m)
-    {x y : Term} (ox₀ : TLit Ein x) (oy₀ : TLit Ein y) (S : List (Term × Term))
-    (oe : OptSeen (OptAt Ein Ein E V den K) S "tuple_intersection" (TLit Ein) (TLit Ein)) :
+theorem opt_tuple_leaves_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {P : Term → Prop}
+    (hP : ∀ {t}, P t → TLit Ein t) {m : Nat} (hm : K + 2 ≤ m)
+    {x y : Term} (px : P x) (py : P y) (S : List (Term × Term))
+    (oe : OptSeen (OptAt Ein Ein E V den K) S "tuple_intersection" P P) :
     ∃ r, Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D m) x y (.map S) = .ok r ∧ Bdd (TLit E) r ∧
       ∀ v, eval (valT E den v) r = (valT E den v x && valT E den v y) := by
+  have ox₀ : TLit Ein x := hP px
+  have oy₀ : TLit Ein y := hP py
   have ox := TLit.mono (fun _ => inc) ox₀
   have oy := TLit.mono (fun _ => inc) oy₀
   have wx : Bdd (TLit E) x := by
@@ -6709,7 +6712,7 @@ theorem opt_tuple_leaves_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → 
       tuple_intersection_bdd (not_top_of_ok wx tlit_not) (not_top_of_ok wy tlit_not), hr]
   · obtain ⟨n, rfl, hn⟩ := succ_of_le (show K + 1 + 1 ≤ m by omega)
     obtain ⟨n', rfl, hn'⟩ := succ_of_le hn
-    obtain ⟨r, run, wr, sr⟩ := opt_tuple_leaf_val ef inc (n := n') (by omega) ox₀ oy₀ S' (oe _ _ S' ox₀ oy₀ okS)
+    obtain ⟨r, run, wr, sr⟩ := opt_tuple_leaf_val ef inc (n := n') (by omega) ox₀ oy₀ S' (oe _ _ S' px py okS)
     refine ⟨r, by rw [(opt_tuple_inter_leaves ox.1 oy.1 same).2 _ okS, run], wr, fun v => ?_⟩
     have := sr v
     rw [denTF_bdd wr, denTF_bdd wx, denTF_bdd wy] at this
@@ -6717,36 +6720,44 @@ theorem opt_tuple_leaves_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → 
 
 /-- Optimized intersections of a BDD of tuple literals with a literal, intersecting literals eagerly, hold the tuples
 of both. -/
-theorem closed_tuple_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {m : Nat} (hm : K + 3 ≤ m)
-    {leaf b : Term} (ol : TLit Ein leaf)
-    (wb : Bdd (TLit Ein) b) (S : List (Term × Term)) (f : Term)
+theorem closed_tuple_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {P : Term → Prop}
+    (hP : ∀ {t}, P t → TLit Ein t) {m : Nat} (hm : K + 3 ≤ m)
+    {leaf b : Term} (pl : P leaf)
+    (wb : Bdd P b) (S : List (Term × Term)) (f : Term)
     (hpure : ∀ n a, (D (n + 1)).pure f #[a, leaf] =
       Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D n) a leaf (.map S))
-    (oe : OptSeen (OptAt Ein Ein E V den K) S "tuple_intersection" (TLit Ein) (TLit Ein)) :
+    (oe : OptSeen (OptAt Ein Ein E V den K) S "tuple_intersection" P P) :
     ∃ r, Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3» (D m) b leaf f = .ok r ∧ Bdd (TLit E) r ∧
       ∀ v, eval (valT E den v) r = (eval (valT E den v) b && valT E den v leaf) := by
   obtain ⟨n, rfl, hn⟩ := succ_of_le (show K + 2 + 1 ≤ m by omega)
+  have ol : TLit Ein leaf := hP pl
   have isl : IsLeaf leaf := by obtain ⟨⟨⟨k, t, l, rfl, -, -⟩, -⟩, -⟩ := ol; exact ⟨k, _, _, rfl⟩
-  obtain ⟨r, run, wr, sem⟩ := closed_leaf_semI (D (n + 1)) f leaf (TLit Ein) (TLit E) (fun _ => TLit.mono fun _ => inc)
+  obtain ⟨r, run, wr, sem⟩ := closed_leaf_semI (D (n + 1)) f leaf P (TLit E) (fun _ h => TLit.mono (fun _ => inc) (hP h))
     (fun ρ => ∃ v, ρ = valT E den v)
     (fun ρ ⟨v, e⟩ => e ▸ valT_resp v) (TLit.mono (fun _ => inc) ol) isl (fun a ha => by
-      obtain ⟨r, run, wr, sem⟩ := opt_tuple_leaves_val ef inc (m := n) (by omega) ha ol S oe
-      exact ⟨r, by rw [hpure]; exact run, wr, fun ρ ⟨v, e⟩ => by subst e; exact sem v⟩) (TLit Ein) b wb (fun _ h => h)
+      obtain ⟨r, run, wr, sem⟩ := opt_tuple_leaves_val ef inc hP (m := n) (by omega) ha pl S oe
+      exact ⟨r, by rw [hpure]; exact run, wr, fun ρ ⟨v, e⟩ => by subst e; exact sem v⟩) P b wb (fun _ h => h)
   exact ⟨r, run, wr, fun v => sem _ ⟨v, rfl⟩⟩
 
 /-- Optimized intersections of tuple types hold the tuples of both. -/
-theorem opt_tuple_inter_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {m : Nat} (hm : K + 3 ≤ m)
-    {x y : Term} (fx : TField Ein x) (fy : TField Ein y) (S : List (Term × Term))
-    (oe : OptSeen (OptAt Ein Ein E V den K) S "tuple_intersection" (TLit Ein) (TLit Ein)) :
+theorem opt_tuple_inter_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {P : Term → Prop}
+    (hP : ∀ {t}, P t → TLit Ein t) {m : Nat} (hm : K + 3 ≤ m)
+    {x y : Term} (fx₀ : OField P x) (fy₀ : OField P y) (S : List (Term × Term))
+    (oe : OptSeen (OptAt Ein Ein E V den K) S "tuple_intersection" P P) :
     ∃ r, Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D m) x y (.map S) = .ok r ∧ TField E r ∧
       ∀ v, denTF E den r v = (denTF E den x v && denTF E den y v) := by
   have up : ∀ t, TLit Ein t → TLit E t := fun _ => TLit.mono fun _ => inc
-  rcases fx with ⟨k, rfl⟩ | wx
+  have fx : TField Ein x := OField.mono (fun _ h => hP h) fx₀
+  have fy : TField Ein y := OField.mono (fun _ h => hP h) fy₀
+  rcases fx₀ with ⟨k, rfl⟩ | px
   · exact ⟨y, by unfold Elixir.Module.Types.Descr.«opt_tuple_intersection/3»; rfl, OField.mono up fy,
       fun v => by rw [denTF_top]; rfl⟩
-  rcases fy with ⟨k, rfl⟩ | wy
-  · exact ⟨x, opt_tuple_inter_top_eq (not_top_of_ok wx tlit_not), Or.inr (wx.mono up),
+  rcases fy₀ with ⟨k, rfl⟩ | py
+  · exact ⟨x, opt_tuple_inter_top_eq (not_top_of_ok px fun t h => tlit_not t (hP h)), Or.inr ((px.mono fun _ h => hP h).mono up),
       fun v => by rw [denTF_top]; simp⟩
+  have wx : Bdd (TLit Ein) x := px.mono fun _ h => hP h
+  have wy : Bdd (TLit Ein) y := py.mono fun _ h => hP h
+  clear fx fy
   have wxE : Bdd (TLit E) x := wx.mono up
   have wyE : Bdd (TLit E) y := wy.mono up
   have nx := not_top_of_ok wx tlit_not
@@ -6778,7 +6789,7 @@ theorem opt_tuple_inter_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E
   all_goals rcases wy.shape with ey | ey | ⟨k₂, a₂, b₂, rfl⟩ | ⟨h₂, lit₂, c₂, u₂, d₂, rfl⟩
   all_goals try exact yAtom ey
   -- two leaves
-  · obtain ⟨r, run, wr, sr⟩ := opt_tuple_leaves_val ef inc (m := m) (by omega) ((Bdd.leaf_iff).mp wx) ((Bdd.leaf_iff).mp wy) S oe
+  · obtain ⟨r, run, wr, sr⟩ := opt_tuple_leaves_val ef inc hP (m := m) (by omega) ((Bdd.leaf_iff).mp px) ((Bdd.leaf_iff).mp py) S oe
     refine ⟨r, run, Or.inr wr, fun v => ?_⟩
     rw [denTF_bdd wr, denTF_bdd wxE, denTF_bdd wyE, sr v, eval_leaf, eval_leaf]
   -- a leaf and a node
@@ -6789,7 +6800,7 @@ theorem opt_tuple_inter_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E
       refine ⟨r, ?_, fr, fun v => by rw [sr v, Bool.and_comm]⟩
       rw [opt_tuple_inter_push_l (by cases l <;> simp_all [Term.list])]
       exact hr
-    · obtain ⟨r, run, wr, sr⟩ := closed_tuple_val ef inc (m := m) (by omega) ((Bdd.leaf_iff).mp wx) wy S _
+    · obtain ⟨r, run, wr, sr⟩ := closed_tuple_val ef inc hP (m := m) (by omega) ((Bdd.leaf_iff).mp px) py S _
         (fun n a => by
           rw [Erlang.program.«Elixir.Module.Types.Descr:-opt_tuple_intersection/3-fun-0-/2».pure]; rfl) oe
       refine ⟨r, by rw [opt_tuple_inter_closed_l]; exact run, Or.inr wr, fun v => ?_⟩
@@ -6802,7 +6813,7 @@ theorem opt_tuple_inter_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E
       refine ⟨r, ?_, fr, sr⟩
       rw [opt_tuple_inter_push_r (by cases l <;> simp_all [Term.list])]
       exact hr
-    · obtain ⟨r, run, wr, sr⟩ := closed_tuple_val ef inc (m := m) (by omega) ((Bdd.leaf_iff).mp wy) wx S _
+    · obtain ⟨r, run, wr, sr⟩ := closed_tuple_val ef inc hP (m := m) (by omega) ((Bdd.leaf_iff).mp py) px S _
         (fun n a => by
           rw [Erlang.program.«Elixir.Module.Types.Descr:-opt_tuple_intersection/3-fun-1-/2».pure]; rfl) oe
       refine ⟨r, by rw [opt_tuple_inter_closed_r]; exact run, Or.inr wr, fun v => ?_⟩
