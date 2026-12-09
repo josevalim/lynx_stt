@@ -1986,7 +1986,7 @@ theorem tc_congr {a b : Term} (ha : TC L a) (hb : TC L b) (e : Term.compare (Ter
   · exact Iff.rfl
   · rw [compare_step] at e; simp [Compare.compareStep] at e
   · rw [compare_step] at e; simp [Compare.compareStep] at e
-  · simp only [denD_map, descr_congr (tks L) (tfc L) sA sB e v.1.1 v.1.2 v.2.2]
+  · simp only [denD_map, descr_congr (FV := FVal L.E L.den) (tks L).cg (tfc L).funF sA sB e v.1.1 v.1.2 v.2.2]
 
 /-- Putting a dynamic part that includes the static one: a gradual type with these bounds. -/
 theorem put_dyn_sem {sp dp : Term} (hs : TC L sp) (hd : TC L dp) (inv : ∀ v : TP L, denD sp v → denD dp v) :
@@ -2864,7 +2864,7 @@ theorem gc_congr {a b : Term} (ha : GC L a) (hb : GC L b) (e : Term.compare (Ter
       cases hx : mapLookup X (.atom v.1.1) <;> cases hy : mapLookup Y (.atom v.1.1) <;> rw [hx, hy] at rel <;>
         cases rel
       rename_i x y cmp
-      rw [fieldC_congr (tks L) (tfc L) (gc_fields ha ne hx) (gc_fields hb ne hy) cmp v.1.2 v.2.2]
+      rw [fieldC_congr (FV := FVal L.E L.den) (tks L).cg (tfc L).funF (gc_fields ha ne hx) (gc_fields hb ne hy) cmp v.1.2 v.2.2]
     refine ⟨fields, ?_⟩
     have rel := lookup_rel_cmp e (.atom "dynamic")
     cases hx : mapLookup X (.atom "dynamic") <;> cases hy : mapLookup Y (.atom "dynamic") <;> rw [hx, hy] at rel <;>

@@ -5110,7 +5110,7 @@ theorem de_resp (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {e e' : Term} {v : 
   rcases he' with rfl | ⟨B, rfl, sB⟩
   · obtain ⟨Y, e⟩ := map_cmp_shape h; cases e
   rw [denD_map] at d ⊢
-  rw [descr_congr st.ks st.fc sA sB h v.1.1 v.1.2 v.2.2, d]
+  rw [descr_congr (FV := FV) st.ks.cg st.fc.funF sA sB h v.1.1 v.1.2 v.2.2, d]
 
 theorem noList_atom (M : List (Term × Term)) (name : String) :
     mapLookup (noList M) (.atom name) = if name = "list" then none else mapLookup M (.atom name) := by
@@ -5521,7 +5521,7 @@ theorem domA_ssub (ef : EF nd E V den tl K) {H : Nat} {a b : Term} (ha : DomA E 
     have : s = Bool.true := by revert run; cases s <;> simp [boolAtom]
     subst this
     symm; refine bp_true.mpr (incl.mpr fun name p ok hx => ?_)
-    rw [descr_congr (kinds ef) (fcOf (K + 2)) sY sX (compare_eq_of_compareExact_eq _ _ same) name p ok]
+    rw [descr_congr (FV := FVT) (kinds ef).cg (fcOf (K + 2)).funF sY sX (compare_eq_of_compareExact_eq _ _ same) name p ok]
     exact hx
   simp [Erlang.erlang.«=:=/2», same] at run
   have ex : ∀ name, (mapLookup X (.atom name)).isSome →
@@ -6335,7 +6335,7 @@ theorem de_gsub (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a b : Term} (S : L
     subst this
     refine ⟨fun _ v hv => ?_, fun _ => rfl⟩
     rw [denD_map] at hv ⊢
-    rw [descr_congr st.ks st.fc sB sA (compare_eq_of_compareExact_eq _ _ same) v.1.1 v.1.2 v.2.2]
+    rw [descr_congr (FV := FV) st.ks.cg st.fc.funF sB sA (compare_eq_of_compareExact_eq _ _ same) v.1.1 v.1.2 v.2.2]
     exact hv
   · simp [Erlang.erlang.«=:=/2», same] at r
     exact de_edsub_maps st sA sB (by omega) (by omega) safe (Nat.le_refl _) r

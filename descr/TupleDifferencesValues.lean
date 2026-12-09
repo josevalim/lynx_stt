@@ -1605,12 +1605,15 @@ def keptO (name : String) (w : Term) : Option Term := if kept (.atom name, w) th
 /-- A structural kind `name`, with fields `F` and points whose valuations `Val` come from values: plain and optimized
 operations hold the points they should, and emptiness is exact under seen sets of higher BDDs, at call depths from
 `K`. Plain operations keep literal heights, except differences by the empty field. -/
-structure KindOps (K : Nat) (name : String) (F : Term → Prop) (Val : (Term → Bool) → Prop) : Prop where
+structure KindCongr (name : String) (F : Term → Prop) (Val : (Term → Bool) → Prop) : Prop where
+  congr : ∀ {x x'}, F x → F x' → Term.compare (Term.fuel x x') x x' = .eq → ∀ p : Point, Val p.2.2 →
+    dn name (some x) p = dn name (some x') p
+
+structure KindOps (K : Nat) (name : String) (F : Term → Prop) (Val : (Term → Bool) → Prop) : Prop
+    extends KindCongr name F Val where
   resp : ∀ ρ, Val ρ → Resp ρ
   wit : ∃ ρ, Val ρ
   top : ∀ t, TopAt name t → F t ∧ lh t = 0 ∧ ∀ p : Point, Val p.2.2 → dn name (some t) p = Bool.true
-  congr : ∀ {x x'}, F x → F x' → Term.compare (Term.fuel x x') x x' = .eq → ∀ p : Point, Val p.2.2 →
-    dn name (some x) p = dn name (some x') p
   union : ∀ {x y}, F x → F y → ∃ w, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«bare_union/3» (D m) (.atom name) x y = .ok w) ∧
     F w ∧ (∀ p : Point, Val p.2.2 → dn name (some w) p = (dn name (some x) p || dn name (some y) p)) ∧
     lh w ≤ max (lh x) (lh y)
@@ -3590,11 +3593,23 @@ structure KindsOps (K : Nat) (TF LF MF : Term → Prop) (TV LV MV : (Term → Bo
   l : KindOps K "list" LF LV
   m : KindOps K "map" MF MV
 
+structure KindsCongr (TF LF MF : Term → Prop) (TV LV MV : (Term → Bool) → Prop) : Prop where
+  t : KindCongr "tuple" TF TV
+  l : KindCongr "list" LF LV
+  m : KindCongr "map" MF MV
+
+theorem KindsOps.cg {K : Nat} {TF LF MF : Term → Prop} {TV LV MV : (Term → Bool) → Prop}
+    (ks : KindsOps K TF LF MF TV LV MV) : KindsCongr TF LF MF TV LV MV :=
+  ⟨ks.t.toKindCongr, ks.l.toKindCongr, ks.m.toKindCongr⟩
+
 theorem Kinds.ops {K : Nat} {TF LF MF : Term → Prop} {TV LV MV : (Term → Bool) → Prop} (ks : Kinds K TF LF MF TV LV MV) :
     KindsOps K TF LF MF TV LV MV := ⟨ks.t.toKindOps, ks.l.toKindOps, ks.m.toKindOps⟩
 
 instance {K : Nat} {TF LF MF : Term → Prop} {TV LV MV : (Term → Bool) → Prop} :
     Coe (Kinds K TF LF MF TV LV MV) (KindsOps K TF LF MF TV LV MV) := ⟨Kinds.ops⟩
+
+theorem Kinds.cg {K : Nat} {TF LF MF : Term → Prop} {TV LV MV : (Term → Bool) → Prop}
+    (ks : Kinds K TF LF MF TV LV MV) : KindsCongr TF LF MF TV LV MV := ks.ops.cg
 
 /-- Function fields `Fn`, whose points `FV` allows: function types, closed under plain operations, whose emptiness
 is complete on the seen sets `FS` below them, at call depths from `K`. When `H` holds, the plain operations keep
@@ -4469,7 +4484,7 @@ theorem funF_congr {x x' : Term} (fx : FunF x) (fx' : FunF x') (e : Term.compare
   exact eval_congr_cmp (bR a v h) resp cmp
 
 /-- Fields mean the same up to comparison. -/
-theorem fieldC_congr (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {name : String} {x x' : Term}
+theorem fieldC_congr (ks : KindsCongr TF LF MF TV LV MV) (funF : ∀ {x}, Fn x → FunF x) {name : String} {x x' : Term}
     (fx : FieldC Fn TF LF MF name x) (fx' : FieldC Fn TF LF MF name x') (e : Term.compare (Term.fuel x x') x x' = .eq) (p : Point)
     (ok : PtOkC TV LV MV FV name p) : dn name (some x) p = dn name (some x') p := by
   rcases fieldC_cases fx with rfl | rfl | rfl | rfl | rfl | rfl
@@ -4478,20 +4493,20 @@ theorem fieldC_congr (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {
     have : (b : Int) = b' := by simpa using e
     simp [dn_bitmap, this]
   · rw [dn_atom, dn_atom, atomF_congr (fieldC_atom fx) (fieldC_atom fx') e]
-  · rw [dn_fun, dn_fun, funF_congr (fc.funF (fieldC_fun fx)) (fc.funF (fieldC_fun fx')) e _ ok.1]
+  · rw [dn_fun, dn_fun, funF_congr (funF (fieldC_fun fx)) (funF (fieldC_fun fx')) e _ ok.1]
   · exact ks.l.congr (fieldC_list fx) (fieldC_list fx') e p (ok.2.2.1 rfl)
   · exact ks.t.congr (fieldC_tuple fx) (fieldC_tuple fx') e p (ok.2.2.2.1 rfl)
   · exact ks.m.congr (fieldC_map fx) (fieldC_map fx') e p (ok.2.2.2.2.1 rfl)
 
 /-- Types mean the same up to comparison. -/
-theorem descr_congr (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {A B : List (Term × Term)}
+theorem descr_congr (ks : KindsCongr TF LF MF TV LV MV) (funF : ∀ {x}, Fn x → FunF x) {A B : List (Term × Term)}
     (sA : DescrC Fn TF LF MF A) (sB : DescrC Fn TF LF MF B) (e : Term.compare (Term.fuel (.map A) (.map B)) (.map A) (.map B) = .eq)
     (name : String) (p : Point) (ok : PtOkC TV LV MV FV name p) :
     dn name (mapLookup A (.atom name)) p = dn name (mapLookup B (.atom name)) p := by
   have rel := lookup_rel_cmp e (.atom name)
   cases hA : mapLookup A (.atom name) <;> cases hB : mapLookup B (.atom name) <;> rw [hA, hB] at rel <;> cases rel
   rename_i x y cmp
-  exact fieldC_congr ks fc (sA.fields name x hA) (sB.fields name y hB) cmp p ok
+  exact fieldC_congr (FV := FV) ks funF (sA.fields name x hA) (sB.fields name y hB) cmp p ok
 
 end
 
@@ -4558,7 +4573,7 @@ theorem descr_sub_sound (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H
   rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def] at h
   by_cases same : compareExact (fuel (.map B) (.map A)) (.map B) (.map A) = .eq
   · intro name p ok hx
-    rw [← descr_congr ks fc sA sB (Lynx.Term.compare_eq_symm (compare_eq_of_compareExact_eq _ _ same)) name p ok]
+    rw [← descr_congr (FV := FV) ks.cg fc.funF sA sB (Lynx.Term.compare_eq_symm (compare_eq_of_compareExact_eq _ _ same)) name p ok]
     exact hx
   · simp [Erlang.erlang.«=:=/2», same] at h
     rw [Elixir.Module.Types.Descr.«empty_difference_subtype?/3».eq_def] at h
