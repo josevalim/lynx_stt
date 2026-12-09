@@ -912,4 +912,101 @@ theorem edsub_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd
 
 end
 
+
+theorem empty_term_seen (d : Dispatcher) (S : Term) :
+    Elixir.Module.Types.Descr.«empty_seen?/2» d (.atom "term") S = .ok (.atom "false") := by
+  unfold Elixir.Module.Types.Descr.«empty_seen?/2»; rfl
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+/-- The emptiness check of a semantic type, under a seen set whose keys hold no values below a size, answers true only
+when the type holds no values below it. -/
+theorem empty_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K')
+    (IH : ∀ s < n, SoundAt FunTop Nd L N exp K' s) {a : Term} (ha : ELd FunTop Nd L N a) {S : List (Term × Term)}
+    (gS : GoodB FunTop Nd L N exp S n) {m : Nat} (hm : K' + 4 ≤ m)
+    (run : Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (.atom "true"))
+    (w : GW) (lt : sz w < n) : ¬gdw (E0 Nd L N) Nd exp a w := by
+  intro hw
+  have aboveOf : ∀ {S : List (Term × Term)} {t : Nat}, GoodB FunTop Nd L N exp S t → ∀ s, s < t →
+      KindsAbove Nd L N exp S s := fun gS' s st e me K₀ x gk c w' hk =>
+    Nat.lt_of_lt_of_le st (gS' e me _ gk c w' hk)
+  rcases ha.2 with rfl | mn | ⟨M, rfl, sM⟩
+  · rw [empty_term_seen] at run; simp at run
+  · obtain ⟨w₀, h₀, le₀, min₀⟩ := exists_min hw
+    have tr : IsTriple a := let ⟨k, x, S, e⟩ := no.shape a mn; ⟨_, _, _, e⟩
+    have fresh : seenK S a = Bool.false := by
+      cases h : seenK S a
+      · rfl
+      · obtain ⟨e, me, c⟩ := List.any_eq_true.mp h
+        have := gS e me a (Or.inl mn) (of_decide_eq_true c) w₀ (Or.inl ⟨mn, h₀⟩)
+        omega
+    have put : Erlang.maps.«put/3» a (.atom "true") (.map S) = .ok (.map (S ++ [(a, .atom "true")])) := by
+      simp [Erlang.maps.«put/3», mapPut_fresh fresh]
+    obtain ⟨he, ne⟩ := no.expd a mn
+    rw [empty_node_fresh (D m) tr fresh put (no.run a mn m (by omega))] at run
+    have h₀' : gdw (E0 Nd L N) Nd exp (exp a) w₀ := by
+      have := h₀; rw [gdw, gden_node mn ne] at this; exact this
+    have gS₁ : GoodB FunTop Nd L N exp (S ++ [(a, .atom "true")]) (sz w₀) :=
+      goodB_put no gS (by omega) (Or.inl mn) fun w' h' => by
+        rcases h' with ⟨-, h'⟩ | ⟨K₀, x, e, -⟩
+        · exact min₀ w' h'
+        · obtain ⟨k, y, S', e'⟩ := no.shape a mn; rw [e'] at e; cases e
+    have above : KindsAbove Nd L N exp (S ++ [(a, .atom "true")]) (sz w₀) := by
+      intro e me K₀ x gk c w' hk
+      rcases mem_put_seen.mp me with rfl | me
+      · have c' := Term.compare_eq_of_compareExact_eq _ _ c
+        obtain ⟨k, y, S', e'⟩ := no.shape a mn
+        rw [e', Term.compare_step] at c'; simp [Compare.compareStep] at c'
+      · have := gS e me _ gk c w' hk; omega
+    rcases he.2 with ht | mn' | ⟨M, hM, sM⟩
+    · rw [ht, empty_term_seen] at run; simp at run
+    · exact ne mn'
+    · rw [hM] at run h₀'
+      rw [descr_step g no hK ops dops jops IH sM gS₁ above h₀' (Nat.le_refl _) (by omega) (m := m) hm] at run
+      simp at run
+  · rw [descr_step g no hK ops dops jops IH sM gS (aboveOf gS _ lt) hw (Nat.le_of_lt lt) lt (m := m) hm] at run
+    simp at run
+
+/-- Emptiness and inclusion checks of the semantic types of a group are sound below every size. -/
+theorem sound_all {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K') (n : Nat) :
+    SoundAt FunTop Nd L N exp K' n := by
+  suffices h : ∀ n, ∀ s ≤ n, SoundAt FunTop Nd L N exp K' s from h n n (Nat.le_refl _)
+  intro n
+  induction n with
+  | zero =>
+    intro s hs S _
+    exact ⟨fun _ _ _ _ _ w lt => absurd lt (by omega), fun _ _ _ _ _ _ _ w lt => absurd lt (by omega)⟩
+  | succ n ih =>
+    intro s hs
+    by_cases le : s ≤ n
+    · exact ih s le
+    have IH : ∀ s' < s, SoundAt FunTop Nd L N exp K' s' := fun s' lt => ih s' (by omega)
+    intro S gS
+    refine ⟨fun a m ha hm run w lt => ?_, fun a b m ha hb hm run w lt hw => ?_⟩
+    · obtain ⟨b, rb⟩ := ops.empty ha S
+      have e := (rb m hm).symm.trans run
+      have run' := rb (m + 4) (by omega)
+      rw [show b = Bool.true by cases b <;> simp_all [boolAtom]] at run'
+      exact empty_step g no hK ops dops jops IH ha gS (m := m + 4) (by omega) run' w lt
+    · obtain ⟨c, rc⟩ := ops.sub ha hb S
+      have e := (rc m hm).symm.trans run
+      have run' := rc (m + 4) (by omega)
+      rw [show c = Bool.true by cases c <;> simp_all [boolAtom]] at run'
+      exact edsub_step g no hK ops dops jops IH ha hb gS (m := m + 4) (by omega) run' w lt hw
+
+/-- Emptiness checks of the semantic types of a group answer true, with no seen set, only for empty types. -/
+theorem group_sound {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K') {a : Term}
+    (ha : ELd FunTop Nd L N a) {m : Nat} (hm : K' ≤ m)
+    (run : Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map []) = .ok (.atom "true")) (w : GW) :
+    ¬gdw (E0 Nd L N) Nd exp a w :=
+  (sound_all g no hK ops dops jops (sz w + 1) [] (fun e me => by simp at me)).1 a m ha hm run w (by omega)
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
