@@ -1212,4 +1212,27 @@ theorem group_exact_nil {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop
 
 end
 
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+/-- `subtype?/3` decides inclusion of the semantic types of a group at seen sets whose keys hold no values. -/
+theorem gsub_exact {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K') {S : List (Term × Term)}
+    (hS : AllEmpty Nd L N exp S) {a b : Term} (ha : ELd FunTop Nd L N a) (hb : ELd FunTop Nd L N b) {m : Nat}
+    (hm : K' + 12 ≤ m) {s : Bool}
+    (run : Elixir.Module.Types.Descr.«subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)) :
+    s = Bool.true ↔ ∀ w, gdw (E0 Nd L N) Nd exp a w → gdw (E0 Nd L N) Nd exp b w := by
+  obtain ⟨A, uA, sA, eA, hA⟩ := eld_unfH g no ha
+  obtain ⟨B, uB, sB, eB, hB⟩ := eld_unfH g no hb
+  rw [unf_sub3 _ (uA m (by omega)) (uB m (by omega)) sA.static sB.static] at run
+  have semS := (group_exact g no hK ops dops jops hS).1
+  rw [semS.static_sub (a := .map A) (b := .map B) ⟨hA, Or.inr (Or.inr ⟨A, rfl, sA⟩)⟩
+    ⟨hB, Or.inr (Or.inr ⟨B, rfl, sB⟩)⟩ rfl hm run]
+  exact ⟨fun h w hw => (eB w).mpr (h w ((eA w).mp hw)), fun h w hw => (eB w).mp (h w ((eA w).mpr hw))⟩
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
