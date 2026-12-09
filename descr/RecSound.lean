@@ -127,6 +127,68 @@ theorem walk_sound_next {W : Type} (dsp : Dispatcher) (kind S next : Term) (Inv 
         exact fin w (dPart hb.1.1 w g hw hneg)
           (fun e => sc hb.1.2 w g ((sem2 w g).mpr ⟨hw, (hval w _ hl).mp e⟩) hneg) (su hb.2 w g hw hneg)
 
+
+section
+variable {E : Term → Prop} {K : Nat} {V : Type} {den : Term → V → Prop} {Safe : List (Term × Term) → Prop}
+
+/-- Walking two tuple BDDs answers true only when no tuple satisfies both, under sound element checks. -/
+theorem tuple_walk_sound (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSound E K V den Safe)
+    {S : List (Term × Term)} (hS : Safe S) {m : Nat} (hm : K + 1 ≤ m) {x y : Term} {okx oky : Term → Prop}
+    (wx : Bdd okx x) (lx : ∀ t, okx t → TupleLit E t) (wy : Bdd oky y) (ly : ∀ t, oky t → TupleLit E t) :
+    ∃ b : Bool, Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "tuple") (.tuple #[.atom "open", .nil])
+        .nil x y (.map S) = .ok (boolAtom b) ∧
+      (b = Bool.true → ∀ v : List V, (eval (valT E den v) x && eval (valT E den v) y) = Bool.false) := by
+  have inter : ∀ p t, TuplePos E p → TupleLit E t →
+      (Elixir.Module.Types.Descr.«bdd_line_intersection/4» (D m) (.atom "tuple") p t (.map S) = .ok (.atom "empty") ∧
+          ∀ v : List V, True → InPos den p v → ¬LitSem den t v) ∨
+        ∃ p', TuplePos E p' ∧ (∃ a b, p' = .tuple #[a, b]) ∧
+          Elixir.Module.Types.Descr.«bdd_line_intersection/4» (D m) (.atom "tuple") p t (.map S) = .ok p' ∧
+          ∀ v : List V, True → (InPos den p' v ↔ InPos den p v ∧ LitSem den t v) := by
+    intro p t hp ht
+    rw [line_inter_tuple]
+    rcases inter_sem ops sem.toElemSemOps hm hp ht (.map S) with ⟨run, none⟩ | ⟨p', run, hp', sem'⟩
+    · exact Or.inl ⟨run, fun v _ => none v⟩
+    · refine Or.inr ⟨p', hp', ?_, run, fun v _ => sem' v⟩
+      obtain ⟨tag, l, rfl, -⟩ := hp'
+      exact ⟨_, _, rfl⟩
+  have hval : ∀ (v : List V) t, TupleLit E t → (valT E den v t = Bool.true ↔ LitSem den t v) :=
+    fun v t ht => valT_iff sem.toElemSemOps ht
+  have line : ∀ pos negs, TuplePos E pos → (∀ N ∈ negs, TupleLit E N) → ∃ b : Bool,
+      Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "tuple") pos (Term.list negs) (.atom "bdd_top")
+        (.atom "bdd_top") (.map S) = .ok (boolAtom b) ∧
+      (b = Bool.true → ∀ v : List V, True → InPos den pos v → (∀ N ∈ negs, ¬LitSem den N v) →
+        eval (valT E den v) (.atom "bdd_top") = Bool.false) := by
+    intro pos negs hp hn
+    obtain ⟨tag, l, rfl, g, el⟩ := hp
+    rw [lines_top, line_empty_tuple]
+    obtain ⟨b, hb⟩ := line_seen_total (tag := tag) ops dops S el hn
+    refine ⟨b, hb m hm, fun e v _ hv hneg => ?_⟩
+    have f := line_seen_false ops dops sem hm S hS g el hn v (inPos_iff.mp hv) hneg
+    have r := hb m hm
+    dsimp only at r
+    rw [r, e] at f
+    simp [boolAtom] at f
+  have next : ∀ pos negs, TuplePos E pos → (∀ N ∈ negs, TupleLit E N) → ∃ b : Bool,
+      Elixir.Module.Types.Descr.«bdd_lines_empty?/6» (D m) (.atom "tuple") pos (Term.list negs) (.atom "bdd_top") y
+        (.map S) = .ok (boolAtom b) ∧
+      (b = Bool.true → ∀ v : List V, True → InPos den pos v → (∀ N ∈ negs, ¬LitSem den N v) →
+        eval (valT E den v) y = Bool.false) := by
+    intro pos negs hp hn
+    by_cases yt : y = .atom "bdd_top"
+    · subst yt; exact line pos negs hp hn
+    · obtain ⟨b, run, ex⟩ := walk_sound_next (D m) (.atom "tuple") (.map S) (.atom "bdd_top") (TuplePos E)
+        (TupleLit E) (fun _ : List V => True) (InPos den) (LitSem den) (valT E den) hval inter line oky y wy ly
+        pos negs hp hn
+      refine ⟨b, by rw [lines_top_next _ _ _ _ _ _ yt]; exact run, fun hb v g hv hneg => ?_⟩
+      have := ex hb v g hv hneg
+      simpa using this
+  obtain ⟨b, run, ex⟩ := walk_sound_next (D m) (.atom "tuple") (.map S) y (TuplePos E) (TupleLit E)
+    (fun _ : List V => True) (InPos den) (LitSem den) (valT E den) hval inter next okx x wx lx
+    (.tuple #[.atom "open", .nil]) [] ⟨"open", [], rfl, Or.inl rfl, by simp⟩ (by simp)
+  exact ⟨b, by simpa [Term.list] using run, fun hb v => ex hb v trivial ⟨"open", [], rfl, InT.open_nil v⟩ (by simp)⟩
+
+end
+
 /-- The size of a value. -/
 noncomputable def sz (w : GW) : Nat := sizeOf w.1
 
