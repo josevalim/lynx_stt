@@ -42,7 +42,7 @@ theorem mt_open_opt {e : Term} (he : (level t n).E e) (a : String) (k : Int) (w 
       OkAt (level t n).den e (w (.atom a)) := by
   simp only [MT, mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some, Option.some.injEq,
     exists_eq_left', equalExact_eq_decide]
-  rw [denMF_leaf (level t n).ef.optBase (fieldsV_opt he) (Or.inl rfl), msem_at (level t n).ef (Or.inl rfl) _ a]
+  rw [denMF_leaf (level t n).lef.optBase (fieldsV_opt he) (Or.inl rfl), msem_at (level t n).lef (Or.inl rfl) _ a]
   have er : eraseKey a [(.atom a, .tuple #[e, .atom "true"])] = [] := by simp [eraseKey]
   rw [er]
   simp only [fieldAt, lookup_cons_atom, ite_true, Option.getD_some, msem_open_nil, and_true]
@@ -87,7 +87,7 @@ theorem domsV_domL (d : String) {v : Term} (he : (level t n).E v) : DomsV (level
     refine ⟨⟨s, rfl, ms⟩, ?_⟩
     by_cases h : s = d
     · simp [h, he]
-    · simp [h, (level t n).ef.term]
+    · simp [h, (level t n).lef.term]
   · simp only [domL, domainKinds, List.map_cons, List.map_nil]
     simp (config := { decide := true }) [atoms_cmp, Ord.compare]
 
@@ -132,7 +132,7 @@ theorem mt_dom {d : String} {v : Term} (he : (level t n).E v) (k : Int) (w : MW 
       (d = "atom" → ∀ s, OkAt (level t n).den v (w (.atom s))) ∧
         ∀ k' i, domKind k' = d → OkAt (level t n).den v (w (.dom k' i)) := by
   have g : TagV (level t n).E (fieldsTerm (domL d v)) := Or.inr (Or.inr ⟨_, rfl, domsV_domL d he⟩)
-  have hn : ∀ x, ¬(level t n).den (.map []) x := fun x h => (level t n).ef.den_none x h
+  have hn : ∀ x, ¬(level t n).den (.map []) x := fun x h => (level t n).lef.den_none x h
   have ts : ∀ kind ∈ domainKinds, ∀ o, TagSem (level t n).den (fieldsTerm (domL d v)) kind o ↔
       (kind = d → OkAt (level t n).den v o) := by
     intro kind mk o
@@ -140,10 +140,10 @@ theorem mt_dom {d : String} {v : Term} (he : (level t n).E v) (k : Int) (w : MW 
     by_cases e : kind = d
     · simp [e, OkAt]
     · simp only [e, ite_false, OkAt]
-      cases o <;> simp [(level t n).ef.den_term]
+      cases o <;> simp [(level t n).lef.den_term]
   simp only [MT, mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some, Option.some.injEq,
     exists_eq_left', equalExact_eq_decide]
-  rw [show (Term.nil : Term) = fieldsTerm [] from rfl, denMF_leaf (level t n).ef.optBase ⟨by simp, by simp⟩ g]
+  rw [show (Term.nil : Term) = fieldsTerm [] from rfl, denMF_leaf (level t n).lef.optBase ⟨by simp, by simp⟩ g]
   constructor
   · intro h
     refine ⟨fun e s => ?_, fun k' i e => ?_⟩
@@ -188,7 +188,7 @@ theorem mapsOf_one (b : Term) (fb : MField (level t n).E b) :
 theorem mapsOf_inter {A B : Term} {QA QB : MW (level t n).V → Prop} (hA : MapsOf t n A QA) (hB : MapsOf t n B QB)
     {m : Nat} (hm : (level t n).K + 23 ≤ m) :
     ∃ C, Elixir.Module.Types.Descr.«bare_intersection/2» (D m) A B = .ok C ∧ MapsOf t n C (fun w => QA w ∧ QB w) := by
-  obtain ⟨c, hc, rc, sc, -⟩ := (ef_next t n).inter hA.1 hB.1
+  obtain ⟨c, hc, rc, sc⟩ := (level t n).nxt.inter hA.1 hB.1
   exact ⟨c, rc m hm, hc, fun p hp => hA.2.1 p ((sc p).mp hp).1, fun p w hw => by rw [sc, hA.2.2 p w hw, hB.2.2 p w hw]⟩
 
 /-- `atoms_hold/3` intersects maps holding values of a type at atom keys. -/

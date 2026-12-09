@@ -129,7 +129,7 @@ section
 variable {nd : Term} {E : Term → Prop} {V : Type} {den : Term → V → Prop} {tl : V → Prop} {K : Nat}
 
 /-- `map_update_static_dnf/6` putting a non-empty static value at the atoms outside a negated set and the domains. -/
-theorem negreq_static_dnf (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) (bdd : Term) (lines : List Term)
+theorem negreq_static_dnf (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) (bdd : Term) (lines : List Term)
     (hl : ∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w) (hne : lines ≠ []) {v : Term} (hv : E v)
     (sv : v = .atom "term" ∨ ∃ Z, v = .map Z) (vne : ∃ x, den v x) (N : List (Term × Term))
     (hNa : ∀ e ∈ mapEntries N, ∃ s, e.1 = .atom s) (ks : List String)
@@ -243,7 +243,7 @@ theorem negreq_static_dnf (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n)
           UnionS den (fun u => ∃ L ∈ lines, InMLine den L u) (fun a => a ∈ A) v w ∨
           NegSem den (fun u => ∃ L ∈ lines, InMLine den L u) (setStrs N) ds v w := by
     intro bs0 fb0 sb0
-    obtain ⟨bs, rbs, fbs, sbs⟩ := union_named ef (n := n + 2) (by omega) hv lines hl A bs0 Bool.true
+    obtain ⟨bs, rbs, fbs, sbs⟩ := union_named ef mz (n := n + 2) (by omega) hv lines hl A bs0 Bool.true
     obtain ⟨r, rr, fr, sr⟩ := M (bs ++ bs0) fun b mb => by
       rcases List.mem_append.mp mb with mb | mb
       · exact fbs b mb
@@ -262,7 +262,7 @@ theorem negreq_static_dnf (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n)
   by_cases full : FullDs ds
   · have hL : Ks.length = 12 := lenKs.mpr full
     have hL' : ((Ks.length : Int) = 12) := by omega
-    obtain ⟨NK, R, rR, akNK, lnNK, orNK, mR⟩ := box_runAll ef (n := n + 2) (by omega) lines bdd hl hne hv vne ks AK Ks
+    obtain ⟨NK, R, rR, akNK, lnNK, orNK, mR⟩ := box_runAll ef mz (n := n + 2) (by omega) lines bdd hl hne hv vne ks AK Ks
       subKs aK hL
     simp [hL', rR, Erlang.erlang.«element/2»]
     have bridge : ∀ w, (BoxSynD den lines ks NK Ks v w ∧ w ≠ wNone) ↔
@@ -293,7 +293,7 @@ theorem negreq_static_dnf (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n)
     have mWs : ∀ s, s ∈ Ws ↔ s ∈ Ks ∧ s ≠ "atom" := fun s => by simp [Ws]
     have part := partition_atom (n + 5) Ks
     rw [filter_eq_single ndKs aK] at part
-    obtain ⟨NK, res, rres, akNK, lnNK, orNK, hres⟩ := box_runD ef (n := n + 2) (by omega) lines bdd hl hne hv sv vne ks AK
+    obtain ⟨NK, res, rres, akNK, lnNK, orNK, hres⟩ := box_runD ef mz (n := n + 2) (by omega) lines bdd hl hne hv sv vne ks AK
       ["atom"] (by simp [domainKinds]) (by simp) (by simp)
     obtain ⟨R₁, rfl, m₁⟩ := mapsD_box hres
     simp only [List.map, Term.list] at rres
@@ -378,7 +378,7 @@ theorem negreq_static_dnf (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n)
         · refine ⟨.map [(.atom "map", r)], ?_, Or.inr ⟨r, rfl, fr, sem⟩⟩
           simp [ne, getMapKeys_single, lc, Term.list, rbs, runs, rr]
 
-theorem negreq_static_dnf_empty (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) (bdd : Term) (lines : List Term)
+theorem negreq_static_dnf_empty (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) (bdd : Term) (lines : List Term)
     (hl : ∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w) {v : Term} (hv : E v) (nv : ¬∃ x, den v x)
     (N : List (Term × Term)) (hNa : ∀ e ∈ mapEntries N, ∃ s, e.1 = .atom s) (ks : List String)
     (hR : Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (n + 6)) (.map N) bdd =
@@ -467,7 +467,7 @@ theorem negreq_static_dnf_empty (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 
         Elixir.Module.Types.Descr.«map_union_all/1» (D (n + 6)) (Term.list (bs ++ bs0)) = .ok r ∧ MField E r ∧
         ∀ w, denMF E den r w = Bool.false := by
     intro bs0 fb0 sb0
-    obtain ⟨bs, rbs, fbs, sbs⟩ := union_named ef (n := n + 2) (by omega) hv lines hl A bs0 Bool.true
+    obtain ⟨bs, rbs, fbs, sbs⟩ := union_named ef mz (n := n + 2) (by omega) hv lines hl A bs0 Bool.true
     obtain ⟨r, rr, fr, sr⟩ := M (bs ++ bs0) fun b mb => by
       rcases List.mem_append.mp mb with mb | mb
       · exact fbs b mb
@@ -478,7 +478,7 @@ theorem negreq_static_dnf_empty (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 
     · obtain ⟨a, -, ⟨x, -, hx⟩, -⟩ := (sbs w).mp ⟨b, mb, hb⟩
       exact nv ⟨x, hx⟩
     · rw [sb0 b mb w] at hb; cases hb
-  have box := fun Ds hD => box_run_empty ef (n := n + 2) (by omega) lines bdd hl hv nv ks AK Ds hD
+  have box := fun Ds hD => box_run_empty ef mz (n := n + 2) (by omega) lines bdd hl hv nv ks AK Ds hD
   simp [dsCmp, lenK]
   by_cases full : FullDs ds
   · have hL' : ((Ks.length : Int) = 12) := by have := lenKs.mpr full; omega
@@ -541,7 +541,7 @@ theorem dnfPuts_req {A : List String} {N : List (Term × Term)} {ds : List Term}
     (hat : .atom "atom" ∈ ds) (hA : ∀ a ∈ A, mapLookup N (.atom a) ≠ none) :
     DnfPuts (.tuple #[Term.list (A.map Term.atom), .nil, .map N, Term.list ds, .nil]) (.map N)
       (fun den M v w => PutSem den M (A.map Term.atom) (.atom "nil") [] v w ∨ PutSem den M [] (.map N) ds v w) := by
-  intro nd E V den tl K ef n hn bdd lines hl hne v hv sv hneg
+  intro E V den tl K ef mz n hn bdd lines hl hne v hv sv hneg
   obtain ⟨-, ks, hR, hks, lnKS⟩ := hneg N rfl
   have uS : ∀ (M : MW V → Prop) w, PutSem den M (A.map Term.atom) (.atom "nil") [] v w ↔
       UnionS den M (fun a => a ∈ A) v w := fun M w => by
@@ -553,7 +553,7 @@ theorem dnfPuts_req {A : List String} {N : List (Term × Term)} {ds : List Term}
       · cases e
     · exact Or.inl
   by_cases vne : ∃ x, den v x
-  · obtain ⟨Y, run, h⟩ := negreq_static_dnf ef hn bdd lines hl hne hv sv vne N hNa ks hR hks lnKS ds hds hat A hA
+  · obtain ⟨Y, run, h⟩ := negreq_static_dnf ef mz hn bdd lines hl hne hv sv vne N hNa ks hR hks lnKS ds hds hat A hA
     refine ⟨Y, _, run, Or.inl rfl, ?_⟩
     have conv : ∀ w, (PutSem den (fun u => ∃ L ∈ lines, InMLine den L u) (A.map Term.atom) (.atom "nil") [] v w ∨
         PutSem den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) ds v w) ↔
@@ -563,7 +563,7 @@ theorem dnfPuts_req {A : List String} {N : List (Term × Term)} {ds : List Term}
     rcases h with ⟨rfl, emp⟩ | ⟨r, rfl, fr, sr⟩
     · exact Or.inl ⟨rfl, fun w hw => emp w ((conv w).mp hw)⟩
     · exact Or.inr ⟨r, rfl, fr, fun w => (sr w).trans (conv w).symm⟩
-  · obtain ⟨Y, run, h⟩ := negreq_static_dnf_empty ef hn bdd lines hl hv vne N hNa ks hR hks ds hds hat A hA
+  · obtain ⟨Y, run, h⟩ := negreq_static_dnf_empty ef mz hn bdd lines hl hv vne N hNa ks hR hks ds hds hat A hA
     have none : ∀ w, ¬(PutSem den (fun u => ∃ L ∈ lines, InMLine den L u) (A.map Term.atom) (.atom "nil") [] v w ∨
         PutSem den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) ds v w) := fun w h =>
       h.elim (putSem_empty vne w) (putSem_empty vne w)
@@ -577,15 +577,15 @@ theorem dnfPuts_eq {s₁ s₂ neg : Term} {P : ∀ {V : Type}, (Term → V → P
     (h : ∀ m bdd dnf v, Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (m + 1)) bdd dnf s₁ (forceOp v)
       (.atom "false") (.atom "true") = Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (m + 1)) bdd dnf s₂
         (forceOp v) (.atom "false") (.atom "true")) (hP : DnfPuts s₂ neg P) : DnfPuts s₁ neg P := by
-  intro nd E V den tl K ef n hn bdd lines hl hne v hv sv hneg
-  obtain ⟨Y, f, run, h₁, h₂⟩ := hP _ _ _ _ _ _ ef hn bdd lines hl hne hv sv hneg
+  intro E V den tl K ef mz n hn bdd lines hl hne v hv sv hneg
+  obtain ⟨Y, f, run, h₁, h₂⟩ := hP _ _ _ _ _ ef mz hn bdd lines hl hne hv sv hneg
   exact ⟨Y, f, by rw [h (n + 5)]; exact run, h₁, h₂⟩
 
 theorem dnfPuts_iff {s neg : Term} {P Q : ∀ {V : Type}, (Term → V → Prop) → (MW V → Prop) → Term → MW V → Prop}
     (hP : DnfPuts s neg P) (h : ∀ {V : Type} (den : Term → V → Prop) M v w, P den M v w ↔ Q den M v w) :
     DnfPuts s neg Q := by
-  intro nd E V den tl K ef n hn bdd lines hl hne v hv sv hneg
-  obtain ⟨Y, f, run, h₁, h₂⟩ := hP _ _ _ _ _ _ ef hn bdd lines hl hne hv sv hneg
+  intro E V den tl K ef mz n hn bdd lines hl hne v hv sv hneg
+  obtain ⟨Y, f, run, h₁, h₂⟩ := hP _ _ _ _ _ ef mz hn bdd lines hl hne hv sv hneg
   refine ⟨Y, f, run, h₁.imp id fun e w hw => e w ((h den _ v w).mpr hw), ?_⟩
   rcases h₂ with ⟨e, emp⟩ | ⟨r, e, fr, sr⟩
   · exact Or.inl ⟨e, fun w hw => emp w ((h den _ v w).mpr hw)⟩

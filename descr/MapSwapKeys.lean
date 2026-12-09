@@ -51,7 +51,7 @@ section
 variable {nd : Term} {E : Term → Prop} {V : Type} {den : Term → V → Prop} {tl : V → Prop} {K : Nat}
 
 /-- Map types none of whose literals mention two atom keys hold the same maps with those keys swapped. -/
-theorem swap_seen (ef : EF nd E V den tl K) {b : Term} {S : List (Term × Term)}
+theorem swap_seen (ef : LEF E V den tl K) {b : Term} {S : List (Term × Term)}
     (wb : (∃ k : Int, b = .tuple #[.integer k, .atom "open", .nil]) ∨ Bdd (fun u => MLit E u ∧ SeenNamed S u) b)
     {s c : String} (hs : (Term.atom s, Term.nil) ∉ S) (hc : (Term.atom c, Term.nil) ∉ S) (w : MW V) :
     denMF E den b (swapW s c w) = denMF E den b w := by
@@ -85,7 +85,7 @@ theorem mtl_static3 {M : Nat} (hM : (level t (n + 1)).K + 23 ≤ M) {b : Term} (
   have hl' : ∀ L ∈ lines, MLine (level t (n + 1)).E L := fun L m => (hl L m).1
   rcases lines_pairs (t := t) (n := n) (M := M + 3) (by omega) lines hl' with ⟨L, mL, o, run⟩ |
     ⟨acc₀, run, no, d₀, s₀⟩
-  · obtain ⟨P, rP, dP, sP⟩ := mtl_pair (t := t) (n := n + 1) (level t (n + 1)).ef.term (level t (n + 1)).ef.term
+  · obtain ⟨P, rP, dP, sP⟩ := mtl_pair (t := t) (n := n + 1) (level t (n + 1)).lef.term (level t (n + 1)).lef.term
       (Or.inl rfl) (Or.inl rfl) (M + 5)
     refine Or.inl ⟨L, mL, o, P, ?_, dP, sP⟩
     simp only [Elixir.Module.Types.Descr.«map_to_list_static/3», Lynx.Except.tryWith]
@@ -345,7 +345,7 @@ theorem inner_run {M : Nat} (hM : (level t (n + 1)).K + 23 ≤ M) {b : Term} (fb
       ∃ L ∈ lines, InMLine (level t (n + 1)).den L w) :
     ∃ inner, Elixir.Module.Types.Descr.«map_to_list_static/3» (D (M + 5)) b (Term.list lines) mtlF = .ok inner ∧
       DE (level t (n + 1)).E inner ∧ InnerSem t n b inner := by
-  have ef := (level t (n + 1)).ef
+  have ef := (level t (n + 1)).lef
   have hl' : ∀ L ∈ lines, MLine (level t (n + 1)).E L := fun L m => (hl L m).1
   rcases mtl_static3 hM fb lines hl with ⟨L, mL, ⟨l, negs, rfl⟩, P, rP, dP, sP⟩ |
     ⟨no, S, inner, run, hS, named, dI, sI⟩
@@ -445,7 +445,7 @@ theorem tolist_map {X : List (Term × Term)} (hX : DE (level t (n + 1)).E (.map 
             ∃ nil k, L = lTy nil k inner ∧ (nil = Bool.true ↔ MT t (n + 1) X wNone)))) := by
   obtain ⟨M, rfl⟩ : ∃ M, m = M + 5 := ⟨m - 5, by omega⟩
   have sX := de_map hX
-  have ef := (level t (n + 1)).ef
+  have ef := (level t (n + 1)).lef
   obtain ⟨dR, sR⟩ := rest_map hX
   have rE := next_empty dR (m := M + 5) (by omega)
   have mo : Elixir.Module.Types.Descr.«map_only?/1» (D (M + 5)) (.map X) =
@@ -500,10 +500,10 @@ theorem tolist_map {X : List (Term × Term)} (hX : DE (level t (n + 1)).E (.map 
         · refine ⟨_, ?_, Or.inr ⟨only, b, inner, nilT, rfl, rfl, di, si, Or.inl ⟨rfl, fun p hp => ?_⟩⟩⟩
           · simp [boolAtom, Lynx.Term.isMember, Elixir.Module.Types.Descr.«map_to_list_static/2», getMapKeys_single, hb,
               rl, ri, Erlang.erlang.«==/2», ce, Elixir.Module.Types.Descr.«empty_list/0», nilT]
-          · have := (ef_next t (n + 1)).resp de_none di (Lynx.Term.compare_eq_symm ce) hp
+          · have := (level t (n + 1)).nxt.resp de_none di (Lynx.Term.compare_eq_symm ce) hp
             simp [denD_map, mapLookup, dn_none] at this
         · obtain ⟨hb', rh, sh⟩ := has_empty (den := (level t (n + 1)).den) (L₀ :: rest) (fun L m => (hl L m).1) (M + 2)
-          obtain ⟨k, rlist, rnel⟩ := list_run ((ef_next t (n + 1)).static di) (M + 5)
+          obtain ⟨k, rlist, rnel⟩ := list_run ((level t (n + 1)).nxt.static di) (M + 5)
           refine ⟨_, ?_, Or.inr ⟨only, b, inner, lTy hb' k inner, rfl, rfl, di, si, Or.inr ⟨hb', k, rfl, ?_⟩⟩⟩
           · cases hb' <;> simp [boolAtom, Lynx.Term.isMember, Elixir.Module.Types.Descr.«map_to_list_static/2»,
               getMapKeys_single, hb, rl, ri, Erlang.erlang.«==/2», ce, rh, rlist, rnel, lTy]
@@ -572,7 +572,7 @@ theorem mt_emptyMap (w : MW (level t n).V) : MT t n [(.atom "map", .tuple #[.int
     .nil])] w ↔ w = wNone := by
   simp only [MT, mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some, Option.some.injEq,
     exists_eq_left', equalExact_eq_decide]
-  rw [show (Term.nil : Term) = fieldsTerm [] from rfl, denMF_leaf (level t n).ef.optBase ⟨by simp, by simp⟩ (Or.inr (Or.inl rfl))]
+  rw [show (Term.nil : Term) = fieldsTerm [] from rfl, denMF_leaf (level t n).lef.optBase ⟨by simp, by simp⟩ (Or.inr (Or.inl rfl))]
   constructor
   · intro h
     funext κ

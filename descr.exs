@@ -1978,10 +1978,10 @@ defmodule STTDescrProofsTest do
       have hm : (Nest.level node d).K + 23 ≤ δ + 100 := by rw [Nest.level_K]; omega
       have dl := Nest.arrows_static_ok requires.1
       have dr := Nest.arrows_static_ok requires.2
-      have ef := Nest.ef_next node d
-      obtain ⟨c₁, d₁, r₁, s₁, -⟩ := ef.diff dl dr
-      obtain ⟨c₂, d₂, r₂, s₂, -⟩ := ef.inter dl dr
-      obtain ⟨c₃, d₃, r₃, s₃, -⟩ := ef.union d₁ d₂
+      have ef := (Nest.level node d).nxt
+      obtain ⟨c₁, d₁, r₁, s₁⟩ := ef.diff dl dr
+      obtain ⟨c₂, d₂, r₂, s₂⟩ := ef.inter dl dr
+      obtain ⟨c₃, d₃, r₃, s₃⟩ := ef.union d₁ d₂
       have eq := Nest.next_eq_true d₃ dl hm fun v => by
         rw [s₃, s₁, s₂]
         exact ⟨fun h => h.elim And.left And.left, fun h => (Classical.em _).elim (fun h' => Or.inr ⟨h, h'⟩)
@@ -2007,7 +2007,7 @@ defmodule STTDescrProofsTest do
       have hm : (Nest.level node d).K + 23 ≤ δ + 100 := by rw [Nest.level_K]; omega
       have dl := Nest.arrows_static_ok requires.1
       have dr := Nest.arrows_static_ok requires.2
-      obtain ⟨c, dc, run, sem, -⟩ := (Nest.ef_next node d).diff dl dr
+      obtain ⟨c, dc, run, sem⟩ := (Nest.level node d).nxt.diff dl dr
       have disj := Nest.next_disj dc dr hm
       rw [Nest.bp_true.mpr fun v h₁ h₂ => ((sem v).mp h₁).2 h₂] at disj
       simp only [Lynx.apply_eq, «difference_disjoint:ensures/4»]
@@ -2076,10 +2076,10 @@ defmodule STTDescrProofsTest do
       have hl : ∀ x ∈ List.replicate i (.atom "term") ++ [e], (Nest.level node d).E x := by
         intro x mx
         rcases List.mem_append.mp mx with mx | mx
-        · rw [List.eq_of_mem_replicate mx]; exact (Nest.level node d).ef.term
+        · rw [List.eq_of_mem_replicate mx]; exact (Nest.level node d).lef.term
         · simp at mx; subst mx; exact he
       obtain ⟨k, rot, key⟩ := Nest.open_tuple_run (List.replicate i (.atom "term") ++ [e])
-        fun x mx => (Nest.level node d).ef.static (hl x mx)
+        fun x mx => (Nest.level node d).lef.static (hl x mx)
       have sub := Nest.next_sub (Or.inr ⟨X, rfl, sX⟩) (Nest.fused_de (Or.inl rfl) hl key) (m := δ + 100) (by omega)
       rw [Nest.bp_true.mpr (show Nest.SubN node d (.map X) _ from fun v hv => by
         obtain ⟨w, hw⟩ := Nest.pt_tuple v (only.1 v hv)
@@ -2147,10 +2147,10 @@ defmodule STTDescrProofsTest do
       have hl : ∀ x ∈ List.replicate i (.atom "term") ++ [element], (Nest.level node (d + 1)).E x := by
         intro x mx
         rcases List.mem_append.mp mx with mx | mx
-        · rw [List.eq_of_mem_replicate mx]; exact (Nest.level node (d + 1)).ef.term
+        · rw [List.eq_of_mem_replicate mx]; exact (Nest.level node (d + 1)).lef.term
         · simp at mx; subst mx; exact del
       obtain ⟨k, rot, key⟩ := Nest.open_tuple_run (List.replicate i (.atom "term") ++ [element])
-        fun x mx => (Nest.level node (d + 1)).ef.static (hl x mx)
+        fun x mx => (Nest.level node (d + 1)).lef.static (hl x mx)
       have sub := Nest.next_sub (Or.inr ⟨X, rfl, sX⟩) (Nest.fused_de (Or.inl rfl) hl key) (m := δ + 100) (by omega)
       simp only [Elixir.Module.Types.Descr.«term/0», pure, Except.pure, dup_nat, Lynx.Except.ok_bind] at hsub
       rw [append_list, Lynx.Except.ok_bind, rot, Lynx.Except.ok_bind, sub, Except.ok.injEq] at hsub
@@ -2165,7 +2165,7 @@ defmodule STTDescrProofsTest do
         simp only [List.cons.injEq] at e₂
         rw [e₂.1]; exact hy'
       simp only [Lynx.apply_eq, «tuple_fetch_least:ensures/5»]
-      simp [run, Erlang.erlang.«element/2», (Nest.level node (d + 1)).ef.subc he del sem (δ + 100) (by rw [Nest.level_K]; omega),
+      simp [run, Erlang.erlang.«element/2», (Nest.level node (d + 1)).lef.subc he del sem (δ + 100) (by rw [Nest.level_K]; omega),
         Lynx.Term.true]
       """
     )
@@ -2225,7 +2225,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨k, rot, key⟩ := Nest.open_tuple_run (List.replicate (i + 1) (.atom "term"))
         fun x mx => by rw [List.eq_of_mem_replicate mx]; exact Or.inl rfl
       have hl : ∀ x ∈ List.replicate (i + 1) (.atom "term"), (Nest.level node d).E x := by
-        intro x mx; rw [List.eq_of_mem_replicate mx]; exact (Nest.level node d).ef.term
+        intro x mx; rw [List.eq_of_mem_replicate mx]; exact (Nest.level node d).lef.term
       have sub := Nest.next_sub (Or.inr ⟨X, rfl, sX⟩) (Nest.fused_de (Or.inl rfl) hl key) (m := δ + 100) (by omega)
       have subIff : Nest.SubN node d (.map X)
           (.map [(.atom "tuple", .tuple #[.integer k, .atom "open", Lynx.Term.list (List.replicate (i + 1) (.atom "term"))])]) ↔ ∀ w, Nest.TT node d X w → i + 1 ≤ w.length := by
@@ -2286,7 +2286,7 @@ defmodule STTDescrProofsTest do
         Nest.fetch_map (t := node) (n := d) (Or.inr ⟨X, rfl, sX⟩) a (m := δ + 100) hm
       · rw [run] at hf; simp at hf
       · rw [run] at hf; simp at hf
-      obtain ⟨k, rom, key⟩ := Nest.open_map_run a ((Nest.level node d).ef.static he) (δ + 99)
+      obtain ⟨k, rom, key⟩ := Nest.open_map_run a ((Nest.level node d).lef.static he) (δ + 99)
       have sub := Nest.next_sub (Or.inr ⟨X, rfl, sX⟩) (Nest.mfused_de (Nest.mleaf_field (Or.inl rfl) (Nest.fieldsV_req he) key))
         (m := δ + 100) (by omega)
       rw [Nest.bp_true.mpr (show Nest.SubN node d (.map X) _ from fun v hv => by
@@ -2339,7 +2339,7 @@ defmodule STTDescrProofsTest do
         Nest.fetch_map (t := node) (n := d + 1) (Or.inr ⟨X, rfl, sX⟩) a (m := δ + 100) hm
       · rw [run] at hf; simp at hf
       · rw [run] at hf; simp at hf
-      obtain ⟨k, rom, key⟩ := Nest.open_map_run a ((Nest.level node (d + 1)).ef.static del) (δ + 99)
+      obtain ⟨k, rom, key⟩ := Nest.open_map_run a ((Nest.level node (d + 1)).lef.static del) (δ + 99)
       have sub := Nest.next_sub (Or.inr ⟨X, rfl, sX⟩) (Nest.mfused_de (Nest.mleaf_field (Or.inl rfl) (Nest.fieldsV_req del) key))
         (m := δ + 100) (by omega)
       rw [rom, Lynx.Except.ok_bind, sub, Except.ok.injEq] at hsub
@@ -2354,7 +2354,7 @@ defmodule STTDescrProofsTest do
         cases wa'
         exact hx'
       simp only [Lynx.apply_eq, «map_fetch_key_least:ensures/5»]
-      simp [run, Erlang.erlang.«element/2», (Nest.level node (d + 1)).ef.subc he del sem (δ + 100) (by rw [Nest.level_K]; omega),
+      simp [run, Erlang.erlang.«element/2», (Nest.level node (d + 1)).lef.subc he del sem (δ + 100) (by rw [Nest.level_K]; omega),
         Lynx.Term.true]
       """
     )
@@ -2405,8 +2405,8 @@ defmodule STTDescrProofsTest do
         obtain ⟨v, hv⟩ := ex
         obtain ⟨w, hw⟩ := Nest.pt_map v ((Nest.mapTop_den v).mp (onlyM v hv))
         exact ⟨w, (hw X).mp hv⟩
-      have hterm : (Nest.level node d).E (.atom "term") := (Nest.level node d).ef.term
-      obtain ⟨k, rom, key⟩ := Nest.open_map_run a ((Nest.level node d).ef.static hterm) (δ + 99)
+      have hterm : (Nest.level node d).E (.atom "term") := (Nest.level node d).lef.term
+      obtain ⟨k, rom, key⟩ := Nest.open_map_run a ((Nest.level node d).lef.static hterm) (δ + 99)
       have sub := Nest.next_sub (Or.inr ⟨X, rfl, sX⟩) (Nest.mfused_de (Nest.mleaf_field (Or.inl rfl) (Nest.fieldsV_req hterm) key))
         (m := δ + 100) (by omega)
       have subIff : Nest.SubN node d (.map X)
@@ -2425,7 +2425,7 @@ defmodule STTDescrProofsTest do
           rw [hw, Nest.mt_open_at hterm a k]
           cases wa : w (.atom a) with
           | none => exact absurd wa (h w hv)
-          | some x => exact ⟨x, rfl, (Nest.level node d).ef.den_term x⟩
+          | some x => exact ⟨x, rfl, (Nest.level node d).lef.den_term x⟩
       obtain ⟨res, run, ⟨-, nonly⟩ | ⟨rfl, -, w, hw, wa⟩ | ⟨e, rfl, -, -, s₁, -⟩⟩ :=
         Nest.fetch_map (t := node) (n := d) (Or.inr ⟨X, rfl, sX⟩) a (m := δ + 100) hm
       · exact absurd only nonly
@@ -2522,7 +2522,7 @@ defmodule STTDescrProofsTest do
           obtain ⟨x, wx, hx⟩ := s₁ _ (inY y hy)
           simp [Nest.setK] at wx; subst wx; exact hx
       simp only [Lynx.apply_eq, «map_put_fetch:ensures/5», run, Lynx.Except.ok_bind]
-      simp [Erlang.erlang.«element/2», fetch, Nest.elem_equal (Nest.level node (d + 1)).ef he del sem (m := δ + 100)
+      simp [Erlang.erlang.«element/2», fetch, Nest.elem_equal (Nest.level node (d + 1)).lef he del sem (m := δ + 100)
         (by rw [Nest.level_K] at hm ⊢; omega), Lynx.Term.true]
       """
     )
@@ -2641,7 +2641,7 @@ defmodule STTDescrProofsTest do
             obtain ⟨x, wx, hx⟩ := sY₁ w' hw'
             rw [wc', wc] at wx; cases wx; exact hx
         simp only [Lynx.apply_eq, «map_put_other:ensures/6», run, fX, Lynx.Except.ok_bind]
-        simp [Erlang.erlang.«element/2», Erlang.erlang.«==/2», fY, Nest.elem_equal (Nest.level node (d + 1)).ef heY heX sem
+        simp [Erlang.erlang.«element/2», Erlang.erlang.«==/2», fY, Nest.elem_equal (Nest.level node (d + 1)).lef heY heX sem
           (m := δ + 100) (by rw [Nest.level_K] at hm ⊢; omega), Lynx.Term.true]
       """
     )
@@ -2780,7 +2780,7 @@ defmodule STTDescrProofsTest do
         Nest.put_map (t := node) (n := d + 1) (Or.inr ⟨X, rfl, sX⟩) a del sx (m := δ + 100) hm
       · rw [run] at hput; simp at hput
       -- The maps of the type whose key already holds a value of the type are maps of the put.
-      obtain ⟨k, rom, key⟩ := Nest.open_map_run a ((Nest.level node (d + 1)).ef.static del) (δ + 99)
+      obtain ⟨k, rom, key⟩ := Nest.open_map_run a ((Nest.level node (d + 1)).lef.static del) (δ + 99)
       have dO := Nest.mfused_de (Nest.mleaf_field (Or.inl rfl) (Nest.fieldsV_req (t := node) (n := d + 1) del) key)
       obtain ⟨i, gi, ri, si⟩ := Nest.gc_opt_inter2 (Nest.GC.tc (Or.inr ⟨X, rfl, sX⟩)) (Nest.GC.tc dO) (m := δ + 100)
         (by rw [Nest.level_K] at hm ⊢; omega)
@@ -3239,7 +3239,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨res, run, ⟨rfl, -⟩ | ⟨Y, rfl, onlyX, dY, onlyY, semY⟩⟩ :=
         Nest.dput (t := node) (n := d + 1) (Or.inr ⟨X, rfl, sX⟩) rk ok nr na ev sv hm
       · rw [run] at hput; simp at hput
-      have ef := (Nest.level node (d + 1)).ef
+      have ef := (Nest.level node (d + 1)).lef
       -- The value has values.
       obtain ⟨x₀, hx₀⟩ : ∃ y, (Nest.level node (d + 1)).den value y := by
         have ne := Nest.next_empty dv (m := δ + 100) (by rw [Nest.level_K] at hm ⊢; omega)
@@ -3288,7 +3288,7 @@ defmodule STTDescrProofsTest do
             constructor
             · rintro ⟨u, hu, κ, hκ, e⟩; exact ⟨u, κ, hu, hκ, e⟩
             · rintro ⟨u, κ, hu, hκ, e⟩; exact ⟨u, hu, κ, hκ, e⟩⟩
-      obtain ⟨c, hc, rc, sc, -⟩ := ef.union ev hT₀
+      obtain ⟨c, hc, rc, sc⟩ := ef.union ev hT₀
       have sub₁ := ef.subc ev hT (fun y hy => (sT y).mpr ⟨_, wit y hy, κ₀, hκ₀, Nest.updK_same _ _ _⟩) (δ + 100)
         (by rw [Nest.level_K] at hm ⊢; omega)
       have sub₂ := ef.subc hT hc (fun y hy => by
@@ -3356,7 +3356,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨res, run, ⟨rfl, -⟩ | ⟨Y, rfl, onlyX, dY, onlyY, semY⟩⟩ :=
         Nest.dput (t := node) (n := d + 1) (Or.inr ⟨X, rfl, sX⟩) rk ok nr na ev sv hm
       · rw [run] at hput; simp at hput
-      have ef := (Nest.level node (d + 1)).ef
+      have ef := (Nest.level node (d + 1)).lef
       -- The put holds a map, which selects a key.
       obtain ⟨w₀, hw₀⟩ : ∃ w, Nest.MT node (d + 1) Y w := by
         refine Nest.nonempty_map dY onlyY (m := δ + 100) (by omega) ?_
@@ -3415,7 +3415,7 @@ defmodule STTDescrProofsTest do
               rw [e, uy] at wx; cases wx; exact hx
           simp only [Lynx.apply_eq, «map_put_other_atom:ensures/6»]
           simp [run, Erlang.erlang.«element/2», runY, runX, «same_fetch?/2»,
-            Nest.elem_equal (Nest.level node (d + 1)).ef heY heX sem (m := δ + 100) (by rw [Nest.level_K] at hm ⊢; omega),
+            Nest.elem_equal (Nest.level node (d + 1)).lef heY heX sem (m := δ + 100) (by rw [Nest.level_K] at hm ⊢; omega),
             Lynx.Term.true]
       """
     )
@@ -3470,7 +3470,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨res, run, ⟨rfl, -⟩ | ⟨Y, rfl, onlyX, dY, onlyY, semY⟩⟩ :=
         Nest.dput (t := node) (n := d + 1) (Or.inr ⟨X, rfl, sX⟩) rk ok nr na ev sv hm
       · rw [run] at hput; simp at hput
-      have ef := (Nest.level node (d + 1)).ef
+      have ef := (Nest.level node (d + 1)).lef
       -- The put holds a map, which selects a key.
       obtain ⟨w₀, hw₀⟩ : ∃ w, Nest.MT node (d + 1) Y w := by
         refine Nest.nonempty_map dY onlyY (m := δ + 100) (by omega) ?_
@@ -3571,7 +3571,7 @@ defmodule STTDescrProofsTest do
               exact ⟨w, hw, κ', hκ', e'⟩
           simp only [Lynx.apply_eq, «map_put_other_kind:ensures/6»]
           simp [run, Erlang.erlang.«element/2», rKY, runY, runX, «same_get?/2»,
-            Nest.elem_equal (Nest.level node (d + 1)).ef hTY hTX sem (m := δ + 100) (by rw [Nest.level_K] at hm ⊢; omega),
+            Nest.elem_equal (Nest.level node (d + 1)).lef hTY hTX sem (m := δ + 100) (by rw [Nest.level_K] at hm ⊢; omega),
             Lynx.Term.true]
       """
     )
@@ -3615,7 +3615,7 @@ defmodule STTDescrProofsTest do
       have hmp : «arrows_static?/2» map (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
         simpa using hmp
       have hm : (Nest.level node (d + 1)).K + 26 ≤ δ + 100 := by rw [Nest.level_K]; omega
-      have ef := (Nest.level node (d + 1)).ef
+      have ef := (Nest.level node (d + 1)).lef
       have dv := Nest.arrows_static_ok hv
       have ev : (Nest.level node (d + 1)).E value := Or.inl dv
       have sv : value = .atom "term" ∨ ∃ Z, value = .map Z ∧ Lynx.Term.mapLookup Z (.atom "dynamic") = none := by
@@ -3723,7 +3723,7 @@ defmodule STTDescrProofsTest do
       have hmp : «arrows_static?/2» map (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
         simpa using hmp
       have hm : (Nest.level node (d + 1)).K + 26 ≤ δ + 100 := by rw [Nest.level_K]; omega
-      have ef := (Nest.level node (d + 1)).ef
+      have ef := (Nest.level node (d + 1)).lef
       have dv := Nest.arrows_static_ok hv
       have ev : (Nest.level node (d + 1)).E value := Or.inl dv
       have sv : value = .atom "term" ∨ ∃ Z, value = .map Z ∧ Lynx.Term.mapLookup Z (.atom "dynamic") = none := by
@@ -3963,7 +3963,7 @@ defmodule STTDescrProofsTest do
         simpa using hmp
       have hm : (Nest.level node (d + 1)).K + 26 ≤ δ + 100 := by rw [Nest.level_K]; omega
       have hmk : (Nest.level node d).K + 23 ≤ δ + 99 := by rw [Nest.level_K] at hm ⊢; omega
-      have ef := (Nest.level node (d + 1)).ef
+      have ef := (Nest.level node (d + 1)).lef
       have dv := Nest.arrows_static_ok hv
       have ev : (Nest.level node (d + 1)).E value := Or.inl dv
       have sv : value = .atom "term" ∨ ∃ Z, value = .map Z ∧ Lynx.Term.mapLookup Z (.atom "dynamic") = none := by
@@ -4641,7 +4641,7 @@ defmodule STTDescrProofsTest do
         simpa using hmp
       have hm : (Nest.level node (d + 1)).K + 26 ≤ δ + 100 := by rw [Nest.level_K]; omega
       have hmk : (Nest.level node d).K + 23 ≤ δ + 99 := by rw [Nest.level_K] at hm ⊢; omega
-      have ef := (Nest.level node (d + 1)).ef
+      have ef := (Nest.level node (d + 1)).lef
       have dk := Nest.arrows_static_ok hk
       obtain ⟨rs, neg, ds, rk, ok, nr, na, sk⟩ :=
         Nest.key_split_any dk (fun Y e => by subst e; exact static_union_atoms hk)
@@ -5475,7 +5475,7 @@ defmodule STTDescrProofsTest do
         have hM : ∀ X', (∀ u, Nest.MT node (d + 1) X' u → Nest.MT node (d + 1) U u) →
             Nest.DelGSem node (d + 1) X' (Nest.KeyPt node d (Nest.upper key)) md w → Nest.MT node (d + 1) Y' w := by
           intro X' inX ⟨rs, Ds, Dm, ng, ok, nr, keys, mDm, h⟩
-          exact (sY' w).mpr (Nest.del_mono (fun x => (Nest.level node (d + 1)).ef.den_none x) inX hmd ok ok₂ nr₂'
+          exact (sY' w).mpr (Nest.del_mono (fun x => (Nest.level node (d + 1)).lef.den_none x) inX hmd ok ok₂ nr₂'
             (fun κ h => (sk₂ κ).mpr (keys κ h)) mDm mDm' h)
         rcases sR w hq' with ⟨X', e, h⟩ | ⟨DX, hDX, X', e, h⟩
         · exact hM X' (fun u hu => inU u (by rw [e]; exact hu)) h
@@ -6029,7 +6029,7 @@ defmodule STTDescrProofsTest do
         cases κ with
         | atom s => simp [Nest.SplitKey]
         | dom k i => simp [Nest.SplitKey]
-      have none : ∀ y, ¬(Nest.level node (d + 1)).den (.map []) y := fun y h => (Nest.none_field (Nest.level node (d + 1)).ef).2
+      have none : ∀ y, ¬(Nest.level node (d + 1)).den (.map []) y := fun y h => (Nest.none_field (Nest.level node (d + 1)).lef).2
         (some y) (by rw [show (Lynx.Term.atom "false") = boolAtom Bool.false from rfl, Nest.fieldSem_mk]; exact Or.inr ⟨y, rfl, h⟩)
       obtain ⟨rg, runG, ⟨rfl, nG⟩ | ⟨rfl, -, noKey⟩ | ⟨G, rfl, hG, -, -, sG⟩⟩ :=
         Nest.get_map (t := node) (n := d + 1) (Or.inr ⟨X, rfl, sX⟩) hs hm hk
@@ -6044,7 +6044,7 @@ defmodule STTDescrProofsTest do
         rw [Nest.atom_one a]
         simp [Erlang.erlang.«element/2», Erlang.erlang.«==/2», runU, runG, «got/1», Elixir.Module.Types.Descr.«none/0»,
           Nest.next_eq_true dY' dY (m := δ + 100) (by omega) same,
-          Nest.elem_equal (Nest.level node (d + 1)).ef hT (Nest.level node (d + 1)).ef.none sem (m := δ + 100)
+          Nest.elem_equal (Nest.level node (d + 1)).lef hT (Nest.level node (d + 1)).lef.none sem (m := δ + 100)
             (by rw [Nest.level_K] at hm ⊢; omega), Lynx.Term.true]
       · have sem : ∀ y, (Nest.level node (d + 1)).den T y ↔ (Nest.level node (d + 1)).den G y := fun y => by
           rw [sT, sG]
@@ -6054,7 +6054,7 @@ defmodule STTDescrProofsTest do
         rw [Nest.atom_one a]
         simp [Erlang.erlang.«element/2», Erlang.erlang.«==/2», runU, runG, «got/1»,
           Nest.next_eq_true dY' dY (m := δ + 100) (by omega) same,
-          Nest.elem_equal (Nest.level node (d + 1)).ef hT hG sem (m := δ + 100) (by rw [Nest.level_K] at hm ⊢; omega),
+          Nest.elem_equal (Nest.level node (d + 1)).lef hT hG sem (m := δ + 100) (by rw [Nest.level_K] at hm ⊢; omega),
           Lynx.Term.true]
       """
     )
@@ -6161,7 +6161,7 @@ defmodule STTDescrProofsTest do
         cases κ with
         | atom s => simp [Nest.SplitKey]
         | dom k i => simp [Nest.SplitKey]
-      have none : ∀ y, ¬(Nest.level node (d + 1)).den (.map []) y := fun y h => (Nest.none_field (Nest.level node (d + 1)).ef).2
+      have none : ∀ y, ¬(Nest.level node (d + 1)).den (.map []) y := fun y h => (Nest.none_field (Nest.level node (d + 1)).lef).2
         (some y) (by rw [show (Lynx.Term.atom "false") = boolAtom Bool.false from rfl, Nest.fieldSem_mk]; exact Or.inr ⟨y, rfl, h⟩)
       have fetchE : Erlang.erlang.«==/2» (.tuple #[.atom "false", e]) (.atom "badkey") = .ok (.atom "false") := by
         simp [Erlang.erlang.«==/2»]
@@ -6178,7 +6178,7 @@ defmodule STTDescrProofsTest do
         rw [Nest.atom_one a]
         simp [Erlang.erlang.«element/2», Erlang.erlang.«==/2», runU, runG, «got/1», Elixir.Module.Types.Descr.«none/0»,
           Nest.next_eq_true dY' dY (m := δ + 100) (by omega) same,
-          Nest.elem_equal (Nest.level node (d + 1)).ef hT (Nest.level node (d + 1)).ef.none sem (m := δ + 100)
+          Nest.elem_equal (Nest.level node (d + 1)).lef hT (Nest.level node (d + 1)).lef.none sem (m := δ + 100)
             (by rw [Nest.level_K] at hm ⊢; omega), Lynx.Term.true]
       · have sem : ∀ y, (Nest.level node (d + 1)).den T y ↔ (Nest.level node (d + 1)).den G y := fun y => by
           rw [sT, sG]
@@ -6188,7 +6188,7 @@ defmodule STTDescrProofsTest do
         rw [Nest.atom_one a]
         simp [Erlang.erlang.«element/2», Erlang.erlang.«==/2», runU, runG, «got/1»,
           Nest.next_eq_true dY' dY (m := δ + 100) (by omega) same,
-          Nest.elem_equal (Nest.level node (d + 1)).ef hT hG sem (m := δ + 100) (by rw [Nest.level_K] at hm ⊢; omega),
+          Nest.elem_equal (Nest.level node (d + 1)).lef hT hG sem (m := δ + 100) (by rw [Nest.level_K] at hm ⊢; omega),
           Lynx.Term.true]
       """
     )
@@ -6225,7 +6225,7 @@ defmodule STTDescrProofsTest do
         simpa using hmp
       have hm : (Nest.level node (d + 1)).K + 26 ≤ δ + 100 := by rw [Nest.level_K]; omega
       have hmk : (Nest.level node d).K + 23 ≤ δ + 99 := by rw [Nest.level_K] at hm ⊢; omega
-      have ef := (Nest.level node (d + 1)).ef
+      have ef := (Nest.level node (d + 1)).lef
       have dv := Nest.arrows_static_ok hv
       have ev : (Nest.level node (d + 1)).E value := Or.inl dv
       have sv : value = .atom "term" ∨ ∃ Z, value = .map Z ∧ Lynx.Term.mapLookup Z (.atom "dynamic") = none := by
@@ -6297,7 +6297,7 @@ defmodule STTDescrProofsTest do
             FieldValue (Nest.level node (d + 1)).E F ∧
             ∀ o, Nest.FieldSem (Nest.level node (d + 1)).den F o ↔ ∃ L ∈ lines, Nest.LongM (Nest.level node (d + 1)).den L a o :=
         fun k ek lines hl bd a => by
-          have := Nest.hk_val ef (n := k + 2) (by omega) ev ⟨y₀, hy₀⟩ keep lines hl bd a
+          have := Nest.hk_val ef (Nest.level node (d + 1)).mz (n := k + 2) (by omega) ev ⟨y₀, hy₀⟩ keep lines hl bd a
           cases keep <;> exact this
       -- The update and `map_get/2`.
       rw [show Nest.modeT keep = .atom (if keep then "keep" else "reject") from rfl] at hbad ⊢
@@ -6375,7 +6375,7 @@ defmodule STTDescrProofsTest do
         simpa using hmp
       have hm : (Nest.level node (d + 1)).K + 26 ≤ δ + 100 := by rw [Nest.level_K]; omega
       have hmk : (Nest.level node d).K + 23 ≤ δ + 99 := by rw [Nest.level_K] at hm ⊢; omega
-      have ef := (Nest.level node (d + 1)).ef
+      have ef := (Nest.level node (d + 1)).lef
       -- The key splits into no named atoms.
       have dk := Nest.arrows_static_ok hk
       obtain ⟨rs, neg, ds, rk, ok, nr, na, sk⟩ :=
@@ -6421,7 +6421,7 @@ defmodule STTDescrProofsTest do
             FieldValue (Nest.level node (d + 1)).E F ∧
             ∀ o, Nest.FieldSem (Nest.level node (d + 1)).den F o ↔ ∃ L ∈ lines, Nest.LongM (Nest.level node (d + 1)).den L a o :=
         fun k ek lines hl bd a => by
-          exact Nest.hk_del ef (n := k + 2) (by omega) hmd lines hl bd a
+          exact Nest.hk_del ef (Nest.level node (d + 1)).mz (n := k + 2) (by omega) hmd lines hl bd a
       -- The update and `map_get/2`.
       rw [show Nest.modeT keep = .atom (if keep then "keep" else "reject") from rfl] at hbad ⊢
       cases hr : Elixir.Module.Types.Descr.«map_update/5» (Lynx.Dispatcher.ofTable Erlang.program.fun_table (δ + 100))
@@ -6503,7 +6503,7 @@ defmodule STTDescrProofsTest do
         simpa using hmp
       have hm : (Nest.level node (d + 1)).K + 26 ≤ δ + 100 := by rw [Nest.level_K]; omega
       have hmk : (Nest.level node d).K + 23 ≤ δ + 99 := by rw [Nest.level_K] at hm ⊢; omega
-      have ef := (Nest.level node (d + 1)).ef
+      have ef := (Nest.level node (d + 1)).lef
       have dv := Nest.arrows_static_ok hv
       have ev : (Nest.level node (d + 1)).E value := Or.inl dv
       have sv : value = .atom "term" ∨ ∃ Z, value = .map Z ∧ Lynx.Term.mapLookup Z (.atom "dynamic") = none := by
@@ -6571,9 +6571,9 @@ defmodule STTDescrProofsTest do
             ∀ o, Nest.FieldSem (Nest.level node (d + 1)).den F o ↔ ∃ L ∈ lines, Nest.LongM (Nest.level node (d + 1)).den L a o :=
         fun k ek lines hl bd a => by
           rcases hmd with rfl | rfl | rfl
-          · exact Nest.hk_force ef (n := k + 2) (by omega) ev lines hl bd a
-          · exact Nest.hk_val ef (n := k + 2) (by omega) ev ⟨y₀, hy₀⟩ Bool.true lines hl bd a
-          · exact Nest.hk_val ef (n := k + 2) (by omega) ev ⟨y₀, hy₀⟩ Bool.false lines hl bd a
+          · exact Nest.hk_force ef (Nest.level node (d + 1)).mz (n := k + 2) (by omega) ev lines hl bd a
+          · exact Nest.hk_val ef (Nest.level node (d + 1)).mz (n := k + 2) (by omega) ev ⟨y₀, hy₀⟩ Bool.true lines hl bd a
+          · exact Nest.hk_val ef (Nest.level node (d + 1)).mz (n := k + 2) (by omega) ev ⟨y₀, hy₀⟩ Bool.false lines hl bd a
       -- The update succeeds, with the errors `flag_update` gives.
       obtain ⟨T, Y, e, run⟩ : ∃ T Y e, Elixir.Module.Types.Descr.«map_update/5»
           (Lynx.Dispatcher.ofTable Erlang.program.fun_table (δ + 100)) (.map X) key value (.atom md) (.atom "true") =
@@ -6638,7 +6638,7 @@ defmodule STTDescrProofsTest do
         simpa using hmp
       have hm : (Nest.level node (d + 1)).K + 26 ≤ δ + 100 := by rw [Nest.level_K]; omega
       have hmk : (Nest.level node d).K + 23 ≤ δ + 99 := by rw [Nest.level_K] at hm ⊢; omega
-      have ef := (Nest.level node (d + 1)).ef
+      have ef := (Nest.level node (d + 1)).lef
       -- The split of the key.
       have dk := Nest.arrows_static_ok hk
       obtain ⟨rs, neg, ds, rk, ok, nr, na, sk⟩ :=
@@ -6677,7 +6677,7 @@ defmodule STTDescrProofsTest do
             (boolAtom bd) (.atom "true") = .ok (.tuple #[Lynx.Term.list ba, F]) ∧
             FieldValue (Nest.level node (d + 1)).E F ∧
             ∀ o, Nest.FieldSem (Nest.level node (d + 1)).den F o ↔ ∃ L ∈ lines, Nest.LongM (Nest.level node (d + 1)).den L a o :=
-        fun k ek lines hl bd a => Nest.hk_del ef (n := k + 2) (by omega) hmd lines hl bd a
+        fun k ek lines hl bd a => Nest.hk_del ef (Nest.level node (d + 1)).mz (n := k + 2) (by omega) hmd lines hl bd a
       -- The update succeeds, with the errors `flag_update` gives.
       obtain ⟨T, Y, e, run⟩ : ∃ T Y e, Elixir.Module.Types.Descr.«map_update/5»
           (Lynx.Dispatcher.ofTable Erlang.program.fun_table (δ + 100)) (.map X) key (.atom "delete") (.atom md) (.atom "true") =
@@ -6864,7 +6864,7 @@ defmodule STTDescrProofsTest do
             ((ttY _).mpr ⟨w₀.take i, y, w₀.drop i, rfl, by simp; omega, hy, by simpa using hw₀⟩)
       simp only [Lynx.apply_eq, «tuple_insert_fetch:ensures/5», Nest.insert_at_static _ _ _ sx, run, Lynx.Except.ok_bind,
         fetch]
-      simp [Erlang.erlang.«element/2», Nest.elem_equal (Nest.level node (d + 1)).ef he del sem (m := δ + 100)
+      simp [Erlang.erlang.«element/2», Nest.elem_equal (Nest.level node (d + 1)).lef he del sem (m := δ + 100)
         (by rw [Nest.level_K] at hm ⊢; omega), Lynx.Term.true]
       """
     )
@@ -7273,7 +7273,7 @@ defmodule STTDescrProofsTest do
             ⟨_, (ttY _).mpr ⟨w₀, y, hw₀, long w₀ hw₀, hy, rfl⟩, List.getElem?_set_self (long w₀ hw₀)⟩
           exact s₁ v₁ y v₂ len h
       simp only [Lynx.apply_eq, «tuple_replace_fetch:ensures/5», run, Lynx.Except.ok_bind, fetch]
-      simp [Erlang.erlang.«element/2», Nest.elem_equal (Nest.level node (d + 1)).ef he del sem (m := δ + 100)
+      simp [Erlang.erlang.«element/2», Nest.elem_equal (Nest.level node (d + 1)).lef he del sem (m := δ + 100)
         (by rw [Nest.level_K] at hm ⊢; omega), Lynx.Term.true]
       """
     )
@@ -7561,7 +7561,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨k, rot, key⟩ := Nest.open_tuple_run (List.replicate (i + 1) (.atom "term"))
         fun x mx => by rw [List.eq_of_mem_replicate mx]; exact Or.inl rfl
       have hl : ∀ x ∈ List.replicate (i + 1) (.atom "term"), (Nest.level node (d + 1)).E x := by
-        intro x mx; rw [List.eq_of_mem_replicate mx]; exact (Nest.level node (d + 1)).ef.term
+        intro x mx; rw [List.eq_of_mem_replicate mx]; exact (Nest.level node (d + 1)).lef.term
       have sub := Nest.next_sub (Or.inr ⟨X, rfl, sX⟩) (Nest.fused_de (Or.inl rfl) hl key) (m := δ + 100) (by omega)
       have subIff : Nest.SubN node (d + 1) (.map X)
           (.map [(.atom "tuple", .tuple #[.integer k, .atom "open", Lynx.Term.list (List.replicate (i + 1) (.atom "term"))])]) ↔ ∀ w, Nest.TT node (d + 1) X w → i + 1 ≤ w.length := by
@@ -7753,10 +7753,10 @@ defmodule STTDescrProofsTest do
       have hl : ∀ x ∈ List.replicate i (.atom "term") ++ [value], (Nest.level node (d + 1)).E x := by
         intro x mx
         rcases List.mem_append.mp mx with mx | mx
-        · rw [List.eq_of_mem_replicate mx]; exact (Nest.level node (d + 1)).ef.term
+        · rw [List.eq_of_mem_replicate mx]; exact (Nest.level node (d + 1)).lef.term
         · simp at mx; subst mx; exact del
       obtain ⟨k, rot, key⟩ := Nest.open_tuple_run (List.replicate i (.atom "term") ++ [value])
-        fun x mx => (Nest.level node (d + 1)).ef.static (hl x mx)
+        fun x mx => (Nest.level node (d + 1)).lef.static (hl x mx)
       have dO := Nest.fused_de (Or.inl rfl) hl key
       obtain ⟨c, gc, rc, sc⟩ := Nest.gc_opt_inter2 (Nest.GC.tc (Or.inr ⟨X, rfl, sX⟩)) (Nest.GC.tc dO) (m := δ + 100)
         (by rw [Nest.level_K] at hm ⊢; omega)
@@ -7956,7 +7956,7 @@ defmodule STTDescrProofsTest do
         Nest.delete_cases (t := node) (n := d) (Or.inr ⟨X, rfl, sX⟩) i (m := δ + 100) hm
       · simp [run, Erlang.erlang.«is_map/1»] at hmap
       · simp [run, Erlang.erlang.«is_map/1»] at hmap
-      have ef := (Nest.level node d).ef
+      have ef := (Nest.level node d).lef
       have long : ∀ x, Nest.TT node d X x → i < x.length := fun x hx =>
         Classical.byContradiction fun h => shortX ⟨x, hx, by omega⟩
       have tz : ∀ w, Nest.TT node d [(.atom "tuple", r)] w ↔ ∃ x, Nest.TT node d X x ∧ i < x.length ∧ w = x.eraseIdx i :=
@@ -8037,7 +8037,7 @@ defmodule STTDescrProofsTest do
         Nest.delete_cases (t := node) (n := d) (Or.inr ⟨X, rfl, sX⟩) i (m := δ + 100) hm
       · simp [run, Erlang.erlang.«is_map/1»] at hmap
       · simp [run, Erlang.erlang.«is_map/1»] at hmap
-      have ef := (Nest.level node d).ef
+      have ef := (Nest.level node d).lef
       have tz : ∀ w, Nest.TT node d [(.atom "tuple", r)] w ↔ ∃ x, Nest.TT node d X x ∧ i < x.length ∧ w = x.eraseIdx i :=
         fun w => by rw [Nest.tt_single, sr, Nest.split_erase]
       have dZ : Nest.DE (Nest.level node d).E (.map [(.atom "tuple", r)]) := Or.inr ⟨_, rfl, Nest.descrC_put Nest.descrC_nil tr⟩
@@ -8139,7 +8139,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨k, rot, key⟩ := Nest.open_tuple_run (List.replicate (i + 1) (.atom "term"))
         fun x mx => by rw [List.eq_of_mem_replicate mx]; exact Or.inl rfl
       have hl : ∀ x ∈ List.replicate (i + 1) (.atom "term"), (Nest.level node d).E x := by
-        intro x mx; rw [List.eq_of_mem_replicate mx]; exact (Nest.level node d).ef.term
+        intro x mx; rw [List.eq_of_mem_replicate mx]; exact (Nest.level node d).lef.term
       have sub := Nest.next_sub (Or.inr ⟨X, rfl, sX⟩) (Nest.fused_de (Or.inl rfl) hl key) (m := δ + 100) (by omega)
       have subIff : Nest.SubN node d (.map X)
           (.map [(.atom "tuple", .tuple #[.integer k, .atom "open", Lynx.Term.list (List.replicate (i + 1) (.atom "term"))])]) ↔ ∀ w, Nest.TT node d X w → i + 1 ≤ w.length := by
@@ -8208,7 +8208,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨res, run, ⟨rfl, -⟩ | ⟨onlyX, hres, P, tP, sP, sr⟩⟩ :=
         Nest.values_cases (t := node) (n := d) (Or.inr ⟨X, rfl, sX⟩) hm
       · simp [run, Erlang.erlang.«/=/2»] at hv
-      have ef := (Nest.level node d).ef
+      have ef := (Nest.level node d).lef
       -- The open tuples of the tuples long enough, and of those with a value at the index.
       have hl₁ : ∀ x ∈ List.replicate (i + 1) (.atom "term"), (Nest.level node d).E x := by
         intro x mx; rw [List.eq_of_mem_replicate mx]; exact ef.term
@@ -8319,7 +8319,7 @@ defmodule STTDescrProofsTest do
         · -- Open literals with values hold tuples longer than any size.
           exfalso
           subst op
-          obtain ⟨w, hw, lw⟩ := Nest.inT_witness_open (Classical.choice (Nest.level node (d + 1)).ef.inhabited) ne
+          obtain ⟨w, hw, lw⟩ := Nest.inT_witness_open (Classical.choice (Nest.level node (d + 1)).lef.inhabited) ne
             (ns.sum + 1)
           have hX := (sP w).mp ⟨_, mq, Nest.pieceIn_iff.mpr (by simpa using hw)⟩
           have := le_sum _ _ (tuples w hX).1
@@ -8331,7 +8331,7 @@ defmodule STTDescrProofsTest do
           have hX := (sP w).mp ⟨_, mq, Nest.pieceIn_iff.mpr (by simpa using hw)⟩
           exact (tuples w hX).2 y (List.mem_of_getElem? hj)
       simp only [Lynx.apply_eq, «tuple_values_least:ensures/5», run, Lynx.Except.ok_bind]
-      rw [(Nest.level node (d + 1)).ef.subc hres del vals (δ + 100) (by omega)]
+      rw [(Nest.level node (d + 1)).lef.subc hres del vals (δ + 100) (by omega)]
       rfl
       """
     )
@@ -8389,7 +8389,7 @@ defmodule STTDescrProofsTest do
           simp [run, ne, tup, sT, Erlang.erlang.«==/2», Erlang.erlang.«not/1», Lynx.Except.orElse, boolAtom,
             Lynx.Term.true]
       · have nb : res ≠ .atom "badtuple" := by
-          rcases (Nest.level node d).ef.static hres with rfl | ⟨Y, rfl, -⟩ | ⟨a, b, c, rfl⟩ <;> simp
+          rcases (Nest.level node d).lef.static hres with rfl | ⟨Y, rfl, -⟩ | ⟨a, b, c, rfl⟩ <;> simp
         obtain ⟨h₁, h₂⟩ := only.mp onlyX
         rw [Nest.bp_false.mpr h₁] at ne
         rw [Nest.bp_true.mpr h₂] at sT
@@ -8488,7 +8488,7 @@ defmodule STTDescrProofsTest do
             rw [eU, Nest.denD_tpt] at this
             exact this
         · intro h; exact Or.inl ⟨h, long u h⟩
-      have eq := Nest.elem_equal (Nest.ef_next node (d + 1)) gR.up_tc dR₂ same (m := δ + 100) (by omega)
+      have eq := Nest.elem_equal (Nest.level node (d + 1)).nxt gR.up_tc dR₂ same (m := δ + 100) (by omega)
       simp only [Lynx.apply_eq, «tuple_insert_upper:ensures/5»]
       rw [Nest.upper_bound_run gT.ub, Nest.upper_bound_run gV.ub, eU]
       simp only [Lynx.Except.ok_bind]
@@ -8578,7 +8578,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨-, -, dR₂, oR₂, tR₂⟩ := Nest.insert_tuple dTl (Or.inl dv) i (by omega) run₂
       have same : ∀ q : Nest.PN node (d + 1), Nest.denD (Nest.lower (.map R)) q ↔ Nest.denD (.map R₂) q := fun q => by
         rw [Nest.lower, Nest.denD_rmDyn, sR, Nest.inSat oR₂ tR₂]
-      have eq := Nest.elem_equal (Nest.ef_next node (d + 1)) gR.low_tc dR₂ same (m := δ + 100) (by omega)
+      have eq := Nest.elem_equal (Nest.level node (d + 1)).nxt gR.low_tc dR₂ same (m := δ + 100) (by omega)
       simp only [Lynx.apply_eq, «tuple_insert_lower:ensures/5»]
       rw [Nest.lower_bound_run (Or.inr ⟨X, rfl⟩)]
       simp only [Lynx.Except.ok_bind, Nest.lower]
@@ -8693,7 +8693,7 @@ defmodule STTDescrProofsTest do
           refine Or.inl ⟨h, ?_⟩
           obtain ⟨v₁, y, v₂, rfl, len, -⟩ := h
           simp; omega
-      have eq := Nest.elem_equal (Nest.ef_next node (d + 1)) gR.up_tc dR₂ same (m := δ + 100) (by omega)
+      have eq := Nest.elem_equal (Nest.level node (d + 1)).nxt gR.up_tc dR₂ same (m := δ + 100) (by omega)
       simp only [Lynx.apply_eq, «tuple_replace_upper:ensures/5»]
       rw [Nest.upper_bound_run gT.ub, Nest.upper_bound_run gV.ub, eU]
       simp [run, run₂, Nest.upper_bound_run gR.ub, eq, Lynx.Term.true]
@@ -8786,7 +8786,7 @@ defmodule STTDescrProofsTest do
         rw [Nest.lower, Nest.denD_rmDyn, sR, Nest.inSat oR₂ tR₂]
         refine Nest.insAt_congr fun u => ?_
         rw [← Nest.denD_tpt, Nest.denD_rmDyn, sR₁]
-      have eq := Nest.elem_equal (Nest.ef_next node (d + 1)) gR.low_tc dR₂ same (m := δ + 100) (by omega)
+      have eq := Nest.elem_equal (Nest.level node (d + 1)).nxt gR.low_tc dR₂ same (m := δ + 100) (by omega)
       simp only [Lynx.apply_eq, «tuple_replace_lower:ensures/5»]
       rw [Nest.lower_bound_run (Or.inr ⟨X, rfl⟩)]
       simp [Nest.lower, run, run₂, Nest.lower_bound_run (Or.inr ⟨R, rfl⟩), Lynx.Term.true]
@@ -8875,7 +8875,7 @@ defmodule STTDescrProofsTest do
             rw [eU, Nest.denD_tpt] at this
             exact this
         · intro h; exact Or.inl ⟨h, long u h⟩
-      have eq := Nest.elem_equal (Nest.ef_next node (d + 1)) gR.up_tc dR₂ same (m := δ + 100) (by omega)
+      have eq := Nest.elem_equal (Nest.level node (d + 1)).nxt gR.up_tc dR₂ same (m := δ + 100) (by omega)
       simp only [Lynx.apply_eq, «tuple_delete_upper:ensures/4»]
       rw [Nest.upper_bound_run gT.ub, eU]
       simp [run, run₂, Nest.upper_bound_run gR.ub, eq, Lynx.Term.true]
@@ -8948,7 +8948,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨-, -, dR₂, oR₂, tR₂⟩ := Nest.del_static_pts dTl i (by omega) run₂
       have same : ∀ q : Nest.PN node (d + 1), Nest.denD (Nest.lower (.map R)) q ↔ Nest.denD (.map R₂) q := fun q => by
         rw [Nest.lower, Nest.denD_rmDyn, sR, Nest.tdelSat oR₂ tR₂]
-      have eq := Nest.elem_equal (Nest.ef_next node (d + 1)) gR.low_tc dR₂ same (m := δ + 100) (by omega)
+      have eq := Nest.elem_equal (Nest.level node (d + 1)).nxt gR.low_tc dR₂ same (m := δ + 100) (by omega)
       simp only [Lynx.apply_eq, «tuple_delete_lower:ensures/4»]
       rw [Nest.lower_bound_run (Or.inr ⟨X, rfl⟩)]
       simp [Nest.lower, run, run₂, Nest.lower_bound_run (Or.inr ⟨R, rfl⟩), Lynx.Term.true]
@@ -9020,7 +9020,7 @@ defmodule STTDescrProofsTest do
         Nest.fetch_tuple (t := node) (n := d + 1) dU i (m := δ + 100) (by omega)
       · simp [runU] at hfU
       · simp [runU] at hfU
-      have ef := (Nest.level node (d + 1)).ef
+      have ef := (Nest.level node (d + 1)).lef
       -- Tuples of the static part are tuples of the upper bound.
       have inU : ∀ u, Nest.TT node (d + 1) (Nest.rmDyn X) u → Nest.TT node (d + 1) U u := fun u h => by
         have := gT.inv _ ((Nest.denD_rmDyn X _).mp ((Nest.denD_tpt u).mpr h))
@@ -9142,7 +9142,7 @@ defmodule STTDescrProofsTest do
         Nest.fetch_tuple (t := node) (n := d + 1) dS i (m := δ + 100) (by omega)
       · simp [runL] at hfU
       · simp [runL] at hfU
-      have ef := (Nest.level node (d + 1)).ef
+      have ef := (Nest.level node (d + 1)).lef
       cases hD : Lynx.Term.mapLookup X (.atom "dynamic") with
       | none =>
         -- A static type is its own lower bound.
@@ -9248,7 +9248,7 @@ defmodule STTDescrProofsTest do
           refine ⟨r, rfl, fun e => ?_⟩
           subst e; simp [Erlang.erlang.«/=/2»] at hvU
       obtain ⟨e₂, s₂⟩ := Nest.vals_static dU (by omega) run₂ nb₂
-      have ef := (Nest.level node (d + 1)).ef
+      have ef := (Nest.level node (d + 1)).lef
       cases hD : Lynx.Term.mapLookup X (.atom "dynamic") with
       | none =>
         -- A static type: its values are their own upper bound.
@@ -9338,7 +9338,7 @@ defmodule STTDescrProofsTest do
           refine ⟨r, rfl, fun e => ?_⟩
           subst e; simp [Erlang.erlang.«/=/2»] at hvU
       obtain ⟨e₂, s₂⟩ := Nest.vals_static dS (by omega) run₂ nb₂
-      have ef := (Nest.level node (d + 1)).ef
+      have ef := (Nest.level node (d + 1)).lef
       cases hD : Lynx.Term.mapLookup X (.atom "dynamic") with
       | none =>
         -- A static type: its values are their own lower bound.
@@ -9406,8 +9406,8 @@ defmodule STTDescrProofsTest do
         cases κ with
         | atom s => simp [Nest.KeysOf]
         | dom k i => simp [Nest.KeysOf]
-      have hterm : (Nest.level node d).E (.atom "term") := (Nest.level node d).ef.term
-      obtain ⟨k, rom, key⟩ := Nest.open_map_run a ((Nest.level node d).ef.static hterm) (δ + 99)
+      have hterm : (Nest.level node d).E (.atom "term") := (Nest.level node d).lef.term
+      obtain ⟨k, rom, key⟩ := Nest.open_map_run a ((Nest.level node d).lef.static hterm) (δ + 99)
       rcases Nest.arrows_static_ok hs with rfl | ⟨X, rfl, sX⟩
       · simp only [Lynx.apply_eq, «map_get_fetch_key:ensures/4»]
         simp [rA, Nest.get_map_term, Nest.fetch_map_term, Lynx.Term.true]
@@ -9444,7 +9444,7 @@ defmodule STTDescrProofsTest do
           · intro hx
             obtain ⟨w, hw, wa⟩ := s₂ x hx
             exact ⟨w, hw, .atom a, (keyA _).mpr rfl, wa⟩
-        simp [rA, grun, frun, Nest.elem_equal (Nest.level node d).ef hT he sem (m := δ + 100)
+        simp [rA, grun, frun, Nest.elem_equal (Nest.level node d).lef hT he sem (m := δ + 100)
           (by rw [Nest.level_K] at hm ⊢; omega), Lynx.Term.true]
       """
     )
@@ -9482,7 +9482,7 @@ defmodule STTDescrProofsTest do
       · rw [run] at hg; simp at hg
       · rw [run] at hg; simp at hg
       obtain ⟨H, rH, dH, -, sH⟩ := Nest.keys_hold_run (t := node) (n := d) as ks ha hks
-        ((Nest.level node d).ef.static hT) hT (m := δ + 100) (by omega)
+        ((Nest.level node d).lef.static hT) hT (m := δ + 100) (by omega)
       have sub := Nest.next_sub (Or.inr ⟨X, rfl, sX⟩) dH (m := δ + 100) (by omega)
       rw [Nest.bp_true.mpr (show Nest.SubN node d (.map X) H from fun p hp => by
         obtain ⟨w, hw⟩ := Nest.pt_map p (only.1 p hp)
@@ -9539,7 +9539,7 @@ defmodule STTDescrProofsTest do
       · rw [run] at hg; simp at hg
       · rw [run] at hg; simp at hg
       obtain ⟨H, rH, dH, -, sH⟩ := Nest.keys_hold_run (t := node) (n := d + 1) as ks ha hks
-        ((Nest.level node (d + 1)).ef.static del) del (m := δ + 100) (by omega)
+        ((Nest.level node (d + 1)).lef.static del) del (m := δ + 100) (by omega)
       have sub := Nest.next_sub (Or.inr ⟨X, rfl, sX⟩) dH (m := δ + 100) (by omega)
       rw [rH, Lynx.Except.ok_bind, sub, Except.ok.injEq] at hsub
       have incl := Nest.bp_true.mp (Nest.boolAtom_inj (q := Bool.true) hsub)
@@ -9553,7 +9553,7 @@ defmodule STTDescrProofsTest do
         · cases e; exact h
       simp only [Lynx.apply_eq, «map_get_least:ensures/6»]
       simp [rY, run, Erlang.erlang.«element/2»,
-        (Nest.level node (d + 1)).ef.subc hT del sem (δ + 100) (by rw [Nest.level_K]; omega), Lynx.Term.true]
+        (Nest.level node (d + 1)).lef.subc hT del sem (δ + 100) (by rw [Nest.level_K]; omega), Lynx.Term.true]
       """
     )
 
@@ -9602,9 +9602,9 @@ defmodule STTDescrProofsTest do
         exact ⟨w, (hw X).mp hv⟩
       obtain ⟨as, ks, rfl, rfl, ha, hks⟩ := Nest.keys_ok hk
       obtain ⟨Y, rs, neg, ds, rY, rS, ok, sk⟩ := Nest.key_split (t := node) (n := d) as ks ha hks (m := δ + 100) (by omega)
-      have hn := (Nest.level node d).ef.none
+      have hn := (Nest.level node d).lef.none
       obtain ⟨H, rH, dH, -, sH⟩ := Nest.keys_hold_run (t := node) (n := d) as ks ha hks
-        ((Nest.level node d).ef.static hn) hn (m := δ + 100) (by omega)
+        ((Nest.level node d).lef.static hn) hn (m := δ + 100) (by omega)
       have sub := Nest.next_sub (Or.inr ⟨X, rfl, sX⟩) dH (m := δ + 100) (by omega)
       obtain ⟨res, run, ⟨rfl, nonly⟩ | ⟨rfl, -, none⟩ | ⟨T, rfl, -, -, ⟨x, hx⟩, sT⟩⟩ :=
         Nest.get_map (t := node) (n := d) (Or.inr ⟨X, rfl, sX⟩) ok hm rS
@@ -9621,7 +9621,7 @@ defmodule STTDescrProofsTest do
           rw [wκ] at this
           rcases this with h' | ⟨x', e, h'⟩
           · cases h'
-          · exact (Nest.level node d).ef.den_none x' h'] at sub
+          · exact (Nest.level node d).lef.den_none x' h'] at sub
         simp only [Lynx.apply_eq, «map_get_error:ensures/5»]
         simp [rY, run, Erlang.erlang.«==/2», Elixir.Module.Types.Descr.«none/0», rH, sub, Lynx.Term.true]
       """
@@ -9736,14 +9736,14 @@ defmodule STTDescrProofsTest do
           Nest.denMF (Nest.level node (d + 1)).E (Nest.level node (d + 1)).den b w = Bool.true := fun w => by
         simp [Nest.MT, hb]
       obtain ⟨P, rP, dP, sP⟩ := Nest.pair_run (t := node) (n := d + 1) (Or.inl (Nest.atomT_de a)) hT (Nest.atomT_static a)
-        ((Nest.level node (d + 1)).ef.static hT)
+        ((Nest.level node (d + 1)).lef.static hT)
       have incl : ∀ y : Nest.PN node (d + 1), Nest.denD P y → Nest.denD inner y := by
         intro y hy
         obtain ⟨w', hw', k, x, rfl, hk, hx⟩ := (sP y).mp hy
         obtain ⟨w, hw, κ, hκ, wκ⟩ := (sT x).mp hx
         obtain rfl := (keyA κ).mp hκ
         exact (Nest.same_tuple dI hw').mpr (sI.1 w ((mt w).mp hw) a x wκ k hk)
-      obtain ⟨k', rlist, rnel⟩ := Nest.list_run ((Nest.ef_next node (d + 1)).static dP) (δ + 100)
+      obtain ⟨k', rlist, rnel⟩ := Nest.list_run ((Nest.level node (d + 1)).nxt.static dP) (δ + 100)
       have one := Nest.atom_one a
       simp only [Lynx.Term.list] at one
       rcases hL with ⟨rfl, emp⟩ | ⟨nil, k, rfl, -⟩
@@ -9840,7 +9840,7 @@ defmodule STTDescrProofsTest do
           exact absurd this.symm nkd
         · simpa using hY.kinds k hk ka
       obtain ⟨P, rP, dP, sP⟩ := Nest.pair_run (t := node) (n := d + 1) (Or.inl hY.de) hT
-        (Or.inr (Or.inl ⟨_, rfl, (Nest.de_map hY.de).static⟩)) ((Nest.level node (d + 1)).ef.static hT)
+        (Or.inr (Or.inl ⟨_, rfl, (Nest.de_map hY.de).static⟩)) ((Nest.level node (d + 1)).lef.static hT)
       have incl : ∀ y : Nest.PN node (d + 1), Nest.denD P y → Nest.denD inner y := by
         intro y hy
         obtain ⟨w', hw', k, x, rfl, hk, hx⟩ := (sP y).mp hy
@@ -9848,7 +9848,7 @@ defmodule STTDescrProofsTest do
         obtain ⟨kk, i, rfl, hkk⟩ := (keyK κ).mp hκ
         exact (Nest.same_tuple dI hw').mpr (sI.2.1 w ((mt w).mp hw) kk i x wκ k
           (by rw [hkk]; exact kY _ ((Nest.den_succ hY.de _).mp hk)))
-      obtain ⟨k', rlist, rnel⟩ := Nest.list_run ((Nest.ef_next node (d + 1)).static dP) (δ + 100)
+      obtain ⟨k', rlist, rnel⟩ := Nest.list_run ((Nest.level node (d + 1)).nxt.static dP) (δ + 100)
       rcases hL with ⟨rfl, emp⟩ | ⟨nil, k, rfl, -⟩
       · exfalso
         obtain ⟨v, hv, pv⟩ := hY.wit kd (by simp) nkd
@@ -9914,14 +9914,14 @@ defmodule STTDescrProofsTest do
         Nest.get_map (t := node) (n := d + 1) (Or.inr ⟨X, rfl, sX⟩) ok (by omega) rS
       · rw [run] at hg; simp at hg
       · rw [run] at hg; simp at hg
-      obtain ⟨P, rP, dP, sP⟩ := Nest.pair_run (t := node) (n := d + 1) (Nest.level node (d + 1)).ef.term hT (Or.inl rfl)
-        ((Nest.level node (d + 1)).ef.static hT)
+      obtain ⟨P, rP, dP, sP⟩ := Nest.pair_run (t := node) (n := d + 1) (Nest.level node (d + 1)).lef.term hT (Or.inl rfl)
+        ((Nest.level node (d + 1)).lef.static hT)
       have incl : ∀ y : Nest.PN node (d + 1), Nest.denD inner y → Nest.denD P y := by
         intro y hy
         obtain ⟨w', hw', k, x, rfl, w, hw, κ, wκ⟩ := sI.2.2 y hy
-        exact (sP y).mpr ⟨[k, x], hw', k, x, rfl, (Nest.level node (d + 1)).ef.den_term k,
+        exact (sP y).mpr ⟨[k, x], hw', k, x, rfl, (Nest.level node (d + 1)).lef.den_term k,
           (sT x).mpr ⟨w, (mt w).mpr hw, κ, allK κ, wκ⟩⟩
-      obtain ⟨k', rlist, -⟩ := Nest.list_run ((Nest.ef_next node (d + 1)).static dP) (δ + 100)
+      obtain ⟨k', rlist, -⟩ := Nest.list_run ((Nest.level node (d + 1)).nxt.static dP) (δ + 100)
       have e : Elixir.Module.Types.Descr.«list/1» (D (δ + 100)) P = .ok (Nest.lTy Bool.true k' P) := rlist
       have dQ := Nest.lTy_de Bool.true k' dP
       rcases hL with ⟨rfl, -⟩ | ⟨nil, k, rfl, -⟩

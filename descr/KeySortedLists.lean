@@ -270,7 +270,7 @@ theorem mpd_run {m : Nat} (hm : (level t n).K ≤ m) {v : Term} (hv : (level t n
   · simp only [q, ↓reduceIte]
     have e21 : s1 = s2 := by have := (atom_compareExact_eq _ _).mp q; simp at this; exact this
     subst e21
-    obtain ⟨c, hc, rc, sc, -⟩ := (level t n).ef.union hv1 hv
+    obtain ⟨c, hc, rc, sc⟩ := (level t n).lef.union hv1 hv
     obtain ⟨dl', run, hd', keys, sem⟩ := ih dl ks (by simp at len ⊢; omega) hdt sk'.2 ka'
     refine ⟨(.atom s1, c) :: dl', ?_, ⟨skl_cons.2 ⟨fun y hy => ?_, hd'.1⟩, ?_⟩, ?_, fun s => ?_⟩
     · simp [rc m hm, run, fieldsTerm_cons]
@@ -429,7 +429,7 @@ theorem step_domain {m : Nat} (hm : (level t n).K ≤ m) (ks : List Term) (hks :
       ∀ s, ((mapLookup dl' (.atom s)).isNone ↔ (mapLookup dl (.atom s)).isNone ∧ Term.atom s ∉ ks) ∧
         ∀ U', mapLookup dl' (.atom s) = some U' → ∀ x, (level t n).den U' x ↔
           ((∃ U, mapLookup dl (.atom s) = some U ∧ (level t n).den U x) ∨ (Term.atom s ∈ ks ∧ (level t n).den v x)) := by
-  have sv := (level t n).ef.static hv
+  have sv := (level t n).lef.static hv
   obtain ⟨R, ru, sr, mr⟩ := usort_atoms ks hks
   obtain ⟨dl', run, hd', keys, sem⟩ := mpd_run hm hv (dl.length + R.length) dl R (Nat.le_refl _) hd sr
     (fun k hk => hks k ((mr k).mp hk))
@@ -511,7 +511,7 @@ theorem fold_pairs {m : Nat} (hm : (level t n).K ≤ m) : ∀ (rest P : List Ter
   | [], P, _, dl, b, hd, hs => ⟨dl, b, by simp [Erlang.lists.«foldl_1/3»], hd, by simpa using hs⟩
   | p :: rest, P, hr, dl, b, hd, hs => by
     rcases hr p (by simp) with ⟨a, v, o, rfl, hv⟩ | ⟨ks, v, rfl, hks, hv⟩
-    · obtain ⟨b', st⟩ := step_field m a ((level t n).ef.static hv) o (fieldsRev P) dl b
+    · obtain ⟨b', st⟩ := step_field m a ((level t n).lef.static hv) o (fieldsRev P) dl b
       have e : fieldsRev (P ++ [Term.tuple #[.atom a, .tuple #[v, boolAtom o]]]) =
           .tuple #[.atom a, .tuple #[v, boolAtom o]] :: fieldsRev P := by
         unfold fieldsRev
@@ -732,7 +732,7 @@ theorem descr_leaf {m : Nat} (hm : (level t n).K ≤ m) (tag : String) (ht : tag
     · simp only [toL, List.pairwise_map]; exact sr
   have look : ∀ s, mapLookup (toL R) (.atom s) = (USort.lk fk (.atom s) (fieldsRev fs)).map fv := fun s => by
     rw [lookup_toL s R shape, er]
-  have hnone : ∀ x, ¬(level t n).den (.map []) x := (level t n).ef.den_none
+  have hnone : ∀ x, ¬(level t n).den (.map []) x := (level t n).lef.den_none
   unfold Elixir.Module.Types.Descr.«map_descr/2»
   simp only [rp, Lynx.Except.ok_bind]
   have hk : ∀ e ∈ dl, ∃ s ∈ domainKinds, e.1 = .atom s := hs.1
@@ -769,7 +769,7 @@ theorem descr_leaf {m : Nat} (hm : (level t n).K ≤ m) (tag : String) (ht : tag
         obtain ⟨s, ms, rfl⟩ := List.mem_map.mp hk'
         refine ⟨⟨s, rfl, ms⟩, ?_⟩
         cases hl : mapLookup (d :: dl) (.atom s) with
-        | none => exact (level t n).ef.term
+        | none => exact (level t n).lef.term
         | some U =>
           obtain ⟨e', he', rfl⟩ := lookup_mem hl
           exact (hd.2 e' he').2
@@ -789,7 +789,7 @@ theorem descr_leaf {m : Nat} (hm : (level t n).K ≤ m) (tag : String) (ht : tag
       cases hl : mapLookup (d :: dl) (.atom kind) with
       | none =>
         have na : ¬DomAny fs kind := sk.1.mp (by simp [hl])
-        cases o <;> simp [CKind, na, (level t n).ef.den_term]
+        cases o <;> simp [CKind, na, (level t n).lef.den_term]
       | some U =>
         have da : DomAny fs kind := Classical.byContradiction fun h => by have := sk.1.mpr h; simp [hl] at this
         cases o with
@@ -825,7 +825,7 @@ theorem descr_maps {m : Nat} (hm : (level t n).K ≤ m) (tag : String) (ht : tag
   refine ⟨_, run, mapsOf_congr (mapsOf_one _ (mleaf_field g sl key)) fun w => ?_⟩
   simp only [MT, mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some, Option.some.injEq,
     exists_eq_left', equalExact_eq_decide]
-  rw [denMF_leaf (level t n).ef.optBase sl g]
+  rw [denMF_leaf (level t n).lef.optBase sl g]
   constructor
   · intro ms
     refine ⟨fun s => ?_, fun k i => (tags _ (domKind_mem k) _).mp (ms.doms k i)⟩
@@ -1051,7 +1051,7 @@ theorem dv_run {m : Nat} (hm : (level t n).K ≤ m) (s : String) : ∀ (rest P :
           rw [Term.list_cons, Elixir.STTDescrProofsTest.«domain_value/4».eq_def]
           simp only [boolAtom, ↓reduceIte] at run
           simp [is_list_list, ki, boolAtom, exact_ok, run]
-        · obtain ⟨c, hc, rc, sc, -⟩ := (level t n).ef.union he hv
+        · obtain ⟨c, hc, rc, sc⟩ := (level t n).lef.union he hv
           obtain ⟨U, run, hU, h1, h2⟩ := dv_run hm s rest (P ++ [Term.tuple #[Term.list ks, v]]) hr' c Bool.true hc
             (by simp [anyP, mem]) (fun _ x => by rw [memP, sc x, hd rfl x]; simp [mem])
           refine ⟨U, ?_, hU, by rw [app]; exact h1, fun h => absurd anyAll h⟩
@@ -1087,9 +1087,9 @@ theorem tag_value_run (tag : String) (ht : tag = "open" ∨ tag = "closed") :
       ∀ x, ((level t n).den T x ↔ tag = "open") := by
   rcases ht with rfl | rfl
   · exact ⟨_, by simp [Elixir.STTDescrProofsTest.«tag_value/1», Elixir.Module.Types.Descr.«term/0»],
-      (level t n).ef.term, fun x => by simp [(level t n).ef.den_term]⟩
+      (level t n).lef.term, fun x => by simp [(level t n).lef.den_term]⟩
   · exact ⟨_, by simp [Elixir.STTDescrProofsTest.«tag_value/1», Elixir.Module.Types.Descr.«none/0»],
-      (level t n).ef.none, fun x => by simp [(level t n).ef.den_none]⟩
+      (level t n).lef.none, fun x => by simp [(level t n).lef.den_none]⟩
 
 theorem domain_value_run {m : Nat} (hm : (level t n).K ≤ m) (tag : String) (ht : tag = "open" ∨ tag = "closed")
     (s : String) (fs : List Term) (h : ∀ p ∈ fs, CPair t n p) :
@@ -1187,7 +1187,7 @@ theorem sub_true {A B : Term} {QA QB : MW (level t n).V → Prop} (hA : MapsOf t
 theorem single_atom (s : String) {T : Term} (b : Bool) (he : (level t n).E T) (m : Nat) :
     ∃ H, Elixir.Module.Types.Descr.«open_map/1» (D (m + 1)) (Term.list [.tuple #[.atom s, .tuple #[T, boolAtom b]]]) =
       .ok H ∧ MapsOf t n H (fun w => FieldSem (level t n).den (.tuple #[T, boolAtom b]) (w (.atom s))) := by
-  have hv := (level t n).ef.static he
+  have hv := (level t n).lef.static he
   cases b
   · obtain ⟨k, run, key⟩ := open_map_run s hv m
     refine ⟨_, run, mapsOf_congr (mapsOf_one _ (mleaf_field (Or.inl rfl) (fieldsV_req he) key)) fun w => ?_⟩
@@ -1203,7 +1203,7 @@ theorem single_kind {d : String} (hd : d ∈ domainKinds) {U : Term} (he : (leve
     ∃ H, Elixir.Module.Types.Descr.«open_map/1» (D (m + 1)) (Term.list [.tuple #[Term.list [.atom d], U]]) = .ok H ∧
       MapsOf t n H (fun w => (d = "atom" → ∀ s, OkAt (level t n).den U (w (.atom s))) ∧
         ∀ k i, domKind k = d → OkAt (level t n).den U (w (.dom k i))) := by
-  obtain ⟨k, run, key⟩ := open_map_dom hd ((level t n).ef.static he) he m
+  obtain ⟨k, run, key⟩ := open_map_dom hd ((level t n).lef.static he) he m
   have fb : MField (level t n).E (.tuple #[.integer k, fieldsTerm (domL d U), .nil]) :=
     mleaf_field (Or.inr (Or.inr ⟨_, rfl, domsV_domL d he⟩)) (l := []) ⟨by simp, by simp⟩ key
   exact ⟨_, run, mapsOf_congr (mapsOf_one _ fb) fun w => mt_dom he k w⟩
@@ -1343,7 +1343,7 @@ theorem ctor_atom_least_core {tag : String} (ht : tag = "open" ∨ tag = "closed
       rw [fieldSem_mk] at hs
       simp [setK] at hs
       exact Or.inl hs
-  have sub := (level t (d + 1)).ef.subc eT ev sem (m + 1) (by omega)
+  have sub := (level t (d + 1)).lef.subc eT ev sem (m + 1) (by omega)
   simp only [Elixir.STTDescrProofsTest.«map_constructor_atom_least:ensures/7», rA, Lynx.Except.ok_bind]
   rcases opt with rfl | rfl
   · cases b <;> simp [Erlang.erlang.«element/2», sub, boolAtom, Lynx.Except.orElse]
@@ -1374,7 +1374,7 @@ theorem ctor_kind_least_core {tag : String} (ht : tag = "open" ∨ tag = "closed
     simp [setD, OkAt] at hs
     exact hs
   simp [Elixir.STTDescrProofsTest.«map_constructor_kind_least:ensures/6», rU,
-    (level t (d + 1)).ef.subc eU ev sem (m + 1) (by omega)]
+    (level t (d + 1)).lef.subc eU ev sem (m + 1) (by omega)]
 
 end
 
@@ -1395,7 +1395,7 @@ theorem empty_map_maps : MapsOf t n (.map [(.atom "map", .tuple #[.integer (-288
   refine mapsOf_congr (mapsOf_one _ (mleaf_field g sl key)) fun w => ?_
   simp only [MT, mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some, Option.some.injEq,
     exists_eq_left', equalExact_eq_decide]
-  rw [show (Term.nil : Term) = fieldsTerm [] from rfl, denMF_leaf (level t n).ef.optBase sl g]
+  rw [show (Term.nil : Term) = fieldsTerm [] from rfl, denMF_leaf (level t n).lef.optBase sl g]
   have none : ∀ (s : String) (o : Option (level t n).V), CKind (t := t) (n := n) "closed" [] s o ↔ o = none := by
     intro s o; cases o <;> simp [CKind, DomAny]
   constructor

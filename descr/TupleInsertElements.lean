@@ -169,7 +169,7 @@ end
 section
 variable {nd : Term} {E : Term → Prop} {V : Type} {den : Term → V → Prop} {tl : V → Prop} {K : Nat}
 
-theorem insL_els {tag : String} {l : List Term} {i : Nat} {x : Term} (ef : EF nd E V den tl K) (hl : ∀ e ∈ l, E e)
+theorem insL_els {tag : String} {l : List Term} {i : Nat} {x : Term} (ef : LEF E V den tl K) (hl : ∀ e ∈ l, E e)
     (hx : E x) : ∀ e ∈ insL tag l i x, E e := by
   have hf : ∀ e ∈ fillT tag l i, E e := by
     intro e me
@@ -187,7 +187,7 @@ theorem insL_els {tag : String} {l : List Term} {i : Nat} {x : Term} (ef : EF nd
     · exact hf e (List.mem_of_mem_drop me)
 
 /-- An inserted literal, as a tuple field, with the values of the literal with a value inserted. -/
-theorem insert_leaf (ef : EF nd E V den tl K) {tag : String} (g : tag = "open" ∨ tag = "closed") {l : List Term}
+theorem insert_leaf (ef : LEF E V den tl K) {tag : String} (g : tag = "open" ∨ tag = "closed") {l : List Term}
     (hl : ∀ e ∈ l, E e) {x : Term} (hx : E x) (i : Nat) {r : Term}
     (run : Elixir.Module.Types.Descr.«tuple_insert_leaf/4» (.atom tag) (Term.list l) (.integer i) x = .ok r) :
     TField E r ∧ ∀ w, denTF E den r w = Bool.true ↔ Ins (InT den (tag == "closed") l) i (den x) w := by
@@ -204,11 +204,11 @@ theorem insert_leaf (ef : EF nd E V den tl K) {tag : String} (g : tag = "open" �
   cases run
   have hl' := insL_els (i := i) (x := x) (tag := tag) ef hl hx
   refine ⟨tleaf_field g hl' key, fun w => ?_⟩
-  rw [denTF_leaf ef g hl', vT_lit ef.optBase g hl']
+  rw [denTF_leaf ef.optBase g hl', vT_lit ef.optBase g hl']
   exact inT_insL ef.den_term l i x fits w
 
 /-- `tuple_insert_leaves/4` inserts an element into the literals of a union of literals, and fails on other BDDs. -/
-theorem insert_leaves (ef : EF nd E V den tl K) {x : Term} (hx : E x) (i : Nat) :
+theorem insert_leaves (ef : LEF E V den tl K) {x : Term} (hx : E x) (i : Nat) :
     ∀ (ok : Term → Prop) (r : Term), Bdd ok r → (∀ t, ok t → TupleLit E t) → ∀ (acc res : Term), TField E acc →
       Elixir.Module.Types.Descr.«tuple_insert_leaves/4» r (.integer i) x acc = .ok res →
       TField E res ∧ ∀ w, denTF E den res w = Bool.true ↔
@@ -455,7 +455,7 @@ theorem inT_last {x : Term} : ∀ (A : List Term) (v : List V),
     exact ⟨v₁, y, [], rfl, h₁, hy, trivial⟩
 
 /-- `zip_empty_intersection?/2` finds a position where two literals have disjoint elements. -/
-theorem zip_empty_run (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) :
+theorem zip_empty_run (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) :
     ∀ (l₁ l₂ : List Term), (∀ e ∈ l₁, E e) → (∀ e ∈ l₂, E e) → ∃ b : Bool,
       Elixir.Module.Types.Descr.«zip_empty_intersection?/2» (D m) (Term.list l₁) (Term.list l₂) = .ok (boolAtom b) ∧
       (b = Bool.true → ∀ w, InT den Bool.false l₁ w → InT den Bool.false l₂ w → False)
@@ -463,7 +463,7 @@ theorem zip_empty_run (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) :
   | x :: l₁, [], _, _ => ⟨Bool.false, by simp [Elixir.Module.Types.Descr.«zip_empty_intersection?/2», boolAtom],
       by simp⟩
   | x :: l₁, y :: l₂, h₁, h₂ => by
-    obtain ⟨c, hc, rc, sc, -⟩ := ef.inter (h₁ x List.mem_cons_self) (h₂ y List.mem_cons_self)
+    obtain ⟨c, hc, rc, sc⟩ := ef.inter (h₁ x List.mem_cons_self) (h₂ y List.mem_cons_self)
     obtain ⟨e, re, se⟩ := empty_bool ef hc hm
     cases e
     · obtain ⟨b, rb, sb⟩ := zip_empty_run ef hm l₁ l₂ (fun e me => h₁ e (List.mem_cons_of_mem _ me))
@@ -489,7 +489,7 @@ theorem content_nil (d : Dispatcher) (acc tag neg nl : Term) :
   conv => rhs; rw [Elixir.Module.Types.Descr.«tuple_elim_content/4».eq_def]
 
 /-- `tuple_elim_content/4` splits the tuples of a literal outside a negated one at the first position outside it. -/
-theorem elim_content (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) {tag : String} (g : tag = "open" ∨ tag = "closed") :
+theorem elim_content (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {tag : String} (g : tag = "open" ∨ tag = "closed") :
     ∀ (nl acc l : List Term), (∀ e ∈ nl, E e) → (∀ e ∈ acc, E e) → (∀ e ∈ l, E e) →
       (tag = "closed" → nl.length ≤ l.length) →
       ∃ P, Elixir.Module.Types.Descr.«tuple_elim_content/4» (D m) (Term.list acc) (.atom tag) (Term.list l) (Term.list nl) =
@@ -531,8 +531,8 @@ theorem elim_content (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) {tag : S
       | cons ty rest =>
         exact ⟨ty, rest, hl ty List.mem_cons_self, fun e me => hl e (List.mem_cons_of_mem _ me), rfl, fun _ => Iff.rfl,
           fun h => by have := fit h; simp at this; omega⟩
-    obtain ⟨df, hdf, rdf, sdf, -⟩ := ef.diff hty hneg
-    obtain ⟨mt, hmt, rmt, smt, -⟩ := ef.inter hty hneg
+    obtain ⟨df, hdf, rdf, sdf⟩ := ef.diff hty hneg
+    obtain ⟨mt, hmt, rmt, smt⟩ := ef.inter hty hneg
     obtain ⟨ed, red, sed⟩ := empty_bool ef hdf hm
     obtain ⟨em, rem, sem⟩ := empty_bool ef hmt hm
     -- The pieces whose first position outside the negated literal is this one.
@@ -666,7 +666,7 @@ theorem sizes_sem {l : List Term} {i m : Nat} (hl : l.length ≤ i) (hterm : ∀
     exact ⟨_, ⟨w.length, ⟨w.length - i, by omega, by omega⟩, rfl⟩,
       (pieceIn_closedFill (by omega) hterm w).mpr ⟨a, rfl⟩⟩
 
-theorem sizes_piece (ef : EF nd E V den tl K) {l : List Term} (hl : ∀ e ∈ l, E e) {i m : Nat} :
+theorem sizes_piece (ef : LEF E V den tl K) {l : List Term} (hl : ∀ e ∈ l, E e) {i m : Nat} :
     ∀ p ∈ ((List.range' i (m - i)).map (closedFill l)).reverse, Piece E p := by
   intro p mp
   simp only [List.mem_reverse, List.mem_map] at mp
@@ -677,7 +677,7 @@ theorem sizes_piece (ef : EF nd E V den tl K) {l : List Term} (hl : ∀ e ∈ l,
   · rw [List.eq_of_mem_replicate me]; exact ef.term
 
 /-- `tuple_elim_size/5` gives the tuples of an open literal of sizes outside a negated literal. -/
-theorem elim_size_open (ef : EF nd E V den tl K) {ntag : String} (ng : ntag = "open" ∨ ntag = "closed") {l : List Term}
+theorem elim_size_open (ef : LEF E V den tl K) {ntag : String} (ng : ntag = "open" ∨ ntag = "closed") {l : List Term}
     (hl : ∀ e ∈ l, E e) (m : Nat) (fit : ntag = "closed" → l.length ≤ m + 1) :
     ∃ P, Elixir.Module.Types.Descr.«tuple_elim_size/5» (.integer l.length) (.integer m) (.atom "open") (Term.list l)
         (.atom ntag) = .ok (Term.list P) ∧ (∀ p ∈ P, Piece E p) ∧
@@ -741,7 +741,7 @@ theorem tag_closed {tag : String} (g : tag = "open" ∨ tag = "closed") :
   rcases g with rfl | rfl <;> simp [Erlang.erlang.«==/2», boolAtom]
 
 /-- `tuple_eliminate_single_negation/3` gives literals holding the tuples of a literal outside a negated literal. -/
-theorem elim_single (ef : EF nd E V den tl K) {m : Nat} (hm : K ≤ m) {tag ntag : String} (g : tag = "open" ∨ tag = "closed")
+theorem elim_single (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {tag ntag : String} (g : tag = "open" ∨ tag = "closed")
     (ng : ntag = "open" ∨ ntag = "closed") {l nl : List Term} (hl : ∀ e ∈ l, E e) (hnl : ∀ e ∈ nl, E e) :
     ∃ P, Elixir.Module.Types.Descr.«tuple_eliminate_single_negation/3» (D m) (.atom tag) (Term.list l)
         (.tuple #[.atom ntag, Term.list nl]) = .ok (Term.list P) ∧ (∀ p ∈ P, Piece E p) ∧
@@ -852,7 +852,7 @@ section
 variable {nd : Term} {E : Term → Prop} {V : Type} {den : Term → V → Prop} {tl : V → Prop} {K : Nat}
 
 /-- `tuple_eliminate_negations/3` gives literals holding the tuples of a line. -/
-theorem elim_negs (ef : EF nd E V den tl K) {n : Nat} (hn : K ≤ n) {tag : String} (g : tag = "open" ∨ tag = "closed")
+theorem elim_negs (ef : LEF E V den tl K) {n : Nat} (hn : K ≤ n) {tag : String} (g : tag = "open" ∨ tag = "closed")
     {l : List Term} (hl : ∀ e ∈ l, E e) (negs : List Term) (lits : ∀ N ∈ negs, TupleLit E N) :
     ∃ P, Elixir.Module.Types.Descr.«tuple_eliminate_negations/3» (D (n + 2)) (.atom tag) (Term.list l) (Term.list negs) =
         .ok (Term.list P) ∧ (∀ p ∈ P, Piece E p) ∧
@@ -910,7 +910,7 @@ theorem elim_negs (ef : EF nd E V den tl K) {n : Nat} (hn : K ≤ n) {tag : Stri
   exact ⟨P, by simpa [Elixir.Module.Types.Descr.«tuple_eliminate_negations/3»] using run, tP, sP⟩
 
 /-- `tuple_bdd_to_dnf_no_negations/1` gives literals holding the tuples of a BDD. -/
-theorem no_negs (ef : EF nd E V den tl K) {n : Nat} (hn : K ≤ n) {r : Term} (wr : Bdd (TLit E) r) :
+theorem no_negs (ef : LEF E V den tl K) {n : Nat} (hn : K ≤ n) {r : Term} (wr : Bdd (TLit E) r) :
     ∃ P, Elixir.Module.Types.Descr.«tuple_bdd_to_dnf_no_negations/1» (D (n + 3)) r = .ok (Term.list P) ∧
       (∀ p ∈ P, Piece E p) ∧ ∀ w, (∃ p ∈ P, PieceIn den p w) ↔ eval (valT E den w) r = Bool.true := by
   obtain ⟨all, run, tl', sl⟩ := dnf_tuple (den := den) ef.opsU ef.msemZ (m := n + 3) (by omega) wr (fun t h => h.1) []
@@ -1003,7 +1003,7 @@ theorem ins_exists {P : List Term} {Q : Term → List V → Prop} {i : Nat} {R :
   · rintro ⟨p, mp, w₁, y, w₂, e, len, hy, h⟩; exact ⟨w₁, y, w₂, e, len, hy, p, mp, h⟩
 
 /-- The fold of `tuple_insert_static/3` inserts an element into each literal and unites them. -/
-theorem insert_pieces (ef : EF nd E V den tl K) {x : Term} (hx : E x) (i : Nat) (P : List Term) (tP : ∀ p ∈ P, Piece E p)
+theorem insert_pieces (ef : LEF E V den tl K) {x : Term} (hx : E x) (i : Nat) (P : List Term) (tP : ∀ p ∈ P, Piece E p)
     {m : Nat} {res : Term}
     (run : Erlang.lists.«foldl/3» (D m) (.function false "Elixir.Module.Types.Descr" "-tuple_insert_static/3-fun-0-" 2
       #[.integer i, x]) (.atom "bdd_bot") (Term.list P) = .ok res) :
@@ -1034,7 +1034,7 @@ theorem insert_pieces (ef : EF nd E V den tl K) {x : Term} (hx : E x) (i : Nat) 
       · exact Or.inl ((ins_congr fun u => pieceIn_iff).mp hq)
 
 /-- `tuple_insert_static/3` inserts an element into the tuple field of a map. -/
-theorem insert_static (ef : EF nd E V den tl K) {n : Nat} (hn : K ≤ n) {X : List (Term × Term)} {b : Term}
+theorem insert_static (ef : LEF E V den tl K) {n : Nat} (hn : K ≤ n) {X : List (Term × Term)} {b : Term}
     (hb : mapLookup X (.atom "tuple") = some b) (fb : TField E b) {x : Term} (hx : E x) (i : Nat) {res : Term}
     (run : Elixir.Module.Types.Descr.«tuple_insert_static/3» (D (n + 3)) (.map X) (.integer i) x = .ok res) :
     ∃ b', res = .map (mapPut (.atom "tuple") b' X) ∧ TField E b' ∧
@@ -1139,7 +1139,8 @@ theorem insert_tuple {X : List (Term × Term)} (hX : DE (level t n).E (.map X)) 
       (∀ v : PN t n, denD (.map Y) v → v.1.1 = "tuple") ∧ ∀ w, TT t n Y w ↔ Ins (TT t n X) i ((level t n).den x) w := by
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 3 := ⟨m - 3, by omega⟩
   have sX := de_map hX
-  have ef := (level t n).ef
+  have ef := (level t n).lef
+  have tz := @Level.tz (level t n)
   unfold Elixir.Module.Types.Descr.«tuple_insert_at_checked/3» at run
   simp only [Erlang.maps.«take/2», sX.static, Lynx.Except.ok_bind] at run
   cases hb : mapLookup X (.atom "tuple") with
@@ -1155,8 +1156,7 @@ theorem insert_tuple {X : List (Term × Term)} (hX : DE (level t n).E (.map X)) 
     have fb : TField (level t n).E b := fieldC_tuple (sX.fields "tuple" b hb)
     obtain ⟨dR, sR⟩ := rest_tuple hX
     have rE := next_empty dR (m := k + 3) (by omega)
-    obtain ⟨eb, reb, seb⟩ := tuple_empty_exact (level t n).ef fb []
-    have seb := seb (lh b + 1) (by omega) (safeT_nil _)
+    obtain ⟨eb, reb, seb⟩ := (level t n).tz fb
     have tt : ∀ w, TT t n X w ↔ denTF (level t n).E (level t n).den b w = Bool.true := fun w => by simp [TT, hb]
     have only : TOnly t n X ↔ (∀ v : PN t n, ¬denD (.map (rmT X)) v) ∧ eb = Bool.false := by
       constructor
@@ -1185,7 +1185,7 @@ theorem insert_tuple {X : List (Term × Term)} (hX : DE (level t n).E (.map X)) 
       by_cases z : i = 0
       · subst z
         exact ⟨Bool.true, by simp [Lynx.Except.orElse, Erlang.erlang.«==/2», boolAtom], fun _ w _ => Nat.zero_le _⟩
-      · obtain ⟨sz, rs, ss⟩ := size_at_least (level t n).ef (m := k + 3) (by omega) fb i (by omega)
+      · obtain ⟨sz, rs, ss⟩ := size_at_least (level t n).lef (level t n).tz (m := k + 3) (by omega) fb i (by omega)
         refine ⟨sz, ?_, fun h w hw => ss.mp h w ((tt w).mp hw)⟩
         have eq0 : Erlang.erlang.«==/2» (.integer (i : Int)) (.integer 0) = .ok (.atom "false") := by
           simp [Erlang.erlang.«==/2»]; omega
@@ -1200,7 +1200,7 @@ theorem insert_tuple {X : List (Term × Term)} (hX : DE (level t n).E (.map X)) 
     cases c <;> cases sz <;>
       simp [boolAtom, Lynx.Except.andAlso, Erlang.erlang.«/=/2», pure, Except.pure] at run
     have onlyX := sc rfl
-    obtain ⟨b', e, tb', sb'⟩ := insert_static (den := (level t n).den) (level t n).ef (n := k) (by omega) hb fb hx i run
+    obtain ⟨b', e, tb', sb'⟩ := insert_static (den := (level t n).den) (level t n).lef (n := k) (by omega) hb fb hx i run
     simp only [Term.map.injEq] at e
     subst e
     have ttY : ∀ w, TT t n (mapPut (.atom "tuple") b' X) w ↔ denTF (level t n).E (level t n).den b' w = Bool.true :=
@@ -1249,7 +1249,7 @@ section
 variable {nd : Term} {E : Term → Prop} {V : Type} {den : Term → V → Prop} {tl : V → Prop} {K : Nat}
 
 /-- `equal?/2` holds on element types with the same values. -/
-theorem elem_equal (ef : EF nd E V den tl K) {a b : Term} (ha : E a) (hb : E b) (h : ∀ v, den a v ↔ den b v) {m : Nat}
+theorem elem_equal (ef : LEF E V den tl K) {a b : Term} (ha : E a) (hb : E b) (h : ∀ v, den a v ↔ den b v) {m : Nat}
     (hm : K ≤ m) : Elixir.Module.Types.Descr.«equal?/2» (D m) a b = .ok (.atom "true") := by
   have s₁ := ef.subc ha hb (fun v => (h v).mp) m hm
   have s₂ := ef.subc hb ha (fun v => (h v).mpr) m hm
@@ -1269,7 +1269,7 @@ section
 variable {nd : Term} {E : Term → Prop} {V : Type} {den : Term → V → Prop} {tl : V → Prop} {K : Nat}
 
 /-- `tuple_pair_projection_keeps_full_snd?/2` checks for a value outside every negated pair. -/
-theorem keeps_snd (ef : EF nd E V den tl K) {n : Nat} (hn : K ≤ n) (P : List Term) (hP : ∀ p ∈ P, PairOk E p)
+theorem keeps_snd (ef : LEF E V den tl K) {n : Nat} (hn : K ≤ n) (P : List Term) (hP : ∀ p ∈ P, PairOk E p)
     {value : Term} (hv : E value) : ∃ s : Bool,
       Elixir.Module.Types.Descr.«tuple_pair_projection_keeps_full_snd?/2» (D (n + 1)) (Term.list P) value =
         .ok (boolAtom s) ∧
@@ -1323,7 +1323,7 @@ theorem split_at {i : Nat} {w : List V} (h : i ≤ w.length) : ∃ w₁ w₂, w 
   ⟨w.take i, w.drop i, by simp, by simp; omega⟩
 
 /-- One step of `tuple_delete_static/2`: a line without the element at an index, united with the accumulator. -/
-theorem delete_step (ef : EF nd E V den tl K) {n : Nat} (hn : K + 1 ≤ n) (i : Nat) {L : Term} (hL : TLine E L)
+theorem delete_step (ef : LEF E V den tl K) (tz : TupEx E V den (K + 1)) {n : Nat} (hn : K + 1 ≤ n) (i : Nat) {L : Term} (hL : TLine E L)
     (ne : ∃ v, InLine den L v ∧ i < List.length v) {acc : Term} (ha : TField E acc) :
     ∃ r, Elixir.Module.Types.Descr.«-tuple_delete_static/2-fun-1-/3» (D (n + 2)) (.integer i) L acc = .ok r ∧
       TField E r ∧ ∀ w, denTF E den r w = Bool.true ↔ denTF E den acc w = Bool.true ∨ Proj den L i w := by
@@ -1367,7 +1367,7 @@ theorem delete_step (ef : EF nd E V den tl K) {n : Nat} (hn : K + 1 ≤ n) (i : 
       rw [inLine_iff, sem v₁ y v₂ l₁, pairIn_iff, ← semP v₁ y v₂ l₁]
       simp only [not_exists, not_and]
     cases s
-    · obtain ⟨Q, rQ, qQ, sQ, fQ⟩ := project_pairs ef hn P okP hv hr ⟨w₀, hw₀⟩
+    · obtain ⟨Q, rQ, qQ, sQ, fQ⟩ := project_pairs ef tz hn P okP hv hr ⟨w₀, hw₀⟩
       have fQ := fQ ⟨y₀, hy₀⟩
       obtain ⟨u, ⟨tu, su⟩, ru⟩ := foldl_rel_at (m := n + 2) "Elixir.Module.Types.Descr" "-tuple_delete_static/2-fun-0-" #[]
         (fun pre a => TField E a ∧ ∀ w, denTF E den a w = Bool.true ↔
@@ -1429,7 +1429,7 @@ section
 variable {nd : Term} {E : Term → Prop} {V : Type} {den : Term → V → Prop} {tl : V → Prop} {K : Nat}
 
 /-- `tuple_delete_static/2` removes the element at an index from every tuple of a tuple type with long tuples. -/
-theorem delete_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 1 ≤ n) {Y : List (Term × Term)} {b : Term}
+theorem delete_static (ef : LEF E V den tl K) (tz : TupEx E V den (K + 1)) {n : Nat} (hn : K + 1 ≤ n) {Y : List (Term × Term)} {b : Term}
     (hb : mapLookup Y (.atom "tuple") = some b) (wb : Bdd (TLit E) b) (i : Nat)
     (long : ∀ v, denTF E den b v = Bool.true → i < List.length v) :
     ∃ r, Elixir.Module.Types.Descr.«tuple_delete_static/2» (D (n + 3)) (.map Y) (.integer i) =
@@ -1441,7 +1441,7 @@ theorem delete_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 1 ≤ n) {Y 
     #[.integer i] (fun pre a => TField E a ∧ ∀ w, denTF E den a w = Bool.true ↔ ∃ L ∈ pre, Proj den L i w) lines
     (fun pre L a mL ⟨ta, sa⟩ => by
       obtain ⟨hL, v, hv⟩ := tl' L mL
-      obtain ⟨c, rc, tc, sc⟩ := delete_step (den := den) ef hn i hL ⟨v, hv, long v ((inB v).mpr ⟨L, mL, hv⟩)⟩ ta
+      obtain ⟨c, rc, tc, sc⟩ := delete_step (den := den) ef tz hn i hL ⟨v, hv, long v ((inB v).mpr ⟨L, mL, hv⟩)⟩ ta
       refine ⟨c, ⟨tc, fun w => ?_⟩, ?_⟩
       · rw [sc, sa]
         simp only [List.mem_append, List.mem_singleton]
@@ -1480,8 +1480,7 @@ theorem only_run {X : List (Term × Term)} (hX : DE (level t n).E (.map X)) {b :
   have fb : TField (level t n).E b := fieldC_tuple (sX.fields "tuple" b hb)
   obtain ⟨dR, sR⟩ := rest_tuple hX
   have rE := next_empty dR (m := m) hm
-  obtain ⟨eb, reb, seb⟩ := tuple_empty_exact (level t n).ef fb []
-  have seb := seb (lh b + 1) (by omega) (safeT_nil _)
+  obtain ⟨eb, reb, seb⟩ := (level t n).tz fb
   have tt : ∀ w, TT t n X w ↔ denTF (level t n).E (level t n).den b w = Bool.true := fun w => by simp [TT, hb]
   have only : TOnly t n X ↔ (∀ v : PN t n, ¬denD (.map (rmT X)) v) ∧ eb = Bool.false := by
     constructor
@@ -1522,10 +1521,10 @@ theorem delete_tuple {Y : List (Term × Term)} (hY : DE (level t n).E (.map Y)) 
   obtain ⟨c, rc, sc⟩ := only_run hY hb (m := k + 3) (by omega)
   have c_true : c = Bool.true := sc.mpr onlyY
   subst c_true
-  obtain ⟨sz, rs, ss⟩ := size_at_least (level t n).ef (m := k + 3) (by omega) fb (i + 1) (by omega)
+  obtain ⟨sz, rs, ss⟩ := size_at_least (level t n).lef (level t n).tz (m := k + 3) (by omega) fb (i + 1) (by omega)
   have sz_true : sz = Bool.true := ss.mpr fun v hv => long v ((tt v).mpr hv)
   subst sz_true
-  obtain ⟨r, rr, tr, sr⟩ := delete_static (den := (level t n).den) (level t n).ef (n := k) (by omega) hb wb i
+  obtain ⟨r, rr, tr, sr⟩ := delete_static (den := (level t n).den) (level t n).lef (level t n).tz (n := k) (by omega) hb wb i
     fun v hv => long v ((tt v).mpr hv)
   have key : Elixir.Module.Types.Descr.«descr_key?/2» (.map Y) (.atom "tuple") = .ok (.atom "true") := by
     simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Term.true]
@@ -1620,7 +1619,7 @@ section
 variable {nd : Term} {E : Term → Prop} {V : Type} {den : Term → V → Prop} {tl : V → Prop} {K : Nat}
 
 /-- `tuple_insert_leaf/4` gives a tuple field on any literal. -/
-theorem insert_leaf_ok (ef : EF nd E V den tl K) {tag : String} (g : tag = "open" ∨ tag = "closed") {l : List Term}
+theorem insert_leaf_ok (ef : LEF E V den tl K) {tag : String} (g : tag = "open" ∨ tag = "closed") {l : List Term}
     (hl : ∀ e ∈ l, E e) {x : Term} (hx : E x) (i : Nat) :
     ∃ r, Elixir.Module.Types.Descr.«tuple_insert_leaf/4» (.atom tag) (Term.list l) (.integer i) x = .ok r ∧
       TField E r ∧ ∀ w, denTF E den r w = Bool.true ↔ Ins (InT den (tag == "closed") l) i (den x) w := by
@@ -1629,7 +1628,7 @@ theorem insert_leaf_ok (ef : EF nd E V den tl K) {tag : String} (g : tag = "open
   · exact ⟨_, run, insert_leaf ef g hl hx i run⟩
 
 /-- `tuple_insert_leaves/4` gives a type on the unions of literals `tuple_bdd_positive?/1` accepts. -/
-theorem insert_leaves_ok (ef : EF nd E V den tl K) {x : Term} (hx : E x) (i : Nat) :
+theorem insert_leaves_ok (ef : LEF E V den tl K) {x : Term} (hx : E x) (i : Nat) :
     ∀ (ok : Term → Prop) (r : Term), Bdd ok r → (∀ t, ok t → TupleLit E t) →
       Elixir.Module.Types.Descr.«tuple_bdd_positive?/1» r = .ok (boolAtom Bool.true) → ∀ acc, TField E acc →
       ∃ res, Elixir.Module.Types.Descr.«tuple_insert_leaves/4» r (.integer i) x acc = .ok res := by
@@ -1666,7 +1665,7 @@ theorem insert_leaves_ok (ef : EF nd E V den tl K) {x : Term} (hx : E x) (i : Na
         | skip
 
 /-- The fold of `tuple_insert_static/3` over literals without negations gives a type. -/
-theorem insert_pieces_ok (ef : EF nd E V den tl K) {x : Term} (hx : E x) (i : Nat) (P : List Term)
+theorem insert_pieces_ok (ef : LEF E V den tl K) {x : Term} (hx : E x) (i : Nat) (P : List Term)
     (tP : ∀ p ∈ P, Piece E p) {m : Nat} :
     ∃ res, Erlang.lists.«foldl/3» (D (m + 1)) (.function false "Elixir.Module.Types.Descr" "-tuple_insert_static/3-fun-0-" 2
       #[.integer i, x]) (.atom "bdd_bot") (Term.list P) = .ok res := by
@@ -1682,7 +1681,7 @@ theorem insert_pieces_ok (ef : EF nd E V den tl K) {x : Term} (hx : E x) (i : Na
   exact ⟨r, run⟩
 
 /-- `tuple_insert_static/3` gives a type on any tuple field. -/
-theorem insert_static_ok (ef : EF nd E V den tl K) {n : Nat} (hn : K ≤ n) {X : List (Term × Term)} {b : Term}
+theorem insert_static_ok (ef : LEF E V den tl K) {n : Nat} (hn : K ≤ n) {X : List (Term × Term)} {b : Term}
     (hb : mapLookup X (.atom "tuple") = some b) (fb : TField E b) {x : Term} (hx : E x) (i : Nat) :
     ∃ res, Elixir.Module.Types.Descr.«tuple_insert_static/3» (D (n + 3)) (.map X) (.integer i) x = .ok res := by
   have upd : ∀ b', Erlang.maps.«update/3» (.atom "tuple") b' (.map X) = .ok (.map (mapPut (.atom "tuple") b' X)) := by
@@ -1743,7 +1742,7 @@ theorem delete_cases {X : List (Term × Term)} (hX : DE (level t n).E (.map X)) 
       obtain ⟨c, rc, sc⟩ := only_run hX hb (m := k + 3) (by omega)
       have c_true : c = Bool.true := sc.mpr ok
       subst c_true
-      obtain ⟨sz, rs, ss⟩ := size_at_least (level t n).ef (m := k + 3) (by omega) fb (i + 1) (by omega)
+      obtain ⟨sz, rs, ss⟩ := size_at_least (level t n).lef (level t n).tz (m := k + 3) (by omega) fb (i + 1) (by omega)
       have sz_false : sz = Bool.false := by
         cases sz
         · rfl
@@ -1779,7 +1778,7 @@ theorem delete_cases {X : List (Term × Term)} (hX : DE (level t n).E (.map X)) 
         · rfl
         · exact absurd (sc.mp rfl) ok
       subst c_false
-      obtain ⟨sz, rs, -⟩ := size_at_least (level t n).ef (m := k + 3) (by omega) fb (i + 1) (by omega)
+      obtain ⟨sz, rs, -⟩ := size_at_least (level t n).lef (level t n).tz (m := k + 3) (by omega) fb (i + 1) (by omega)
       have key : Elixir.Module.Types.Descr.«descr_key?/2» (.map X) (.atom "tuple") = .ok (.atom "true") := by
         simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Term.true]
       have rs' : Elixir.Module.Types.Descr.«tuple_of_size_at_least_static?/2» (D (k + 3)) (.map [(.atom "tuple", b)])
@@ -1820,7 +1819,7 @@ theorem same_fetch {X Y : List (Term × Term)} (hX : DE (level t n).E (.map X)) 
         exact s₁ v₁ y v₂ l₁ h
     refine ⟨_, _, ra, rb, ?_⟩
     simp only [«same_fetch?/2»]
-    exact elem_equal (level t n).ef he hf sem (by omega)
+    exact elem_equal (level t n).lef he hf sem (by omega)
 
 theorem tt_single (r : Term) (w : List (level t n).V) :
     TT t n [(.atom "tuple", r)] w ↔ denTF (level t n).E (level t n).den r w = Bool.true := by
@@ -1999,15 +1998,15 @@ theorem insert_checked_ok {X : List (Term × Term)} (hX : DE (level t n).E (.map
         .ok (boolAtom Bool.true) := by
     by_cases z : i = 0
     · subst z; simp [Lynx.Except.orElse, Erlang.erlang.«==/2», boolAtom]
-    · obtain ⟨sz, rs, ss⟩ := size_at_least (level t n).ef (m := k + 3) (by omega) fb i (by omega)
+    · obtain ⟨sz, rs, ss⟩ := size_at_least (level t n).lef (level t n).tz (m := k + 3) (by omega) fb i (by omega)
       have sz_true : sz = Bool.true := ss.mpr fun w hw => long w (by simp [TT, hb, hw])
       subst sz_true
       have eq0 : Erlang.erlang.«==/2» (.integer (i : Int)) (.integer 0) = .ok (.atom "false") := by
         simp [Erlang.erlang.«==/2»]; omega
       rw [size_map _ hb, eq0]
       simpa [Lynx.Except.orElse] using rs
-  obtain ⟨res, rres⟩ := insert_static_ok (den := (level t n).den) (level t n).ef (n := k) (by omega) hb fb hx i
-  obtain ⟨b', rfl, -⟩ := insert_static (den := (level t n).den) (level t n).ef (n := k) (by omega) hb fb hx i rres
+  obtain ⟨res, rres⟩ := insert_static_ok (den := (level t n).den) (level t n).lef (n := k) (by omega) hb fb hx i
+  obtain ⟨b', rfl, -⟩ := insert_static (den := (level t n).den) (level t n).lef (n := k) (by omega) hb fb hx i rres
   refine ⟨mapPut (.atom "tuple") b' X, ?_⟩
   unfold Elixir.Module.Types.Descr.«tuple_insert_at_checked/3»
   simp only [Erlang.maps.«take/2», sX.static, Lynx.Except.ok_bind]

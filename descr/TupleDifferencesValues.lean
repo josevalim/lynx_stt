@@ -3675,6 +3675,75 @@ instance {K : Nat} {TF LF MF : Term → Prop} {TV LV MV : (Term → Bool) → Pr
 theorem Kinds.cg {K : Nat} {TF LF MF : Term → Prop} {TV LV MV : (Term → Bool) → Prop}
     (ks : Kinds K TF LF MF TV LV MV) : KindsCongr TF LF MF TV LV MV := ks.ops.cg
 
+/-- A structural kind as `KindOk`, except that emptiness and disjointness need only be exact with no seen set:
+what kinds over element classes whose checks are exact only from scratch provide. -/
+structure KindOkZ (K : Nat) (name : String) (F : Term → Prop) (Val : (Term → Bool) → Prop) : Prop
+    extends KindOps K name F Val where
+  opt_union : ∀ {x y} (S : List (Term × Term)) {m}, F x → F y → K ≤ m → ∃ w,
+    Elixir.Module.Types.Descr.«opt_union/4» (D m) (.atom name) x y (.map S) = .ok w ∧ F w ∧
+    ∀ p : Point, Val p.2.2 → dn name (some w) p = (dn name (some x) p || dn name (some y) p)
+  opt_inter : ∀ {x y} (S : List (Term × Term)) {m}, F x → F y → K ≤ m → ∃ w,
+    Elixir.Module.Types.Descr.«opt_intersection/4» (D m) (.atom name) x y (.map S) = .ok w ∧
+    (kept (.atom name, w) = Bool.true → F w) ∧
+    ∀ p : Point, Val p.2.2 → dn name (keptO name w) p = (dn name (some x) p && dn name (some y) p)
+  opt_diff : ∀ {x y} (S : List (Term × Term)) {m}, F x → F y → K ≤ m → ∃ w,
+    Elixir.Module.Types.Descr.«opt_difference/4» (D m) (.atom name) x y (.map S) = .ok w ∧
+    (kept (.atom name, w) = Bool.true → F w) ∧
+    ∀ p : Point, Val p.2.2 → dn name (keptO name w) p = (dn name (some x) p && !dn name (some y) p)
+  empty : ∀ {x} (S : List (Term × Term)), F x → ∃ b : Bool,
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«empty_key?/3» (D m) (.atom name) x (.map S) = .ok (boolAtom b)) ∧
+    (S = [] → (b = Bool.true ↔ ∀ p : Point, Val p.2.2 → dn name (some x) p = Bool.false))
+  disj : ∀ {x y} (S : List (Term × Term)), F x → F y → ∃ b : Bool,
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) (.atom name) x y (.map S) = .ok (boolAtom b)) ∧
+    (S = [] → (b = Bool.true ↔ ∀ p : Point, Val p.2.2 → (dn name (some x) p && dn name (some y) p) = Bool.false))
+
+theorem KindOk.toZ {K : Nat} {name : String} {F : Term → Prop} {Val : (Term → Bool) → Prop}
+    (k : KindOk K name F Val) : KindOkZ K name F Val where
+  toKindOps := k.toKindOps
+  opt_union := k.opt_union
+  opt_inter := k.opt_inter
+  opt_diff := k.opt_diff
+  empty := fun {x} S fx => let ⟨b, run, ex⟩ := k.empty S fx
+    ⟨b, run, fun hS => by subst hS; exact ex (lh x + 1) (by omega) (safeN_nil _)⟩
+  disj := fun {x y} S fx fy => let ⟨b, run, ex⟩ := k.disj S fx fy
+    ⟨b, run, fun hS => by subst hS; exact ex (max (lh x) (lh y) + 1) (by omega) (by omega) (safeN_nil _)⟩
+
+theorem KindOkZ.mono {K K' : Nat} {name : String} {F : Term → Prop} {Val : (Term → Bool) → Prop}
+    (k : KindOkZ K name F Val) (le : K ≤ K') : KindOkZ K' name F Val where
+  toKindCongr := k.toKindCongr
+  resp := k.resp
+  wit := k.wit
+  top := k.top
+  union := fun fx fy => let ⟨w, run, h⟩ := k.union fx fy; ⟨w, fun m hm => run m (by omega), h⟩
+  inter := fun fx fy => let ⟨w, run, h⟩ := k.inter fx fy; ⟨w, fun m hm => run m (by omega), h⟩
+  diff := fun fx fy => let ⟨w, run, h⟩ := k.diff fx fy; ⟨w, fun m hm => run m (by omega), h⟩
+  opt_union := fun {_ _} S {_} fx fy hm => k.opt_union S fx fy (by omega)
+  opt_inter := fun {_ _} S {_} fx fy hm => k.opt_inter S fx fy (by omega)
+  opt_diff := fun {_ _} S {_} fx fy hm => k.opt_diff S fx fy (by omega)
+  empty := fun S fx => let ⟨b, run, ex⟩ := k.empty S fx; ⟨b, fun m hm => run m (by omega), ex⟩
+  disj := fun S fx fy => let ⟨b, run, ex⟩ := k.disj S fx fy; ⟨b, fun m hm => run m (by omega), ex⟩
+
+/-- The three structural kinds, as `KindOkZ`. -/
+structure KindsZ (K : Nat) (TF LF MF : Term → Prop) (TV LV MV : (Term → Bool) → Prop) : Prop where
+  t : KindOkZ K "tuple" TF TV
+  l : KindOkZ K "list" LF LV
+  m : KindOkZ K "map" MF MV
+
+section
+variable {K : Nat} {TF LF MF : Term → Prop} {TV LV MV : (Term → Bool) → Prop}
+
+theorem Kinds.toZ (ks : Kinds K TF LF MF TV LV MV) : KindsZ K TF LF MF TV LV MV := ⟨ks.t.toZ, ks.l.toZ, ks.m.toZ⟩
+
+theorem KindsZ.ops (ks : KindsZ K TF LF MF TV LV MV) : KindsOps K TF LF MF TV LV MV :=
+  ⟨ks.t.toKindOps, ks.l.toKindOps, ks.m.toKindOps⟩
+
+theorem KindsZ.cg (ks : KindsZ K TF LF MF TV LV MV) : KindsCongr TF LF MF TV LV MV := ks.ops.cg
+
+theorem KindsZ.mono {K' : Nat} (ks : KindsZ K TF LF MF TV LV MV) (le : K ≤ K') : KindsZ K' TF LF MF TV LV MV :=
+  ⟨ks.t.mono le, ks.l.mono le, ks.m.mono le⟩
+
+end
+
 /-- Function fields `Fn`, whose points `FV` allows: function types, closed under plain operations, whose emptiness
 is complete on the seen sets `FS` below them, at call depths from `K`. When `H` holds, the plain operations keep
 literal heights, and emptiness is decided and sound. -/
@@ -3870,7 +3939,7 @@ theorem fieldC_diff (ks : KindsOps K TF LF MF TV LV MV) (fc : FunCOps K Fn H) {m
       fun p ok => sem p (ok.2.2.2.2.1 rfl)⟩
 
 /-- Optimized unions of fields. -/
-theorem fieldC_opt_union (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K + 1 ≤ m)
+theorem fieldC_opt_union (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K + 1 ≤ m)
     {name : String} {x y : Term} (fx : FieldC Fn TF LF MF name x) (fy : FieldC Fn TF LF MF name y)
     (S : List (Term × Term)) :
     ∃ w, Elixir.Module.Types.Descr.«opt_union/4» (D m) (.atom name) x y (.map S) = .ok w ∧ FieldC Fn TF LF MF name w ∧
@@ -3890,7 +3959,7 @@ theorem fieldC_opt_union (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS 
     exact ⟨w, run, Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, fw⟩)))), fun p ok => sem p (ok.2.2.2.2.1 rfl)⟩
 
 /-- Optimized intersections of fields. -/
-theorem fieldC_opt_inter (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K + 1 ≤ m)
+theorem fieldC_opt_inter (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K + 1 ≤ m)
     {name : String} {x y : Term} (fx : FieldC Fn TF LF MF name x) (fy : FieldC Fn TF LF MF name y)
     (S : List (Term × Term)) :
     ∃ w, Elixir.Module.Types.Descr.«opt_intersection/4» (D m) (.atom name) x y (.map S) = .ok w ∧
@@ -3913,7 +3982,7 @@ theorem fieldC_opt_inter (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS 
       fun p ok => sem p (ok.2.2.2.2.1 rfl)⟩
 
 /-- Optimized differences of fields. -/
-theorem fieldC_opt_diff (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K + 2 ≤ m)
+theorem fieldC_opt_diff (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K + 2 ≤ m)
     {name : String} {x y : Term} (fx : FieldC Fn TF LF MF name x) (fy : FieldC Fn TF LF MF name y)
     (S : List (Term × Term)) :
     ∃ w, Elixir.Module.Types.Descr.«opt_difference/4» (D m) (.atom name) x y (.map S) = .ok w ∧
@@ -3946,6 +4015,12 @@ theorem ptOk_list (ks : Kinds K TF LF MF TV LV MV) {p : Point} (h : LV p.2.2) : 
 theorem ptOk_tuple (ks : Kinds K TF LF MF TV LV MV) {p : Point} (h : TV p.2.2) : PtOkC TV LV MV FV "tuple" p :=
   ⟨ks.t.resp _ h, by simp, by simp, fun _ => h, by simp, by simp⟩
 theorem ptOk_map (ks : Kinds K TF LF MF TV LV MV) {p : Point} (h : MV p.2.2) : PtOkC TV LV MV FV "map" p :=
+  ⟨ks.m.resp _ h, by simp, by simp, by simp, fun _ => h, by simp⟩
+theorem ptZ_list (ks : KindsZ K TF LF MF TV LV MV) {p : Point} (h : LV p.2.2) : PtOkC TV LV MV FV "list" p :=
+  ⟨ks.l.resp _ h, by simp, fun _ => h, by simp, by simp, by simp⟩
+theorem ptZ_tuple (ks : KindsZ K TF LF MF TV LV MV) {p : Point} (h : TV p.2.2) : PtOkC TV LV MV FV "tuple" p :=
+  ⟨ks.t.resp _ h, by simp, by simp, fun _ => h, by simp, by simp⟩
+theorem ptZ_map (ks : KindsZ K TF LF MF TV LV MV) {p : Point} (h : MV p.2.2) : PtOkC TV LV MV FV "map" p :=
   ⟨ks.m.resp _ h, by simp, by simp, by simp, fun _ => h, by simp⟩
 theorem ptOk_fun {p : Point} (r : Resp p.2.2) (h : FV p.2.1 p.2.2) : PtOkC TV LV MV FV "fun" p :=
   ⟨r, by simp, by simp, by simp, by simp, fun _ => h⟩
@@ -3983,8 +4058,41 @@ theorem fieldC_empty (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (
     exact ⟨b, run m hm, fun N hx hS' => ⟨fun h => (ex N hx hS').mpr fun p v => h p (ptOk_map ks v),
       fun hb p ok => (ex N hx hS').mp hb p (ok.2.2.2.2.1 rfl)⟩⟩
 
+/-- `fieldC_empty` with no seen set, on kinds exact only there. -/
+theorem fieldC_emptyZ (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H) {m : Nat} (hm : K ≤ m)
+    {name : String} {x : Term} (fx : FieldC Fn TF LF MF name x) (hS : name = "fun" → FS []) :
+    ∃ b : Bool, Elixir.Module.Types.Descr.«empty_key?/3» (D m) (.atom name) x (.map []) = .ok (boolAtom b) ∧
+      ∀ N, lh x < N → SafeN N [] →
+        ((∀ p, PtOkC TV LV MV FV name p → dn name (some x) p = Bool.false) → b = Bool.true) ∧
+        (b = Bool.true → ∀ p, PtOkC TV LV MV FV name p → dn name (some x) p = Bool.false) := by
+  rcases fieldC_cases fx with rfl | rfl | rfl | rfl | rfl | rfl
+  · refine ⟨Bool.false, by simp [Elixir.Module.Types.Descr.«empty_key?/3», boolAtom], fun N _ _ => ⟨fun h => ?_,
+      fun h => by cases h⟩⟩
+    obtain ⟨i, lt, hi⟩ := bit_point (fieldC_bitmap fx)
+    have := h (i, .nil, fun _ => Bool.true) ⟨resp_const _, fun _ => lt, by simp, by simp, by simp, by simp⟩
+    simp [dn_bitmap, hi] at this
+  · refine ⟨Bool.false, by simp [Elixir.Module.Types.Descr.«empty_key?/3», boolAtom], fun N _ _ => ⟨fun h => ?_,
+      fun h => by cases h⟩⟩
+    obtain ⟨⟨p₀, S₀, e, -⟩, q, hq⟩ := fieldC_atom fx
+    have := h (0, q, fun _ => Bool.true) ⟨resp_const _, by simp, by simp, by simp, by simp, by simp⟩
+    simp [dn_atom, hq] at this
+  · obtain ⟨comp, total⟩ := fc.empty [] (fieldC_fun fx) (hS rfl) hm
+    obtain ⟨b, run, snd⟩ := total hH
+    refine ⟨b, run, fun N hx hS' => ⟨fun h => ?_, fun hb p ok => snd N hx hS' hb p ok.1 (ok.2.2.2.2.2 rfl)⟩⟩
+    have := (comp N hx hS' fun p r f => h p (ptOk_fun r f)).symm.trans run
+    cases b <;> simp_all [boolAtom]
+  · obtain ⟨b, run, ex⟩ := ks.l.empty [] (fieldC_list fx)
+    exact ⟨b, run m hm, fun N hx hS' => ⟨fun h => (ex rfl).mpr fun p v => h p (ptZ_list ks v),
+      fun hb p ok => (ex rfl).mp hb p (ok.2.2.1 rfl)⟩⟩
+  · obtain ⟨b, run, ex⟩ := ks.t.empty [] (fieldC_tuple fx)
+    exact ⟨b, run m hm, fun N hx hS' => ⟨fun h => (ex rfl).mpr fun p v => h p (ptZ_tuple ks v),
+      fun hb p ok => (ex rfl).mp hb p (ok.2.2.2.1 rfl)⟩⟩
+  · obtain ⟨b, run, ex⟩ := ks.m.empty [] (fieldC_map fx)
+    exact ⟨b, run m hm, fun N hx hS' => ⟨fun h => (ex rfl).mpr fun p v => h p (ptZ_map ks v),
+      fun hb p ok => (ex rfl).mp hb p (ok.2.2.2.2.1 rfl)⟩⟩
+
 /-- Fields with no points are checked empty. -/
-theorem fieldC_empty_none (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K ≤ m) {name : String}
+theorem fieldC_empty_none (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K ≤ m) {name : String}
     {x : Term} (fx : FieldC Fn TF LF MF name x) (hS : name = "fun" → FS [])
     (h : ∀ p, PtOkC TV LV MV FV name p → dn name (some x) p = Bool.false) :
     Elixir.Module.Types.Descr.«empty_key?/3» (D m) (.atom name) x (.map []) = .ok (.atom "true") := by
@@ -3998,13 +4106,13 @@ theorem fieldC_empty_none (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS
   · exact (fc.empty [] (fieldC_fun fx) (hS rfl) hm).1 (lh x + 1) (by omega) (safeN_nil _)
       fun p r f => h p (ptOk_fun r f)
   · obtain ⟨b, run, ex⟩ := ks.l.empty [] (fieldC_list fx)
-    have := (ex (lh x + 1) (by omega) (safeN_nil _)).mpr fun p v => h p (ptOk_list ks v)
+    have := (ex rfl).mpr fun p v => h p (ptZ_list ks v)
     subst this; exact run m hm
   · obtain ⟨b, run, ex⟩ := ks.t.empty [] (fieldC_tuple fx)
-    have := (ex (lh x + 1) (by omega) (safeN_nil _)).mpr fun p v => h p (ptOk_tuple ks v)
+    have := (ex rfl).mpr fun p v => h p (ptZ_tuple ks v)
     subst this; exact run m hm
   · obtain ⟨b, run, ex⟩ := ks.m.empty [] (fieldC_map fx)
-    have := (ex (lh x + 1) (by omega) (safeN_nil _)).mpr fun p v => h p (ptOk_map ks v)
+    have := (ex rfl).mpr fun p v => h p (ptZ_map ks v)
     subst this; exact run m hm
 
 end
@@ -4126,7 +4234,7 @@ theorem descr_union (ks : KindsOps K TF LF MF TV LV MV) (fc : FunCOps K Fn H) {m
   exact ⟨U, run, cU, sem, lh⟩
 
 /-- Optimized unions of types. -/
-theorem descr_opt_union (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K + 1 ≤ m)
+theorem descr_opt_union (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K + 1 ≤ m)
     {L R : List (Term × Term)} (sL : DescrC Fn TF LF MF L) (sR : DescrC Fn TF LF MF R) (S : List (Term × Term)) :
     ∃ U, Elixir.Module.Types.Descr.«opt_union/3» (D (m + 1)) (.map L) (.map R) (.map S) = .ok (.map U) ∧
       DescrC Fn TF LF MF U ∧
@@ -4214,7 +4322,7 @@ theorem descr_inter (ks : KindsOps K TF LF MF TV LV MV) (fc : FunCOps K Fn H) {m
   exact ⟨I, run, cI, sem, lh⟩
 
 /-- Optimized intersections of types. -/
-theorem descr_opt_inter (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K + 1 ≤ m)
+theorem descr_opt_inter (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K + 1 ≤ m)
     {L R : List (Term × Term)} (sL : DescrC Fn TF LF MF L) (sR : DescrC Fn TF LF MF R) (S : List (Term × Term)) :
     ∃ I, Elixir.Module.Types.Descr.«opt_intersection/3» (D (m + 1)) (.map L) (.map R) (.map S) = .ok (.map I) ∧
       DescrC Fn TF LF MF I ∧
@@ -4338,7 +4446,7 @@ theorem descr_diff (ks : KindsOps K TF LF MF TV LV MV) (fc : FunCOps K Fn H) {m 
   simpa using fold
 
 /-- Optimized differences of types. -/
-theorem descr_opt_diff (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K + 2 ≤ m)
+theorem descr_opt_diff (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K + 2 ≤ m)
     {L R : List (Term × Term)} (sL : DescrC Fn TF LF MF L) (sR : DescrC Fn TF LF MF R) (S : List (Term × Term)) :
     ∃ O, Elixir.Module.Types.Descr.«opt_difference/3» (D (m + 2)) (.map L) (.map R) (.map S) = .ok (.map O) ∧
       DescrC Fn TF LF MF O ∧ ∀ name p, PtOkC TV LV MV FV name p → dn name (mapLookup O (.atom name)) p =
@@ -4389,6 +4497,21 @@ theorem key_bool (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH :
   | none => exact ⟨Bool.true, ⟨fun _ h => by simp at h, fun _ => rfl, fun _ _ _ => ⟨fun _ => rfl, fun _ p _ => dn_none _ _⟩⟩⟩
   | some x =>
     obtain ⟨b, run, ex⟩ := fieldC_empty ks fc hH hm (sX.fields name x hx) S (fun _ => hS)
+    exact ⟨b, ⟨fun x' h => by simp only [Option.some.injEq] at h; subst h; exact run, fun h => by simp at h,
+      fun N hN hs => ex N (by have := lh_field_le hx; omega) hs⟩⟩
+
+theorem key_boolZ (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H) {m : Nat} (hm : K ≤ m)
+    {X : List (Term × Term)} (sX : DescrC Fn TF LF MF X) (hS : FS []) (name : String) :
+    ∃ b : Bool, (∀ x, mapLookup X (.atom name) = some x →
+        Elixir.Module.Types.Descr.«empty_key?/3» (D m) (.atom name) x (.map []) = .ok (boolAtom b)) ∧
+      (mapLookup X (.atom name) = none → b = Bool.true) ∧
+      ∀ N, lh (.map X) < N → SafeN N [] →
+        ((∀ p, PtOkC TV LV MV FV name p → dn name (mapLookup X (.atom name)) p = Bool.false) → b = Bool.true) ∧
+        (b = Bool.true → ∀ p, PtOkC TV LV MV FV name p → dn name (mapLookup X (.atom name)) p = Bool.false) := by
+  cases hx : mapLookup X (.atom name) with
+  | none => exact ⟨Bool.true, ⟨fun _ h => by simp at h, fun _ => rfl, fun _ _ _ => ⟨fun _ => rfl, fun _ p _ => dn_none _ _⟩⟩⟩
+  | some x =>
+    obtain ⟨b, run, ex⟩ := fieldC_emptyZ ks fc hH hm (sX.fields name x hx) (fun _ => hS)
     exact ⟨b, ⟨fun x' h => by simp only [Option.some.injEq] at h; subst h; exact run, fun h => by simp at h,
       fun N hN hs => ex N (by have := lh_field_le hx; omega) hs⟩⟩
 
@@ -4491,6 +4614,69 @@ theorem descr_empty (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (h
     · exact kindCase yl fun h => (el N hN hs).2 h p ok
     · exact kindCase yt fun h => (et N hN hs).2 h p ok
     · exact kindCase ym fun h => (em N hN hs).2 h p ok
+
+/-- `descr_empty` with no seen set, on kinds exact only there. -/
+theorem descr_emptyZ (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H) {m : Nat} (hm : K ≤ m)
+    {X : List (Term × Term)} (sX : DescrC Fn TF LF MF X) (hS : FS []) :
+    ∃ b : Bool, Elixir.Module.Types.Descr.«empty_seen?/2» (D m) (.map X) (.map []) = .ok (boolAtom b) ∧
+      ∀ N, lh (.map X) < N → SafeN N [] →
+        ((∀ name p, PtOkC TV LV MV FV name p → dn name (mapLookup X (.atom name)) p = Bool.false) → b = Bool.true) ∧
+        (b = Bool.true → ∀ name p, PtOkC TV LV MV FV name p → dn name (mapLookup X (.atom name)) p = Bool.false) := by
+  by_cases ne : X = []
+  · subst ne
+    exact ⟨Bool.true, by simpa [boolAtom] using empty_none_seen (D m) (.map []),
+      fun _ _ _ => ⟨fun _ => rfl, fun _ name p _ => by simp [mapLookup, dn_none]⟩⟩
+  obtain ⟨bt, rt, nt, et⟩ := key_boolZ ks fc hH hm sX hS "tuple"
+  obtain ⟨bm, rm, nm, em⟩ := key_boolZ ks fc hH hm sX hS "map"
+  obtain ⟨bl, rl, nl, el⟩ := key_boolZ ks fc hH hm sX hS "list"
+  obtain ⟨bf, rf, nf, efu⟩ := key_boolZ ks fc hH hm sX hS "fun"
+  have run := descr_empty_run (D m) (S := .map []) (bt := bt) (bm := bm) (bl := bl) (bf := bf) sX.static ne
+    (fun x h => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using rt x h)
+    (fun x h => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using rm x h)
+    (fun x h => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using rl x h)
+    (fun x h => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using rf x h)
+  refine ⟨_, run, fun N hN hs => ⟨fun none => ?_, fun yes name p ok => ?_⟩⟩
+  · have noA : (mapLookup X (.atom "atom")).isSome = Bool.false := by
+      cases h : mapLookup X (.atom "atom") with
+      | none => rfl
+      | some x =>
+        obtain ⟨p, ok, hp⟩ := atom_full sX h
+        have := none "atom" p ok; rw [h, hp] at this; cases this
+    have noB : (mapLookup X (.atom "bitmap")).isSome = Bool.false := by
+      cases h : mapLookup X (.atom "bitmap") with
+      | none => rfl
+      | some x =>
+        obtain ⟨p, ok, hp⟩ := bitmap_full sX h
+        have := none "bitmap" p ok; rw [h, hp] at this; cases this
+    rw [noA, noB, (et N hN hs).1 (none "tuple"), (em N hN hs).1 (none "map"), (el N hN hs).1 (none "list"),
+      (efu N hN hs).1 (none "fun")]
+    simp
+  · simp only [Bool.and_eq_true, Bool.not_eq_true', Option.isSome_eq_false_iff, Option.isNone_iff_eq_none,
+      Bool.or_eq_true] at yes
+    obtain ⟨⟨⟨⟨⟨hA, hB⟩, yt⟩, ym⟩, yl⟩, yf⟩ := yes
+    by_cases mem : name ∈ names
+    rotate_left
+    · have : mapLookup X (.atom name) = none := by
+        cases h : mapLookup X (.atom name) with
+        | none => rfl
+        | some x =>
+          obtain ⟨name', m', e⟩ := sX.keys _ (by rw [h]; rfl)
+          simp only [Term.atom.injEq] at e; subst e; exact absurd m' mem
+      rw [this, dn_none]
+    have kindCase : ∀ {b : Bool}, (mapLookup X (.atom name) = none ∨ b = Bool.true) →
+        (b = Bool.true → dn name (mapLookup X (.atom name)) p = Bool.false) →
+        dn name (mapLookup X (.atom name)) p = Bool.false := fun h k => by
+      rcases h with h | h
+      · rw [h, dn_none]
+      · exact k h
+    rcases names_mem mem with rfl | rfl | rfl | rfl | rfl | rfl
+    · rw [hB, dn_none]
+    · rw [hA, dn_none]
+    · exact kindCase yf fun h => (efu N hN hs).2 h p ok
+    · exact kindCase yl fun h => (el N hN hs).2 h p ok
+    · exact kindCase yt fun h => (et N hN hs).2 h p ok
+    · exact kindCase ym fun h => (em N hN hs).2 h p ok
+
 end
 
 end Elixir.STTDescrProofsTest.Nest
@@ -4657,7 +4843,7 @@ theorem descr_sub_sound (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H
       exact keySub_sound ks fc hH hS hm sB (sA.fields name x hA) this p ok hx
 
 /-- `subtype?/2` answers `true` on included types. -/
-theorem descr_sub_complete (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hS : FS []) {m : Nat}
+theorem descr_sub_complete (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hS : FS []) {m : Nat}
     (hm : K + 2 ≤ m) {A B : List (Term × Term)} (sA : DescrC Fn TF LF MF A) (sB : DescrC Fn TF LF MF B)
     (incl : ∀ name p, PtOkC TV LV MV FV name p → dn name (mapLookup A (.atom name)) p = Bool.true →
       dn name (mapLookup B (.atom name)) p = Bool.true) :
@@ -4711,7 +4897,7 @@ theorem keyEx_safe (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH
 
 /-- A field the walk of `empty_difference_subtype?/3` checked under the seen set `S`: its points are in the right
 type's field, when emptiness is exact under `S` below the height `N`. -/
-theorem keySubS_sound (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H) {S : List (Term × Term)}
+theorem keySubS_sound (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H) {S : List (Term × Term)}
     {N : Nat} {m : Nat} (hm : K + 2 ≤ m) {B : List (Term × Term)}
     (sB : DescrC Fn TF LF MF B) (lB : lh (.map B) < N) {name : String} {x : Term} (fx : FieldC Fn TF LF MF name x)
     (ex : KeyEx TV LV MV FV (FieldC Fn TF LF MF name) m S N name)
@@ -4749,7 +4935,7 @@ theorem keySubS_sound (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) 
 
 /-- `empty_difference_subtype?/3` answers `true` only on included types, when emptiness of the fields is exact under
 the seen set. -/
-theorem descr_edsub_sound_ex (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H)
+theorem descr_edsub_sound_ex (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H)
     {S : List (Term × Term)} {N : Nat} {m : Nat} (hm : K + 2 ≤ m) {A B : List (Term × Term)}
     (sA : DescrC Fn TF LF MF A) (sB : DescrC Fn TF LF MF B) (lA : lh (.map A) < N) (lB : lh (.map B) < N)
     (ex : ∀ name, (mapLookup A (.atom name)).isSome → KeyEx TV LV MV FV (FieldC Fn TF LF MF name) m S N name)
@@ -4774,7 +4960,7 @@ theorem descr_edsub_sound_ex (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV
 
 /-- `empty_difference_subtype?/3` answers `true` on included types, when emptiness of the fields is exact under the
 seen set. -/
-theorem descr_edsub_complete_ex (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H)
+theorem descr_edsub_complete_ex (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H)
     {S : List (Term × Term)} {N : Nat} {m : Nat} (hm : K + 2 ≤ m)
     {A B : List (Term × Term)} (sA : DescrC Fn TF LF MF A) (sB : DescrC Fn TF LF MF B) (lA : lh (.map A) < N)
     (lB : lh (.map B) < N)
@@ -4827,7 +5013,7 @@ theorem descr_edsub_sound (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS
     (h : Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) (.map A) (.map B) (.map S) = .ok (.atom "true")) :
     ∀ name p, PtOkC TV LV MV FV name p → dn name (mapLookup A (.atom name)) p = Bool.true →
       dn name (mapLookup B (.atom name)) p = Bool.true :=
-  descr_edsub_sound_ex ks fc hH hm sA sB lA lB (fun name _ => keyEx_safe ks fc hH hS safe (by omega) name) h
+  descr_edsub_sound_ex ks.toZ fc hH hm sA sB lA lB (fun name _ => keyEx_safe ks fc hH hS safe (by omega) name) h
 
 /-- `empty_difference_subtype?/3` answers `true` on included types, when the seen BDDs are higher. -/
 theorem descr_edsub_complete (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H)
@@ -4837,7 +5023,7 @@ theorem descr_edsub_complete (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV
     (incl : ∀ name p, PtOkC TV LV MV FV name p → dn name (mapLookup A (.atom name)) p = Bool.true →
       dn name (mapLookup B (.atom name)) p = Bool.true) :
     Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) (.map A) (.map B) (.map S) = .ok (.atom "true") :=
-  descr_edsub_complete_ex ks fc hH hm sA sB lA lB (fun name _ => keyEx_safe ks fc hH hS safe (by omega) name) incl
+  descr_edsub_complete_ex ks.toZ fc hH hm sA sB lA lB (fun name _ => keyEx_safe ks fc hH hS safe (by omega) name) incl
 
 /-- Keys whose fields the disjointness walk checks without intersecting them. -/
 def LazyKey (k : Term) : Prop := k = .atom "map" ∨ k = .atom "tuple" ∨ k = .atom "list"
@@ -5037,6 +5223,24 @@ theorem fieldC_disj (ks : Kinds K TF LF MF TV LV MV) {name : String} (nm : LazyK
   · obtain ⟨b, run, ex⟩ := ks.l.disj S (fieldC_list fx) (fieldC_list fy)
     exact ⟨b, run, fun N hx hy hS => (ex N hx hy hS).trans
       ⟨fun h p ok => h p (ok.2.2.1 rfl), fun h p v => h p (ptOk_list ks v)⟩⟩
+
+/-- `fieldC_disj` with no seen set, on kinds exact only there. -/
+theorem fieldC_disjZ (ks : KindsZ K TF LF MF TV LV MV) {name : String} (nm : LazyKey (.atom name)) {x y : Term}
+    (fx : FieldC Fn TF LF MF name x) (fy : FieldC Fn TF LF MF name y) :
+    ∃ b : Bool, (∀ m, K ≤ m →
+        Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) (.atom name) x y (.map []) = .ok (boolAtom b)) ∧
+      ∀ N, lh x < N → lh y < N → SafeN N [] →
+        (b = Bool.true ↔ ∀ p, PtOkC TV LV MV FV name p → (dn name (some x) p && dn name (some y) p) = Bool.false) := by
+  rcases nm with h | h | h <;> cases h
+  · obtain ⟨b, run, ex⟩ := ks.m.disj [] (fieldC_map fx) (fieldC_map fy)
+    exact ⟨b, run, fun N hx hy hS => (ex rfl).trans
+      ⟨fun h p ok => h p (ok.2.2.2.2.1 rfl), fun h p v => h p (ptZ_map ks v)⟩⟩
+  · obtain ⟨b, run, ex⟩ := ks.t.disj [] (fieldC_tuple fx) (fieldC_tuple fy)
+    exact ⟨b, run, fun N hx hy hS => (ex rfl).trans
+      ⟨fun h p ok => h p (ok.2.2.2.1 rfl), fun h p v => h p (ptZ_tuple ks v)⟩⟩
+  · obtain ⟨b, run, ex⟩ := ks.l.disj [] (fieldC_list fx) (fieldC_list fy)
+    exact ⟨b, run, fun N hx hy hS => (ex rfl).trans
+      ⟨fun h p ok => h p (ok.2.2.1 rfl), fun h p v => h p (ptZ_list ks v)⟩⟩
 
 /-- Fields the disjointness walk leaves share no point. -/
 theorem walk_disj_sem (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H) {S : List (Term × Term)}

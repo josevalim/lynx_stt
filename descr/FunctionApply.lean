@@ -1031,8 +1031,8 @@ theorem descrC_fn {Fn Fn' TF LF MF : Term → Prop} (h : ∀ x, Fn x → Fn' x) 
 section
 variable {t : Term} {n : Nat}
 
-theorem domA_de {H : Nat} {a : Term} (ha : DomA (level t n).E H a) : DE (level t n).E a := by
-  obtain ⟨-, X, rfl, sX, -⟩ := ha
+theorem domA_de {a : Term} (ha : DomZ (level t n).E a) : DE (level t n).E a := by
+  obtain ⟨-, X, rfl, sX⟩ := ha
   exact Or.inr ⟨X, rfl, descrC_fn (fun x h => by rw [h]; exact funA_top) sX⟩
 
 theorem ddenA_tpt {X : List (Term × Term)} (w : List (level t n).V) :
@@ -1041,14 +1041,14 @@ theorem ddenA_tpt {X : List (Term × Term)} (w : List (level t n).V) :
   exact ⟨fun ⟨Y, e, d⟩ => by simp only [Term.map.injEq] at e; subst e; exact d, fun d => ⟨X, rfl, d⟩⟩
 
 /-- Subtyping of domains compares the lists of values they hold. -/
-theorem dom_sub {H : Nat} {a b : Term} (ha : DomA (level t n).E H a) (hb : DomA (level t n).E H b) {m : Nat}
+theorem dom_sub {a b : Term} (ha : DomZ (level t n).E a) (hb : DomZ (level t n).E b) {m : Nat}
     (hm : (level t n).K + 23 ≤ m) :
     Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (boolAtom (bp (∀ x,
       ddenA (level t n).E (level t n).den a x → ddenA (level t n).E (level t n).den b x))) := by
   have da := domA_de ha
   have db := domA_de hb
-  obtain ⟨⟨A, eA, -, onlyA⟩, A', rfl, -, -⟩ := ha
-  obtain ⟨⟨B, eB, -, onlyB⟩, B', rfl, -, -⟩ := hb
+  obtain ⟨⟨A, eA, -, onlyA⟩, A', rfl, -⟩ := ha
+  obtain ⟨⟨B, eB, -, onlyB⟩, B', rfl, -⟩ := hb
   simp only [Term.map.injEq] at eA eB
   subst eA eB
   rw [next_sub da db hm]
@@ -1193,7 +1193,7 @@ theorem funIn_arrow (args : List Term) (hargs : ∀ a ∈ args, (level t n).E a)
     Option.some.injEq, exists_eq_left', arityOf, equalExact_eq_decide]
   by_cases e : a = args.length
   · subst e
-    simp [valF_iff (level t n).ef.congrE g hargs hret]
+    simp [valF_iff (level t n).lef.congrE g hargs hret]
   · have : decide ((a : Int) = (args.length : Int)) = Bool.false := by simp; omega
     simp [this, e]
 
@@ -1497,40 +1497,33 @@ theorem apply_head {X : List (Term × Term)} (hd : mapLookup X (.atom "dynamic")
   rw [Elixir.Module.Types.Descr.«fun_apply/3».eq_def]
   cases fo <;> simp [Erlang.maps.«take/2», hd, run, boolAtom]
 
-/-- Arguments of static applications: element types of the level, below the height `H`, that are the top type or
-static maps. -/
-def ArgOk (t : Term) (n H : Nat) (a : Term) : Prop :=
-  (level t n).E a ∧ lh a < H ∧ (a = .atom "term" ∨ ∃ Y, a = .map Y ∧ mapLookup Y (.atom "dynamic") = none)
+/-- Arguments of static applications: element types of the level that are the top type or static maps. -/
+def ArgOk (t : Term) (n : Nat) (a : Term) : Prop :=
+  (level t n).E a ∧ (a = .atom "term" ∨ ∃ Y, a = .map Y ∧ mapLookup Y (.atom "dynamic") = none)
 
-theorem argOk_static {H : Nat} {a : Term} (h : ArgOk t n H a) : Static a := by
-  rcases h.2.2 with rfl | ⟨Y, rfl, hY⟩
+theorem argOk_static {a : Term} (h : ArgOk t n a) : Static a := by
+  rcases h.2 with rfl | ⟨Y, rfl, hY⟩
   · exact Or.inl rfl
   · exact Or.inr (Or.inl ⟨Y, rfl, hY⟩)
 
 /-- Function fields of types of the next level are BDDs of arrows below the height of the type. -/
-theorem arityBdds_of {H : Nat} {X R : List (Term × Term)} (hlX : lh (.map X) < H)
+theorem arityBdds_of {X R : List (Term × Term)}
     (hF : mapLookup X (.atom "fun") = some (.tuple #[.atom "union", .map R])) (bR : AllBddP (FunArityN (level t n).E) R)
-    (kR : NatKeys R) : ArityBdds (EB (level t n).E H) R := by
+    (kR : NatKeys R) : ArityBdds (level t n).E R := by
   intro q v hv
   obtain ⟨a, ha⟩ := kR q (by rw [hv]; rfl)
-  refine ⟨a, ha, LitB (level t n).E v a, fun x hx => funLit_mono (fun e he => ⟨he.1, ?_⟩) hx, litB_of (bR q v hv) ha⟩
-  have h₁ := lookup_lh hv
-  have h₂ := lh_field_le hF
-  have h₃ := lh_tag Bool.true R
-  simp only [ite_true] at h₃
-  have := he.2
-  omega
+  exact ⟨a, ha, LitB (level t n).E v a, fun x hx => funLit_mono (fun e he => he.1) hx, litB_of (bR q v hv) ha⟩
 
 /-- What a successful static application of a static map of functions establishes: the map holds no other point,
 its functions have the arity of the arguments, and the arrow from the arguments to the result holds them. -/
-theorem apply_ok_facts {H : Nat} (one : 1 ≤ H) {X : List (Term × Term)} (hX : DE (level t n).E (.map X))
-    (hlX : lh (.map X) < H) {args : List Term} (hargs : ∀ a ∈ args, ArgOk t n H a) {m : Nat}
+theorem apply_ok_facts {X : List (Term × Term)} (hX : DE (level t n).E (.map X))
+    {args : List Term} (hargs : ∀ a ∈ args, ArgOk t n a) {m : Nat}
     (hm : (level t n).K + 30 ≤ m) {r : Term}
     (run : Elixir.Module.Types.Descr.«fun_apply/3» (D m) (.map X) (Term.list args) s = .ok (.tuple #[.atom "ok", r])) :
     (level t n).E r ∧ Static r ∧ (∀ v : PN t n, v.1.1 ≠ "fun" → ¬denD (.map X) v) ∧
       ∀ (a : Nat) g, (∀ row ∈ g, FunSem.ValidRow a row) → FunIn t n X a g →
         a = args.length ∧ ∀ row ∈ g, FunSem.Allows (args.map (level t n).den, (level t n).den r) row := by
-  have ef := (level t n).ef
+  have ef := (level t n).lef
   obtain ⟨X', eX, sX⟩ : ∃ X', Term.map X = .map X' ∧ DescrC (FunA (level t n).E) (TField (level t n).E)
       (LF (level t n).E) (MField (level t n).E) X' := by
     rcases hX with h | h
@@ -1538,12 +1531,12 @@ theorem apply_ok_facts {H : Nat} (one : 1 ≤ H) {X : List (Term × Term)} (hX :
     · exact h
   simp only [Term.map.injEq] at eX
   subst eX
-  have fe : FunElem (EB (level t n).E H) (level t n).den ((level t n).K + 6) (.map []) :=
-    (felem (level t n).ef (level t n).ef.subc one (safeN_nil H)).mono (by omega)
-  have fd := fdom (level t n).ef one (safeT_nil (H + 1))
-  have hE : ∀ a, EB (level t n).E H a → (level t n).E a := fun a h => h.1
-  have cg : DenCongr (level t n).E (level t n).den := (level t n).ef.congrE
-  have argE : ∀ a ∈ args, EB (level t n).E H a := fun a ma => ⟨(hargs a ma).1, (hargs a ma).2.1⟩
+  have fe : FunElem (level t n).E (level t n).den ((level t n).K + 6) (.map []) :=
+    (level t n).fe
+  have fd := (level t n).fd
+  have hE : ∀ a, (level t n).E a → (level t n).E a := fun a h => h
+  have cg : DenCongr (level t n).E (level t n).den := (level t n).lef.congrE
+  have argE : ∀ a ∈ args, (level t n).E a := fun a ma => (hargs a ma).1
   -- Only functions.
   have fo := fun_only_run hX (m := m) (by omega)
   rw [apply_head sX.static _ fo] at run
@@ -1610,7 +1603,7 @@ theorem apply_ok_facts {H : Nat} (one : 1 ≤ H) {X : List (Term × Term)} (hX :
           rw [Elixir.Module.Types.Descr.«fun_normalize_both/3».eq_def]
           simp [getMapKeys_single, hF, hz]
     simp only [ite_true] at hF
-    have hR := arityBdds_of hlX hF bR kR
+    have hR := arityBdds_of hF bR kR
     obtain ⟨nb, rnb, cs⟩ := normalize_both_union fe fd cg hE hF hR args.length
     have hnb := rnb (m' + 1) (by omega)
     rcases cs with ⟨b, dom, Q, hb, nQ, neQ, hdom, sdom, others, rfl⟩ | ⟨n2, n4, -, -⟩
@@ -1619,9 +1612,9 @@ theorem apply_ok_facts {H : Nat} (one : 1 ≤ H) {X : List (Term × Term)} (hX :
     obtain ⟨td, htd, rtd, std⟩ := fd.dom args trivial argE
     obtain ⟨T, rfl⟩ := fd.isMap htd
     obtain ⟨Y, rfl⟩ := fd.isMap hdom
-    have stat : ∀ {Z : List (Term × Term)}, DomA (level t n).E H (.map Z) → mapLookup Z (.atom "dynamic") = none := by
+    have stat : ∀ {Z : List (Term × Term)}, DomZ (level t n).E (.map Z) → mapLookup Z (.atom "dynamic") = none := by
       intro Z hZ
-      obtain ⟨-, Z', e, sZ, -⟩ := hZ
+      obtain ⟨-, Z', e, sZ⟩ := hZ
       simp only [Term.map.injEq] at e
       subst e
       exact sZ.static
@@ -1630,7 +1623,7 @@ theorem apply_ok_facts {H : Nat} (one : 1 ≤ H) {X : List (Term × Term)} (hX :
         .ok (.atom "true") := by
       have := all_list (D (m' + 1)) _ _ _ (fun _ => Bool.true) args fun a ma => by
         rw [Erlang.program.«Elixir.Module.Types.Descr:-fun_apply_with_strategy/4-fun-0-/1».pure]
-        rcases (hargs a ma).2.2 with rfl | ⟨Z, rfl, sZ⟩
+        rcases (hargs a ma).2 with rfl | ⟨Z, rfl, sZ⟩
         · rfl
         · simp [Elixir.Module.Types.Descr.«-fun_apply_with_strategy/4-fun-0-/1», unfold_map,
             Erlang.erlang.«is_map_key/2», any_key, sZ, Erlang.erlang.«not/1», boolAtom]
@@ -1646,7 +1639,7 @@ theorem apply_ok_facts {H : Nat} (one : 1 ≤ H) {X : List (Term × Term)} (hX :
       have := (stat'.symm.trans (rr' (m' + 1) (by omega)))
       exact Except.ok.inj this
     subst er
-    refine ⟨hr'.1, (level t n).ef.static hr'.1, only, fun a g vg hin => ?_⟩
+    refine ⟨hr', (level t n).lef.static hr', only, fun a g vg hin => ?_⟩
     obtain ⟨F', hF', ar⟩ := hin
     rw [hF] at hF'
     cases hF'
@@ -1686,15 +1679,12 @@ theorem arguments_ok : ∀ {args nested : Term}, «arguments?/2» args nested = 
   | .reference _, _, h | .function .., _, h | .bitstring .., _, h => by
     unfold «arguments?/2» at h; simp at h
 
-theorem lh_le_max (l : List Term) : ∀ a ∈ l, lh a ≤ (l.map lh).foldr max 0 :=
-  fun a ma => foldr_max_le.mp (Nat.le_refl _) (lh a) (List.mem_map.mpr ⟨a, ma, rfl⟩)
-
 section
 variable {t : Term}
 
 /-- Arguments of the laws, types of one level below the function, are arguments of static applications. -/
-theorem argOk_of {d H : Nat} {a : Term} (h : DE (level t d).E a) (hl : lh a < H) : ArgOk t (d + 1) H a := by
-  refine ⟨Or.inl h, hl, ?_⟩
+theorem argOk_of {d : Nat} {a : Term} (h : DE (level t d).E a) : ArgOk t (d + 1) a := by
+  refine ⟨Or.inl h, ?_⟩
   rcases h with rfl | ⟨X, rfl, sX⟩
   · exact Or.inl rfl
   · exact Or.inr ⟨X, rfl, sX.static⟩
@@ -1711,11 +1701,9 @@ theorem apply_ok_sub {d : Nat} {fn : Term} {l : List Term} (hf : DE (level t (d 
   rcases hf with rfl | ⟨X, rfl, sX⟩
   · rw [Elixir.Module.Types.Descr.«fun_apply/3».eq_def] at run
     simp at run
-  let H := max (lh (.map X)) ((l.map lh).foldr max 0) + 1
   have hX : DE (level t (d + 1)).E (.map X) := Or.inr ⟨X, rfl, sX⟩
-  have args : ∀ a ∈ l, ArgOk t (d + 1) H a := fun a ma =>
-    argOk_of (hl a ma) (by have := lh_le_max l a ma; omega)
-  obtain ⟨er, sr, only, facts⟩ := apply_ok_facts (H := H) (by omega) hX (by omega) args hm run
+  have args : ∀ a ∈ l, ArgOk t (d + 1) a := fun a ma => argOk_of (hl a ma)
+  obtain ⟨er, sr, only, facts⟩ := apply_ok_facts hX args hm run
   obtain ⟨k, -, fr⟩ := fun2_run l (fun a ma => argOk_static (args a ma)) sr
   have hm' : (level t (d + 1)).K + 23 ≤ m := by omega
   refine ⟨⟨_, fr m (by omega), ?_⟩, ?_⟩
@@ -1770,8 +1758,8 @@ theorem denD_funTop {n : Nat} (v : PN t n) : denD (.map [(.atom "fun", funTopT)]
 
 /-- Static application of empty functions, or of types with other points than functions, to non-empty arguments
 is `:badfun`. -/
-theorem apply_badfun {n H : Nat} (one : 1 ≤ H) {fn : Term} (hX : DE (level t n).E fn) (hlX : lh fn < H)
-    {args : List Term} (hargs : ∀ a ∈ args, ArgOk t n H a) (inh : ∀ a ∈ args, ∃ v, (level t n).den a v)
+theorem apply_badfun {n : Nat} {fn : Term} (hX : DE (level t n).E fn)
+    {args : List Term} (hargs : ∀ a ∈ args, ArgOk t n a) (inh : ∀ a ∈ args, ∃ v, (level t n).den a v)
     (bad : (∀ v : PN t n, ¬denD fn v) ∨ ¬∀ v : PN t n, denD fn v → v.1.1 = "fun") {m : Nat}
     (hm : (level t n).K + 30 ≤ m) :
     Elixir.Module.Types.Descr.«fun_apply/3» (D m) fn (Term.list args) s = .ok (.atom "badfun") := by
@@ -1779,11 +1767,11 @@ theorem apply_badfun {n H : Nat} (one : 1 ≤ H) {fn : Term} (hX : DE (level t n
   · rw [Elixir.Module.Types.Descr.«fun_apply/3».eq_def]
     rfl
   have hX : DE (level t n).E (.map X) := Or.inr ⟨X, rfl, sX⟩
-  have fe : FunElem (EB (level t n).E H) (level t n).den ((level t n).K + 6) (.map []) :=
-    (felem (level t n).ef (level t n).ef.subc one (safeN_nil H)).mono (by omega)
-  have fd := fdom (level t n).ef one (safeT_nil (H + 1))
-  have hE : ∀ a, EB (level t n).E H a → (level t n).E a := fun a h => h.1
-  have cg : DenCongr (level t n).E (level t n).den := (level t n).ef.congrE
+  have fe : FunElem (level t n).E (level t n).den ((level t n).K + 6) (.map []) :=
+    (level t n).fe
+  have fd := (level t n).fd
+  have hE : ∀ a, (level t n).E a → (level t n).E a := fun a h => h
+  have cg : DenCongr (level t n).E (level t n).den := (level t n).lef.congrE
   rw [apply_head sX.static _ (fun_only_run hX (m := m) (by omega))]
   split
   case isFalse => rfl
@@ -1800,7 +1788,7 @@ theorem apply_badfun {n H : Nat} (one : 1 ≤ H) {fn : Term} (hX : DE (level t n
       (Term.list args) = .ok (.atom "false") := by
     rw [any_list _ _ _ _ (isEmpty (level t n).den) _ fun a ma => by
       rw [Erlang.program.«Elixir.Module.Types.Descr:empty?/1».pure]
-      exact fe.empty1 ⟨(hargs a ma).1, (hargs a ma).2.1⟩ m' (by omega)]
+      exact fe.empty1 (hargs a ma).1 m' (by omega)]
     have : args.any (isEmpty (level t n).den) = Bool.false := List.any_eq_false.mpr fun a ma h => by
       obtain ⟨v, hv⟩ := inh a ma
       exact (isEmpty_iff _ a).mp h v hv
@@ -1823,7 +1811,7 @@ theorem apply_badfun {n H : Nat} (one : 1 ≤ H) {fn : Term} (hX : DE (level t n
       obtain ⟨a, ha⟩ := fresh_arities R
       exact noFun a [] (by simp) ⟨_, hF, by simp [arityOf, ha a (Nat.le_refl _)]⟩
     simp only [ite_true] at hF
-    have hR := arityBdds_of hlX hF bR kR
+    have hR := arityBdds_of hF bR kR
     obtain ⟨nb, rnb, cs⟩ := normalize_both_union fe fd cg hE hF hR args.length
     rcases cs with ⟨b, dom, Q, hb, nQ, neQ, -, -, -, -⟩ | ⟨n2, n4, bf, -⟩
     · exfalso
@@ -1860,15 +1848,14 @@ theorem apply_badfun_law {d : Nat} {fn : Term} {l : List Term} (hf : DE (level t
         (denD_funTop v).mpr (h v hv)
       rw [bp_false.mpr e, bp_true.mpr s] at bad
       simp [Lynx.Except.orElse, boolAtom, Erlang.erlang.«not/1»] at bad
-  let H := max (lh fn) ((l.map lh).foldr max 0) + 1
-  exact apply_badfun (H := H) (by omega) hf (by omega)
-    (fun a ma => argOk_of (hl a ma) (by have := lh_le_max l a ma; omega))
+  exact apply_badfun hf
+    (fun a ma => argOk_of (hl a ma))
     (fun a ma => by obtain ⟨v, hv⟩ := ne a ma; exact ⟨v, (den_succ (hl a ma) v).mpr hv⟩) bad' hm
 
 /-- Static application of a non-empty static map of functions in the arrow from non-empty arguments to `term()`
 succeeds. -/
-theorem apply_domain {n H : Nat} (one : 1 ≤ H) {X : List (Term × Term)} (hX : DE (level t n).E (.map X))
-    (hlX : lh (.map X) < H) {args : List Term} (hargs : ∀ a ∈ args, ArgOk t n H a)
+theorem apply_domain {n : Nat} {X : List (Term × Term)} (hX : DE (level t n).E (.map X))
+    {args : List Term} (hargs : ∀ a ∈ args, ArgOk t n a)
     (inh : ∀ a ∈ args, ∃ v, (level t n).den a v) (ne : ∃ v : PN t n, denD (.map X) v)
     (only : ∀ v : PN t n, v.1.1 ≠ "fun" → ¬denD (.map X) v)
     (arrow : ∀ (a : Nat) g, (∀ r ∈ g, FunSem.ValidRow a r) → FunIn t n X a g →
@@ -1882,12 +1869,12 @@ theorem apply_domain {n H : Nat} (one : 1 ≤ H) {X : List (Term × Term)} (hX :
     · exact h
   simp only [Term.map.injEq] at eX
   subst eX
-  have fe : FunElem (EB (level t n).E H) (level t n).den ((level t n).K + 6) (.map []) :=
-    (felem (level t n).ef (level t n).ef.subc one (safeN_nil H)).mono (by omega)
-  have fd := fdom (level t n).ef one (safeT_nil (H + 1))
-  have hE : ∀ a, EB (level t n).E H a → (level t n).E a := fun a h => h.1
-  have cg : DenCongr (level t n).E (level t n).den := (level t n).ef.congrE
-  have argE : ∀ a ∈ args, EB (level t n).E H a := fun a ma => ⟨(hargs a ma).1, (hargs a ma).2.1⟩
+  have fe : FunElem (level t n).E (level t n).den ((level t n).K + 6) (.map []) :=
+    (level t n).fe
+  have fd := (level t n).fd
+  have hE : ∀ a, (level t n).E a → (level t n).E a := fun a h => h
+  have cg : DenCongr (level t n).E (level t n).den := (level t n).lef.congrE
+  have argE : ∀ a ∈ args, (level t n).E a := fun a ma => (hargs a ma).1
   rw [apply_head sX.static _ (fun_only_run hX (m := m) (by omega))]
   simp only [bp_true.mpr only, ite_true]
   -- Some function of the map, of the arity of the arguments.
@@ -1919,7 +1906,7 @@ theorem apply_domain {n H : Nat} (one : 1 ≤ H) {X : List (Term × Term)} (hX :
       ⟨_, hF, by simp [arityOf, ha (max a (args.length + 1)) (by omega)]⟩).1
     omega
   simp only [ite_true] at hF
-  have hR := arityBdds_of hlX hF bR kR
+  have hR := arityBdds_of hF bR kR
   have arityIn : ∀ (a : Nat) g, (∀ r ∈ g, FunSem.ValidRow a r) →
       evalR R (.integer a) (valF (level t n).E (level t n).den g) = Bool.true →
       a = args.length ∧ ∀ row ∈ g, FunSem.Allows (args.map (level t n).den, (level t n).den (.atom "term")) row :=
@@ -1938,9 +1925,9 @@ theorem apply_domain {n H : Nat} (one : 1 ≤ H) {X : List (Term × Term)} (hX :
   obtain ⟨td, htd, rtd, std⟩ := fd.dom args trivial argE
   obtain ⟨T, rfl⟩ := fd.isMap htd
   obtain ⟨Y, rfl⟩ := fd.isMap hdom
-  have stat : ∀ {Z : List (Term × Term)}, DomA (level t n).E H (.map Z) → mapLookup Z (.atom "dynamic") = none := by
+  have stat : ∀ {Z : List (Term × Term)}, DomZ (level t n).E (.map Z) → mapLookup Z (.atom "dynamic") = none := by
     intro Z hZ
-    obtain ⟨-, Z', e, sZ, -⟩ := hZ
+    obtain ⟨-, Z', e, sZ⟩ := hZ
     simp only [Term.map.injEq] at e
     subst e
     exact sZ.static
@@ -1949,7 +1936,7 @@ theorem apply_domain {n H : Nat} (one : 1 ≤ H) {X : List (Term × Term)} (hX :
       .ok (.atom "true") := by
     have := all_list (D (m' + 1)) _ _ _ (fun _ => Bool.true) args fun a ma => by
       rw [Erlang.program.«Elixir.Module.Types.Descr:-fun_apply_with_strategy/4-fun-0-/1».pure]
-      rcases (hargs a ma).2.2 with rfl | ⟨Z, rfl, sZ⟩
+      rcases (hargs a ma).2 with rfl | ⟨Z, rfl, sZ⟩
       · rfl
       · simp [Elixir.Module.Types.Descr.«-fun_apply_with_strategy/4-fun-0-/1», unfold_map,
           Erlang.erlang.«is_map_key/2», any_key, sZ, Erlang.erlang.«not/1», boolAtom]
@@ -2020,11 +2007,9 @@ theorem apply_domain_law {d : Nat} {fn : Term} {l : List Term} (hf : DE (level t
   have hm' : (level t (d + 1)).K + 23 ≤ m := by omega
   have hd : (level t d).K + 23 ≤ m := by rw [level_K] at hm ⊢; omega
   have inh := inhabited_ok hd l hl inh
-  let H := max (lh fn) ((l.map lh).foldr max 0) + 1
-  have args : ∀ a ∈ l, ArgOk t (d + 1) H a := fun a ma =>
-    argOk_of (hl a ma) (by have := lh_le_max l a ma; omega)
+  have args : ∀ a ∈ l, ArgOk t (d + 1) a := fun a ma => argOk_of (hl a ma)
   obtain ⟨k, -, fr⟩ := fun2_run l (fun a ma => argOk_static (args a ma)) (Or.inl rfl)
-  have ad := arrow_de (t := t) (n := d + 1) l (fun a ma => (args a ma).1) (level t (d + 1)).ef.term k
+  have ad := arrow_de (t := t) (n := d + 1) l (fun a ma => (args a ma).1) (level t (d + 1)).lef.term k
   simp only [Elixir.Module.Types.Descr.«term/0», pure, Except.pure, Lynx.Except.ok_bind, fr m (by omega),
     next_sub hf ad hm'] at sub
   have sub : SubN t (d + 1) fn _ := bp_true.mp (by simpa [boolAtom] using sub)
@@ -2039,13 +2024,13 @@ theorem apply_domain_law {d : Nat} {fn : Term} {l : List Term} (hf : DE (level t
     rw [denD_map] at this
     simp [tpt, mapLookup, dn_none] at this
   obtain ⟨only, funs⟩ := subN_funs.mp sub
-  exact apply_domain (H := H) (by omega) (Or.inr ⟨X, rfl, sX⟩) (by omega) args
+  exact apply_domain (Or.inr ⟨X, rfl, sX⟩) args
     (fun a ma => by obtain ⟨v, hv⟩ := inh a ma; exact ⟨v, (den_succ (hl a ma) v).mpr hv⟩) ne
     (fun v f hv => by
       have := only v f hv
       rw [denD_map] at this
       simp [mapLookup, f, dn_none] at this)
-    (fun a g vg hin => (funIn_arrow l (fun a ma => (args a ma).1) (level t (d + 1)).ef.term k a g).mp (funs a g vg hin))
+    (fun a g vg hin => (funIn_arrow l (fun a ma => (args a ma).1) (level t (d + 1)).lef.term k a g).mp (funs a g vg hin))
     hm
 
 end
@@ -2172,26 +2157,22 @@ variable {t : Term} {d : Nat}
 /-- Element types of the level above `d` are types of level `d`, or the node, whose expansion is one. -/
 theorem el_canon {e : Term} (he : (level t (d + 1)).E e) :
     ∃ c, DE (level t d).E c ∧ (∀ v : PN t d, (level t (d + 1)).den e v ↔ denD c v) ∧
-      (DE (level t d).E e ∧ c = e ∨ IsT (level t d).nd e ∧ c = expN e (keyOf (level t d).nd)) := by
+      (DE (level t d).E e ∧ c = e ∨ (level t d).isNd e ∧ c = (level t d).unf e) := by
   rcases he with h | h
   · exact ⟨e, h, fun v => den_succ h v, Or.inl ⟨h, rfl⟩⟩
-  · refine ⟨_, (nodeOk_DE (level t d).ef.term (level t d).hasT).exp h, fun v => ?_, Or.inr ⟨h, rfl⟩⟩
-    show denN (level t d).nd denD e v ↔ _
+  · refine ⟨_, (level t d).unf_de h, fun v => ?_, Or.inr ⟨h, rfl⟩⟩
+    show denN (level t d).isNd (level t d).unf denD e v ↔ _
     rw [denN_node h]
 
-theorem node_tuple {e : Term} (h : IsT (level t d).nd e) : ∃ r : Int, e = .tuple #[.integer r, varT, envT] := by
-  exact ⟨_, h.node⟩
-
-theorem expN_map (e : Term) (k : Int) : ∃ X, expN e k = .map X ∧ mapLookup X (.atom "dynamic") = none :=
-  ⟨_, rfl, by simp [mapLookup]⟩
+theorem node_tuple {e : Term} (h : (level t d).isNd e) : ∃ a b c, e = .tuple #[a, b, c] := (level t d).nd_tuple h
 
 /-- A node is compared as its expansion. -/
-theorem sub_node {e : Term} (hn : IsT (level t d).nd e) (b : Term) (m : Nat) :
+theorem sub_node {e : Term} (hn : (level t d).isNd e) (b : Term) (m : Nat) :
     Elixir.Module.Types.Descr.«subtype?/2» (D (m + 1)) e b =
-      Elixir.Module.Types.Descr.«subtype?/2» (D (m + 1)) (expN e (keyOf (level t d).nd)) b := by
-  obtain ⟨r, rfl⟩ := node_tuple hn
-  have ex := expand_isT hn m
-  obtain ⟨X, eX, -⟩ := expN_map (.tuple #[.integer r, varT, envT]) (keyOf (level t d).nd)
+      Elixir.Module.Types.Descr.«subtype?/2» (D (m + 1)) ((level t d).unf e) b := by
+  obtain ⟨r₁, r₂, r₃, rfl⟩ := node_tuple hn
+  have ex := (level t d).unf_run hn m
+  obtain ⟨X, eX, -⟩ := (level t d).unf_shape hn
   rw [eX] at ex ⊢
   rw [Elixir.Module.Types.Descr.«subtype?/2».eq_def, Elixir.Module.Types.Descr.«subtype?/3».eq_def, Elixir.Module.Types.Descr.«subtype?/2».eq_def, Elixir.Module.Types.Descr.«subtype?/3».eq_def]
   simp [ex, unfold_map]
@@ -2230,11 +2211,11 @@ theorem el_ops {e : Term} (he : (level t (d + 1)).E e) (m : Nat) :
     · refine ⟨upper_bound_static sX, ?_, ?_⟩
       · rw [lower_bound_run (Or.inr ⟨X, rfl⟩)]; simp [lower, rmDyn_static sX]
       · unfold Elixir.Module.Types.Descr.«dynamic/1»; simp [getMapKeys_single, sX]
-  · obtain ⟨r, rfl⟩ := node_tuple hn
-    have ex := expand_isT hn m
-    obtain ⟨X, eX, sX⟩ := expN_map (.tuple #[.integer r, varT, envT]) (keyOf (level t d).nd)
+  · obtain ⟨r₁, r₂, r₃, rfl⟩ := node_tuple hn
+    have ex := (level t d).unf_run hn m
+    obtain ⟨X, eX, sX⟩ := (level t d).unf_shape hn
     rw [eX] at ⊢
-    have gt : getMapKeys [Term.atom "dynamic"] (.tuple #[.integer r, varT, envT]) = [] := by
+    have gt : getMapKeys [Term.atom "dynamic"] (.tuple #[r₁, r₂, r₃]) = [] := by
       simp [getMapKeys]
     refine ⟨?_, ?_, ?_⟩
     · unfold Elixir.Module.Types.Descr.«upper_bound/1»
@@ -2344,8 +2325,8 @@ def FunT (t : Term) (n : Nat) (T : Term) (a : Nat) (g : List (FunSem.Row (level 
 
 /-- What `fun_normalize/2` answers at the arity `a`: the lines and domain of the functions of that arity when it
 holds some, and otherwise anything but `{:ok, _, _}`, which is `:badfun` exactly when the type holds no function. -/
-def NormRes (t : Term) (n H : Nat) (T : Term) (a : Nat) (res : Except Exception Term) : Prop :=
-  (∃ dom Q, NormP (EB (level t n).E H) (level t n).den a (FunT t n T a) Q ∧ Q ≠ [] ∧ DomA (level t n).E H dom ∧
+def NormRes (t : Term) (n : Nat) (T : Term) (a : Nat) (res : Except Exception Term) : Prop :=
+  (∃ dom Q, NormP (level t n).E (level t n).den a (FunT t n T a) Q ∧ Q ≠ [] ∧ DomZ (level t n).E dom ∧
       (∀ x, ddenA (level t n).E (level t n).den dom x ↔ ∀ q ∈ Q, ∃ p ∈ semP (level t n).den q, FunSem.InDomR p.1 x) ∧
       res = .ok (.tuple #[.atom "ok", dom, Term.list (Q.reverse.map encP)])) ∨
     ((∀ g, (∀ r ∈ g, FunSem.ValidRow a r) → ¬FunT t n T a g) ∧
@@ -2358,15 +2339,15 @@ theorem funIn_union {X R : List (Term × Term)} (hF : mapLookup X (.atom "fun") 
   simp [FunIn, hF, arityOf, evalR]
 
 /-- `fun_normalize/2` on maps whose function type is not a negation. -/
-theorem normalize_noneg {H : Nat} (one : 1 ≤ H) {X : List (Term × Term)} (hX : DE (level t n).E (.map X))
-    (hlX : lh (.map X) < H) (nneg : ∀ R, mapLookup X (.atom "fun") ≠ some (.tuple #[.atom "negation", R])) (a : Nat) :
+theorem normalize_noneg {X : List (Term × Term)} (hX : DE (level t n).E (.map X))
+    (nneg : ∀ R, mapLookup X (.atom "fun") ≠ some (.tuple #[.atom "negation", R])) (a : Nat) :
     ∃ res, (∀ m, (level t n).K + 14 ≤ m → Elixir.Module.Types.Descr.«fun_normalize/2» (D m) (.map X) (.integer a) = res) ∧
-      NormRes t n H (.map X) a res := by
+      NormRes t n (.map X) a res := by
   have sX := de_map hX
-  have fe : FunElem (EB (level t n).E H) (level t n).den ((level t n).K + 6) (.map []) :=
-    (felem (level t n).ef (level t n).ef.subc one (safeN_nil H)).mono (by omega)
-  have fd := fdom (level t n).ef one (safeT_nil (H + 1))
-  have cg : DenCongr (level t n).E (level t n).den := (level t n).ef.congrE
+  have fe : FunElem (level t n).E (level t n).den ((level t n).K + 6) (.map []) :=
+    (level t n).fe
+  have fd := (level t n).fd
+  have cg : DenCongr (level t n).E (level t n).den := (level t n).lef.congrE
   have funT : ∀ b g, FunT t n (.map X) b g ↔ FunIn t n X b g := fun b g =>
     ⟨fun h => h.elim (fun h => by cases h) fun ⟨Y, e, h⟩ => by simp only [Term.map.injEq] at e; subst e; exact h,
      fun h => Or.inr ⟨X, rfl, h⟩⟩
@@ -2383,8 +2364,8 @@ theorem normalize_noneg {H : Nat} (one : 1 ≤ H) {X : List (Term × Term)} (hX 
     cases pos
     case false => exact absurd hF (nneg _)
     simp only [ite_true] at hF
-    have hR := arityBdds_of hlX hF bR kR
-    obtain ⟨res, run, cs⟩ := normalize_union fe fd cg (fun a h => h.1) hF hR a
+    have hR := arityBdds_of hF bR kR
+    obtain ⟨res, run, cs⟩ := normalize_union fe fd cg (fun a h => h) hF hR a
     refine ⟨.ok res, fun m hm => run m (by omega), ?_⟩
     rcases cs with ⟨b, dom, Q, hb, nQ, ne, hdom, sdom, rfl⟩ | ⟨dead, bf, sh⟩
     · refine Or.inl ⟨dom, Q, nQ.toP.congr (fun g _ => ?_), ne, hdom, sdom, rfl⟩
@@ -2400,31 +2381,17 @@ theorem normalize_noneg {H : Nat} (one : 1 ≤ H) {X : List (Term × Term)} (hX 
         rw [funT, funIn_union hF]
         cases evalR R (.integer b) (valF (level t n).E (level t n).den g) <;> simp
 
-theorem lh_top (a : Nat) :
-    lh (.map [(.atom "fun", .tuple #[.atom "union", .map [(.integer a, .atom "bdd_top")]])]) ≤ 1 := by
-  refine lh_map_le.mpr fun e me => ?_
-  have := mem_of_mem_mapEntries me
-  simp only [List.mem_singleton] at this
-  subst this
-  rw [lh_union]
-  refine lh_map_le.mpr fun e' me' => ?_
-  have := mem_of_mem_mapEntries me'
-  simp only [List.mem_singleton] at this
-  subst this
-  simp [lh]
-
 theorem top_noneg (a : Nat) (R : Term) :
     mapLookup [(.atom "fun", .tuple #[.atom "union", .map [(.integer a, .atom "bdd_top")]])] (.atom "fun") ≠
       some (.tuple #[.atom "negation", R]) := by
   simp [mapLookup]
 
 /-- `fun_normalize/2` on the top type normalizes the top function of the arity. -/
-theorem normalize_term {H : Nat} (two : 2 ≤ H) (a : Nat) :
+theorem normalize_term (a : Nat) :
     ∃ res, (∀ m, (level t n).K + 14 ≤ m →
       Elixir.Module.Types.Descr.«fun_normalize/2» (D m) (.atom "term") (.integer a) = res) ∧
-      NormRes t n H (.atom "term") a res := by
-  obtain ⟨res, run, cs⟩ := normalize_noneg (t := t) (n := n) (H := H) (by omega) (top_de a) (by have := lh_top a; omega)
-    (top_noneg a) a
+      NormRes t n (.atom "term") a res := by
+  obtain ⟨res, run, cs⟩ := normalize_noneg (t := t) (n := n) (top_de a) (top_noneg a) a
   refine ⟨res, fun m hm => ?_, ?_⟩
   · rw [Elixir.Module.Types.Descr.«fun_normalize/2».eq_def]
     simp [fun_arity_run, run m hm]
@@ -2436,20 +2403,20 @@ theorem normalize_term {H : Nat} (two : 2 ≤ H) (a : Nat) :
   · exact absurd ((eqT []).mpr (Or.inl rfl)) (dead [] (by simp))
 
 /-- `fun_normalize/2` on types of the level of functions. -/
-theorem normalize_T {H : Nat} (two : 2 ≤ H) {T : Term} (hT : DE (level t n).E T) (hlT : lh T < H) (a : Nat)
+theorem normalize_T {T : Term} (hT : DE (level t n).E T) (a : Nat)
     {m : Nat} (hm : (level t n).K + 30 ≤ m) :
-    NormRes t n H T a (Elixir.Module.Types.Descr.«fun_normalize/2» (D m) T (.integer a)) := by
+    NormRes t n T a (Elixir.Module.Types.Descr.«fun_normalize/2» (D m) T (.integer a)) := by
   rcases hT with rfl | ⟨X, rfl, sX⟩
-  · obtain ⟨res, run, cs⟩ := normalize_term (t := t) (n := n) two a
+  · obtain ⟨res, run, cs⟩ := normalize_term (t := t) (n := n) a
     rw [run m (by omega)]; exact cs
   have hX : DE (level t n).E (.map X) := Or.inr ⟨X, rfl, sX⟩
   rcases Classical.em (∃ R, mapLookup X (.atom "fun") = some (.tuple #[.atom "negation", R])) with neg | neg
   case inr =>
-    obtain ⟨res, run, cs⟩ := normalize_noneg (by omega) hX hlT (fun R h => neg ⟨R, h⟩) a
+    obtain ⟨res, run, cs⟩ := normalize_noneg hX (fun R h => neg ⟨R, h⟩) a
     rw [run m (by omega)]; exact cs
   obtain ⟨R, hF⟩ := neg
   -- The negation is normalized as its intersection with the top function of the arity.
-  obtain ⟨c, hc, rc, sc, lc⟩ := (ef_next t n).inter (top_de (t := t) (n := n) a) hX
+  obtain ⟨c, hc, rc, sc⟩ := ((level t n).nxt).inter (top_de (t := t) (n := n) a) hX
   let top : Term := .map [(.atom "fun", .tuple #[.atom "union", .map [(.integer a, .atom "bdd_top")]])]
   -- The intersection holds no tuple, so it is a map, whose functions are those of the map of the arity `a`.
   obtain ⟨C, rfl, sC⟩ : ∃ C, c = .map C ∧ DescrC (FunA (level t n).E) (TField (level t n).E) (LF (level t n).E)
@@ -2475,8 +2442,7 @@ theorem normalize_T {H : Nat} (two : 2 ≤ H) {T : Term} (hT : DE (level t n).E 
       simp [arityOf, hb (max b (a + 1)) (by omega)]
     have := ((inC _ [] (by simp)).mp fC).1
     omega
-  obtain ⟨res', run', cs'⟩ := normalize_noneg (H := H) (by omega) (Or.inr ⟨C, rfl, sC⟩)
-    (lc H (by have := lh_top a; omega) hlT) cneg a
+  obtain ⟨res', run', cs'⟩ := normalize_noneg (Or.inr ⟨C, rfl, sC⟩) cneg a
   have funX : ∀ g, (∀ r ∈ g, FunSem.ValidRow a r) → (FunT t n (.map C) a g ↔ FunT t n (.map X) a g) := by
     intro g vg
     constructor
@@ -2571,21 +2537,21 @@ def TupDom (t : Term) (n : Nat) (dom : Term) (P : List (level t n).V → Prop) :
 the dynamic lines with any domain when the static part holds no function, or otherwise a failure that is neither
 `{:ok, _}` nor `{:ok, _, _, _}`, as the static part holds functions of other arities or the dynamic part none of
 that arity. -/
-def NormBoth (t : Term) (n H : Nat) (Fs Fd : Term) (a : Nat) (nb : Except Exception Term) : Prop :=
-  (∃ dom Qs Qd, NormP (EB (level t n).E H) (level t n).den a (FunT t n Fs a) Qs ∧ Qs ≠ [] ∧
-      NormP (EB (level t n).E H) (level t n).den a (FunT t n Fd a) Qd ∧ Qd ≠ [] ∧ GD t n dom ∧
+def NormBoth (t : Term) (n : Nat) (Fs Fd : Term) (a : Nat) (nb : Except Exception Term) : Prop :=
+  (∃ dom Qs Qd, NormP (level t n).E (level t n).den a (FunT t n Fs a) Qs ∧ Qs ≠ [] ∧
+      NormP (level t n).E (level t n).den a (FunT t n Fd a) Qd ∧ Qd ≠ [] ∧ GD t n dom ∧
       TupDom t n (upper dom) (fun w => Covers t n Qs w ∨ Covers t n Qd w) ∧
       (∀ (b : Nat) (g : List (FunSem.Row (level t n).V)), (∀ r ∈ g, FunSem.ValidRow b r) → b ≠ a → ¬FunT t n Fs b g) ∧
       nb = .ok (.tuple #[.atom "ok", dom, Term.list (Qs.reverse.map encP), Term.list (Qd.reverse.map encP)])) ∨
     (∃ dom Qd, (∀ (b : Nat) (g : List (FunSem.Row (level t n).V)), (∀ r ∈ g, FunSem.ValidRow b r) → ¬FunT t n Fs b g) ∧
-      NormP (EB (level t n).E H) (level t n).den a (FunT t n Fd a) Qd ∧ Qd ≠ [] ∧ GD t n dom ∧
+      NormP (level t n).E (level t n).den a (FunT t n Fd a) Qd ∧ Qd ≠ [] ∧ GD t n dom ∧
       (∀ v : PN t n, denD (upper dom) v) ∧
       nb = .ok (.tuple #[.atom "ok", dom, .nil, Term.list (Qd.reverse.map encP)])) ∨
     ((∀ x, nb ≠ .ok (.tuple #[.atom "ok", x])) ∧ (∀ x y z, nb ≠ .ok (.tuple #[.atom "ok", x, y, z])) ∧
       ((∃ (b : Nat) (g : List (FunSem.Row (level t n).V)), (∀ r ∈ g, FunSem.ValidRow b r) ∧ b ≠ a ∧ FunT t n Fs b g) ∨
         ∀ g : List (FunSem.Row (level t n).V), (∀ r ∈ g, FunSem.ValidRow a r) → ¬FunT t n Fd a g))
 
-theorem tupDom_of {H : Nat} {dd : Term} {P : List (level t n).V → Prop} (h : DomA (level t n).E H dd)
+theorem tupDom_of {dd : Term} {P : List (level t n).V → Prop} (h : DomZ (level t n).E dd)
     (sem : ∀ x, ddenA (level t n).E (level t n).den dd x ↔ P x) : TupDom t n dd P := by
   refine ⟨domA_de h, fun v hv => ?_, fun w => ?_⟩
   · obtain ⟨⟨D, e, -, only⟩, -⟩ := h
@@ -2596,7 +2562,7 @@ theorem tupDom_of {H : Nat} {dd : Term} {P : List (level t n).V → Prop} (h : D
     | some _ =>
       have := only _ (by rw [hl]; rfl)
       simpa using this
-  · obtain ⟨-, D, rfl, -, -⟩ := h
+  · obtain ⟨-, D, rfl, -⟩ := h
     rw [← ddenA_tpt]; exact sem w
 
 /-- Functions of a map of a union of arities, by the BDD of each arity. -/
@@ -2608,10 +2574,10 @@ theorem funT_union {X R : List (Term × Term)} (hF : mapLookup X (.atom "fun") =
     fun h => Or.inr ⟨X, rfl, h⟩⟩
 
 /-- `fun_normalize_both/3` once the static part normalizes to `:badfun`: the dynamic part alone. -/
-theorem both_after_badfun {H : Nat} {Fs Fd : Term} {a m : Nat} (hm : (level t n).K + 25 ≤ m)
+theorem both_after_badfun {Fs Fd : Term} {a m : Nat} (hm : (level t n).K + 25 ≤ m)
     (noS : ∀ (b : Nat) (g : List (FunSem.Row (level t n).V)), (∀ r ∈ g, FunSem.ValidRow b r) → ¬FunT t n Fs b g)
-    (rD : NormRes t n H Fd a (Elixir.Module.Types.Descr.«fun_normalize/2» (D m) Fd (.integer a))) :
-    NormBoth t n H Fs Fd a (do
+    (rD : NormRes t n Fd a (Elixir.Module.Types.Descr.«fun_normalize/2» (D m) Fd (.integer a))) :
+    NormBoth t n Fs Fd a (do
       let r ← Elixir.Module.Types.Descr.«fun_normalize/2» (D m) Fd (.integer a)
       match r with
       | .tuple ⟨[.atom "ok", dd, da]⟩ => do
@@ -2644,16 +2610,16 @@ theorem both_after_badfun {H : Nat} {Fs Fd : Term} {a m : Nat} (hm : (level t n)
     · rcases pass _ e with h | ⟨_, _, h⟩ <;> simp at h
     · rcases pass _ e with h | ⟨_, _, h⟩ <;> simp at h
 
-theorem normalize_both_g {H : Nat} (two : 2 ≤ H) {Xs : List (Term × Term)} (hXs : DE (level t n).E (.map Xs))
-    (lXs : lh (.map Xs) < H) {Fd : Term} (hFd : DE (level t n).E Fd) (lFd : lh Fd < H)
+theorem normalize_both_g {Xs : List (Term × Term)} (hXs : DE (level t n).E (.map Xs))
+    {Fd : Term} (hFd : DE (level t n).E Fd)
     (inc : ∀ b g, (∀ r ∈ g, FunSem.ValidRow b r) → FunT t n (.map Xs) b g → FunT t n Fd b g)
     (a : Nat) {m : Nat} (hm : (level t n).K + 40 ≤ m) :
-    NormBoth t n H (.map Xs) Fd a
+    NormBoth t n (.map Xs) Fd a
       (Elixir.Module.Types.Descr.«fun_normalize_both/3» (D m) (.map Xs) Fd (.integer a)) := by
   have sX := de_map hXs
   have fdNil : Erlang.erlang.«==/2» Fd (.atom "nil") = .ok (.atom "false") := by
     rcases hFd with rfl | ⟨Y, rfl, -⟩ <;> simp [Erlang.erlang.«==/2»]
-  have rD := normalize_T two hFd lFd a (m := m) (by omega)
+  have rD := normalize_T hFd a (m := m) (by omega)
   cases hlk : mapLookup Xs (.atom "fun") with
   | none =>
     have rS : Elixir.Module.Types.Descr.«fun_normalize/2» (D m) (.map Xs) (.integer a) = .ok (.atom "badfun") := by
@@ -2688,18 +2654,18 @@ theorem normalize_both_g {H : Nat} (two : 2 ≤ H) {Xs : List (Term × Term)} (h
       · obtain ⟨_, h⟩ := shape _ e; simp at h
       · obtain ⟨_, h⟩ := shape _ e; simp at h
     simp only [ite_true] at hlk
-    have hR := arityBdds_of lXs hlk bR kR
-    have fe : FunElem (EB (level t n).E H) (level t n).den ((level t n).K + 6) (.map []) :=
-      (felem (level t n).ef (level t n).ef.subc (by omega) (safeN_nil H)).mono (by omega)
-    have fd := fdom (level t n).ef (H := H) (by omega) (safeT_nil (H + 1))
-    have cg : DenCongr (level t n).E (level t n).den := (level t n).ef.congrE
+    have hR := arityBdds_of hlk bR kR
+    have fe : FunElem (level t n).E (level t n).den ((level t n).K + 6) (.map []) :=
+      (level t n).fe
+    have fd := (level t n).fd
+    have cg : DenCongr (level t n).E (level t n).den := (level t n).lef.congrE
     let rest := R.filter fun e => !decide (Term.compareExact (Term.fuel (.integer a) e.1) (.integer a) e.1 = .eq)
-    obtain ⟨l, rl, sl⟩ := nonempty_arities_run fe fd cg (fun x h => h.1) (arityBdds_drop hR a)
+    obtain ⟨l, rl, sl⟩ := nonempty_arities_run fe fd cg (fun x h => h) (arityBdds_drop hR a)
     have restEq : ∀ (b : Nat) ρ, b ≠ a → evalR rest (.integer b) ρ = evalR R (.integer b) ρ := by
       intro b ρ hb
       simp only [evalR, rest, lookup_drop, Term.integer.injEq]
       rw [ite_eq_right (by omega)]
-    have rS := normalize_T two hXs lXs a (m := m) (by omega)
+    have rS := normalize_T hXs a (m := m) (by omega)
     rcases rS with ⟨sd, Qs, nQs, neQs, hsd, ssd, run⟩ | ⟨deadS, shS, bfS⟩
     · -- The static part holds functions of the arity.
       obtain ⟨q₀, mq₀⟩ := List.exists_mem_of_ne_nil Qs neQs
@@ -2746,7 +2712,7 @@ theorem normalize_both_g {H : Nat} (two : 2 ≤ H) {Xs : List (Term × Term)} (h
         · obtain ⟨dom, ru, gd, -, ud⟩ := dom_union (domA_de hdd) (domA_de hsd) (m := m) (by omega)
           have sdStat : mapLookup (match sd with | .map Z => Z | _ => []) (.atom "dynamic") = none ∧
               ∃ Z, sd = .map Z := by
-            obtain ⟨-, Z, rfl, sZ, -⟩ := hsd
+            obtain ⟨-, Z, rfl, sZ⟩ := hsd
             exact ⟨sZ.static, Z, rfl⟩
           obtain ⟨sdS, Z, rfl⟩ := sdStat
           have td := tupDom_of hdd sdd
@@ -2811,9 +2777,9 @@ theorem linesL_inj {A B : List (List (Term × List Term × Term))}
 
 /-- `fun_normalize_both/3` on a static function: its own lines, and its domain as a static one, the same lines for
 both parts. -/
-theorem normalize_both_s {H : Nat} (two : 2 ≤ H) {X : List (Term × Term)} (hX : DE (level t n).E (.map X))
-    (lX : lh (.map X) < H) (a : Nat) {m : Nat} (hm : (level t n).K + 40 ≤ m) :
-    NormBoth t n H (.map X) (.map X) a
+theorem normalize_both_s {X : List (Term × Term)} (hX : DE (level t n).E (.map X))
+    (a : Nat) {m : Nat} (hm : (level t n).K + 40 ≤ m) :
+    NormBoth t n (.map X) (.map X) a
         (Elixir.Module.Types.Descr.«fun_normalize_both/3» (D m) (.map X) (.atom "nil") (.integer a)) ∧
       ∀ (dom : Term) (Qs Qd : List (List (Term × List Term × Term))),
         Elixir.Module.Types.Descr.«fun_normalize_both/3» (D m) (.map X) (.atom "nil") (.integer a) =
@@ -2858,15 +2824,15 @@ theorem normalize_both_s {H : Nat} (two : 2 ≤ H) {X : List (Term × Term)} (hX
       · obtain ⟨_, h⟩ := shape _ e; simp at h
       · obtain ⟨_, h⟩ := shape _ e; simp at h
     simp only [ite_true] at hlk
-    have hR := arityBdds_of lX hlk bR kR
-    have fe : FunElem (EB (level t n).E H) (level t n).den ((level t n).K + 6) (.map []) :=
-      (felem (level t n).ef (level t n).ef.subc (by omega) (safeN_nil H)).mono (by omega)
-    have fd := fdom (level t n).ef (H := H) (by omega) (safeT_nil (H + 1))
-    have cg : DenCongr (level t n).E (level t n).den := (level t n).ef.congrE
-    obtain ⟨nb, rnb, cs⟩ := normalize_both_union fe fd cg (fun x h => h.1) hlk hR a
+    have hR := arityBdds_of hlk bR kR
+    have fe : FunElem (level t n).E (level t n).den ((level t n).K + 6) (.map []) :=
+      (level t n).fe
+    have fd := (level t n).fd
+    have cg : DenCongr (level t n).E (level t n).den := (level t n).lef.congrE
+    obtain ⟨nb, rnb, cs⟩ := normalize_both_union fe fd cg (fun x h => h) hlk hR a
     rw [rnb m (by omega)]
     rcases cs with ⟨b, dom, Q, hb, nQ, neQ, hdom, sdom, others, rfl⟩ | ⟨n2, n4, -, why⟩
-    · have nP : NormP (EB (level t n).E H) (level t n).den a (FunT t n (.map X) a) Q :=
+    · have nP : NormP (level t n).E (level t n).den a (FunT t n (.map X) a) Q :=
         nQ.toP.congr fun g _ => by rw [funT_union hlk]; simp [evalR, hb]
       obtain ⟨gd, -, ud⟩ := de_gd (domA_de hdom)
       have td := tupDom_of hdom sdom
@@ -2960,10 +2926,10 @@ theorem tupDom_sub {A B : Term} {P Q : List (level t n).V → Prop} (hA : TupDom
   exact (hB.2.2 w).mpr (h w ((hA.2.2 w).mp hv))
 
 /-- The tuple of types of the level below, as a domain. -/
-theorem tup_dom {H : Nat} (one : 1 ≤ H) {Z : List Term} (hZ : ∀ z ∈ Z, (level t n).E z ∧ lh z < H) :
+theorem tup_dom {Z : List Term} (hZ : ∀ z ∈ Z, (level t n).E z) :
     ∃ T, Elixir.Module.Types.Descr.«args_to_domain/1» (Term.list Z) = .ok T ∧
-      TupDom t n T (fun w => FunSem.InDomR (Z.map (level t n).den) w) ∧ DomA (level t n).E H T := by
-  have fd := fdom (level t n).ef one (safeT_nil (H + 1)) (H := H)
+      TupDom t n T (fun w => FunSem.InDomR (Z.map (level t n).den) w) ∧ DomZ (level t n).E T := by
+  have fd := (level t n).fd
   obtain ⟨T, hT, run, sem⟩ := fd.dom Z trivial fun z mz => hZ z mz
   exact ⟨T, run, tupDom_of hT sem, hT⟩
 
@@ -3009,8 +2975,7 @@ theorem de_ga {a : Term} (h : DE (level t d).E a) : GA a ∧ isDynB a = Bool.fal
 
 /-- The domain of gradual arguments, as a gradual type of the level of functions: its upper bound holds the tuples of
 their upper bounds, and its lower bound the tuples of their lower bounds. -/
-theorem argsdom_sem {H : Nat} (one : 1 ≤ H) {args : List Term} (hargs : ∀ a ∈ args, GD t d a)
-    (hl : ∀ a ∈ args, lh (upper a) < H ∧ lh (lower a) < H) :
+theorem argsdom_sem {args : List Term} (hargs : ∀ a ∈ args, GD t d a) :
     ∃ A, Elixir.Module.Types.Descr.«args_to_domain/1» (Term.list args) = .ok A ∧ GC (level t (d + 1)) A ∧
       DE (level t (d + 1)).E (lower A) ∧
       TupDom t (d + 1) (upper A) (fun w => FunSem.InDomR ((args.map upper).map (level t (d + 1)).den) w) ∧
@@ -3019,16 +2984,16 @@ theorem argsdom_sem {H : Nat} (one : 1 ≤ H) {args : List Term} (hargs : ∀ a 
   have gaArgs : ∀ e ∈ args, GA e := fun e me => gd_ga (hargs e me)
   obtain ⟨kU, kL, leafU, leafL, run⟩ := args_domain_g args gaArgs
   -- The tuples of the upper and of the lower bounds.
-  have uE : ∀ z ∈ args.map upper, (level t (d + 1)).E z ∧ lh z < H := by
-    intro z mz; obtain ⟨a, ma, rfl⟩ := List.mem_map.mp mz; exact ⟨Or.inl (hargs a ma).2.2, (hl a ma).1⟩
-  have lE : ∀ z ∈ args.map lower, (level t (d + 1)).E z ∧ lh z < H := by
-    intro z mz; obtain ⟨a, ma, rfl⟩ := List.mem_map.mp mz; exact ⟨Or.inl (hargs a ma).2.1, (hl a ma).2⟩
+  have uE : ∀ z ∈ args.map upper, (level t (d + 1)).E z := by
+    intro z mz; obtain ⟨a, ma, rfl⟩ := List.mem_map.mp mz; exact Or.inl (hargs a ma).2.2
+  have lE : ∀ z ∈ args.map lower, (level t (d + 1)).E z := by
+    intro z mz; obtain ⟨a, ma, rfl⟩ := List.mem_map.mp mz; exact Or.inl (hargs a ma).2.1
   have uS : ∀ z ∈ args.map upper, GA z ∧ isDynB z = Bool.false := by
     intro z mz; obtain ⟨a, ma, rfl⟩ := List.mem_map.mp mz; exact de_ga (hargs a ma).2.2
   have lS : ∀ z ∈ args.map lower, GA z ∧ isDynB z = Bool.false := by
     intro z mz; obtain ⟨a, ma, rfl⟩ := List.mem_map.mp mz; exact de_ga (hargs a ma).2.1
-  obtain ⟨TU, rTU, dTU, aTU⟩ := tup_dom (t := t) (n := d + 1) one uE
-  obtain ⟨TL, rTL, dTL, aTL⟩ := tup_dom (t := t) (n := d + 1) one lE
+  obtain ⟨TU, rTU, dTU, aTU⟩ := tup_dom (t := t) (n := d + 1) uE
+  obtain ⟨TL, rTL, dTL, aTL⟩ := tup_dom (t := t) (n := d + 1) lE
   rw [args_domain_static (fun z mz => (uS z mz).1) (fun z mz => (uS z mz).2) leafU] at rTU
   rw [args_domain_static (fun z mz => (lS z mz).1) (fun z mz => (lS z mz).2) leafL] at rTL
   cases rTU; cases rTL
@@ -3038,7 +3003,7 @@ theorem argsdom_sem {H : Nat} (one : 1 ≤ H) {args : List Term} (hargs : ∀ a 
     have each : ∀ a ∈ args, ∀ v : PN t d, (level t (d + 1)).den (lower a) v → (level t (d + 1)).den (upper a) v :=
       fun a ma v h => (den_succ (hargs a ma).2.2 v).mpr
         ((hargs a ma).1.inv (toTPN v) ((denD_lower a (toTPN v)).mp ((den_succ (hargs a ma).2.1 v).mp h)))
-    clear run leafU leafL dTU dTL aTU aTL uE lE uS lS gaArgs hl
+    clear run leafU leafL dTU dTL aTU aTL uE lE uS lS gaArgs
     induction args with
     | nil => intro w h; exact h
     | cons a as ih =>
@@ -3100,31 +3065,30 @@ theorem argsdom_sem {H : Nat} (one : 1 ≤ H) {args : List Term} (hargs : ∀ a 
       obtain ⟨v, hv⟩ := inDomR_mem _ w h (lower a) (List.mem_map.mpr ⟨a, ma, rfl⟩)
       have cmp : Term.compare (Term.fuel (lower a) (.map [])) (lower a) (.map []) = .eq := by
         simpa [isNoneB] using ha
-      exact (level t (d + 1)).ef.den_none' (Or.inl (hargs a ma).2.1) cmp v hv
+      exact (level t (d + 1)).lef.den_none' (Or.inl (hargs a ma).2.1) cmp v hv
 
 /-- A node is united as its expansion. -/
-theorem union_node {e : Term} (hn : IsT (level t d).nd e) {Y : List (Term × Term)} (hY : Y ≠ []) (m : Nat) :
+theorem union_node {e : Term} (hn : (level t d).isNd e) {Y : List (Term × Term)} (hY : Y ≠ []) (m : Nat) :
     Elixir.Module.Types.Descr.«bare_union/2» (D (m + 1)) e (.map Y) =
-      Elixir.Module.Types.Descr.«bare_union/2» (D (m + 1)) (expN e (keyOf (level t d).nd)) (.map Y) := by
-  obtain ⟨r, rfl⟩ := node_tuple hn
-  have ex := expand_isT hn m
-  obtain ⟨X, eX, sX⟩ := expN_map (.tuple #[.integer r, varT, envT]) (keyOf (level t d).nd)
+      Elixir.Module.Types.Descr.«bare_union/2» (D (m + 1)) ((level t d).unf e) (.map Y) := by
+  obtain ⟨r₁, r₂, r₃, rfl⟩ := node_tuple hn
+  have ex := (level t d).unf_run hn m
+  obtain ⟨X, eX, sX⟩ := (level t d).unf_shape hn
   rw [eX] at ex ⊢
   have yNone : Erlang.erlang.«==/2» (.map Y) (.map []) = .ok (.atom "false") := by
     cases Y with
     | nil => exact absurd rfl hY
     | cons y Y => simp [Erlang.erlang.«==/2»]
-  have xNone : Erlang.erlang.«==/2» (.map X) (.map []) = .ok (.atom "false") := by
-    have : X ≠ [] := by
-      intro h; subst h; simp [expN] at eX
-    cases X with
-    | nil => exact absurd rfl this
-    | cons x X => simp [Erlang.erlang.«==/2»]
-  have nNone : Erlang.erlang.«==/2» (.tuple #[.integer r, varT, envT]) (.map []) = .ok (.atom "false") := by
-    have : Term.compare (Term.fuel (.tuple #[.integer r, varT, envT]) (.map [])) (.tuple #[.integer r, varT, envT])
+  have nNone : Erlang.erlang.«==/2» (.tuple #[r₁, r₂, r₃]) (.map []) = .ok (.atom "false") := by
+    have : Term.compare (Term.fuel (.tuple #[r₁, r₂, r₃]) (.map [])) (.tuple #[r₁, r₂, r₃])
         (.map []) ≠ .eq := by
       rw [Term.compare_step]; simp [Compare.compareStep]
     simp [Erlang.erlang.«==/2», this]
+  have nX : X ≠ [] := fun h => (level t d).unf_ne hn (by rw [eX, h])
+  have xNone : Erlang.erlang.«==/2» (.map X) (.map []) = .ok (.atom "false") := by
+    cases X with
+    | nil => exact absurd rfl nX
+    | cons x X => simp [Erlang.erlang.«==/2»]
   conv => lhs; rw [Elixir.Module.Types.Descr.«bare_union/2».eq_def]
   conv => rhs; rw [Elixir.Module.Types.Descr.«bare_union/2».eq_def]
   simp [nNone, yNone, xNone, ex, unfold_map]
@@ -3148,24 +3112,24 @@ theorem union_res {e c : Term} (he : (level t (d + 1)).E e) (hc : DE (level t d)
 
 /-- `fun_apply_static/2` applies lines to argument types of the level below: the image of the live functions on
 them. -/
-theorem apply_img {H : Nat} (one : 1 ≤ H) {Z : List Term} (hZ : ∀ z ∈ Z, DE (level t d).E z ∧ lh z < H)
+theorem apply_img {Z : List Term} (hZ : ∀ z ∈ Z, DE (level t d).E z)
     (ne : ∀ z ∈ Z, ∃ v : PN t d, denD z v) {Live : List (FunSem.Row (level t (d + 1)).V) → Prop}
     {Q : List (List (Term × List Term × Term))}
-    (nQ : NormP (EB (level t (d + 1)).E H) (level t (d + 1)).den Z.length Live Q) {m : Nat}
+    (nQ : NormP (level t (d + 1)).E (level t (d + 1)).den Z.length Live Q) {m : Nat}
     (hm : (level t (d + 1)).K + 7 ≤ m) :
-    ∃ r, (level t (d + 1)).E r ∧ lh r < H ∧
+    ∃ r, (level t (d + 1)).E r ∧
       Elixir.Module.Types.Descr.«fun_apply_static/2» (D m) (Term.list Z) (Term.list (Q.reverse.map encP)) = .ok r ∧
       ∀ v : (level t (d + 1)).V, (level t (d + 1)).den r v ↔
         ImgP Z.length Live (FunSem.InDomR (Z.map (level t (d + 1)).den)) v := by
-  have fe : FunElem (EB (level t (d + 1)).E H) (level t (d + 1)).den ((level t (d + 1)).K + 6) (.map []) :=
-    (felem (level t (d + 1)).ef (level t (d + 1)).ef.subc one (safeN_nil H)).mono (by omega)
+  have fe : FunElem (level t (d + 1)).E (level t (d + 1)).den ((level t (d + 1)).K + 6) (.map []) :=
+    (level t (d + 1)).fe
   have ne' : ∀ z ∈ Z, ∃ v, (level t (d + 1)).den z v := fun z mz => by
-    obtain ⟨v, hv⟩ := ne z mz; exact ⟨v, (den_succ (hZ z mz).1 v).mpr hv⟩
-  obtain ⟨r, hr, run, sem⟩ := apply_static_lines fe Z.length Z (fun z mz => ⟨Or.inl (hZ z mz).1, (hZ z mz).2⟩) ne' rfl
+    obtain ⟨v, hv⟩ := ne z mz; exact ⟨v, (den_succ (hZ z mz) v).mpr hv⟩
+  obtain ⟨r, hr, run, sem⟩ := apply_static_lines fe Z.length Z (fun z mz => Or.inl (hZ z mz)) ne' rfl
     Q.reverse (fun q mq => nQ.pos q (List.mem_reverse.mp mq))
   obtain ⟨w, hw⟩ := inDomR_exists (Z.map (level t (d + 1)).den) fun u mu => by
     obtain ⟨z, mz, rfl⟩ := List.mem_map.mp mu; exact ne' z mz
-  refine ⟨r, hr.1, hr.2, run m (by omega), fun v => ?_⟩
+  refine ⟨r, hr, run m (by omega), fun v => ?_⟩
   rw [sem, ← app_imageP nQ (fun x hx => by simpa using FunSem.inDomR_length hx) ⟨w, hw⟩ v]
   exact ⟨fun ⟨q, mq, h⟩ => ⟨q, List.mem_reverse.mp mq, h⟩, fun ⟨q, mq, h⟩ => ⟨q, List.mem_reverse.mpr mq, h⟩⟩
 
@@ -3261,22 +3225,22 @@ theorem inline_dyn {e : Term} (he : (level t (d + 1)).E e) (m : Nat) :
   · rcases hd with rfl | ⟨X, rfl, sX⟩
     · simp [getMapKeys]
     · simp [getMapKeys_single, sX.static]
-  · obtain ⟨r, rfl⟩ := node_tuple hn
-    have ex := expand_isT hn m
-    obtain ⟨X, eX, sX⟩ := expN_map (.tuple #[.integer r, varT, envT]) (keyOf (level t d).nd)
+  · obtain ⟨r₁, r₂, r₃, rfl⟩ := node_tuple hn
+    have ex := (level t d).unf_run hn m
+    obtain ⟨X, eX, sX⟩ := (level t d).unf_shape hn
     rw [eX] at ex ⊢
-    have gt : getMapKeys [Term.atom "dynamic"] (.tuple #[.integer r, varT, envT]) = [] := by simp [getMapKeys]
+    have gt : getMapKeys [Term.atom "dynamic"] (.tuple #[r₁, r₂, r₃]) = [] := by simp [getMapKeys]
     have dX : Elixir.Module.Types.Descr.«dynamic/1» (D (m + 1)) (.map X) = .ok (.map [(.atom "dynamic", .map X)]) := by
       unfold Elixir.Module.Types.Descr.«dynamic/1»; simp [getMapKeys_single, sX]
     simp [gt, ex, unfold_map, dX]
 
 /-- `fun_apply_static/2` on argument types `Z`, united with a dynamic type: the image of the static lines, below the
 dynamic type, unless some argument is empty. -/
-theorem static_mixed {H : Nat} (two : 2 ≤ H) {Fs : Term} {a : Nat} {q : List (Term × List Term × Term)}
+theorem static_mixed {Fs : Term} {a : Nat} {q : List (Term × List Term × Term)}
     {Qs' : List (List (Term × List Term × Term))}
-    (nQs : NormP (EB (level t (d + 1)).E H) (level t (d + 1)).den a (FunT t (d + 1) Fs a) (q :: Qs'))
+    (nQs : NormP (level t (d + 1)).E (level t (d + 1)).den a (FunT t (d + 1) Fs a) (q :: Qs'))
     {c : Term} (hc : DE (level t d).E c) {Up : (level t (d + 1)).V → Prop} (upSem : ∀ v, denD c v ↔ Up v)
-    {Z : List Term} (hZ : ∀ z ∈ Z, DE (level t d).E z ∧ lh z < H) (lenZ : Z.length = a)
+    {Z : List Term} (hZ : ∀ z ∈ Z, DE (level t d).E z) (lenZ : Z.length = a)
     (inUp : ∀ v, ImgP a (FunT t (d + 1) Fs a) (FunSem.InDomR (Z.map (level t (d + 1)).den)) v → Up v)
     {m : Nat} (hm : (level t (d + 1)).K + 30 ≤ m) :
     ∃ sr r, (Z.any (fun z => bp (∀ v : PN t d, ¬denD z v)) = Bool.false →
@@ -3303,7 +3267,7 @@ theorem static_mixed {H : Nat} (two : 2 ≤ H) {Fs : Term} {a : Nat} {q : List (
         have := List.any_eq_false.mp hE z mz
         rw [bp_true.mpr fun v hv => none ⟨v, hv⟩] at this
         exact this rfl
-    obtain ⟨sr, hsr, -, rsr, ssr⟩ := apply_img (Live := FunT t (d + 1) Fs a) (by omega) hZ neZ
+    obtain ⟨sr, hsr, rsr, ssr⟩ := apply_img (Live := FunT t (d + 1) Fs a) hZ neZ
       (by rw [lenZ]; exact nQs) (m := m + 1) (by omega)
     rw [lenZ] at ssr
     obtain ⟨r, ru, gr, lr, ur⟩ := union_res hsr hc (m := m) (by rw [level_K] at hm ⊢; omega)
@@ -3320,7 +3284,7 @@ theorem static_mixed {H : Nat} (two : 2 ≤ H) {Fs : Term} {a : Nat} {q : List (
         (FunSem.InDomR (Z.map (level t (d + 1)).den)) v := by
       rintro v ⟨g, -, -, x, hx, -⟩
       obtain ⟨u, hu⟩ := inDomR_mem Z x hx z mz
-      exact bp_true.mp hz u ((den_succ (hZ z mz).1 u).mp hu)
+      exact bp_true.mp hz u ((den_succ (hZ z mz) u).mp hu)
     refine ⟨.map [], .map [(.atom "dynamic", c)], (fun h => by cases h), (fun _ => rfl), ?_, fun s' => ?_⟩
     · rw [Elixir.Module.Types.Descr.«bare_union/2».eq_def]; simp [Erlang.erlang.«==/2»]
     · refine ⟨_, _, loC, upC, de_none, hc, upSem, fun _ v => ⟨fun h => absurd h (denN_nil v), fun h => ?_⟩,
@@ -3330,11 +3294,11 @@ theorem static_mixed {H : Nat} (two : 2 ≤ H) {Fs : Term} {a : Nat} {q : List (
 
 /-- `fun_apply_result/5`: its lower bound holds the image of the static part on the lower bounds of the arguments in
 dynamic mode, and its upper bound the image of the dynamic part on their upper bounds. -/
-theorem result_sem {H : Nat} (two : 2 ≤ H) {Fs Fd : Term} {Qs Qd : List (List (Term × List Term × Term))}
-    {args : List Term} (hargs : ∀ x ∈ args, GD t d x) (hl : ∀ x ∈ args, lh (upper x) < H ∧ lh (lower x) < H)
+theorem result_sem {Fs Fd : Term} {Qs Qd : List (List (Term × List Term × Term))}
+    {args : List Term} (hargs : ∀ x ∈ args, GD t d x)
     (ne : ∀ x ∈ args, ∃ v : PN t d, denD (upper x) v)
-    (nQs : NormP (EB (level t (d + 1)).E H) (level t (d + 1)).den args.length (FunT t (d + 1) Fs args.length) Qs)
-    (nQd : NormP (EB (level t (d + 1)).E H) (level t (d + 1)).den args.length (FunT t (d + 1) Fd args.length) Qd)
+    (nQs : NormP (level t (d + 1)).E (level t (d + 1)).den args.length (FunT t (d + 1) Fs args.length) Qs)
+    (nQd : NormP (level t (d + 1)).E (level t (d + 1)).den args.length (FunT t (d + 1) Fd args.length) Qd)
     (neQd : Qd ≠ [])
     (inc : ∀ g, (∀ r ∈ g, FunSem.ValidRow args.length r) → FunT t (d + 1) Fs args.length g →
       FunT t (d + 1) Fd args.length g)
@@ -3349,10 +3313,10 @@ theorem result_sem {H : Nat} (two : 2 ≤ H) {Fs Fd : Term} {Qs Qd : List (List 
         (ImgP args.length (FunT t (d + 1) Fd args.length)
           (FunSem.InDomR ((args.map upper).map (level t (d + 1)).den))) := by
   have hmd : (level t d).K + 23 ≤ m := by rw [level_K] at hm ⊢; omega
-  have uZ : ∀ z ∈ args.map upper, DE (level t d).E z ∧ lh z < H := by
-    intro z mz; obtain ⟨x, mx, rfl⟩ := List.mem_map.mp mz; exact ⟨(hargs x mx).2.2, (hl x mx).1⟩
-  have lZ : ∀ z ∈ args.map lower, DE (level t d).E z ∧ lh z < H := by
-    intro z mz; obtain ⟨x, mx, rfl⟩ := List.mem_map.mp mz; exact ⟨(hargs x mx).2.1, (hl x mx).2⟩
+  have uZ : ∀ z ∈ args.map upper, DE (level t d).E z := by
+    intro z mz; obtain ⟨x, mx, rfl⟩ := List.mem_map.mp mz; exact (hargs x mx).2.2
+  have lZ : ∀ z ∈ args.map lower, DE (level t d).E z := by
+    intro z mz; obtain ⟨x, mx, rfl⟩ := List.mem_map.mp mz; exact (hargs x mx).2.1
   have uNe : ∀ z ∈ args.map upper, ∃ v : PN t d, denD z v := by
     intro z mz; obtain ⟨x, mx, rfl⟩ := List.mem_map.mp mz; exact ne x mx
   have lenU : (args.map upper).length = args.length := List.length_map ..
@@ -3363,7 +3327,7 @@ theorem result_sem {H : Nat} (two : 2 ≤ H) {Fs Fd : Term} {Qs Qd : List (List 
     have each : ∀ a ∈ args, ∀ v : PN t d, (level t (d + 1)).den (lower a) v → (level t (d + 1)).den (upper a) v :=
       fun a ma v h => (den_succ (hargs a ma).2.2 v).mpr
         ((hargs a ma).1.inv (toTPN v) ((denD_lower a (toTPN v)).mp ((den_succ (hargs a ma).2.1 v).mp h)))
-    clear hl ne uZ lZ uNe lenU lenL nQs nQd inc hall
+    clear ne uZ lZ uNe lenU lenL nQs nQd inc hall
     induction args with
     | nil => intro w h; exact h
     | cons a as ih =>
@@ -3374,7 +3338,7 @@ theorem result_sem {H : Nat} (two : 2 ≤ H) {Fs Fd : Term} {Qs Qd : List (List 
         exact ⟨each a List.mem_cons_self v h.1, ih (fun b mb => hargs b (List.mem_cons_of_mem _ mb))
           (fun b mb => each b (List.mem_cons_of_mem _ mb)) ws h.2⟩
   -- The dynamic image.
-  obtain ⟨dr, hdr, ldr, rdr, sdr⟩ := apply_img (Live := FunT t (d + 1) Fd args.length) (by omega) uZ uNe
+  obtain ⟨dr, hdr, rdr, sdr⟩ := apply_img (Live := FunT t (d + 1) Fd args.length) uZ uNe
     (by rw [lenU]; exact nQd) (m := m + 1) (by omega)
   rw [lenU] at sdr
   have mapU := map_upper_g hargs m
@@ -3414,11 +3378,11 @@ theorem result_sem {H : Nat} (two : 2 ≤ H) {Fs Fd : Term} {Qs Qd : List (List 
   all_goals first
     | (subst hdt; simp [getMapKeys]; rw [← hcEq])
     | (subst hX; simp [getMapKeys_single, sX.static]; rw [← hcEq])
-    | (obtain ⟨r, rfl⟩ := node_tuple hn
-       have ex := expand_isT hn m
-       obtain ⟨X, eX, sX⟩ := expN_map (.tuple #[.integer r, varT, envT]) (keyOf (level t d).nd)
+    | (obtain ⟨r₁, r₂, r₃, rfl⟩ := node_tuple hn
+       have ex := (level t d).unf_run hn m
+       obtain ⟨X, eX, sX⟩ := (level t d).unf_shape hn
        rw [eX] at ex hcEq
-       have gt : getMapKeys [Term.atom "dynamic"] (.tuple #[.integer r, varT, envT]) = [] := by simp [getMapKeys]
+       have gt : getMapKeys [Term.atom "dynamic"] (.tuple #[r₁, r₂, r₃]) = [] := by simp [getMapKeys]
        have dX : Elixir.Module.Types.Descr.«dynamic/1» (D (m + 1)) (.map X) = .ok (.map [(.atom "dynamic", .map X)]) := by
          unfold Elixir.Module.Types.Descr.«dynamic/1»; simp [getMapKeys_single, sX]
        simp [gt, ex, unfold_map, dX]
@@ -3458,19 +3422,19 @@ theorem result_sem {H : Nat} (two : 2 ≤ H) {Fs Fd : Term} {Qs Qd : List (List 
       simp [Erlang.erlang.«==/2»]
       rw [← hcons]
       rcases hs with rfl | rfl
-      · obtain ⟨sr, r, rsr, -, ru, sem⟩ := static_mixed two nQs hc upSem uZ lenU (fun v h => inImg (fun w h => h) v h) (m := m) (by omega)
+      · obtain ⟨sr, r, rsr, -, ru, sem⟩ := static_mixed nQs hc upSem uZ lenU (fun v h => inImg (fun w h => h) v h) (m := m) (by omega)
         have noE : (args.map upper).any (fun z => bp (∀ v : PN t d, ¬denD z v)) = Bool.false :=
           List.any_eq_false.mpr fun z mz h => by
             obtain ⟨v, hv⟩ := uNe z mz; exact (bp_true.mp h) v hv
-        have anyU := any_empty_s (fun z mz => (uZ z mz).1) hmd
+        have anyU := any_empty_s (fun z mz => uZ z mz) hmd
         rw [noE] at anyU
         have rsr' := rsr noE
         simp only [List.map_cons, List.reverse_cons] at rsr'
         simp [anyU, boolAtom, rsr', ru]
         obtain ⟨lr, ur, h₁, h₂, h₃, h₄, h₅, -, h₇, h₈⟩ := sem (.atom "true")
         exact ⟨lr, ur, h₁, h₂, h₃, h₄, fun v => by simpa [List.map_map] using h₅ v, fun h => by simp at h, h₇, h₈⟩
-      · obtain ⟨sr, r, rsr, rsr', ru, sem⟩ := static_mixed two nQs hc upSem lZ lenL (fun v h => inImg lowUp v h) (m := m) (by omega)
-        have anyL := any_empty_s (fun z mz => (lZ z mz).1) hmd
+      · obtain ⟨sr, r, rsr, rsr', ru, sem⟩ := static_mixed nQs hc upSem lZ lenL (fun v h => inImg lowUp v h) (m := m) (by omega)
+        have anyL := any_empty_s (fun z mz => lZ z mz) hmd
         simp [mapL]
         cases hE : (args.map lower).any (fun z => bp (∀ v : PN t d, ¬denD z v))
         · rw [hE] at anyL
@@ -3531,10 +3495,10 @@ theorem static_bounds {args : List Term} (hargs : ∀ x ∈ args, GD t d x) (st 
     (List.map_congr_left fun x mx => (same x mx).2).trans (List.map_id args)⟩
 
 /-- The successes of `fun_normalize_both/3`, as one shape: no static lines when the static part holds no function. -/
-theorem normBoth_common {H : Nat} {Fs Fd : Term} {a : Nat} {nb : Except Exception Term}
-    (h : NormBoth t (d + 1) H Fs Fd a nb) (ok : ∃ y z w, nb = .ok (.tuple #[.atom "ok", y, z, w])) :
-    ∃ dom Qs Qd, NormP (EB (level t (d + 1)).E H) (level t (d + 1)).den a (FunT t (d + 1) Fs a) Qs ∧
-      NormP (EB (level t (d + 1)).E H) (level t (d + 1)).den a (FunT t (d + 1) Fd a) Qd ∧ Qd ≠ [] ∧
+theorem normBoth_common {Fs Fd : Term} {a : Nat} {nb : Except Exception Term}
+    (h : NormBoth t (d + 1) Fs Fd a nb) (ok : ∃ y z w, nb = .ok (.tuple #[.atom "ok", y, z, w])) :
+    ∃ dom Qs Qd, NormP (level t (d + 1)).E (level t (d + 1)).den a (FunT t (d + 1) Fs a) Qs ∧
+      NormP (level t (d + 1)).E (level t (d + 1)).den a (FunT t (d + 1) Fd a) Qd ∧ Qd ≠ [] ∧
       GD t (d + 1) dom ∧ (∀ w, denD (upper dom) (tpt (t := t) (n := d + 1) w) ↔ Covers t (d + 1) Qs w ∨
         Covers t (d + 1) Qd w) ∧
       (∀ (b : Nat) (g : List (FunSem.Row (level t (d + 1)).V)), (∀ r ∈ g, FunSem.ValidRow b r) → b ≠ a →
@@ -3549,13 +3513,13 @@ theorem normBoth_common {H : Nat} {Fs Fd : Term} {a : Nat} {nb : Except Exceptio
     exact absurd e (n4 y z w)
 
 set_option maxHeartbeats 1000000 in
-theorem strategy_core {H : Nat} (two : 2 ≤ H) {Xs : List (Term × Term)} {fd Fd : Term} (fdNil : Bool)
+theorem strategy_core {Xs : List (Term × Term)} {fd Fd : Term} (fdNil : Bool)
     (hfdNil : Erlang.erlang.«==/2» fd (.atom "nil") = .ok (boolAtom fdNil))
-    {args : List Term} (hargs : ∀ x ∈ args, GD t d x) (hl : ∀ x ∈ args, lh (upper x) < H ∧ lh (lower x) < H)
+    {args : List Term} (hargs : ∀ x ∈ args, GD t d x)
     (ne : ∀ x ∈ args, ∃ v : PN t d, denD (upper x) v)
     {dom : Term} {Qs Qd : List (List (Term × List Term × Term))}
-    (nQs : NormP (EB (level t (d + 1)).E H) (level t (d + 1)).den args.length (FunT t (d + 1) (.map Xs) args.length) Qs)
-    (nQd : NormP (EB (level t (d + 1)).E H) (level t (d + 1)).den args.length (FunT t (d + 1) Fd args.length) Qd)
+    (nQs : NormP (level t (d + 1)).E (level t (d + 1)).den args.length (FunT t (d + 1) (.map Xs) args.length) Qs)
+    (nQd : NormP (level t (d + 1)).E (level t (d + 1)).den args.length (FunT t (d + 1) Fd args.length) Qd)
     (neQd : Qd ≠ []) (gd : GD t (d + 1) dom)
     (domPts : ∀ w, denD (upper dom) (tpt (t := t) (n := d + 1) w) ↔ Covers t (d + 1) Qs w ∨ Covers t (d + 1) Qd w)
     (inc : ∀ g, (∀ r ∈ g, FunSem.ValidRow args.length r) → FunT t (d + 1) (.map Xs) args.length g →
@@ -3583,7 +3547,7 @@ theorem strategy_core {H : Nat} (two : 2 ≤ H) {Xs : List (Term × Term)} {fd F
   have noE : args.any (fun a => bp (∀ v : PN t d, ¬denD (upper a) v)) = Bool.false :=
     List.any_eq_false.mpr fun x mx h => by obtain ⟨v, hv⟩ := ne x mx; exact (bp_true.mp h) v hv
   rw [noE] at anyU
-  obtain ⟨A, rA, gA, lA, tUA, tLA, X, rfl, sX⟩ := argsdom_sem (H := H) (by omega) hargs hl
+  obtain ⟨A, rA, gA, lA, tUA, tLA, X, rfl, sX⟩ := argsdom_sem hargs
   have allE := all_static_g hargs m
   have h15 : ∀ x y bb : Bool, Lynx.Except.andAlso (Except.ok (boolAtom x)) (Except.ok (boolAtom y)) bb =
       .ok (boolAtom (x && y)) := by
@@ -3665,7 +3629,7 @@ theorem strategy_core {H : Nat} (two : 2 ≤ H) {Xs : List (Term × Term)} {fd F
         Covers t (d + 1) Qs w ∨ Covers t (d + 1) Qd w
     · rw [bp_true.mpr hsub]
       have okH : ok := Or.inl fun w hw => (covers w hw).mp (hsub w hw)
-      obtain ⟨r, rr, sr⟩ := result_sem two hargs hl ne nQs nQd neQd inc (fdNil && !args.any isDynB) hall hs
+      obtain ⟨r, rr, sr⟩ := result_sem hargs ne nQs nQd neQd inc (fdNil && !args.any isDynB) hall hs
         (m := m) (by omega)
       refine ⟨fun _ => ⟨r, by simp only [List.map_reverse] at rr ⊢; rw [rr]; rfl, by simpa only [List.map_map] using sr⟩,
         fun h => absurd okH h⟩
@@ -3709,8 +3673,8 @@ theorem strategy_core {H : Nat} (two : 2 ≤ H) {Xs : List (Term × Term)} {fd F
           exact dynR _ _ (fun h => by simp at h)
         · simp [Erlang.erlang.«/=/2», Lynx.Except.andAlso, Elixir.Module.Types.Descr.«dynamic/0»,
             map_lower_g hargs m]
-          have lZ : ∀ z ∈ args.map lower, DE (level t d).E z ∧ lh z < H := by
-            intro z mz; obtain ⟨x, mx, rfl⟩ := List.mem_map.mp mz; exact ⟨(hargs x mx).2.1, (hl x mx).2⟩
+          have lZ : ∀ z ∈ args.map lower, DE (level t d).E z := by
+            intro z mz; obtain ⟨x, mx, rfl⟩ := List.mem_map.mp mz; exact (hargs x mx).2.1
           have lenL : (args.map lower).length = args.length := List.length_map ..
           cases Qs with
           | nil =>
@@ -3727,9 +3691,9 @@ theorem strategy_core {H : Nat} (two : 2 ≤ H) {Xs : List (Term × Term)} {fd F
             rw [hcons]
             simp [Erlang.erlang.«==/2»]
             rw [← hcons]
-            obtain ⟨sr, r, rsr, rsr', ru, sem⟩ := static_mixed two nQs (Or.inl rfl) upT lZ lenL
+            obtain ⟨sr, r, rsr, rsr', ru, sem⟩ := static_mixed nQs (Or.inl rfl) upT lZ lenL
               (fun v h => imgP_mono inc lowIn h) (m := m) (by omega)
-            have anyL := any_empty_s (fun z mz => (lZ z mz).1) hmd
+            have anyL := any_empty_s (fun z mz => lZ z mz) hmd
             cases hE : (args.map lower).any (fun z => bp (∀ v : PN t d, ¬denD z v))
             · rw [hE] at anyL
               have rsr₁ := rsr hE
@@ -3744,7 +3708,7 @@ theorem strategy_core {H : Nat} (two : 2 ≤ H) {Xs : List (Term × Term)} {fd F
               obtain ⟨z, mz, hz⟩ := List.any_eq_true.mp hE
               obtain ⟨g, -, -, x, hx, -⟩ := h
               obtain ⟨u, hu⟩ := inDomR_mem _ x (by simpa only [List.map_map] using hx) z mz
-              exact bp_true.mp hz u ((den_succ (lZ z mz).1 u).mp hu)
+              exact bp_true.mp hz u ((den_succ (lZ z mz) u).mp hu)
       · simp [Erlang.erlang.«/=/2», Lynx.Except.andAlso]
         have nok : ¬ok := by
           rintro (h | ⟨hA, hL, w, hU, hP⟩)
@@ -3759,12 +3723,12 @@ theorem strategy_core {H : Nat} (two : 2 ≤ H) {Xs : List (Term × Term)} {fd F
 
 /-- `fun_apply_with_strategy/4` succeeds exactly on the conditions of `AppOK`, with the images of the lower bounds of
 the arguments by the static part and of their upper bounds by the dynamic part as the bounds of its result. -/
-theorem strategy_gsem {H : Nat} (two : 2 ≤ H) {Xs : List (Term × Term)} (hXs : DE (level t (d + 1)).E (.map Xs))
-    (lXs : lh (.map Xs) < H) {fd Fd : Term} (fdNil : Bool)
+theorem strategy_gsem {Xs : List (Term × Term)} (hXs : DE (level t (d + 1)).E (.map Xs))
+    {fd Fd : Term} (fdNil : Bool)
     (mode : (fdNil = Bool.true ∧ fd = .atom "nil" ∧ Fd = .map Xs) ∨
-      (fdNil = Bool.false ∧ fd = Fd ∧ DE (level t (d + 1)).E Fd ∧ lh Fd < H ∧
+      (fdNil = Bool.false ∧ fd = Fd ∧ DE (level t (d + 1)).E Fd ∧
         ∀ b g, (∀ r ∈ g, FunSem.ValidRow b r) → FunT t (d + 1) (.map Xs) b g → FunT t (d + 1) Fd b g))
-    {args : List Term} (hargs : ∀ x ∈ args, GD t d x) (hl : ∀ x ∈ args, lh (upper x) < H ∧ lh (lower x) < H)
+    {args : List Term} (hargs : ∀ x ∈ args, GD t d x)
     {s : Term} (hs : s = .atom "true" ∨ s = .atom "false") {m : Nat} (hm : (level t (d + 1)).K + 40 ≤ m) :
     (AppOK t d (.map Xs) Fd args → ∃ r, Elixir.Module.Types.Descr.«fun_apply_with_strategy/4» (D (m + 1)) (.map Xs) fd
         (Term.list args) s = .ok (.tuple #[.atom "ok", r]) ∧
@@ -3793,21 +3757,21 @@ theorem strategy_gsem {H : Nat} (two : 2 ≤ H) {Xs : List (Term × Term)} (hXs 
   have noE : args.any (fun a => bp (∀ v : PN t d, ¬denD (upper a) v)) = Bool.false :=
     List.any_eq_false.mpr fun x mx h => by obtain ⟨v, hv⟩ := ne x mx; exact (bp_true.mp h) v hv
   rw [noE] at anyU
-  have NB : NormBoth t (d + 1) H (.map Xs) Fd args.length
+  have NB : NormBoth t (d + 1) (.map Xs) Fd args.length
         (Elixir.Module.Types.Descr.«fun_normalize_both/3» (D (m + 1)) (.map Xs) fd (.integer args.length)) ∧
       (fdNil = Bool.true → ∀ (dom : Term) (Qs Qd : List (List (Term × List Term × Term))),
         Elixir.Module.Types.Descr.«fun_normalize_both/3» (D (m + 1)) (.map Xs) fd (.integer args.length) =
           .ok (.tuple #[.atom "ok", dom, Term.list (Qs.reverse.map encP), Term.list (Qd.reverse.map encP)]) → Qs = Qd) := by
-    rcases mode with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, hFd, lFd, inc⟩
-    · obtain ⟨h₁, h₂⟩ := normalize_both_s two hXs lXs args.length (m := m + 1) (by omega)
+    rcases mode with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, hFd, inc⟩
+    · obtain ⟨h₁, h₂⟩ := normalize_both_s hXs args.length (m := m + 1) (by omega)
       exact ⟨h₁, fun _ => h₂⟩
-    · exact ⟨normalize_both_g two hXs lXs hFd lFd inc _ (by omega), fun h => by cases h⟩
+    · exact ⟨normalize_both_g hXs hFd inc _ (by omega), fun h => by cases h⟩
   by_cases okNB : ∃ y z w, Elixir.Module.Types.Descr.«fun_normalize_both/3» (D (m + 1)) (.map Xs) fd
       (.integer args.length) = .ok (.tuple #[.atom "ok", y, z, w])
   · obtain ⟨dom, Qs, Qd, nQs, nQd, neQd, gd, domPts, other, hnb⟩ := normBoth_common NB.1 okNB
     have inc : ∀ g, (∀ r ∈ g, FunSem.ValidRow args.length r) → FunT t (d + 1) (.map Xs) args.length g →
         FunT t (d + 1) Fd args.length g := by
-      rcases mode with ⟨-, -, rfl⟩ | ⟨-, -, -, -, inc⟩
+      rcases mode with ⟨-, -, rfl⟩ | ⟨-, -, -, inc⟩
       · exact fun _ _ h => h
       · exact inc _
     have fdT : (fdNil && !args.any isDynB) = Bool.true → fdNil = Bool.true ∧ ∀ x ∈ args, isDynB x = Bool.false := by
@@ -3822,7 +3786,7 @@ theorem strategy_gsem {H : Nat} (two : 2 ≤ H) {Xs : List (Term × Term)} (hXs 
       rcases mode with ⟨-, -, rfl⟩ | ⟨e, -⟩
       · exact fun _ => Iff.rfl
       · rw [e] at hn; cases hn
-    obtain ⟨hOK, hNot⟩ := strategy_core two fdNil hfdNil hargs hl ne nQs nQd neQd gd domPts inc same hs hm hnb
+    obtain ⟨hOK, hNot⟩ := strategy_core fdNil hfdNil hargs ne nQs nQd neQd gd domPts inc same hs hm hnb
     have live := norm_live nQd neQd
     have equiv : AppOK t d (.map Xs) Fd args ↔
         ((∀ w, FunSem.InDomR ((args.map upper).map (level t (d + 1)).den) w →
@@ -3922,8 +3886,8 @@ theorem dyn_top {Dy : Term} (hD : DE (level t (d + 1)).E Dy) :
 /-- `fun_apply/3` on a gradual function succeeds exactly when its lower bound holds functions only and `AppOK` holds
 for its bounds, with the images of the bounds of the arguments by the bounds of the function as the bounds of its
 result. -/
-theorem apply_gsem {H : Nat} (two : 2 ≤ H) {f : Term} (hf : GD t (d + 1) f) (lf : lh (lower f) < H ∧ lh (upper f) < H)
-    {args : List Term} (hargs : ∀ x ∈ args, GD t d x) (hl : ∀ x ∈ args, lh (upper x) < H ∧ lh (lower x) < H)
+theorem apply_gsem {f : Term} (hf : GD t (d + 1) f)
+    {args : List Term} (hargs : ∀ x ∈ args, GD t d x)
     {s : Term} (hs : s = .atom "true" ∨ s = .atom "false") {m : Nat} (hm : (level t (d + 1)).K + 40 ≤ m) :
     ((∀ v : PN t (d + 1), v.1.1 ≠ "fun" → ¬denD (lower f) v) ∧ AppOK t d (lower f) (upper f) args →
       ∃ r, Elixir.Module.Types.Descr.«fun_apply/3» (D (m + 1)) f (Term.list args) s = .ok (.tuple #[.atom "ok", r]) ∧
@@ -3946,9 +3910,8 @@ theorem apply_gsem {H : Nat} (two : 2 ≤ H) {f : Term} (hf : GD t (d + 1) f) (l
     have eU : upper (.map X) = .map X := by simp [upper, hD]
     have hX : DE (level t (d + 1)).E (.map X) := eL ▸ hf.2.1
     rw [eL, eU]
-    rw [eL] at lf
     rw [apply_head hD _ (fun_only_run hX (m := m + 1) (by omega))]
-    obtain ⟨h₁, h₂⟩ := strategy_gsem two hX lf.1 Bool.true (Or.inl ⟨rfl, rfl, rfl⟩) hargs hl hs hm
+    obtain ⟨h₁, h₂⟩ := strategy_gsem hX Bool.true (Or.inl ⟨rfl, rfl, rfl⟩) hargs hs hm
     by_cases fo : ∀ v : PN t (d + 1), v.1.1 ≠ "fun" → ¬denD (.map X) v
     · simp only [bp_true.mpr fo, ite_true]
       exact ⟨fun h => h₁ h.2, fun h => h₂ fun a => h ⟨fo, a⟩⟩
@@ -3966,12 +3929,11 @@ theorem apply_gsem {H : Nat} (two : 2 ≤ H) {f : Term} (hf : GD t (d + 1) f) (l
     have take : Erlang.maps.«take/2» (.atom "dynamic") (.map X) = .ok (.tuple #[Dy, lower (.map X)]) := by
       simp [Erlang.maps.«take/2», hD, lower, rmDyn]
     rw [eU]
-    rw [eU] at lf
     rw [Elixir.Module.Types.Descr.«fun_apply/3».eq_def]
     simp only [take, Lynx.Except.ok_bind]
     have eL : lower (.map X) = .map (rmDyn X) := rfl
-    rw [eL] at hS inc lf ⊢
-    generalize rmDyn X = S at hS inc lf ⊢
+    rw [eL] at hS inc ⊢
+    generalize rmDyn X = S at hS inc ⊢
     obtain ⟨tb, htb, top⟩ := dyn_top hDy
     simp only [htb]
     by_cases sc : S = [] ∧ tb = Bool.true
@@ -4028,7 +3990,7 @@ theorem apply_gsem {H : Nat} (two : 2 ≤ H) {f : Term} (hf : GD t (d + 1) f) (l
         | nil => cases tb <;> simp_all [Erlang.erlang.«==/2», Lynx.Except.andAlso]
         | cons x S => simp [Erlang.erlang.«==/2», Lynx.Except.andAlso]
       simp only [nsc]
-      obtain ⟨h₁, h₂⟩ := strategy_gsem two hS lf.1 Bool.false (Or.inr ⟨rfl, rfl, hDy, lf.2, inc⟩) hargs hl hs hm
+      obtain ⟨h₁, h₂⟩ := strategy_gsem hS Bool.false (Or.inr ⟨rfl, rfl, hDy, inc⟩) hargs hs hm
       have foRun := fun_only_run hS (m := m + 1) (by omega)
       by_cases fo : ∀ v : PN t (d + 1), v.1.1 ≠ "fun" → ¬denD (.map S) v
       · rw [bp_true.mpr fo] at foRun
@@ -4178,12 +4140,7 @@ theorem apply_law {f : Term} {l : List Term} (hf : GD t (d + 1) f) (hl : ∀ a �
     (¬AppC t d f l → ∀ r, Elixir.Module.Types.Descr.«fun_apply/3» (D m) f (Term.list l) s ≠
       .ok (.tuple #[.atom "ok", r])) := by
   obtain ⟨m, rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
-  let L := l.map upper ++ l.map lower
-  let H := max (lh (lower f)) (lh (upper f)) + (L.map lh).foldr max 0 + 2
-  have bl : ∀ a ∈ l, lh (upper a) < H ∧ lh (lower a) < H := fun a ma =>
-    ⟨by have := lh_le_max L (upper a) (List.mem_append_left _ (List.mem_map_of_mem ma)); omega,
-      by have := lh_le_max L (lower a) (List.mem_append_right _ (List.mem_map_of_mem ma)); omega⟩
-  exact apply_gsem (H := H) (by omega) hf ⟨by omega, by omega⟩ hl bl hs (by omega)
+  exact apply_gsem hf hl hs (by omega)
 
 theorem pairwise2_length {α β : Type} {R : α → β → Prop} {l : List α} {l' : List β} (h : Pairwise2 R l l') :
     l.length = l'.length := by

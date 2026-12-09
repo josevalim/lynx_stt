@@ -4989,7 +4989,7 @@ theorem de_opt_union (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a b : Term} (
   rcases hb with rfl | ⟨B, rfl, sB⟩
   · exact ⟨_, Or.inl rfl, opt_union_term_r _ _ _, fun v => by simp [denD_term]⟩
   obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
-  obtain ⟨U, run, sU, sem⟩ := descr_opt_union st.ks st.fc (m := n) (by omega) sA sB S
+  obtain ⟨U, run, sU, sem⟩ := descr_opt_union st.ks.toZ st.fc (m := n) (by omega) sA sB S
   exact ⟨_, Or.inr ⟨U, rfl, sU⟩, run, fun v => by simp only [denD_map, sem _ _ v.2.2, Bool.or_eq_true]⟩
 
 /-- Optimized intersections of element types of the next level. -/
@@ -5002,7 +5002,7 @@ theorem de_opt_inter (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a b : Term} (
   rcases hb with rfl | ⟨B, rfl, sB⟩
   · exact ⟨_, Or.inr ⟨A, rfl, sA⟩, opt_inter_term_r _ _ _, fun v => by simp [denD_term]⟩
   obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
-  obtain ⟨U, run, sU, sem⟩ := descr_opt_inter st.ks st.fc (m := n) (by omega) sA sB S
+  obtain ⟨U, run, sU, sem⟩ := descr_opt_inter st.ks.toZ st.fc (m := n) (by omega) sA sB S
   exact ⟨_, Or.inr ⟨U, rfl, sU⟩, run, fun v => by simp only [denD_map, sem _ _ v.2.2, Bool.and_eq_true]⟩
 
 /-- Optimized differences of element types of the next level. -/
@@ -5019,11 +5019,11 @@ theorem de_opt_diff (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a b : Term} (S
     · subst nB
       exact ⟨_, Or.inl rfl, difference_term_none _ _, fun v => by simp [denD_map, mapLookup, dn_none, denD_term]⟩
     obtain ⟨T, term, sT, -, -, all⟩ := termC (FV := FV) st.ks.ops st.ftop
-    obtain ⟨U, run, sU, sem⟩ := descr_opt_diff st.ks st.fc (m := n) (by omega) sT sB S
+    obtain ⟨U, run, sU, sem⟩ := descr_opt_diff st.ks.toZ st.fc (m := n) (by omega) sT sB S
     refine ⟨_, Or.inr ⟨U, rfl, sU⟩, (opt_diff_term_left _ _ term sT.static sB.static nB).trans run, fun v => ?_⟩
     simp only [denD_map, sem _ _ v.2.2, all _ v.2.1 _ v.2.2, denD_term, true_and, Bool.true_and]
     cases dn v.1.1 (mapLookup B (.atom v.1.1)) v.1.2 <;> simp
-  · obtain ⟨U, run, sU, sem⟩ := descr_opt_diff st.ks st.fc (m := n) (by omega) sA sB S
+  · obtain ⟨U, run, sU, sem⟩ := descr_opt_diff st.ks.toZ st.fc (m := n) (by omega) sA sB S
     refine ⟨_, Or.inr ⟨U, rfl, sU⟩, run, fun v => ?_⟩
     simp only [denD_map, sem _ _ v.2.2]
     cases dn v.1.1 (mapLookup A (.atom v.1.1)) v.1.2 <;> cases dn v.1.1 (mapLookup B (.atom v.1.1)) v.1.2 <;> simp
@@ -5072,12 +5072,12 @@ theorem de_subc (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {a b : Term} (ha : 
   · rw [subtype_term_r term]
     rcases ha with rfl | ⟨A, rfl, sA⟩
     · rw [subtype_term_l term]
-      exact descr_sub_complete st.ks st.fc trivial (by omega) sT sT fun _ _ _ h => h
-    · exact descr_sub_complete st.ks st.fc trivial (by omega) sA sT (descr_incl sA fun v _ => toT v)
+      exact descr_sub_complete st.ks.toZ st.fc trivial (by omega) sT sT fun _ _ _ h => h
+    · exact descr_sub_complete st.ks.toZ st.fc trivial (by omega) sA sT (descr_incl sA fun v _ => toT v)
   · rcases ha with rfl | ⟨A, rfl, sA⟩
     · rw [subtype_term_l term]
-      exact descr_sub_complete st.ks st.fc trivial (by omega) sT sB (descr_incl sT fun v _ => incl v (denD_term v))
-    · exact descr_sub_complete st.ks st.fc trivial (by omega) sA sB (descr_incl sA incl)
+      exact descr_sub_complete st.ks.toZ st.fc trivial (by omega) sT sB (descr_incl sT fun v _ => incl v (denD_term v))
+    · exact descr_sub_complete st.ks.toZ st.fc trivial (by omega) sA sB (descr_incl sA incl)
 
 theorem de_empty_sound (st : StepOk nd C K Fn TF LF MF TV LV MV FV) {B : List (Term × Term)}
     (sB : DescrC Fn TF LF MF B) {m : Nat} (hm : K + 8 ≤ m)
@@ -5191,13 +5191,13 @@ theorem tfield_three {x a b c : Term} (fx : TField E x) (h : x = .tuple ⟨[a, b
     exact ⟨k', tag, l, e, g, els⟩
   · simp at h
 
-theorem denTF_leaf (ef : EF nd E V den tl K) {k : Int} {tag : String} {l : List Term} (g : tag = "open" ∨ tag = "closed")
+theorem denTF_leaf (ef : OptBase E V den K) {k : Int} {tag : String} {l : List Term} (g : tag = "open" ∨ tag = "closed")
     (hl : ∀ e ∈ l, E e) (v : List V) :
     denTF E den (.tuple #[.integer k, .atom tag, Term.list l]) v = valT E den v (.tuple #[.integer k, .atom tag, Term.list l]) := by
   by_cases top : tag = "open" ∧ l = []
   · obtain ⟨rfl, rfl⟩ := top
     have : valT E den v (.tuple #[.integer k, .atom "open", Term.list []]) = Bool.true := by
-      rw [vT_lit ef.optBase g hl]
+      rw [vT_lit ef g hl]
       cases v <;> simp [InT]
     rw [this]; exact denTF_top _ _
   · have nt : isOpenTop (.tuple #[.integer k, .atom tag, Term.list l]) = Bool.false := by
@@ -5260,8 +5260,8 @@ theorem fused_sem (ef : EF nd E V den tl K) {A B : List (Term × Term)} {kA kB k
     obtain ⟨w, hw⟩ := ok.2.2.2.1 rfl
     have one : mapLookup [(.atom "tuple", .tuple #[.integer k, .atom t, Term.list l])] (.atom "tuple") =
         some (.tuple #[.integer k, .atom t, Term.list l]) := by simp [mapLookup]
-    rw [one, tA, tB, dn_tupleT hw, dn_tupleT hw, dn_tupleT hw, denTF_leaf ef g hl, denTF_leaf ef g hA,
-      denTF_leaf ef g hB, vT_fused ef.optBase (k₁ := kA) (k₂ := kB) g g hA hB hl sem, Bool.or_eq_true]
+    rw [one, tA, tB, dn_tupleT hw, dn_tupleT hw, dn_tupleT hw, denTF_leaf ef.optBase g hl, denTF_leaf ef.optBase g hA,
+      denTF_leaf ef.optBase g hB, vT_fused ef.optBase (k₁ := kA) (k₂ := kB) g g hA hB hl sem, Bool.or_eq_true]
   · have none : mapLookup [(.atom "tuple", .tuple #[.integer k, .atom t, Term.list l])] (.atom name) = none := by
       simp [mapLookup, hn]
     rw [none, single_other sA tA hn, single_other sB tB hn]
@@ -5551,9 +5551,9 @@ theorem domA_ssub (ef : EF nd E V den tl K) {H : Nat} {a b : Term} (ha : DomA E 
   constructor
   · intro hs
     subst hs
-    exact descr_edsub_sound_ex (kinds ef) (fcOf (K + 2)) trivial (m := m) (by omega) sX sY (by omega) (by omega) ex run
+    exact descr_edsub_sound_ex (kinds ef).toZ (fcOf (K + 2)) trivial (m := m) (by omega) sX sY (by omega) (by omega) ex run
   · intro h
-    have := descr_edsub_complete_ex (kinds ef) (fcOf (K + 2)) trivial (m := m) (by omega) sX sY (by omega) (by omega)
+    have := descr_edsub_complete_ex (kinds ef).toZ (fcOf (K + 2)) trivial (m := m) (by omega) sX sY (by omega) (by omega)
       ex h
     rw [this] at run
     revert run; cases s <;> simp [boolAtom]
@@ -5619,7 +5619,7 @@ theorem fdom (ef : EF nd E V den tl K) {H : Nat} (one : 1 ≤ H) {S : List (Term
       exact lh_closed_le one fun e me => (hl e me).2
     · rw [ddenM, show mapLookup [(Term.atom "tuple", Term.tuple #[.integer k, .atom "closed", Term.list l])] (.atom "tuple") =
           some (.tuple #[.integer k, .atom "closed", Term.list l]) by simp [mapLookup], dn_tupleT rfl,
-        denTF_leaf ef (Or.inr rfl) (fun e me => (hl e me).1), vT_lit ef.optBase (Or.inr rfl) (fun e me => (hl e me).1)]
+        denTF_leaf ef.optBase (Or.inr rfl) (fun e me => (hl e me).1), vT_lit ef.optBase (Or.inr rfl) (fun e me => (hl e me).1)]
       exact inT_dom l x
   · simp only [Term.map.injEq] at e; subst e; simp [mapLookup, dn_none] at d
   · obtain ⟨c, tc, run⟩ := dm.union ha.1 hb.1
@@ -6640,14 +6640,14 @@ section
 variable {nd : Term} {E : Term → Prop} {V : Type} {den : Term → V → Prop} {tl : V → Prop} {K : Nat}
 
 /-- Element types and the node `nd`. -/
-def DEN (nd : Term) (E : Term → Prop) (a : Term) : Prop := E a ∨ IsT nd a
+def DENT (nd : Term) (E : Term → Prop) (a : Term) : Prop := E a ∨ IsT nd a
 
 /-- The node holds the values of its expansion. -/
-def denN (nd : Term) (den : Term → V → Prop) (a : Term) (v : V) : Prop :=
+def denNT (nd : Term) (den : Term → V → Prop) (a : Term) (v : V) : Prop :=
   (IsT nd a ∧ den (expN a (keyOf nd)) v) ∨ (¬IsT nd a ∧ den a v)
 
 /-- Classes that hold the expansions of the node `nd`, and no node. -/
-structure NodeOk (nd : Term) (E : Term → Prop) : Prop where
+structure NodeOkT (nd : Term) (E : Term → Prop) : Prop where
   exp : ∀ {e}, IsT nd e → E (expN e (keyOf nd))
   notN : ∀ {a}, E a → ¬IsT nd a
 
@@ -6683,26 +6683,26 @@ theorem combo_expN {e : Term} (he : IsT nd e) : Combo nd (expN e (keyOf nd)) := 
           by simp [amemV, mapLookup]⟩
       · simp [t, a] at hw
 
-theorem denN_of {a : Term} {v : V} (hn : ¬IsT nd a) : denN nd den a v ↔ den a v := by
-  simp [denN, hn]
+theorem denNT_of {a : Term} {v : V} (hn : ¬IsT nd a) : denNT nd den a v ↔ den a v := by
+  simp [denNT, hn]
 
-theorem denN_node {a : Term} {v : V} (hn : IsT nd a) : denN nd den a v ↔ den (expN a (keyOf nd)) v := by
-  simp [denN, hn]
+theorem denNT_node {a : Term} {v : V} (hn : IsT nd a) : denNT nd den a v ↔ den (expN a (keyOf nd)) v := by
+  simp [denNT, hn]
 
 /-- A type of the class with the node, as a type of the class: the node as its expansion. -/
-theorem NodeOk.red (h : NodeOk nd E) {a : Term} (ha : DEN nd E a) : ∃ A, E A ∧ (∀ v, denN nd den a v ↔ den A v) ∧
+theorem NodeOkT.red (h : NodeOkT nd E) {a : Term} (ha : DENT nd E a) : ∃ A, E A ∧ (∀ v, denNT nd den a v ↔ den A v) ∧
     lh A = lh a ∧ (Combo nd a → Combo nd A) ∧ (a = A ∨ (IsT nd a ∧ A = expN a (keyOf nd))) := by
   rcases ha with ha | ha
-  · exact ⟨a, ha, fun v => denN_of (h.notN ha), rfl, id, Or.inl rfl⟩
-  · exact ⟨_, h.exp ha, fun v => denN_node ha, by rw [lh_expN ha, lh_isT ha], fun _ => combo_expN ha, Or.inr ⟨ha, rfl⟩⟩
+  · exact ⟨a, ha, fun v => denNT_of (h.notN ha), rfl, id, Or.inl rfl⟩
+  · exact ⟨_, h.exp ha, fun v => denNT_node ha, by rw [lh_expN ha, lh_isT ha], fun _ => combo_expN ha, Or.inr ⟨ha, rfl⟩⟩
 
-theorem DEN.ne_term {a A : Term} (r : a = A ∨ (IsT nd a ∧ A = expN a (keyOf nd))) (at' : a ≠ .atom "term") :
+theorem DENT.ne_term {a A : Term} (r : a = A ∨ (IsT nd a ∧ A = expN a (keyOf nd))) (at' : a ≠ .atom "term") :
     A ≠ .atom "term" := by
   rcases r with rfl | ⟨-, rfl⟩
   · exact at'
   · exact expN_ne_term _ _
 
-theorem DEN.ne_none {a A : Term} (r : a = A ∨ (IsT nd a ∧ A = expN a (keyOf nd)))
+theorem DENT.ne_none {a A : Term} (r : a = A ∨ (IsT nd a ∧ A = expN a (keyOf nd)))
     (na : ¬Term.compare (Term.fuel a (.map [])) a (.map []) = .eq) : ¬Term.compare (Term.fuel A (.map [])) A (.map []) = .eq := by
   rcases r with rfl | ⟨-, rfl⟩
   · exact na
@@ -6739,10 +6739,10 @@ theorem red_diff {a b A B : Term} (ra : a = A ∨ (IsT nd a ∧ A = expN a (keyO
   · rfl
   · exact diff_node_l t.node m (expand_isT t m) B nB eB
 
-theorem an_inter (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (ha : DEN nd E a) (hb : DEN nd E b) :
-    ∃ c, DEN nd E c ∧ (∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c) ∧
-      (∀ v, denN nd den c v ↔ denN nd den a v ∧ denN nd den b v) ∧ ∀ N, lh a < N → lh b < N → lh c < N := by
-  have dt := fun v => (denN_of (nd := nd) (den := den) isT_term (v := v)).mpr (ef.den_term v)
+theorem an_inter (ef : EF nd E V den tl K) (h : NodeOkT nd E) {a b : Term} (ha : DENT nd E a) (hb : DENT nd E b) :
+    ∃ c, DENT nd E c ∧ (∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c) ∧
+      (∀ v, denNT nd den c v ↔ denNT nd den a v ∧ denNT nd den b v) ∧ ∀ N, lh a < N → lh b < N → lh c < N := by
+  have dt := fun v => (denNT_of (nd := nd) (den := den) isT_term (v := v)).mpr (ef.den_term v)
   by_cases bt : b = .atom "term"
   · subst bt
     exact ⟨a, ha, fun m _ => inter_term_right _ _, fun v => ⟨fun x => ⟨x, dt v⟩, fun x => x.1⟩, fun N h₁ _ => h₁⟩
@@ -6754,23 +6754,23 @@ theorem an_inter (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (ha : 
   obtain ⟨c, hc, run, sem, lc⟩ := ef.inter eA eB
   refine ⟨c, Or.inl hc, fun m hm => ?_, fun v => ?_, fun N h₁ h₂ => lc N (by omega) (by omega)⟩
   · obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
-    rw [red_inter rA rB bt (DEN.ne_term rA at') m']
+    rw [red_inter rA rB bt (DENT.ne_term rA at') m']
     exact run _ (by omega)
-  · rw [denN_of (h.notN hc), sA, sB]; exact sem v
+  · rw [denNT_of (h.notN hc), sA, sB]; exact sem v
 
-theorem an_diff (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (ha : DEN nd E a) (hb : DEN nd E b) :
-    ∃ c, DEN nd E c ∧ (∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c) ∧
-      (∀ v, denN nd den c v ↔ denN nd den a v ∧ ¬denN nd den b v) ∧ ∀ N, lh a < N → lh b < N → lh c < N := by
-  have dt := fun v => (denN_of (nd := nd) (den := den) isT_term (v := v)).mpr (ef.den_term v)
-  have dn0 : ∀ v, ¬denN nd den (.map []) v := fun v d =>
-    ef.den_none v ((denN_of (fun t => isT_map t)).mp d)
+theorem an_diff (ef : EF nd E V den tl K) (h : NodeOkT nd E) {a b : Term} (ha : DENT nd E a) (hb : DENT nd E b) :
+    ∃ c, DENT nd E c ∧ (∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c) ∧
+      (∀ v, denNT nd den c v ↔ denNT nd den a v ∧ ¬denNT nd den b v) ∧ ∀ N, lh a < N → lh b < N → lh c < N := by
+  have dt := fun v => (denNT_of (nd := nd) (den := den) isT_term (v := v)).mpr (ef.den_term v)
+  have dn0 : ∀ v, ¬denNT nd den (.map []) v := fun v d =>
+    ef.den_none v ((denNT_of (fun t => isT_map t)).mp d)
   by_cases bt : b = .atom "term"
   · subst bt
     exact ⟨_, Or.inl ef.none, fun m _ => diff_term_right _ _, fun v => ⟨fun x => absurd x (dn0 v),
       fun x => absurd (dt v) x.2⟩, fun N _ _ => by rw [lh_nil_map]; omega⟩
   obtain ⟨B, eB, sB, lB, -, rB⟩ := h.red (den := den) hb
   by_cases none : Term.compare (Term.fuel b (.map [])) b (.map []) = .eq
-  · have nb : ∀ v, ¬denN nd den b v := by
+  · have nb : ∀ v, ¬denNT nd den b v := by
       rcases rB with rfl | ⟨t, -⟩
       · exact fun v d => ef.den_none' eB none v ((sB v).mp d)
       · exact absurd none (isT_ne_none t)
@@ -6779,14 +6779,14 @@ theorem an_diff (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (ha : D
   obtain ⟨c, hc, run, sem, lc⟩ := ef.diff eA eB
   refine ⟨c, Or.inl hc, fun m hm => ?_, fun v => ?_, fun N h₁ h₂ => lc N (by omega) (by omega)⟩
   · obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
-    rw [red_diff rA rB (DEN.ne_term rB bt) (DEN.ne_none rB none) m']
+    rw [red_diff rA rB (DENT.ne_term rB bt) (DENT.ne_none rB none) m']
     exact run _ (by omega)
-  · rw [denN_of (h.notN hc), sA, sB]; exact sem v
+  · rw [denNT_of (h.notN hc), sA, sB]; exact sem v
 
-theorem an_union (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (ha : DEN nd E a) (hb : DEN nd E b) :
-    ∃ c, DEN nd E c ∧ (∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«bare_union/2» (D m) a b = .ok c) ∧
-      (∀ v, denN nd den c v ↔ denN nd den a v ∨ denN nd den b v) ∧ ∀ N, lh a < N → lh b < N → lh c < N := by
-  have dt := fun v => (denN_of (nd := nd) (den := den) isT_term (v := v)).mpr (ef.den_term v)
+theorem an_union (ef : EF nd E V den tl K) (h : NodeOkT nd E) {a b : Term} (ha : DENT nd E a) (hb : DENT nd E b) :
+    ∃ c, DENT nd E c ∧ (∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«bare_union/2» (D m) a b = .ok c) ∧
+      (∀ v, denNT nd den c v ↔ denNT nd den a v ∨ denNT nd den b v) ∧ ∀ N, lh a < N → lh b < N → lh c < N := by
+  have dt := fun v => (denNT_of (nd := nd) (den := den) isT_term (v := v)).mpr (ef.den_term v)
   by_cases at' : a = .atom "term"
   · subst at'
     exact ⟨_, Or.inl ef.term, fun m _ => union_term_l _ _, fun v => ⟨fun _ => Or.inl (dt v), fun _ => dt v⟩,
@@ -6797,8 +6797,8 @@ theorem an_union (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (ha : 
       fun N _ h₂ => h₂⟩
   obtain ⟨A, eA, sA, lA, -, rA⟩ := h.red (den := den) ha
   obtain ⟨B, eB, sB, lB, -, rB⟩ := h.red (den := den) hb
-  have nemp : ∀ {x X}, DEN nd E x → Term.compare (Term.fuel x (.map [])) x (.map []) = .eq → (x = X ∨ (IsT nd x ∧ X = expN x (keyOf nd))) →
-      E X → (∀ v, denN nd den x v ↔ den X v) → ∀ v, ¬denN nd den x v := by
+  have nemp : ∀ {x X}, DENT nd E x → Term.compare (Term.fuel x (.map [])) x (.map []) = .eq → (x = X ∨ (IsT nd x ∧ X = expN x (keyOf nd))) →
+      E X → (∀ v, denNT nd den x v ↔ den X v) → ∀ v, ¬denNT nd den x v := by
     intro x X _ none r eX s v d
     rcases r with rfl | ⟨t, -⟩
     · exact ef.den_none' eX none v ((s v).mp d)
@@ -6821,16 +6821,16 @@ theorem an_union (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (ha : 
         Elixir.Module.Types.Descr.«bare_union/2» (D (m' + 1)) A B := by
       rcases rB with rfl | ⟨t, rfl⟩
       · rfl
-      · exact union_node_r t.node m' (expand_isT t m') A (DEN.ne_term rA at') (DEN.ne_none rA na)
+      · exact union_node_r t.node m' (expand_isT t m') A (DENT.ne_term rA at') (DENT.ne_none rA na)
     rw [e₁, e₂]
     exact run _ (by omega)
-  · rw [denN_of (h.notN hc), sA, sB]; exact sem v
+  · rw [denNT_of (h.notN hc), sA, sB]; exact sem v
 
-theorem an_opt_union (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (S : List (Term × Term)) {m : Nat}
-    (ha : DEN nd E a) (hb : DEN nd E b) (hm : K + 1 ≤ m) : ∃ c, DEN nd E c ∧
+theorem an_opt_union (ef : EF nd E V den tl K) (h : NodeOkT nd E) {a b : Term} (S : List (Term × Term)) {m : Nat}
+    (ha : DENT nd E a) (hb : DENT nd E b) (hm : K + 1 ≤ m) : ∃ c, DENT nd E c ∧
       Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c ∧
-      ∀ v, denN nd den c v ↔ denN nd den a v ∨ denN nd den b v := by
-  have dt := fun v => (denN_of (nd := nd) (den := den) isT_term (v := v)).mpr (ef.den_term v)
+      ∀ v, denNT nd den c v ↔ denNT nd den a v ∨ denNT nd den b v := by
+  have dt := fun v => (denNT_of (nd := nd) (den := den) isT_term (v := v)).mpr (ef.den_term v)
   by_cases at' : a = .atom "term"
   · subst at'
     exact ⟨_, Or.inl ef.term, opt_union_term_left _ _ _, fun v => ⟨fun _ => Or.inl (dt v), fun _ => dt v⟩⟩
@@ -6839,8 +6839,8 @@ theorem an_opt_union (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (S
     exact ⟨_, Or.inl ef.term, opt_union_term_r _ _ _, fun v => ⟨fun _ => Or.inr (dt v), fun _ => dt v⟩⟩
   obtain ⟨A, eA, sA, lA, -, rA⟩ := h.red (den := den) ha
   obtain ⟨B, eB, sB, lB, -, rB⟩ := h.red (den := den) hb
-  have nemp : ∀ {x X}, DEN nd E x → Term.compare (Term.fuel x (.map [])) x (.map []) = .eq → (x = X ∨ (IsT nd x ∧ X = expN x (keyOf nd))) →
-      E X → (∀ v, denN nd den x v ↔ den X v) → ∀ v, ¬denN nd den x v := by
+  have nemp : ∀ {x X}, DENT nd E x → Term.compare (Term.fuel x (.map [])) x (.map []) = .eq → (x = X ∨ (IsT nd x ∧ X = expN x (keyOf nd))) →
+      E X → (∀ v, denNT nd den x v ↔ den X v) → ∀ v, ¬denNT nd den x v := by
     intro x X _ none r eX s v d
     rcases r with rfl | ⟨t, -⟩
     · exact ef.den_none' eX none v ((s v).mp d)
@@ -6863,15 +6863,15 @@ theorem an_opt_union (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (S
         Elixir.Module.Types.Descr.«opt_union/3» (D (m' + 1)) A B (.map S) := by
       rcases rB with rfl | ⟨t, rfl⟩
       · rfl
-      · exact opt_union_node_r t.node m' (expand_isT t m') A _ (DEN.ne_term rA at') (DEN.ne_none rA na)
+      · exact opt_union_node_r t.node m' (expand_isT t m') A _ (DENT.ne_term rA at') (DENT.ne_none rA na)
     rw [e₁, e₂, run]
-  · rw [denN_of (h.notN hc), sA, sB]; exact sem v
+  · rw [denNT_of (h.notN hc), sA, sB]; exact sem v
 
-theorem an_opt_inter (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (S : List (Term × Term)) {m : Nat}
-    (ha : DEN nd E a) (hb : DEN nd E b) (hm : K + 1 ≤ m) : ∃ c, DEN nd E c ∧
+theorem an_opt_inter (ef : EF nd E V den tl K) (h : NodeOkT nd E) {a b : Term} (S : List (Term × Term)) {m : Nat}
+    (ha : DENT nd E a) (hb : DENT nd E b) (hm : K + 1 ≤ m) : ∃ c, DENT nd E c ∧
       Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map S) = .ok c ∧
-      ∀ v, denN nd den c v ↔ denN nd den a v ∧ denN nd den b v := by
-  have dt := fun v => (denN_of (nd := nd) (den := den) isT_term (v := v)).mpr (ef.den_term v)
+      ∀ v, denNT nd den c v ↔ denNT nd den a v ∧ denNT nd den b v := by
+  have dt := fun v => (denNT_of (nd := nd) (den := den) isT_term (v := v)).mpr (ef.den_term v)
   by_cases at' : a = .atom "term"
   · subst at'
     exact ⟨b, hb, opt_inter_term_l _ _ _, fun v => ⟨fun x => ⟨dt v, x⟩, fun x => x.2⟩⟩
@@ -6892,24 +6892,24 @@ theorem an_opt_inter (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (S
         Elixir.Module.Types.Descr.«opt_intersection/3» (D (m' + 1)) A B (.map S) := by
       rcases rB with rfl | ⟨t, rfl⟩
       · rfl
-      · exact opt_inter_node_r t.node m' (expand_isT t m') A _ (DEN.ne_term rA at')
+      · exact opt_inter_node_r t.node m' (expand_isT t m') A _ (DENT.ne_term rA at')
     rw [e₁, e₂, run]
-  · rw [denN_of (h.notN hc), sA, sB]; exact sem v
+  · rw [denNT_of (h.notN hc), sA, sB]; exact sem v
 
-theorem an_opt_diff (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (S : List (Term × Term)) {m : Nat}
-    (ha : DEN nd E a) (hb : DEN nd E b) (hm : K + 1 ≤ m) : ∃ c, DEN nd E c ∧
+theorem an_opt_diff (ef : EF nd E V den tl K) (h : NodeOkT nd E) {a b : Term} (S : List (Term × Term)) {m : Nat}
+    (ha : DENT nd E a) (hb : DENT nd E b) (hm : K + 1 ≤ m) : ∃ c, DENT nd E c ∧
       Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c ∧
-      ∀ v, denN nd den c v ↔ denN nd den a v ∧ ¬denN nd den b v := by
-  have dt := fun v => (denN_of (nd := nd) (den := den) isT_term (v := v)).mpr (ef.den_term v)
-  have dn0 : ∀ v, ¬denN nd den (.map []) v := fun v d =>
-    ef.den_none v ((denN_of (fun t => isT_map t)).mp d)
+      ∀ v, denNT nd den c v ↔ denNT nd den a v ∧ ¬denNT nd den b v := by
+  have dt := fun v => (denNT_of (nd := nd) (den := den) isT_term (v := v)).mpr (ef.den_term v)
+  have dn0 : ∀ v, ¬denNT nd den (.map []) v := fun v d =>
+    ef.den_none v ((denNT_of (fun t => isT_map t)).mp d)
   by_cases bt : b = .atom "term"
   · subst bt
     exact ⟨_, Or.inl ef.none, difference_term_term _ _ _, fun v => ⟨fun x => absurd x (dn0 v),
       fun x => absurd (dt v) x.2⟩⟩
   obtain ⟨B, eB, sB, lB, -, rB⟩ := h.red (den := den) hb
   by_cases none : Term.compare (Term.fuel b (.map [])) b (.map []) = .eq
-  · have nb : ∀ v, ¬denN nd den b v := by
+  · have nb : ∀ v, ¬denNT nd den b v := by
       rcases rB with rfl | ⟨t, -⟩
       · exact fun v d => ef.den_none' eB none v ((sB v).mp d)
       · exact absurd none (isT_ne_none t)
@@ -6927,12 +6927,12 @@ theorem an_opt_diff (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (S 
         Elixir.Module.Types.Descr.«opt_difference/3» (D (m' + 1)) A B (.map S) := by
       rcases rA with rfl | ⟨t, rfl⟩
       · rfl
-      · exact opt_diff_node_l t.node m' (expand_isT t m') B _ (DEN.ne_term rB bt) (DEN.ne_none rB none)
+      · exact opt_diff_node_l t.node m' (expand_isT t m') B _ (DENT.ne_term rB bt) (DENT.ne_none rB none)
     rw [e₁, e₂, run]
-  · rw [denN_of (h.notN hc), sA, sB]; exact sem v
+  · rw [denNT_of (h.notN hc), sA, sB]; exact sem v
 
-theorem an_cinter (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b c : Term} {m : Nat} (ha : DEN nd E a)
-    (hb : DEN nd E b) (ca : Combo nd a) (cb : Combo nd b) (hm : K + 1 ≤ m)
+theorem an_cinter (ef : EF nd E V den tl K) (h : NodeOkT nd E) {a b c : Term} {m : Nat} (ha : DENT nd E a)
+    (hb : DENT nd E b) (ca : Combo nd a) (cb : Combo nd b) (hm : K + 1 ≤ m)
     (run : Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c) : Combo nd c := by
   by_cases bt : b = .atom "term"
   · subst bt; rw [inter_term_right] at run; cases run; exact ca
@@ -6941,11 +6941,11 @@ theorem an_cinter (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b c : Term} {m 
   obtain ⟨A, eA, -, -, cA, rA⟩ := h.red (den := den) ha
   obtain ⟨B, eB, -, -, cB, rB⟩ := h.red (den := den) hb
   obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
-  rw [red_inter rA rB bt (DEN.ne_term rA at') m'] at run
+  rw [red_inter rA rB bt (DENT.ne_term rA at') m'] at run
   exact ef.cinter eA eB (cA ca) (cB cb) (by omega) run
 
-theorem an_cdiff (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b c : Term} {m : Nat} (ha : DEN nd E a)
-    (hb : DEN nd E b) (ca : Combo nd a) (cb : Combo nd b) (hm : K + 1 ≤ m)
+theorem an_cdiff (ef : EF nd E V den tl K) (h : NodeOkT nd E) {a b c : Term} {m : Nat} (ha : DENT nd E a)
+    (hb : DENT nd E b) (ca : Combo nd a) (cb : Combo nd b) (hm : K + 1 ≤ m)
     (run : Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c) : Combo nd c := by
   by_cases bt : b = .atom "term"
   · subst bt; rw [diff_term_right] at run; cases run; exact combo_none nd
@@ -6954,7 +6954,7 @@ theorem an_cdiff (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b c : Term} {m :
   obtain ⟨A, eA, -, -, cA, rA⟩ := h.red (den := den) ha
   obtain ⟨B, eB, -, -, cB, rB⟩ := h.red (den := den) hb
   obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
-  rw [red_diff rA rB (DEN.ne_term rB bt) (DEN.ne_none rB none) m'] at run
+  rw [red_diff rA rB (DENT.ne_term rB bt) (DENT.ne_none rB none) m'] at run
   exact ef.cdiff eA eB (cA ca) (cB cb) (by omega) run
 
 /-- Expansions of the node hold values: nil. -/
@@ -6968,28 +6968,28 @@ theorem EF.expN_inh (ef : EF nd E V den tl K) {e : Term} (he : E (expN e (keyOf 
   have hx := ex (lh (expN e (keyOf nd)) + 1) (Nat.lt_succ_self _) (safeN_nil _)
   exact Classical.byContradiction fun hn => absurd (hx.mpr fun w hw => hn ⟨w, hw⟩) (by decide)
 
-theorem an_empty (ef : EF nd E V den tl K) (h : NodeOk nd E) {a : Term} (S : List (Term × Term)) (ha : DEN nd E a) :
+theorem an_empty (ef : EF nd E V den tl K) (h : NodeOkT nd E) {a : Term} (S : List (Term × Term)) (ha : DENT nd E a) :
     ∃ b : Bool, (∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (boolAtom b)) ∧
-      ∀ N, lh a < N → SafeN N S → (b = Bool.true ↔ ∀ v, ¬denN nd den a v) := by
+      ∀ N, lh a < N → SafeN N S → (b = Bool.true ↔ ∀ v, ¬denNT nd den a v) := by
   rcases ha with ha | ha
   · obtain ⟨b, run, ex⟩ := ef.empty S ha
     refine ⟨b, fun m hm => run m (by omega), fun N hN hS => ?_⟩
     rw [ex N hN hS]
-    exact ⟨fun x v d => x v ((denN_of (h.notN ha)).mp d), fun x v d => x v ((denN_of (h.notN ha)).mpr d)⟩
+    exact ⟨fun x v d => x v ((denNT_of (h.notN ha)).mp d), fun x v d => x v ((denNT_of (h.notN ha)).mpr d)⟩
   · refine ⟨idIn (nodeOf nd) S, fun m hm => ?_, fun N _ hS => ?_⟩
     · obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
       exact empty_isT ha m' S
     · rw [safeN_noid hS]
       obtain ⟨v, hv⟩ := ef.expN_inh (h.exp ha)
-      exact ⟨fun x => absurd x (by decide), fun x => absurd ((denN_node ha).mpr hv) (x v)⟩
+      exact ⟨fun x => absurd x (by decide), fun x => absurd ((denNT_node ha).mpr hv) (x v)⟩
 
-theorem an_cempty (ef : EF nd E V den tl K) (h : NodeOk nd E) {a : Term} {S : List (Term × Term)} {m : Nat} {b : Bool}
-    (ha : DEN nd E a) (ca : Combo nd a) (hS : Safe1 nd S) (hm : K + 1 ≤ m)
+theorem an_cempty (ef : EF nd E V den tl K) (h : NodeOkT nd E) {a : Term} {S : List (Term × Term)} {m : Nat} {b : Bool}
+    (ha : DENT nd E a) (ca : Combo nd a) (hS : Safe1 nd S) (hm : K + 1 ≤ m)
     (run : Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (boolAtom b)) :
-    b = Bool.true ↔ ∀ v, ¬denN nd den a v := by
+    b = Bool.true ↔ ∀ v, ¬denNT nd den a v := by
   rcases ha with ha | ha
   · rw [ef.cempty ha ca hS (by omega) run]
-    exact ⟨fun x v d => x v ((denN_of (h.notN ha)).mp d), fun x v d => x v ((denN_of (h.notN ha)).mpr d)⟩
+    exact ⟨fun x v d => x v ((denNT_of (h.notN ha)).mp d), fun x v d => x v ((denNT_of (h.notN ha)).mpr d)⟩
   · obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
     rw [empty_isT ha m' S] at run
     have := safeN_noid hS.1 nd
@@ -6997,11 +6997,11 @@ theorem an_cempty (ef : EF nd E V den tl K) (h : NodeOk nd E) {a : Term} {S : Li
     have : b = Bool.false := by cases b <;> simp_all [boolAtom]
     subst this
     obtain ⟨v, hv⟩ := ef.expN_inh (h.exp ha)
-    exact ⟨fun x => absurd x (by decide), fun x => absurd ((denN_node ha).mpr hv) (x v)⟩
+    exact ⟨fun x => absurd x (by decide), fun x => absurd ((denNT_node ha).mpr hv) (x v)⟩
 
-theorem an_sub (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (ha : DEN nd E a) (hb : DEN nd E b) :
+theorem an_sub (ef : EF nd E V den tl K) (h : NodeOkT nd E) {a b : Term} (ha : DENT nd E a) (hb : DENT nd E b) :
     ∃ s : Bool, (∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (boolAtom s)) ∧
-      (s = Bool.true → ∀ v, denN nd den a v → denN nd den b v) := by
+      (s = Bool.true → ∀ v, denNT nd den a v → denNT nd den b v) := by
   obtain ⟨A, eA, sA, -, -, rA⟩ := h.red (den := den) ha
   obtain ⟨B, eB, sB, -, -, rB⟩ := h.red (den := den) hb
   obtain ⟨s, run, sound⟩ := ef.sub eA eB
@@ -7020,8 +7020,8 @@ theorem an_sub (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (ha : DE
   rw [e₁, e₂]
   exact run _ (by omega)
 
-theorem an_subc (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (ha : DEN nd E a) (hb : DEN nd E b)
-    (incl : ∀ v, denN nd den a v → denN nd den b v) {m : Nat} (hm : K + 1 ≤ m) :
+theorem an_subc (ef : EF nd E V den tl K) (h : NodeOkT nd E) {a b : Term} (ha : DENT nd E a) (hb : DENT nd E b)
+    (incl : ∀ v, denNT nd den a v → denNT nd den b v) {m : Nat} (hm : K + 1 ≤ m) :
     Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (.atom "true") := by
   obtain ⟨A, eA, sA, -, -, rA⟩ := h.red (den := den) ha
   obtain ⟨B, eB, sB, -, -, rB⟩ := h.red (den := den) hb
@@ -7039,7 +7039,7 @@ theorem an_subc (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (ha : D
   rw [e₁, e₂]
   exact ef.subc eA eB (fun v d => (sB v).mp (incl v ((sA v).mpr d))) _ (by omega)
 
-theorem static_map_of (ef : EF nd E V den tl K) {b : Term} (hb : DEN nd E b) :
+theorem static_map_of (ef : EF nd E V den tl K) {b : Term} (hb : DENT nd E b) :
     ∀ X, b = .map X → mapLookup X (.atom "dynamic") = none := by
   intro X e
   subst e
@@ -7050,9 +7050,9 @@ theorem static_map_of (ef : EF nd E V den tl K) {b : Term} (hb : DEN nd E b) :
     · cases h
   · exact absurd hb isT_map
 
-theorem an_disj (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (ha : DEN nd E a) (hb : DEN nd E b) :
+theorem an_disj (ef : EF nd E V den tl K) (h : NodeOkT nd E) {a b : Term} (ha : DENT nd E a) (hb : DENT nd E b) :
     ∃ s : Bool, (∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«disjoint?/2» (D m) a b = .ok (boolAtom s)) ∧
-      (s = Bool.true → ∀ v, denN nd den a v → denN nd den b v → False) := by
+      (s = Bool.true → ∀ v, denNT nd den a v → denNT nd den b v → False) := by
   -- the top type and the node: `disjoint?/2` checks the emptiness of the node, which holds nil
   by_cases ct : (a = .atom "term" ∧ IsT nd b) ∨ (IsT nd a ∧ b = .atom "term")
   · refine ⟨Bool.false, fun m hm => ?_, fun st => by cases st⟩
@@ -7089,7 +7089,7 @@ theorem an_disj (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (ha : D
       Elixir.Module.Types.Descr.«disjoint?/2» (D (m' + 1)) A B := by
     rcases rB with rfl | ⟨t, rfl⟩
     · rfl
-    · refine disj_node_r t.node m' (expand_isT t m') A (DEN.ne_term rA at') fun X e => ?_
+    · refine disj_node_r t.node m' (expand_isT t m') A (DENT.ne_term rA at') fun X e => ?_
       rcases rA with rfl | ⟨t', rfl⟩
       · exact static_map_of ef ha X e
       · simp [expN] at e; subst e; simp [mapLookup]
@@ -7097,11 +7097,11 @@ theorem an_disj (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (ha : D
 
 /-- Disjointness under seen sets: on element types as before, and with the node, the emptiness of the
 intersection, which computes on its expansion. -/
-theorem an_sdisj (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (S : List (Term × Term))
-    (ha : DEN nd E a) (hb : DEN nd E b) :
+theorem an_sdisj (ef : EF nd E V den tl K) (h : NodeOkT nd E) {a b : Term} (S : List (Term × Term))
+    (ha : DENT nd E a) (hb : DENT nd E b) :
     ∃ s : Bool, (∀ m, K + 1 ≤ m →
         Elixir.Module.Types.Descr.«disjoint_seen?/3» (D m) a b (.map S) = .ok (boolAtom s)) ∧
-      ∀ N, lh a < N → lh b < N → SafeN N S → (s = Bool.true ↔ ∀ v, denN nd den a v → denN nd den b v → False) := by
+      ∀ N, lh a < N → lh b < N → SafeN N S → (s = Bool.true ↔ ∀ v, denNT nd den a v → denNT nd den b v → False) := by
   -- with the node, `disjoint_seen?/3` checks the emptiness of the intersection
   have viaInter : (∀ m, Elixir.Module.Types.Descr.«disjoint_seen?/3» (D m) a b (.map S) =
       (Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b).bind
@@ -7109,7 +7109,7 @@ theorem an_sdisj (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (S : L
       ∃ s : Bool, (∀ m, K + 1 ≤ m →
         Elixir.Module.Types.Descr.«disjoint_seen?/3» (D m) a b (.map S) = .ok (boolAtom s)) ∧
       ∀ N, lh a < N → lh b < N → SafeN N S →
-        (s = Bool.true ↔ ∀ v, denN nd den a v → denN nd den b v → False) := by
+        (s = Bool.true ↔ ∀ v, denNT nd den a v → denNT nd den b v → False) := by
     intro e
     obtain ⟨c, hc, rc, sc, lc⟩ := an_inter ef h ha hb
     obtain ⟨be, re, ee⟩ := an_empty ef h S hc
@@ -7122,17 +7122,17 @@ theorem an_sdisj (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (S : L
     · obtain ⟨s, run, ex⟩ := ef.sdisj S ha hb
       refine ⟨s, fun m hm => run m (by omega), fun N la lb safe => ?_⟩
       rw [ex N la lb safe]
-      exact ⟨fun h' v h₁ h₂ => h' v ((denN_of (h.notN ha)).mp h₁) ((denN_of (h.notN hb)).mp h₂),
-        fun h' v h₁ h₂ => h' v ((denN_of (h.notN ha)).mpr h₁) ((denN_of (h.notN hb)).mpr h₂)⟩
+      exact ⟨fun h' v h₁ h₂ => h' v ((denNT_of (h.notN ha)).mp h₁) ((denNT_of (h.notN hb)).mp h₂),
+        fun h' v h₁ h₂ => h' v ((denNT_of (h.notN ha)).mpr h₁) ((denNT_of (h.notN hb)).mpr h₂)⟩
     · exact viaInter fun m => disj_seen_nonmap_r (D m) a (.map S) (node_nonmap hb)
   · exact viaInter fun m => disj_seen_nonmap_l (D m) b (.map S) (node_nonmap ha)
 
 /-- `empty_difference_subtype?/3` with the node computes on its expansion. -/
-theorem an_esub (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (S : List (Term × Term))
-    (ha : DEN nd E a) (hb : DEN nd E b) :
+theorem an_esub (ef : EF nd E V den tl K) (h : NodeOkT nd E) {a b : Term} (S : List (Term × Term))
+    (ha : DENT nd E a) (hb : DENT nd E b) :
     ∃ s : Bool, (∀ m, K + 1 ≤ m →
         Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)) ∧
-      ∀ N, lh a < N → lh b < N → SafeN N S → (s = Bool.true ↔ ∀ v, denN nd den a v → denN nd den b v) := by
+      ∀ N, lh a < N → lh b < N → SafeN N S → (s = Bool.true ↔ ∀ v, denNT nd den a v → denNT nd den b v) := by
   obtain ⟨A, eA, sA, lA, -, rA⟩ := h.red (den := den) ha
   obtain ⟨B, eB, sB, lB, -, rB⟩ := h.red (den := den) hb
   obtain ⟨s, run, ex⟩ := ef.esub S eA eB
@@ -7153,11 +7153,11 @@ theorem an_esub (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (S : Li
     exact ⟨fun h' v hv => (sB v).mpr (h' v ((sA v).mp hv)), fun h' v hv => (sB v).mp (h' v ((sA v).mpr hv))⟩
 
 /-- `subtype?/3` with the node computes on its expansion. -/
-theorem an_gsub (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (S : List (Term × Term))
-    (ha : DEN nd E a) (hb : DEN nd E b) :
+theorem an_gsub (ef : EF nd E V den tl K) (h : NodeOkT nd E) {a b : Term} (S : List (Term × Term))
+    (ha : DENT nd E a) (hb : DENT nd E b) :
     ∃ s : Bool, (∀ m, K + 1 ≤ m →
         Elixir.Module.Types.Descr.«subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)) ∧
-      ∀ N, lh a < N → lh b < N → SafeN N S → (s = Bool.true ↔ ∀ v, denN nd den a v → denN nd den b v) := by
+      ∀ N, lh a < N → lh b < N → SafeN N S → (s = Bool.true ↔ ∀ v, denNT nd den a v → denNT nd den b v) := by
   obtain ⟨A, eA, sA, lA, -, rA⟩ := h.red (den := den) ha
   obtain ⟨B, eB, sB, lB, -, rB⟩ := h.red (den := den) hb
   obtain ⟨s, run, ex⟩ := ef.gsub S eA eB
@@ -7177,10 +7177,10 @@ theorem an_gsub (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (S : Li
   · rw [ex N (by omega) (by omega) safe]
     exact ⟨fun h' v hv => (sB v).mpr (h' v ((sA v).mp hv)), fun h' v hv => (sB v).mp (h' v ((sA v).mpr hv))⟩
 
-theorem an_fuse (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (n : Int) {m : Nat} (ha : DEN nd E a)
-    (hb : DEN nd E b) (ne : compareExact (fuel a b) a b ≠ .eq) (hm : K + 1 ≤ m) : ∃ r,
+theorem an_fuse (ef : EF nd E V den tl K) (h : NodeOkT nd E) {a b : Term} (n : Int) {m : Nat} (ha : DENT nd E a)
+    (hb : DENT nd E b) (ne : compareExact (fuel a b) a b ≠ .eq) (hm : K + 1 ≤ m) : ∃ r,
     Elixir.Module.Types.Descr.«opt_tuple_fuse_element/3» (D m) a b (.integer n) = .ok r ∧
-      (r = .atom "nil" ∨ (DEN nd E r ∧ ∀ v, denN nd den r v ↔ denN nd den a v ∨ denN nd den b v)) := by
+      (r = .atom "nil" ∨ (DENT nd E r ∧ ∀ v, denNT nd den r v ↔ denNT nd den a v ∨ denNT nd den b v)) := by
   rcases ha with ha | ha
   rotate_left
   · exact ⟨_, fuse_node_l ha.node _ _ _, Or.inl rfl⟩
@@ -7189,7 +7189,7 @@ theorem an_fuse (ef : EF nd E V den tl K) (h : NodeOk nd E) {a b : Term} (n : In
   · exact ⟨_, fuse_node_r hb.node _ _ _, Or.inl rfl⟩
   obtain ⟨r, run, out⟩ := ef.fuse n ha hb ne (show K ≤ m by omega)
   refine ⟨r, run, out.imp id fun ⟨hr, sem⟩ => ⟨Or.inl hr, fun v => ?_⟩⟩
-  rw [denN_of (h.notN hr), denN_of (h.notN ha), denN_of (h.notN hb)]
+  rw [denNT_of (h.notN hr), denNT_of (h.notN ha), denNT_of (h.notN hb)]
   exact sem v
 
 theorem noList_expN (e : Term) (k : Int) :
@@ -7197,13 +7197,13 @@ theorem noList_expN (e : Term) (k : Int) :
       [(.atom "atom", .tuple #[.atom "union", .map [(.atom "nil", .nil)]]), (.atom "tuple", litN e k)] := by
   simp [noList]
 
-theorem an_tail (ef : EF nd E V den tl K) (h : NodeOk nd E) {e : Term} (he : DEN nd E e) :
-    ∃ e', (∀ m, 1 ≤ m → Elixir.Module.Types.Descr.«list_tail_unfold/1» (D m) e = .ok e') ∧ DEN nd E e' ∧
-      (∀ v, denN nd den e' v ↔ denN nd den e v ∧ ¬tl v) ∧ lh e' ≤ lh e := by
+theorem an_tail (ef : EF nd E V den tl K) (h : NodeOkT nd E) {e : Term} (he : DENT nd E e) :
+    ∃ e', (∀ m, 1 ≤ m → Elixir.Module.Types.Descr.«list_tail_unfold/1» (D m) e = .ok e') ∧ DENT nd E e' ∧
+      (∀ v, denNT nd den e' v ↔ denNT nd den e v ∧ ¬tl v) ∧ lh e' ≤ lh e := by
   rcases he with he | he
   · obtain ⟨e', run, he', sem, l⟩ := ef.tail he
     refine ⟨e', run, Or.inl he', fun v => ?_, l⟩
-    rw [denN_of (h.notN he'), denN_of (h.notN he)]
+    rw [denNT_of (h.notN he'), denNT_of (h.notN he)]
     exact sem v
   · obtain ⟨e'', run'', -, sem'', -⟩ := ef.tail (h.exp he)
     have r := run'' 1 (Nat.le_refl _)
@@ -7214,7 +7214,7 @@ theorem an_tail (ef : EF nd E V den tl K) (h : NodeOk nd E) {e : Term} (he : DEN
     refine ⟨_, fun m hm => ?_, Or.inl (h.exp he), fun v => ?_, Nat.le_of_eq (by rw [lh_expN he, lh_isT he])⟩
     · obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
       exact tail_node he.node m' (expand_isT he m')
-    · rw [denN_of (h.notN (h.exp he)), denN_node he]
+    · rw [denNT_of (h.notN (h.exp he)), denNT_node he]
       simp only [expN] at sem'' ⊢
       exact ⟨fun d => ⟨d, ((sem'' v).mp d).2⟩, fun d => d.1⟩
 
@@ -7240,27 +7240,27 @@ theorem expN_exact {e e' : Term} (he : IsT nd e) (he' : IsT nd e') (k : Int) :
       List.compareLex_nil_nil]
   · simp [t, a]
 
-theorem an_resp (ef : EF nd E V den tl K) (h : NodeOk nd E) {e e' : Term} {v : V} (he : DEN nd E e)
-    (he' : DEN nd E e') (c : Term.compare (Term.fuel e e') e e' = .eq) (d : denN nd den e' v) : denN nd den e v := by
+theorem an_resp (ef : EF nd E V den tl K) (h : NodeOkT nd E) {e e' : Term} {v : V} (he : DENT nd E e)
+    (he' : DENT nd E e') (c : Term.compare (Term.fuel e e') e e' = .eq) (d : denNT nd den e' v) : denNT nd den e v := by
   rcases he with he | he <;> rcases he' with he' | he'
-  · rw [denN_of (h.notN he')] at d
-    rw [denN_of (h.notN he)]
+  · rw [denNT_of (h.notN he')] at d
+    rw [denNT_of (h.notN he)]
     exact ef.resp he he' c d
   · obtain rfl := he'.eq
     exact absurd (ef.node he (node_cmp ⟨_, rfl⟩ (ef.shape he) (Lynx.Term.compare_eq_symm c))) (h.notN he)
   · obtain rfl := he.eq
     exact absurd (ef.node he' (node_cmp ⟨_, rfl⟩ (ef.shape he') c)) (h.notN he')
-  · rw [denN_node he'] at d
-    rw [denN_node he]
+  · rw [denNT_node he'] at d
+    rw [denNT_node he]
     exact ef.resp (h.exp he) (h.exp he') (compare_eq_of_compareExact_eq _ _ (expN_exact he he' _)) d
 
 /-- Element types with the node: operations on the node compute on its expansion. -/
-theorem addNode (ef : EF nd E V den tl K) (h : NodeOk nd E) :
-    EF nd (DEN nd E) V (denN nd den) tl (K + 1) where
+theorem addNode (ef : EF nd E V den tl K) (h : NodeOkT nd E) :
+    EF nd (DENT nd E) V (denNT nd den) tl (K + 1) where
   pos := by omega
   term := Or.inl ef.term
   none := Or.inl ef.none
-  den_term := fun v => (denN_of isT_term).mpr (ef.den_term v)
+  den_term := fun v => (denNT_of isT_term).mpr (ef.den_term v)
   static := fun {a} ha => by
     rcases ha with ha | ha
     · exact ef.static ha
