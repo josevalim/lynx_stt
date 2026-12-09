@@ -1561,4 +1561,210 @@ theorem map_disj_step {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop N
 
 end
 
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+/-- The disjointness checks of lazily checked fields of the group give Booleans at every seen set. -/
+theorem lazy_disj_total {K' : Nat} (ops : ElemOk (ELd FunTop Nd L N) K') (dops : ElemDiff (ELd FunTop Nd L N) K')
+    (jops : ElemDisj (ELd FunTop Nd L N) K') {name : String} {x y : Term}
+    (fx : FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) name x)
+    (fy : FieldC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) name y)
+    (lz : LazyKey (.atom name)) (S : List (Term × Term)) :
+    BoolAt (K' + 5) (fun m => Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) (.atom name) x y (.map S)) := by
+  have tail := (tailB g no 0).ok
+  rcases lz with h | h | h <;> simp only [Term.atom.injEq] at h <;> subst h
+  · have mf : ∀ {z}, MField (E0 Nd L N) z → OField (MapOk (ELd FunTop Nd L N)) z := fun f =>
+      f.imp id fun wz => wz.mono fun t ht => mlit_ok ⟨mapLitV_mono (fun e he => e0_eld he) ht.1, ht.2⟩
+    have wl : ∀ {w}, OField (MapOk (ELd FunTop Nd L N)) w → Bdd (MapLit (ELd FunTop Nd L N)) w := fun {w} f => by
+      rcases f with ⟨k, rfl⟩ | wx
+      · exact Bdd.leaf_iff.mpr ⟨k, .atom "open", [], rfl, MapTag.atom_open, by simp⟩
+      · exact wx.mono fun _ h => h.1
+    obtain ⟨b, run⟩ := map_total ops dops jops S (mf (fieldC_map fx))
+    refine bdd_disjoint_totalP (.atom "map") (.tuple #[.atom "open", .nil]) (K' + 5) (MapPos (ELd FunTop Nd L N))
+      (MapLit (ELd FunTop Nd L N)) rfl ⟨.atom "open", [], rfl, MapTag.atom_open, by simp⟩ S
+      (fun _ S' _ p t hp ht => ?_) (fun _ S' _ p negs hp hn => ?_) (wl (mf (fieldC_map fx))) (fun _ h => h)
+      (wl (mf (fieldC_map fy))) (fun _ h => h)
+      ⟨b, fun m hm => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using run m (by omega)⟩
+    · simp only [line_inter_map]
+      rcases map_line_ok ops S' hp ht with line | ⟨p', hp', line⟩
+      · exact Or.inl fun m hm => line m (by omega)
+      · refine Or.inr ⟨p', hp', ?_, fun m hm => line m (by omega)⟩
+        obtain ⟨_, _, rfl, _⟩ := hp'
+        exact ⟨_, _, rfl⟩
+    · obtain ⟨tag, l, rfl, gt, hl⟩ := hp
+      obtain ⟨b, hb⟩ := init_total ops dops jops S' gt hl hn
+      exact ⟨b, fun m hm => by dsimp only; rw [line_empty_map]; exact hb m (by omega)⟩
+  · have tf : ∀ {z}, TField (E0 Nd L N) z → Bdd (TupleLit (ELd FunTop Nd L N)) z := fun {z} f => by
+      rcases f with ⟨k, rfl⟩ | wz
+      · exact Bdd.leaf_iff.mpr ⟨k, "open", [], rfl, Or.inl rfl, by simp⟩
+      · exact wz.mono fun t ht => by
+          obtain ⟨⟨⟨k, tag, l, rfl, gt, el⟩, -⟩, -⟩ := ht
+          exact ⟨k, tag, l, rfl, gt, fun e me => e0_eld (el e me)⟩
+    have field : TupleField (ELd FunTop Nd L N) x := (fieldC_tuple fx).imp id fun wz => wz.mono fun t ht => by
+      obtain ⟨⟨⟨k, tag, l, rfl, gt, el⟩, nt⟩, -⟩ := ht
+      exact ⟨⟨k, tag, l, rfl, gt, fun e me => e0_eld (el e me)⟩, nt⟩
+    obtain ⟨b, run⟩ := tuple_total ops dops S field
+    refine bdd_disjoint_totalP (.atom "tuple") (.tuple #[.atom "open", .nil]) (K' + 5) (TuplePos (ELd FunTop Nd L N))
+      (TupleLit (ELd FunTop Nd L N)) rfl ⟨"open", [], rfl, Or.inl rfl, by simp⟩ S (fun _ S' _ p t hp ht => ?_)
+      (fun _ S' _ p negs hp hn => ?_) (tf (fieldC_tuple fx)) (fun _ h => h) (tf (fieldC_tuple fy)) (fun _ h => h)
+      ⟨b, fun m hm => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using run m (by omega)⟩
+    · simp only [line_inter_tuple]
+      rcases line_ok ops hp ht with line | ⟨p', hp', line⟩
+      · exact Or.inl fun m hm => line m _ (by omega)
+      · refine Or.inr ⟨p', hp', ?_, fun m hm => line m _ (by omega)⟩
+        obtain ⟨_, _, rfl, _⟩ := hp'
+        exact ⟨_, _, rfl⟩
+    · obtain ⟨tag, l, rfl, -, el⟩ := hp
+      obtain ⟨b, hb⟩ := line_seen_total (tag := tag) ops dops S' el hn
+      exact ⟨b, fun m hm => by dsimp only; rw [line_empty_tuple]; exact hb m (by omega)⟩
+  · have lf : ∀ {z}, LF (E0 Nd L N) z → Bdd (LLit (ELd FunTop Nd L N)) z := fun f => f.mono fun t ht => by
+      obtain ⟨k, a, b, rfl, ha, hb⟩ := ht
+      exact ⟨k, a, b, rfl, e0_eld ha, e0_eld hb⟩
+    obtain ⟨b, run⟩ := list_total ops dops tail S (lf (fieldC_list fx))
+    refine bdd_disjoint_totalP (.atom "list") (.tuple #[.atom "term", .atom "term"]) (K' + 5)
+      (ListPos (ELd FunTop Nd L N)) (LLit (ELd FunTop Nd L N)) rfl ⟨_, _, rfl, ops.term, ops.term⟩ S
+      (fun _ S' _ p t hp ht => ?_) (fun _ S' _ p negs hp hn => ?_) (lf (fieldC_list fx)) (fun _ h => h)
+      (lf (fieldC_list fy)) (fun _ h => h)
+      ⟨b, fun m hm => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using run m (by omega)⟩
+    · simp only [line_inter_list]
+      obtain ⟨q, hq, run⟩ := list_line_ok ops hp ht S'
+      rcases hq with rfl | hq
+      · exact Or.inl fun m hm => run m (by omega)
+      · refine Or.inr ⟨q, hq, ?_, fun m hm => run m (by omega)⟩
+        obtain ⟨a, b, rfl, -⟩ := hq
+        exact ⟨a, b, rfl⟩
+    · obtain ⟨a, b, rfl, ha, hb⟩ := hp
+      obtain ⟨bl, hbl⟩ := line_list_total ops dops tail S' ha hb hn
+      exact ⟨bl, fun m hm => by dsimp only; rw [line_empty_list]; exact hbl m (by omega)⟩
+
+end
+
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+/-- The disjointness check of semantic types, under a seen set whose keys hold no values below a size, answers true
+only when they share no value below it. -/
+theorem disj_sound {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk (ELd FunTop Nd L N) K')
+    (dops : ElemDiff (ELd FunTop Nd L N) K') (jops : ElemDisj (ELd FunTop Nd L N) K') {a b : Term}
+    (ha : ELd FunTop Nd L N a) (hb : ELd FunTop Nd L N b) {S : List (Term × Term)} {n : Nat}
+    (gS : GoodB FunTop Nd L N exp S n) {m : Nat} (hm : K' + 11 ≤ m)
+    (run : Elixir.Module.Types.Descr.«disjoint_seen?/3» (D m) a b (.map S) = .ok (.atom "true"))
+    (w : GW) (lt : sz w < n) (hwa : gdw (E0 Nd L N) Nd exp a w) (hwb : gdw (E0 Nd L N) Nd exp b w) : False := by
+  -- Types other than two maps are checked through the emptiness of their intersection.
+  have viaInter : (Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b).bind
+      (fun c => Elixir.Module.Types.Descr.«empty_seen?/2» (D m) c (.map S)) = .ok (.atom "true") → False := by
+    intro h
+    obtain ⟨c, hc, runc, semc⟩ := eld_inter g no ha hb
+    rw [runc m (by omega)] at h
+    exact (sound_all g no hK ops dops jops n S gS).1 c m hc (by omega) h w lt ((semc w).mpr ⟨hwa, hwb⟩)
+  rcases ha.2 with rfl | mn | ⟨A, rfl, sA⟩
+  · exact viaInter (by rw [← disj_seen_nonmap_l _ _ _ (fun X h => by cases h)]; exact run)
+  · obtain ⟨k, x, S', e⟩ := no.shape _ mn
+    exact viaInter (by rw [← disj_seen_nonmap_l _ _ _ (fun X h => by rw [e] at h; cases h)]; exact run)
+  rcases hb.2 with rfl | mn | ⟨B, rfl, sB⟩
+  · exact viaInter (by rw [← disj_seen_nonmap_r _ _ _ (fun X h => by cases h)]; exact run)
+  · obtain ⟨k, x, S', e⟩ := no.shape _ mn
+    exact viaInter (by rw [← disj_seen_nonmap_r _ _ _ (fun X h => by rw [e] at h; cases h)]; exact run)
+  -- Two maps: the walk over their common fields.
+  rw [gdw_map_iff g no] at hwa hwb
+  have pt := (gptW (E0 Nd L N) Nd exp w).2
+  generalize hq : (gptW (E0 Nd L N) Nd exp w).1 = q at hwa hwb pt
+  obtain ⟨name, p⟩ := q
+  simp only at hwa hwb pt
+  have hq₁ : (gptW (E0 Nd L N) Nd exp w).1.1 = name := by rw [hq]
+  have hq₂ : (gptW (E0 Nd L N) Nd exp w).1.2 = p := by rw [hq]
+  have kd : ∀ {X : List (Term × Term)} {x}, mapLookup X (.atom name) = some x →
+      dn name (mapLookup X (.atom name)) p = Bool.true → keyDen Nd L N exp (.cons (.atom name) x) w :=
+    fun {X x} h d => Or.inr (Or.inl ⟨name, x, rfl, hq₁, by rw [hq₂, ← h]; exact d⟩)
+  have calls : ∀ {X Y : List (Term × Term)}, DescrC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N))
+      (MField (E0 Nd L N)) X → DescrC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) Y →
+      ∀ e ∈ mapEntries X, ∀ y, mapLookup Y e.1 = some y → DisjTot (K' + 5) (.map S) e.1 e.2 y := by
+    intro X Y sX sY e me y hy
+    have hx := mapLookup_of_mem_mapEntries me
+    obtain ⟨nm, -, key⟩ := sX.keys e.1 (by simp [hx])
+    rw [key] at hx hy ⊢
+    refine ⟨fun lz => lazy_disj_total g no ops dops jops (sX.fields nm e.2 hx) (sY.fields nm y hy) lz S,
+      fun lz d' hd => ?_⟩
+    obtain ⟨w', run', k, -⟩ := fieldC_inter (FV := FVal (E0 Nd L N) (gdw (E0 Nd L N) Nd exp)) (groupOps no 1)
+      no.fn.ops (m := d') (by omega) (sX.fields nm e.2 hx) (sY.fields nm y hy)
+    refine ⟨w', run', fun kw => ?_⟩
+    rcases fieldC_cases (k kw).1 with rfl | rfl | rfl | rfl | rfl | rfl
+    · exact ⟨Bool.false, by simp [Elixir.Module.Types.Descr.«empty_key?/3», boolAtom]⟩
+    · exact ⟨Bool.false, by simp [Elixir.Module.Types.Descr.«empty_key?/3», boolAtom]⟩
+    · have := fieldC_fun (k kw).1
+      subst this
+      exact ⟨Bool.false, fun_top_ne _ _⟩
+    all_goals exact absurd (by simp [LazyKey]) lz
+  -- The common field of the value, whichever map the walk iterates.
+  have out : ∀ {X Y : List (Term × Term)}, DescrC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N))
+      (MField (E0 Nd L N)) X → DescrC FunTop (TField (E0 Nd L N)) (LF (E0 Nd L N)) (MField (E0 Nd L N)) Y →
+      dn name (mapLookup X (.atom name)) p = Bool.true → dn name (mapLookup Y (.atom name)) p = Bool.true →
+      (∀ e ∈ mapEntries X, ∀ y, mapLookup Y e.1 = some y → DisjOut (K' + 5) (.map S) e.1 e.2 y) → False := by
+    intro X Y sX sY dX dY walk
+    cases hx : mapLookup X (.atom name) with
+    | none => rw [hx, dn_none] at dX; cases dX
+    | some x =>
+    cases hy : mapLookup Y (.atom name) with
+    | none => rw [hy, dn_none] at dY; cases dY
+    | some y =>
+    obtain ⟨e, me, qe, ex⟩ := lookup_entry hx
+    have e1 : e.1 = .atom name := by simpa using Lynx.Term.compareExact_eq_symm qe
+    have o := walk e me y (by rw [e1]; exact hy)
+    rw [e1, ex] at o
+    have fx := sX.fields name x hx
+    have fy := sY.fields name y hy
+    have kx := kd hx dX
+    have ky := kd hy dY
+    by_cases lz : LazyKey (.atom name)
+    · obtain ⟨d', hd', r⟩ := o.1 lz
+      have f : Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D d') (.atom name) x y (.map S) =
+          .ok (.atom "false") := by
+        rcases lz with h | h | h <;> simp only [Term.atom.injEq] at h <;> subst h
+        · exact map_disj_step g no hK ops dops jops (fieldC_map fx) (fieldC_map fy) gS kx ky lt (by omega)
+        · exact tuple_disj_step g no hK ops dops jops (fieldC_tuple fx) (fieldC_tuple fy) gS kx ky lt (by omega)
+        · exact list_disj_step g no hK ops dops jops (fieldC_list fx) (fieldC_list fy) gS kx ky lt (by omega)
+      rw [f] at r; simp at r
+    · obtain ⟨d', hd', w', r, o'⟩ := o.2 lz
+      obtain ⟨w'', r', k, sem⟩ := fieldC_inter (FV := FVal (E0 Nd L N) (gdw (E0 Nd L N) Nd exp)) (groupOps no 1)
+        no.fn.ops (m := d') (by omega) fx fy
+      rw [r] at r'; cases r'
+      have hd := sem p pt.2
+      rw [hx] at dX; rw [hy] at dY
+      rw [dX, dY] at hd
+      cases kw : kept (.atom name, w')
+      · rw [keptO_false kw, dn_none] at hd; cases hd
+      · rcases o' with o' | o'
+        · rw [kw] at o'; cases o'
+        · rcases fieldC_cases (k kw).1 with rfl | rfl | rfl | rfl | rfl | rfl
+          · simp [Elixir.Module.Types.Descr.«empty_key?/3»] at o'
+          · simp [Elixir.Module.Types.Descr.«empty_key?/3»] at o'
+          · have := fieldC_fun (k kw).1
+            subst this
+            rw [fun_top_ne] at o'; simp at o'
+          all_goals exact lz (by simp [LazyKey])
+  obtain ⟨sa, hsa⟩ : ∃ sa : Int, Erlang.erlang.«map_size/1» (.map A) = .ok (.integer sa) :=
+    ⟨_, by simp [Erlang.erlang.«map_size/1»]; rfl⟩
+  obtain ⟨sb, hsb⟩ : ∃ sb : Int, Erlang.erlang.«map_size/1» (.map B) = .ok (.integer sb) :=
+    ⟨_, by simp [Erlang.erlang.«map_size/1»]; rfl⟩
+  rw [disj_seen_maps _ _ _ _ sA.static sB.static] at run
+  have h' := not_true run
+  rw [Elixir.Module.Types.Descr.«non_disjoint_intersection?/3».eq_def] at h'
+  by_cases gt : sa > sb
+  · simp [hsa, hsb, gt, Erlang.maps.«iterator/1»] at h'
+    have walk := iter_disj_gen (K' + 5) A (.map S) (mapEntries B) (descrC_keys sB) (calls sB sA) m
+      (by have := descrC_six sB; omega) h'
+    exact out sB sA hwb hwa walk
+  · simp [hsa, hsb, gt, Erlang.maps.«iterator/1»] at h'
+    have walk := iter_disj_gen (K' + 5) B (.map S) (mapEntries A) (descrC_keys sA) (calls sA sB) m
+      (by have := descrC_six sA; omega) h'
+    exact out sA sB hwa hwb walk
+
+end
+
 end Elixir.STTDescrProofsTest.Nest
