@@ -5502,8 +5502,8 @@ theorem pop_val {tag : Term} (g : TagV E tag) {l : List (Term × Term)} (sl : Fi
 theorem tagSem_field (ef : EF nd E V den tl K) {tag : Term} (g : TagV E tag) (o : Option V) :
     TagSem den tag "atom" o ↔ FieldSem den (tagField tag) o := by
   rcases g with rfl | rfl | ⟨dl, rfl, -⟩
-  · rw [fieldSem_tag ef.mopsE ef.mdopsE ef.semR (Or.inl rfl)]; rfl
-  · rw [fieldSem_tag ef.mopsE ef.mdopsE ef.semR (Or.inr rfl)]; rfl
+  · rw [fieldSem_tag ef.mopsE ef.mdopsE ef.semR.sound (Or.inl rfl)]; rfl
+  · rw [fieldSem_tag ef.mopsE ef.mdopsE ef.semR.sound (Or.inr rfl)]; rfl
   · rw [tagSem_dom]
     simp only [tagField, tagType_dom]
 
@@ -5731,7 +5731,7 @@ theorem dnf_map (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E K V de
     rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]; simp
   · intro ok k x y okl okLit acc pos negs hp lits
     have hl := okLit _ okl
-    rcases inter_val ops dops sem hm hS hp hl with ⟨empty, none⟩ | ⟨pos', run, hp', sem'⟩
+    rcases inter_val ops dops sem.sound hm hS hp hl with ⟨empty, none⟩ | ⟨pos', run, hp', sem'⟩
     · refine ⟨[], ?_, by simp, fun v => ?_⟩
       · rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]; simp [line_inter_map, empty]
       · simp only [List.not_mem_nil, false_and, exists_false, false_iff, not_and, eval_leaf]
@@ -5759,7 +5759,7 @@ theorem dnf_map (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E K V de
             Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6» (D m) (.atom "map") (Term.list (Lu ++ acc)) (.tuple #[tag2, fieldsTerm l2]) (Term.list negs) c (.map S) = .ok (Term.list (Lc ++ (Lu ++ acc)))) ∧ (∀ L ∈ Lc, MLine E L) ∧
           ∀ v, (∃ L ∈ Lc, InMLine den L v) ↔
             (InPosM den pos v ∧ NSem den lit v ∧ (∀ N ∈ negs, ¬NSem den N v) ∧ eval (valM E den v) c = Bool.true) := by
-      rcases inter_val ops dops sem hm hS hp hl with ⟨empty, none⟩ | ⟨pos2, run, hp2, sem2⟩
+      rcases inter_val ops dops sem.sound hm hS hp hl with ⟨empty, none⟩ | ⟨pos2, run, hp2, sem2⟩
       · exact ⟨[], Or.inl ⟨empty, rfl⟩, by simp, fun v => by
           simp only [List.not_mem_nil, false_and, exists_false, false_iff, not_and]
           exact fun hv hlit => absurd hlit (none v hv)⟩

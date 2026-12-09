@@ -125,6 +125,26 @@ theorem field_empty_sem (_ops : ElemOk E K) (_dops : ElemDiff E K) (esem : ElemS
     simp only [Bool.false_eq_true, false_iff]
     exact fun h => h Option.none ((fieldSem_mk (opt := Bool.true)).mpr (Or.inl ⟨rfl, rfl⟩))
 
+
+/-- `field_empty_seen?/3` answers true only for fields that allow nothing, under sound element checks. -/
+theorem field_empty_sound (esem : ElemSound E K V den Safe) {t : Term} (ht : E t) {o : Bool} {S : List (Term × Term)}
+    (hS : Safe S) {m : Nat} (hm : K ≤ m)
+    (run : Elixir.Module.Types.Descr.«field_empty_seen?/3» (D m) t (boolAtom o) (.map S) = .ok (.atom "true")) :
+    ∀ x, ¬FieldSem den (.tuple #[t, boolAtom o]) x := by
+  cases o
+  · simp only [boolAtom, Bool.false_eq_true, ite_false] at run
+    rw [Elixir.Module.Types.Descr.«field_empty_seen?/3».eq_def] at run
+    simp only at run
+    have h := esem.sound ht hS hm run
+    simp only [fieldSem_mk]
+    intro x hx
+    rcases hx with ⟨-, h'⟩ | ⟨y, -, hy⟩
+    · cases h'
+    · exact h y hy
+  · simp only [boolAtom, ite_true] at run
+    rw [Elixir.Module.Types.Descr.«field_empty_seen?/3».eq_def] at run
+    simp at run
+
 theorem fresh_name (names : List String) : ∃ s : String, s ∉ names := by
   have le : ∀ (names : List String), ∀ n ∈ names, n.length ≤ (names.map String.length).sum := by
     intro names
@@ -201,7 +221,7 @@ theorem tagSem_none (tag : Term) (kind : String) : TagSem den tag kind Option.no
   · exact ⟨_, Bool.true, rfl, Or.inl ⟨rfl, rfl⟩⟩
 
 /-- Element types hold the empty type, which has no values. -/
-theorem sem_none (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V den Safe) :
+theorem sem_none (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSound E K V den Safe) :
     E (.map []) ∧ ∀ v, ¬den (.map []) v := by
   obtain ⟨c, hc, run⟩ := dops.diff ops.term ops.term
   have e := run K (Nat.le_refl K)
@@ -258,7 +278,7 @@ theorem tagSem_dom (dl : List (Term × Term)) (kind : String) (o : Option V) :
   · exact absurd rfl (ne _)
   · rw [h]
 
-theorem fieldSem_tag (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V den Safe) {tag : String}
+theorem fieldSem_tag (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSound E K V den Safe) {tag : String}
     (g : tag = "open" ∨ tag = "closed") (o : Option V) :
     FieldSem den (tagField (.atom tag)) o ↔ (tag = "open" ∨ o = Option.none) := by
   have hterm := esem.term
@@ -270,7 +290,7 @@ theorem fieldSem_tag (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E 
   · cases o <;> simp [hnone]
 
 /-- The default field of a tag holds what the tag allows at atom keys outside the fields of a literal. -/
-theorem fieldSem_tagV (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V den Safe) {tag : Term}
+theorem fieldSem_tagV (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSound E K V den Safe) {tag : Term}
     (g : TagV E tag) (o : Option V) : FieldSem den (tagField tag) o ↔ TagSem den tag "atom" o := by
   rcases g with rfl | rfl | ⟨dl, rfl, -⟩
   · exact (fieldSem_tag ops dops esem (Or.inl rfl) o).trans (tagSem_atom o).symm
@@ -456,7 +476,7 @@ theorem lookup_above {A : List (Term × Term)} {a : String} (h : ∀ e ∈ A, Te
   lookup_none fun e he eq => cmp_lt_ne (h e he) eq.symm
 
 /-- The default field of a tag at a key outside a map literal adds nothing. -/
-theorem msem_defaultV (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V den Safe) {tag : Term}
+theorem msem_defaultV (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSound E K V den Safe) {tag : Term}
     (g : TagV E tag) {a : String} {A B : List (Term × Term)} (hB : mapLookup B (.atom a) = Option.none) (w : (MW V)) :
     MSem den tag (A ++ (Term.atom a, tagField tag) :: B) w ↔ MSem den tag (A ++ B) w := by
   refine msem_congr fun s => ?_
@@ -781,9 +801,9 @@ theorem meetOK_neg (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K 
   have sorted' : FieldsV E (acc.reverse ++ (Term.atom b, tagField tag) :: l₁) :=
     fieldsV_insert sorted accLt (fun y my => above y (List.mem_append_left _ my)) ⟨b, rfl⟩ (tagFieldV_value ops gt)
   have inh' : Inhabited den (acc.reverse ++ (Term.atom b, tagField tag) :: l₁) :=
-    inhabited_insert inh ⟨Option.none, (fieldSem_tagV ops dops esem gt _).mpr (tagSem_none _ _)⟩
+    inhabited_insert inh ⟨Option.none, (fieldSem_tagV ops dops esem.sound gt _).mpr (tagSem_none _ _)⟩
   refine meet_step ops dops esem hm hS tag ntag nfields negs line b (tagField tag) f₂ (tagFieldV_value ops gt) h₂ l₁
-    acc es sorted' inh' fresh neg meets (fun w hw hn => H w ((msem_defaultV ops dops esem gt none₁ w).mp hw) hn)
+    acc es sorted' inh' fresh neg meets (fun w hw hn => H w ((msem_defaultV ops dops esem.sound gt none₁ w).mp hw) hn)
     fun f hf inhf sub₁ => ?_
   refine rec ((.atom b, f) :: acc) (by simpa using fieldsV_mid sorted' hf) (by simpa using inhabited_mid inh' inhf)
     (fun x mx y my => ?_) fun w hw hn => ?_
@@ -795,7 +815,7 @@ theorem meetOK_neg (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K 
       · exact Or.inl my
       · exact Or.inr (Or.inr my)
   · have hw' : MSem den tag (acc.reverse ++ (Term.atom b, f) :: l₁) w := by simpa using hw
-    exact H w ((msem_defaultV ops dops esem gt none₁ w).mp (msem_mono fresh sub₁ hw')) hn
+    exact H w ((msem_defaultV ops dops esem.sound gt none₁ w).mp (msem_mono fresh sub₁ hw')) hn
 
 /-- An entry for a key of the line that the open negated literal covers. -/
 theorem meetOK_cov {m : Nat} {S : List (Term × Term)} (tag ntag : Term) (nfields : List (Term × Term))
@@ -967,7 +987,7 @@ theorem align_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V
       have := hw a
       unfold FSem at this
       rw [nnone] at this
-      exact (fieldSem_tagV ops dops esem gn _).mpr this
+      exact (fieldSem_tagV ops dops esem.sound gn _).mpr this
     -- the default field of the line at a key only the negated literal has
     have semPosDefault : ∀ (b : String), (∀ x ∈ P, Term.compare (Term.fuel x.1 (.atom b)) x.1 (.atom b) = .lt) →
         (∀ y ∈ l₁, Term.compare (Term.fuel (.atom b) y.1) (.atom b) y.1 = .lt) →
@@ -978,7 +998,7 @@ theorem align_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V
       have := hw b
       unfold FSem at this
       rw [fnone] at this
-      exact (fieldSem_tagV ops dops esem gt _).mpr this
+      exact (fieldSem_tagV ops dops esem.sound gt _).mpr this
     -- keys of what remains after a key of the line
     have posBelow : ∀ (a : String) (f₁ : Term) (xs l₂' : List (Term × Term)), l₁ = (.atom a, f₁) :: xs →
         (∀ y ∈ l₂', y ∈ l₂) → (∀ y ∈ l₂', Term.compare (Term.fuel (.atom a) y.1) (.atom a) y.1 = .lt) →
@@ -1107,7 +1127,7 @@ theorem align_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V
               · have h₁ := semPos a _ xs rfl w hw
                 have h₂ := neg w hn
                 rw [fieldSem_mk] at h₁
-                rw [fieldSem_tagV ops dops esem gn] at h₂
+                rw [fieldSem_tagV ops dops esem.sound gn] at h₂
                 rcases h₁ with ⟨-, h⟩ | ⟨x, hx, -⟩
                 · cases h
                 · simp [TagSem, hx] at h₂
@@ -1211,7 +1231,7 @@ theorem align_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V
               · have h₁ := pos w hw
                 have h₂ := neg w hn
                 rw [fieldSem_mk] at h₂
-                rw [fieldSem_tagV ops dops esem gt] at h₁
+                rw [fieldSem_tagV ops dops esem.sound gt] at h₁
                 rcases h₂ with ⟨-, h⟩ | ⟨x, hx, -⟩
                 · cases h
                 · simp [TagSem, hx] at h₁
@@ -1451,7 +1471,7 @@ theorem check_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSemS E K 
     simp only [true_iff]
     intro s _ o _
     exact Or.inl rfl
-  have hnone := (sem_none ops dops esem.toElemSem).2
+  have hnone := (sem_none ops dops esem.toElemSem.sound).2
   -- subtype answers on domain types, run by the closures of `map_check_domain_keys?/3`
   rcases gt with rfl | rfl | ⟨dl, rfl, dv⟩
   · rcases gn with rfl | rfl | ⟨nl, rfl, nv⟩
@@ -1597,6 +1617,162 @@ theorem check_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSemS E K 
           rcases h s ks (some v) (Or.inr ⟨v, _, rfl, look, hv⟩) with h | ⟨v', T, ev, hT, hv'⟩
           · cases h
           · cases ev; exact ⟨T, by rw [es]; exact hT, hv'⟩
+
+/-- `lists:all/2` of a closure answering true only for elements with a property. -/
+theorem all_sound {K' : Nat} (mo nm : String) (caps : Array Term) (l : List Term) {m : Nat} (hm : K' + 1 ≤ m)
+    (P : Term → Prop) (body : Nat → Term → Except Exception Term)
+    (call : ∀ m x, Lynx.Dispatcher.pure (D (m + 1)) (.function false mo nm 1 caps) #[x] = body m x)
+    (each : ∀ x ∈ l, ∃ b : Bool, (∀ m, K' ≤ m → body m x = .ok (boolAtom b)) ∧ (b = Bool.true → P x)) :
+    ∃ b : Bool, Erlang.lists.«all/2» (D m) (.function false mo nm 1 caps) (Term.list l) = .ok (boolAtom b) ∧
+      (b = Bool.true → ∀ x ∈ l, P x) := by
+  obtain ⟨b, run, sem⟩ := all_sem (K' := K') mo nm caps l hm
+    (fun x => x ∈ l ∧ ∀ h : x ∈ l, Classical.choose (each x h) = Bool.true) body call (fun x mx =>
+      ⟨Classical.choose (each x mx), (Classical.choose_spec (each x mx)).1,
+        ⟨fun h => ⟨mx, fun _ => h⟩, fun h => h.2 mx⟩⟩)
+  exact ⟨b, run, fun hb x mx => (Classical.choose_spec (each x mx)).2 ((sem.mp hb x mx).2 mx)⟩
+
+/-- `subtype_static?/3` answers true only for inclusions of element types, under sound element checks. -/
+theorem sub_sound (ops : ElemOk E K) (esem : ElemSoundS E K V den Safe) {m : Nat} (hm : K ≤ m)
+    {S : List (Term × Term)} (hS : Safe S) {a b : Term} (ha : E a) (hb : E b) :
+    ∃ s : Bool, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«subtype_static?/3» (D m) a b (.map S) = .ok (boolAtom s)) ∧
+      (s = Bool.true → ∀ v, den a v → den b v) := by
+  obtain ⟨s, hs⟩ := static_of_edsub (ops.sub ha hb S)
+  exact ⟨s, hs, fun h => by subst h; exact esem.static_sub ha hb hS hm (hs m hm)⟩
+
+/-- `map_check_domain_keys?/3` answers true only when the domains of a literal fit within those of a negated one,
+under sound element checks. -/
+theorem check_sound (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSoundS E K V den Safe) {m : Nat}
+    (hm : K + 1 ≤ m) {S : List (Term × Term)} (hS : Safe S) {tag ntag : Term} (gt : TagV E tag) (gn : TagV E ntag)
+    (skip : ¬(tag = .atom "open" ∧ ntag = .atom "closed")) :
+    ∃ b : Bool, Elixir.Module.Types.Descr.«map_check_domain_keys?/3» (D m) tag ntag (.map S) = .ok (boolAtom b) ∧
+      (b = Bool.true → TagIncl den tag ntag) := by
+  obtain ⟨v₀⟩ := esem.inhabited
+  have hm' : K ≤ m := by omega
+  by_cases tc : tag = .atom "closed"
+  · subst tc
+    refine ⟨Bool.true, by rw [Elixir.Module.Types.Descr.«map_check_domain_keys?/3».eq_def]; rfl, ?_⟩
+    intro _ s _ o h
+    rw [tagSem_closed.mp h]
+    exact tagSem_none _ _
+  by_cases no : ntag = .atom "open"
+  · subst no
+    refine ⟨Bool.true, by
+      rw [Elixir.Module.Types.Descr.«map_check_domain_keys?/3».eq_def]; split <;> simp_all [boolAtom], ?_⟩
+    intro _ s _ o _
+    exact Or.inl rfl
+  have hnone := (sem_none ops dops esem.toElemSound).2
+  rcases gt with rfl | rfl | ⟨dl, rfl, dv⟩
+  · rcases gn with rfl | rfl | ⟨nl, rfl, nv⟩
+    · exact absurd rfl no
+    · exact absurd ⟨rfl, rfl⟩ skip
+    · obtain ⟨b, run, sem⟩ := all_sound (K' := K) "Elixir.Module.Types.Descr" "-map_check_domain_keys?/3-fun-0-"
+        #[.map S] (nl.map fun e => .tuple #[e.1, e.2]) hm (fun x => ∀ e ∈ nl, x = .tuple #[e.1, e.2] → ∀ v, den e.2 v)
+        (fun m x => Elixir.Module.Types.Descr.«-map_check_domain_keys?/3-fun-0-/2» (D m) (.map S) x)
+        (fun m x => by simp)
+        (fun x mx => by
+          obtain ⟨e, me, rfl⟩ := List.mem_map.mp mx
+          obtain ⟨b, run, sem⟩ := sub_sound ops esem hm' hS ops.term (nv.1 e me).2
+          refine ⟨b, fun m hm => by simp [Elixir.Module.Types.Descr.«-map_check_domain_keys?/3-fun-0-/2», run m hm], ?_⟩
+          intro hb e' me' ee v
+          simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at ee
+          rw [← ee.2]; exact sem hb v (esem.term v))
+      refine ⟨(nl.length == 12) && b, ?_, ?_⟩
+      · have ne := fieldsTerm_ne_atom nl
+        have len : Erlang.erlang.«length/1» (fieldsTerm nl) = .ok (.integer nl.length) := by
+          simpa [fieldsTerm] using length_list (nl.map fun e => .tuple #[e.1, e.2])
+        have all : Erlang.lists.«all/2» (D m) _ (fieldsTerm nl) = _ := run
+        generalize fieldsTerm nl = T at ne len all
+        rw [Elixir.Module.Types.Descr.«map_check_domain_keys?/3».eq_def]
+        split
+        all_goals first | (exfalso; simp_all; done) | skip
+        simp only [len, pure_bind, Lynx.Except.ok_bind]
+        by_cases twelve : nl.length = 12
+        · simp [twelve, Erlang.erlang.«==/2», Lynx.Except.andAlso, all, Term.true]
+        · have : (nl.length : Int) ≠ 12 := by omega
+          simp [twelve, this, Erlang.erlang.«==/2», Lynx.Except.andAlso, Term.false, boolAtom]
+      · simp only [Bool.and_eq_true, beq_iff_eq, doms_length nv, TagIncl, tagSem_dom_iff hnone]
+        rintro ⟨present, hb⟩ s ms o _
+        have all := sem hb
+        rcases o with _ | v
+        · exact Or.inl rfl
+        · obtain ⟨T, hT⟩ := Option.isSome_iff_exists.mp (present s ms)
+          obtain ⟨e, me, rfl⟩ := lookup_mem hT
+          exact Or.inr ⟨v, _, rfl, hT, all _ (List.mem_map.mpr ⟨e, me, rfl⟩) e me rfl v⟩
+  · exact absurd rfl tc
+  · rcases gn with rfl | rfl | ⟨nl, rfl, nv⟩
+    · exact absurd rfl no
+    · obtain ⟨b, run, sem⟩ := all_sound (K' := K) "Elixir.Module.Types.Descr" "-map_check_domain_keys?/3-fun-1-"
+        #[.map S] (dl.map fun e => .tuple #[e.1, e.2]) hm (fun x => ∀ e ∈ dl, x = .tuple #[e.1, e.2] → ∀ v, ¬den e.2 v)
+        (fun m x => Elixir.Module.Types.Descr.«-map_check_domain_keys?/3-fun-1-/2» (D m) (.map S) x)
+        (fun m x => by simp)
+        (fun x mx => by
+          obtain ⟨e, me, rfl⟩ := List.mem_map.mp mx
+          obtain ⟨b, run⟩ := ops.empty (dv.1 e me).2 S
+          refine ⟨b, fun m hm => by simp [Elixir.Module.Types.Descr.«-map_check_domain_keys?/3-fun-1-/2», run m hm], ?_⟩
+          intro hb e' me' ee
+          subst hb
+          simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at ee
+          rw [← ee.2]; exact esem.sound (dv.1 e me).2 hS hm' (run m hm'))
+      refine ⟨b, ?_, ?_⟩
+      · have ne := fieldsTerm_ne_atom dl
+        have all : Erlang.lists.«all/2» (D m) _ (fieldsTerm dl) = _ := run
+        generalize fieldsTerm dl = T at ne all
+        rw [Elixir.Module.Types.Descr.«map_check_domain_keys?/3».eq_def]
+        split <;> simp_all
+      · intro hb
+        have all := sem hb
+        simp only [TagIncl, tagSem_dom_iff hnone, tagSem_closed]
+        rintro s ms o (h | ⟨v, T, rfl, hT, hv⟩)
+        · exact h
+        · obtain ⟨e, me, rfl⟩ := lookup_mem hT
+          exact absurd hv (all _ (List.mem_map.mpr ⟨e, me, rfl⟩) e me rfl v)
+    · obtain ⟨b, run, sem⟩ := all_sound (K' := K) "Elixir.Module.Types.Descr" "-map_check_domain_keys?/3-fun-2-"
+        #[.map S, fieldsTerm nl] (dl.map fun e => .tuple #[e.1, e.2]) hm
+        (fun x => ∀ e ∈ dl, x = .tuple #[e.1, e.2] → ∀ v, den e.2 v →
+          ∃ T, mapLookup nl e.1 = some T ∧ den T v)
+        (fun m x => Elixir.Module.Types.Descr.«-map_check_domain_keys?/3-fun-2-/3» (D m) (.map S) (fieldsTerm nl) x)
+        (fun m x => by simp)
+        (fun x mx => by
+          obtain ⟨e, me, rfl⟩ := List.mem_map.mp mx
+          obtain ⟨s, es, -, -⟩ := lookup_of_dom dv me
+          have find := find_dom s nv
+          have he : ∀ e' ∈ dl, Term.tuple #[e.1, e.2] = .tuple #[e'.1, e'.2] → e' = e := fun e' _ ee => by
+            simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at ee
+            exact Prod.ext ee.1.symm ee.2.symm
+          cases look : mapLookup nl (.atom s) with
+          | none =>
+            obtain ⟨b, run, sem⟩ := sub_sound ops esem hm' hS (dv.1 e me).2 ops.none
+            refine ⟨b, fun m hm => by
+              simp [Elixir.Module.Types.Descr.«-map_check_domain_keys?/3-fun-2-/3», es, find, look, run m hm], ?_⟩
+            intro hb e' me' ee v hv
+            obtain rfl := he e' me' ee
+            exact absurd (sem hb v hv) (hnone v)
+          | some T =>
+            obtain ⟨f, mf, rfl⟩ := lookup_mem look
+            obtain ⟨b, run, sem⟩ := sub_sound ops esem hm' hS (dv.1 e me).2 (nv.1 f mf).2
+            refine ⟨b, fun m hm => by
+              simp [Elixir.Module.Types.Descr.«-map_check_domain_keys?/3-fun-2-/3», es, find, look, run m hm], ?_⟩
+            intro hb e' me' ee v hv
+            obtain rfl := he e' me' ee
+            exact ⟨f.2, by rw [es, look], sem hb v hv⟩)
+      refine ⟨b, ?_, ?_⟩
+      · have ne₁ := fieldsTerm_ne_atom dl
+        have ne₂ := fieldsTerm_ne_atom nl
+        have all : Erlang.lists.«all/2» (D m) _ (fieldsTerm dl) = _ := run
+        generalize fieldsTerm nl = T₂ at ne₂ all
+        generalize fieldsTerm dl = T₁ at ne₁ all
+        rw [Elixir.Module.Types.Descr.«map_check_domain_keys?/3».eq_def]
+        split <;> simp_all
+      · intro hb
+        have all := sem hb
+        simp only [TagIncl, tagSem_dom_iff hnone]
+        rintro s ms o (h | ⟨v, T, rfl, hT, hv⟩)
+        · exact Or.inl h
+        · obtain ⟨e, me, ek, rfl⟩ := lookup_mem_key hT
+          have es : e.1 = .atom s := (atom_compareExact_eq s e.1).mp ek
+          obtain ⟨T', hT', hv'⟩ := all _ (List.mem_map.mpr ⟨e, me, rfl⟩) e me rfl v hv
+          rw [es] at hT'
+          exact Or.inr ⟨v, T', rfl, hT', hv'⟩
 
 /-- What a literal allows at each key of a map. -/
 def KeyAllow (den : Term → V → Prop) (tag : Term) (l : List (Term × Term)) : MKey → Option V → Prop
@@ -1769,7 +1945,7 @@ theorem pos_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V d
       (fun o => by
         have hl : mapLookup fields (.atom a) = some f := lookup_of_mem sf mf rfl
         simp only [FSem, hl])
-      (fun o => by unfold FSem; rw [nn a rfl]; exact (fieldSem_tagV ops dops esem gn o).symm) line H
+      (fun o => by unfold FSem; rw [nn a rfl]; exact (fieldSem_tagV ops dops esem.sound gn o).symm) line H
     have rest := pos_val ops dops esem hm hS gn negs sf inh line H t fun e me => ht e (List.mem_cons_of_mem _ me)
     rw [Elixir.Module.Types.Descr.«map_line_fields_pos_empty?/6».eq_def, fieldsTerm_cons]
     simp [r, rest, Lynx.Except.andAlso]
@@ -1790,7 +1966,7 @@ theorem neg_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V d
     obtain ⟨mf, nn⟩ := ht _ List.mem_cons_self
     obtain ⟨b, rfl⟩ := (snf.1 _ mf).1
     have r := recur_val ops dops esem hm hS negs b (tagFieldV_value ops gt) (snf.1 _ mf).2 sf inh
-      (fun o => by unfold FSem; rw [nn b rfl]; exact (fieldSem_tagV ops dops esem gt o).symm)
+      (fun o => by unfold FSem; rw [nn b rfl]; exact (fieldSem_tagV ops dops esem.sound gt o).symm)
       (fun o => by
         have hl : mapLookup nfields (.atom b) = some f := lookup_of_mem snf mf rfl
         simp only [FSem, hl]) line H
@@ -1922,7 +2098,7 @@ theorem fields_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K 
               simp [fieldsTerm_cons, Erlang.erlang.«==/2», Erlang.erlang.«</2», cmp, boolAtom,
                 Lynx.Except.andAlso, Erlang.erlang.«not/1»]
           · have r := recur_val ops dops esem hm hS negs a ⟨t₁, _, rfl, ht₁⟩ (tagFieldV_value ops gn) sf inh at₁
-              (fun o => by simp only [FSem, nnone]; exact (fieldSem_tagV ops dops esem gn o).symm) line H
+              (fun o => by simp only [FSem, nnone]; exact (fieldSem_tagV ops dops esem.sound gn o).symm) line H
             have e : Elixir.Module.Types.Descr.«map_line_fields_empty?/7» (D m)
                 (fieldsTerm ((.atom a, .tuple #[t₁, boolAtom Bool.true]) :: xs))
                 (fieldsTerm ((.atom b, f₂) :: ys)) tag (.atom "closed") (fieldsTerm fields) (Term.list negs) (.map S) =
@@ -1935,7 +2111,7 @@ theorem fields_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K 
                 Lynx.Except.andAlso, Erlang.erlang.«not/1», key_tag_field gn, r]
             rw [e]; exact MeetVal.andAlso next
         · have r := recur_val ops dops esem hm hS negs a fv₁ (tagFieldV_value ops gn) sf inh at₁
-            (fun o => by simp only [FSem, nnone]; exact (fieldSem_tagV ops dops esem gn o).symm) line H
+            (fun o => by simp only [FSem, nnone]; exact (fieldSem_tagV ops dops esem.sound gn o).symm) line H
           obtain ⟨t₁, o₁, rfl, -⟩ := fv₁
           have e : Elixir.Module.Types.Descr.«map_line_fields_empty?/7» (D m)
               (fieldsTerm ((.atom a, .tuple #[t₁, boolAtom o₁]) :: xs))
@@ -2028,7 +2204,7 @@ theorem fields_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K 
                 Erlang.erlang.«>/2», cmp, boolAtom, isMember]
             rw [e]; exact next
         · have r := recur_val ops dops esem hm hS negs b (tagFieldV_value ops gt) fv₂ sf inh
-            (fun o => by simp only [FSem, fnone]; exact (fieldSem_tagV ops dops esem gt o).symm) at₂ line H
+            (fun o => by simp only [FSem, fnone]; exact (fieldSem_tagV ops dops esem.sound gt o).symm) at₂ line H
           have e : Elixir.Module.Types.Descr.«map_line_fields_empty?/7» (D m) (fieldsTerm ((.atom a, f₁) :: xs))
               (fieldsTerm ((.atom b, f₂) :: ys)) tag ntag (fieldsTerm fields) (Term.list negs) (.map S) =
               Lynx.Except.andAlso (.ok (.atom "true")) (Elixir.Module.Types.Descr.«map_line_fields_empty?/7» (D m)

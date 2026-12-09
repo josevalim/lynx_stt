@@ -1682,7 +1682,7 @@ theorem literal_keys (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E 
       (Elixir.Module.Types.Descr.«map_literal_intersection/6» (D (n + 1)) t₁ (fieldsTerm l₁) t₂ (fieldsTerm l₂)
         ifun (.map S)) t₁ t₂ l₁ l₂ := by
     intro notAtoms
-    obtain ⟨tR, runT, gR, semT⟩ := domain_inter_val ops dops esem (show K ≤ n + 1 by omega) hS g₁ g₂
+    obtain ⟨tR, runT, gR, semT⟩ := domain_inter_val ops dops esem.sound (show K ≤ n + 1 by omega) hS g₁ g₂
     have merged := (merge_defaults_val ops dops esem (show Kf ≤ n by omega) (by omega) hI hS g₁ g₂ (semT "atom") _ l₁ l₂
       (Nat.le_refl _) h₁ h₂).litK (fun e me => me) gR semT
     unfold Elixir.Module.Types.Descr.«map_literal_intersection/6»
@@ -1710,7 +1710,7 @@ theorem inter_keys (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K 
         (.tuple #[.integer k, ntag, fieldsTerm nl]) (.map S) = .ok (.tuple #[tR, fieldsTerm l']) ∧
       TagV E tR ∧ FieldsV E l' ∧ ∀ e ∈ l', ∃ e' ∈ l ++ nl, e.1 = e'.1 := by
   rcases literal_keys (den := den) ops dops esem (Kf := K + 1) (show K + 1 + 1 ≤ m by omega) (by omega)
-      (bare_ifun ops dops esem) hS gt gn sl snl with ⟨tR, l', run, gR, sl', keys, -⟩ | ⟨-, run⟩
+      (bare_ifun ops dops esem.sound) hS gt gn sl snl with ⟨tR, l', run, gR, sl', keys, -⟩ | ⟨-, run⟩
   · right
     refine ⟨tR, l', ?_, gR, sl', keys⟩
     unfold Elixir.Module.Types.Descr.«map_line_intersection/3»
@@ -4533,7 +4533,7 @@ theorem dput_update_static_g {s neg : Term}
           Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
       · cases h : denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w
         · rfl
-        · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS ef.jopsU (m := n + 6) (by omega) rfl g sl
+        · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS.soundS ef.jopsU (m := n + 6) (by omega) rfl g sl
             (negs := []) (by simp) run w ((sem w).mp h)
           simp at mN
   · have wb : Bdd (MLit E) b := by
@@ -6243,7 +6243,7 @@ theorem upd_old_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) {v
         unfold Elixir.Module.Types.Descr.«map_update_static/5»
         simp [getMapKeys_single, hb, Elixir.Module.Types.Descr.«map_leaf_empty?/1»,
           Elixir.Module.Types.Descr.«map_line_empty?/3», ri, Lynx.Term.isMember, boolAtom]
-      · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS ef.jopsU (m := n + 6) (by omega) rfl g sl
+      · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS.soundS ef.jopsU (m := n + 6) (by omega) rfl g sl
           (negs := []) (by simp) ri w ((sem w).mp hw)
         simp at mN
   · have wb : Bdd (MLit E) b := by

@@ -3800,7 +3800,7 @@ theorem leafPut_del (ef : EF nd E V den tl K) (a : String) :
         simp [Erlang.erlang.«==/2»]
       · apply Bool.eq_iff_iff.mpr
         rw [Bool.and_eq_true, valM_leaf ef sl g, valM_leaf ef sl g, bp_true, msem_split_absent ef g lka,
-          fieldSem_tagV ef.mopsE ef.mdopsE ef.semR g, tagSem_atom, ← msemExcept_erase lka]
+          fieldSem_tagV ef.mopsE ef.mdopsE ef.semR.sound g, tagSem_atom, ← msemExcept_erase lka]
         simp
     · obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ef g sl a hd
       refine ⟨_, ?_, ml', ⟨k', tag, fieldsTerm l', rfl⟩, fun w => ?_⟩
@@ -4406,7 +4406,7 @@ theorem put_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n)
           Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
       · cases h : denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w
         · rfl
-        · obtain ⟨N, mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS ef.jopsU (m := n + 4) (by omega) rfl g sl (negs := []) (by simp) run w
+        · obtain ⟨N, mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS.soundS ef.jopsU (m := n + 4) (by omega) rfl g sl (negs := []) (by simp) run w
             ((sem w).mp h)
           simp at mN
   · have wb : Bdd (MLit E) b := by
@@ -4698,7 +4698,7 @@ theorem force_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ 
           Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
       · cases h : denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w
         · rfl
-        · obtain ⟨N, mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS ef.jopsU (m := n + 4) (by omega) rfl g sl (negs := []) (by simp) run w
+        · obtain ⟨N, mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS.soundS ef.jopsU (m := n + 4) (by omega) rfl g sl (negs := []) (by simp) run w
             ((sem w).mp h)
           simp at mN
   · have wb : Bdd (MLit E) b := by
@@ -5944,7 +5944,7 @@ theorem keep_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n
           Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
       · cases h : denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w
         · rfl
-        · obtain ⟨N, mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS ef.jopsU (m := n + 4) (by omega) rfl g sl (negs := []) (by simp) run w
+        · obtain ⟨N, mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS.soundS ef.jopsU (m := n + 4) (by omega) rfl g sl (negs := []) (by simp) run w
             ((sem w).mp h)
           simp at mN
   · have wb : Bdd (MLit E) b := by

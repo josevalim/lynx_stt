@@ -138,7 +138,7 @@ theorem kr_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n) 
           Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
       · cases h : denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w
         · rfl
-        · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS ef.jopsU (m := n + 6) (by omega) rfl g sl
+        · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS.soundS ef.jopsU (m := n + 6) (by omega) rfl g sl
             (negs := []) (by simp) run w ((sem w).mp h)
           simp at mN
   · have wb : Bdd (MLit E) b := by
@@ -2572,7 +2572,7 @@ theorem del_update_static (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤ n)
           Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
       · cases h : denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w
         · rfl
-        · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS ef.jopsU (m := n + 6) (by omega) rfl g sl
+        · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS.soundS ef.jopsU (m := n + 6) (by omega) rfl g sl
             (negs := []) (by simp) run w ((sem w).mp h)
           simp at mN
   · have wb : Bdd (MLit E) b := by
@@ -8487,7 +8487,7 @@ theorem kr_update_static_req (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 ≤
           Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
       · cases h : denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w
         · rfl
-        · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS ef.jopsU (m := n + 6) (by omega) rfl g sl
+        · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS.soundS ef.jopsU (m := n + 6) (by omega) rfl g sl
             (negs := []) (by simp) run w ((sem w).mp h)
           simp at mN
   · have wb : Bdd (MLit E) b := by
@@ -8634,7 +8634,7 @@ theorem del_update_static_req (ef : EF nd E V den tl K) {n : Nat} (hn : K + 4 �
           Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
       · cases h : denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w
         · rfl
-        · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS ef.jopsU (m := n + 6) (by omega) rfl g sl
+        · obtain ⟨N', mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS.soundS ef.jopsU (m := n + 6) (by omega) rfl g sl
             (negs := []) (by simp) run w ((sem w).mp h)
           simp at mN
   · have wb : Bdd (MLit E) b := by
