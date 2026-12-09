@@ -500,8 +500,6 @@ theorem fun_ops_hashD (n : Nat) :
     rw [Erlang.program.«Elixir.Module.Types.Descr:-fun_repr_difference/2-fun-0-/3».pure]
     unfold Elixir.Module.Types.Descr.«-fun_repr_difference/2-fun-0-/3»
     retd2
-    all_goals trace_state
-    all_goals sorry
   have reprU : Post2 N Lf (Elixir.Module.Types.Descr.«fun_repr_union/2» (D n)) := by
     intro a b v run ha hb
     refine retD_iff.mp ?_ v run
