@@ -8,7 +8,7 @@ public import RecInstance
 namespace Elixir.STTDescrProofsTest.Nest
 open Lynx Lynx.Term BddProofs
 
-/-! The nodes of a group are finitely many: equations hold finitely many constructor arguments (`EnvOk S A`), and
+/-! The nodes of a group are finitely many: equations hold finitely many constructor arguments (`EnvOk F S A`), and
 evaluating them only makes nodes of those arguments. -/
 
 
@@ -112,9 +112,9 @@ open Classical in
 noncomputable def expOf (k : Int) (S : List (Term × Term)) (A : List Term) (a : Term) : Term :=
   if h : ∃ r, ExpOf k S A a r then Classical.choose h else .nil
 
-theorem expOf_spec {k : Int} {S : List (Term × Term)} {A : List Term} (env : EnvOk S A) {n : Term} (hn : VarOf S n)
+theorem expOf_spec {k : Int} {S : List (Term × Term)} {A : List Term} {F : Prop} (env : EnvOk F S A) {n : Term} (hn : VarOf S n)
     {a : Term} (ma : a ∈ groupArgs A n) : ExpOf k S A a (expOf k S A a) := by
-  have syn : Syn (VarOf S) A Bool.true a := by
+  have syn : Syn (VarOf S) A F Bool.true a := by
     rcases List.mem_cons.mp ma with rfl | ma
     · exact .var _ hn
     · exact env.2.1 a (List.mem_filter.mp ma).1
@@ -123,7 +123,7 @@ theorem expOf_spec {k : Int} {S : List (Term × Term)} {A : List Term} (env : En
   exact Classical.choose_spec ex
 
 /-- Contractive equations give a group that terminates its checks. -/
-theorem group_ok {k : Int} {S : List (Term × Term)} {A : List Term} (env : EnvOk S A) {n : Term} (hn : VarOf S n) :
+theorem group_ok {k : Int} {S : List (Term × Term)} {A : List Term} {F : Prop} (env : EnvOk F S A) {n : Term} (hn : VarOf S n) :
     ∃ L N, GroupOk (groupNodes k S A n) L N 3 := by
   obtain ⟨T, term, -⟩ := unfolded_term_fields
   obtain ⟨T', tail, -⟩ := tail_term
@@ -162,7 +162,7 @@ theorem root_mem {k : Int} {S : List (Term × Term)} {A : List Term} {n : Term} 
 /-- Termination of the checks on recursive types: for contractive equations, the element types holding the root node
 decide emptiness, subtyping, and disjointness at every seen set, with the same results at every call depth from some
 `K`. -/
-theorem group_terminates {k : Int} {S : List (Term × Term)} {A : List Term} (env : EnvOk S A) {n : Term}
+theorem group_terminates {k : Int} {S : List (Term × Term)} {A : List Term} {F : Prop} (env : EnvOk F S A) {n : Term}
     (hn : VarOf S n) :
     ∃ (E : Term → Prop) (K : Nat), E (.tuple #[.integer k, .tuple #[.atom "var", n], .map S]) ∧ ElemOk E K ∧
       ElemDisj E K := by

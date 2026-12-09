@@ -163,24 +163,41 @@ theorem fun_run (args : List Term) (hargs : ∀ a ∈ args, GStatic a) (ret : Te
 
 /-- Equations over the variables `Nm` whose constructor arguments lie in `A`: basic types, variables, combinations of equations, and constructors of
 arguments. The flag tells arguments of constructors (`Bool.true`) from equations; both are the same syntax. -/
-inductive Syn (Nm : Term → Prop) (A : List Term) : Bool → Term → Prop
-  | leaf {x : Term} (arg : Bool) : ElemTerm x → Syn Nm A arg x
-  | var {n : Term} (arg : Bool) : Nm n → Syn Nm A arg (.tuple #[.atom "var", n])
-  | or {l r : Term} (arg : Bool) : Syn Nm A Bool.false l → Syn Nm A Bool.false r → Syn Nm A arg (.tuple #[.atom "or", l, r])
-  | and {l r : Term} (arg : Bool) : Syn Nm A Bool.false l → Syn Nm A Bool.false r → Syn Nm A arg (.tuple #[.atom "and", l, r])
-  | diff {l r : Term} (arg : Bool) : Syn Nm A Bool.false l → Syn Nm A Bool.false r →
-      Syn Nm A arg (.tuple #[.atom "diff", l, r])
-  | not {x : Term} (arg : Bool) : Syn Nm A Bool.false x → Syn Nm A arg (.tuple #[.atom "not", x])
-  | list {x : Term} (arg : Bool) : x ∈ A → Syn Nm A Bool.true x → Syn Nm A arg (.tuple #[.atom "list", x])
-  | nel {x : Term} (arg : Bool) : x ∈ A → Syn Nm A Bool.true x → Syn Nm A arg (.tuple #[.atom "non_empty_list", x])
-  | nelt {x y : Term} (arg : Bool) : x ∈ A → y ∈ A → Syn Nm A Bool.true x → Syn Nm A Bool.true y →
-      Syn Nm A arg (.tuple #[.atom "non_empty_list", x, y])
-  | tuple {l : List Term} (arg : Bool) : (∀ a ∈ l, a ∈ A) → (∀ a ∈ l, Syn Nm A Bool.true a) →
-      Syn Nm A arg (.tuple #[.atom "tuple", Term.list l])
-  | otuple {l : List Term} (arg : Bool) : (∀ a ∈ l, a ∈ A) → (∀ a ∈ l, Syn Nm A Bool.true a) →
-      Syn Nm A arg (.tuple #[.atom "open_tuple", Term.list l])
-  | fn {l : List Term} {r : Term} (arg : Bool) : (∀ a ∈ l, a ∈ A) → (∀ a ∈ l, Syn Nm A Bool.true a) → r ∈ A →
-      Syn Nm A Bool.true r → Syn Nm A arg (.tuple #[.atom "fun", Term.list l, r])
+inductive Syn (Nm : Term → Prop) (A : List Term) (F : Prop) : Bool → Term → Prop
+  | leaf {x : Term} (arg : Bool) : ElemTerm x → Syn Nm A F arg x
+  | var {n : Term} (arg : Bool) : Nm n → Syn Nm A F arg (.tuple #[.atom "var", n])
+  | or {l r : Term} (arg : Bool) : Syn Nm A F Bool.false l → Syn Nm A F Bool.false r → Syn Nm A F arg (.tuple #[.atom "or", l, r])
+  | and {l r : Term} (arg : Bool) : Syn Nm A F Bool.false l → Syn Nm A F Bool.false r → Syn Nm A F arg (.tuple #[.atom "and", l, r])
+  | diff {l r : Term} (arg : Bool) : Syn Nm A F Bool.false l → Syn Nm A F Bool.false r →
+      Syn Nm A F arg (.tuple #[.atom "diff", l, r])
+  | not {x : Term} (arg : Bool) : Syn Nm A F Bool.false x → Syn Nm A F arg (.tuple #[.atom "not", x])
+  | list {x : Term} (arg : Bool) : x ∈ A → Syn Nm A F Bool.true x → Syn Nm A F arg (.tuple #[.atom "list", x])
+  | nel {x : Term} (arg : Bool) : x ∈ A → Syn Nm A F Bool.true x → Syn Nm A F arg (.tuple #[.atom "non_empty_list", x])
+  | nelt {x y : Term} (arg : Bool) : x ∈ A → y ∈ A → Syn Nm A F Bool.true x → Syn Nm A F Bool.true y →
+      Syn Nm A F arg (.tuple #[.atom "non_empty_list", x, y])
+  | tuple {l : List Term} (arg : Bool) : (∀ a ∈ l, a ∈ A) → (∀ a ∈ l, Syn Nm A F Bool.true a) →
+      Syn Nm A F arg (.tuple #[.atom "tuple", Term.list l])
+  | otuple {l : List Term} (arg : Bool) : (∀ a ∈ l, a ∈ A) → (∀ a ∈ l, Syn Nm A F Bool.true a) →
+      Syn Nm A F arg (.tuple #[.atom "open_tuple", Term.list l])
+  | fn {l : List Term} {r : Term} (arg : Bool) : F → (∀ a ∈ l, a ∈ A) → (∀ a ∈ l, Syn Nm A F Bool.true a) → r ∈ A →
+      Syn Nm A F Bool.true r → Syn Nm A F arg (.tuple #[.atom "fun", Term.list l, r])
+
+/-- Syntax without a restriction on function constructors. -/
+theorem Syn.any {Nm : Term → Prop} {A : List Term} {F : Prop} {arg : Bool} {x : Term} (h : Syn Nm A F arg x) :
+    Syn Nm A True arg x := by
+  induction h with
+  | leaf arg e => exact .leaf arg e
+  | var arg n => exact .var arg n
+  | or arg _ _ il ir => exact .or arg il ir
+  | and arg _ _ il ir => exact .and arg il ir
+  | diff arg _ _ il ir => exact .diff arg il ir
+  | not arg _ ih => exact .not arg ih
+  | list arg mx _ ih => exact .list arg mx ih
+  | nel arg mx _ ih => exact .nel arg mx ih
+  | nelt arg mx my _ _ ix iy => exact .nelt arg mx my ix iy
+  | tuple arg ml _ ih => exact .tuple arg ml ih
+  | otuple arg ml _ ih => exact .otuple arg ml ih
+  | fn arg _ ml _ mr _ ih ir => exact .fn arg trivial ml ih mr ir
 
 /-- The variables of the equations `S`. -/
 def VarOf (S : List (Term × Term)) (n : Term) : Prop := (mapLookup S n).isSome = Bool.true
@@ -188,16 +205,16 @@ def VarOf (S : List (Term × Term)) (n : Term) : Prop := (mapLookup S n).isSome 
 /-- Element types of the expansions of the nodes of the equations `S` with key `k`: basic types and the nodes of
 arguments that are not basic types. -/
 def REl (k : Int) (S : List (Term × Term)) (A : List Term) (e : Term) : Prop :=
-  ElemTerm e ∨ ∃ a, a ∈ A ∧ Syn (VarOf S) A Bool.true a ∧ ¬ElemTerm a ∧ e = .tuple #[.integer k, a, .map S]
+  ElemTerm e ∨ ∃ a, a ∈ A ∧ Syn (VarOf S) A True Bool.true a ∧ ¬ElemTerm a ∧ e = .tuple #[.integer k, a, .map S]
 
 /-- Syntax that is not a basic type starts with an atom tag. -/
 def SynHead (a : Term) : Prop := ∃ (tag : String) (rest : List Term), a = .tuple ⟨.atom tag :: rest⟩
 
-theorem Syn.head {Nm : Term → Prop} {A : List Term} {arg : Bool} {a : Term} (h : Syn Nm A arg a) (nb : ¬ElemTerm a) : SynHead a := by
+theorem Syn.head {Nm : Term → Prop} {A : List Term} {F : Prop} {arg : Bool} {a : Term} (h : Syn Nm A F arg a) (nb : ¬ElemTerm a) : SynHead a := by
   cases h with
   | leaf _ e => exact absurd e nb
   | var _ _ | or _ _ _ | and _ _ _ | diff _ _ _ | not _ _ | list _ _ | nel _ _ | nelt _ _ _ | tuple _ _ | otuple _ _
-  | fn _ _ _ => exact ⟨_, _, rfl⟩
+  | fn _ _ _ _ => exact ⟨_, _, rfl⟩
 
 theorem ElemTerm.static {e : Term} (h : ElemTerm e) : GStatic e := by
   rcases h with rfl | ⟨X, rfl, v⟩
@@ -225,12 +242,12 @@ theorem rec_node_head {a : Term} (h : SynHead a) (key env : Term) :
       Lynx.Except.guard] <;>
     split <;> simp_all [Except.tryWith]
 
-theorem rec_node_el {k : Int} {S : List (Term × Term)} {A : List Term} {a : Term} (h : Syn (VarOf S) A Bool.true a)
+theorem rec_node_el {k : Int} {S : List (Term × Term)} {A : List Term} {F : Prop} {a : Term} (h : Syn (VarOf S) A F Bool.true a)
     (ma : a ∈ A) :
     ∃ r, Elixir.Module.Types.Descr.«rec_node/3» a (.integer k) (.map S) = .ok r ∧ REl k S A r := by
   by_cases b : ElemTerm a
   · exact ⟨a, rec_node_leaf b _ _, Or.inl b⟩
-  · exact ⟨_, rec_node_head (h.head b) _ _, Or.inr ⟨a, ma, h, b, rfl⟩⟩
+  · exact ⟨_, rec_node_head (h.head b) _ _, Or.inr ⟨a, ma, h.any, b, rfl⟩⟩
 
 /-- Mapping a function over a list, one element at a time. -/
 theorem map1_run (d : Dispatcher) (f : Term) (g : Term → Term) :
@@ -334,12 +351,12 @@ open Classical in
 noncomputable def rn (k : Int) (S : List (Term × Term)) (a : Term) : Term :=
   if ElemTerm a then a else .tuple #[.integer k, a, .map S]
 
-theorem rn_run {k : Int} {S : List (Term × Term)} {A : List Term} {a : Term} (h : Syn (VarOf S) A Bool.true a)
+theorem rn_run {k : Int} {S : List (Term × Term)} {A : List Term} {F : Prop} {a : Term} (h : Syn (VarOf S) A F Bool.true a)
     (ma : a ∈ A) :
     Elixir.Module.Types.Descr.«rec_node/3» a (.integer k) (.map S) = .ok (rn k S a) ∧ REl k S A (rn k S a) := by
   by_cases b : ElemTerm a
   · simp only [rn, b, if_true]; exact ⟨rec_node_leaf b _ _, Or.inl b⟩
-  · simp only [rn, b, if_false]; exact ⟨rec_node_head (h.head b) _ _, Or.inr ⟨a, ma, h, b, rfl⟩⟩
+  · simp only [rn, b, if_false]; exact ⟨rec_node_head (h.head b) _ _, Or.inr ⟨a, ma, h.any, b, rfl⟩⟩
 
 theorem el_term (k : Int) (S : List (Term × Term)) : REl k S A (.atom "term") := Or.inl (Or.inl rfl)
 
@@ -511,11 +528,11 @@ theorem el_tail {k : Int} {S : List (Term × Term)} {A : List Term} {t : Term} (
       rcases v.keys (.atom "list") (by simp [hl]) with e | e <;> simp only [Term.atom.injEq] at e <;> exact absurd e (by decide)
   · exact Or.inr (Or.inl ⟨k, a, S, rfl⟩)
 
-theorem rn_map {k : Int} {S : List (Term × Term)} {A : List Term} (nm : String) (hfn : ∀ x, Dispatcher.pure (D 0)
+theorem rn_map {k : Int} {S : List (Term × Term)} {A : List Term} {F : Prop} (nm : String) (hfn : ∀ x, Dispatcher.pure (D 0)
       (.function false "Elixir.Module.Types.Descr" nm 1 #[.map S, .integer k]) #[x] = Elixir.Module.Types.Descr.«rec_node/3» x (.integer k) (.map S))
     (hfm : ∀ m x, Dispatcher.pure (D m) (.function false "Elixir.Module.Types.Descr" nm 1 #[.map S, .integer k]) #[x] =
       Dispatcher.pure (D 0) (.function false "Elixir.Module.Types.Descr" nm 1 #[.map S, .integer k]) #[x])
-    {l : List Term} (ml : ∀ a ∈ l, a ∈ A) (hl : ∀ a ∈ l, Syn (VarOf S) A Bool.true a) (m : Nat) :
+    {l : List Term} (ml : ∀ a ∈ l, a ∈ A) (hl : ∀ a ∈ l, Syn (VarOf S) A F Bool.true a) (m : Nat) :
     Erlang.lists.«map/2» (D m) (.function false "Elixir.Module.Types.Descr" nm 1 #[.map S, .integer k]) (Term.list l) =
       .ok (Term.list (l.map (rn k S))) ∧ ∀ e ∈ l.map (rn k S), REl k S A e := by
   refine ⟨map_run _ _ _ (by simp [Erlang.erlang.«is_function/2»]) l fun x mx => ?_, fun e me => ?_⟩
@@ -553,10 +570,10 @@ def Contractive (S : List (Term × Term)) (rank : Term → Nat) : Prop :=
 
 /-- Equations evaluate to nested types over the basic types and the nodes of their arguments, when their variables
 outside constructors have a lower rank than `r`. -/
-theorem rec_eval_run (k : Int) (S : List (Term × Term))
-    (env : ∀ n v, mapLookup S n = some v → Syn (VarOf S) A Bool.false v) (rank : Term → Nat)
+theorem rec_eval_run (k : Int) (S : List (Term × Term)) {F : Prop}
+    (env : ∀ n v, mapLookup S n = some v → Syn (VarOf S) A F Bool.false v) (rank : Term → Nat)
     (hc : Contractive S rank) (r : Nat) :
-    ∀ {arg : Bool} {x : Term}, Syn (VarOf S) A arg x → (∀ m, Ung x m → rank m < r) →
+    ∀ {arg : Bool} {x : Term}, Syn (VarOf S) A F arg x → (∀ m, Ung x m → rank m < r) →
       ∃ res, NestC (REl k S A) res ∧ ∀ m, 3 ≤ m →
         Elixir.Module.Types.Descr.«rec_eval/3» (D m) x (.integer k) (.map S) = .ok res := by
   induction r using Nat.strongRecOn with
@@ -634,7 +651,7 @@ theorem rec_eval_run (k : Int) (S : List (Term × Term))
     refine ⟨_, nest_tuple_map (k' := k') (Or.inl rfl) (mp 0).2, fun m hm => ?_⟩
     rw [rec_eval_otuple, (mp m).1]
     simpa [Elixir.Module.Types.Descr.«open_tuple/1», Elixir.Module.Types.Descr.«open_tuple/2»] using run
-  | fn _ ml hl mr hr _ _ =>
+  | fn _ _ ml hl mr hr _ _ =>
     intro _
     have mp := rn_map (k := k) (S := S) "-rec_eval/3-fun-2-" (fun x => by rw [Erlang.program.«Elixir.Module.Types.Descr:-rec_eval/3-fun-2-/1».pure]; rfl) (fun m x => by rw [Erlang.program.«Elixir.Module.Types.Descr:-rec_eval/3-fun-2-/1».pure, Erlang.program.«Elixir.Module.Types.Descr:-rec_eval/3-fun-2-/1».pure]) ml hl
     obtain ⟨rr, er⟩ := rn_run (k := k) hr mr
@@ -643,7 +660,7 @@ theorem rec_eval_run (k : Int) (S : List (Term × Term))
     rw [rec_eval_fun, (mp m).1, rr]
     simpa using run m (by omega)
 
-theorem syn_var_inv {Nm : Term → Prop} {A : List Term} {arg : Bool} {x n : Term} (h : Syn Nm A arg x)
+theorem syn_var_inv {Nm : Term → Prop} {A : List Term} {F : Prop} {arg : Bool} {x n : Term} (h : Syn Nm A F arg x)
     (hx : x = .tuple #[.atom "var", n]) : Nm n := by
   cases h with
   | var _ h' =>
@@ -652,9 +669,9 @@ theorem syn_var_inv {Nm : Term → Prop} {A : List Term} {arg : Bool} {x n : Ter
   | leaf _ e => subst hx; rcases e with e | ⟨X, e, -⟩ <;> simp at e
   | _ => simp at hx
 
-theorem syn_bin_inv {Nm : Term → Prop} {A : List Term} {arg : Bool} {x : Term} (h : Syn Nm A arg x) {tag : String}
+theorem syn_bin_inv {Nm : Term → Prop} {A : List Term} {F : Prop} {arg : Bool} {x : Term} (h : Syn Nm A F arg x) {tag : String}
     (ht : tag = "or" ∨ tag = "and" ∨ tag = "diff") {l r : Term} (hx : x = .tuple #[.atom tag, l, r]) :
-    Syn Nm A Bool.false l ∧ Syn Nm A Bool.false r := by
+    Syn Nm A F Bool.false l ∧ Syn Nm A F Bool.false r := by
   cases h with
   | leaf _ e => subst hx; rcases e with e | ⟨X, e, -⟩ <;> simp at e
   | or _ hl hr | and _ hl hr | diff _ hl hr =>
@@ -663,14 +680,14 @@ theorem syn_bin_inv {Nm : Term → Prop} {A : List Term} {arg : Bool} {x : Term}
     exact ⟨hl, hr⟩
   | var _ _ | not _ _ | list _ _ | nel _ _ | tuple _ _ | otuple _ _ =>
     have := congrArg (fun a : Array Term => a.size) (Term.tuple.inj hx); simp at this
-  | nelt _ _ _ | fn _ _ _ =>
+  | nelt _ _ _ | fn _ _ _ _ =>
     obtain ⟨e₁, -, -⟩ := tuple3_inj hx
     simp only [Term.atom.injEq] at e₁
     subst e₁
     rcases ht with h | h | h <;> simp at h
 
-theorem syn_not_inv {Nm : Term → Prop} {A : List Term} {arg : Bool} {x y : Term} (h : Syn Nm A arg x)
-    (hx : x = .tuple #[.atom "not", y]) : Syn Nm A Bool.false y := by
+theorem syn_not_inv {Nm : Term → Prop} {A : List Term} {F : Prop} {arg : Bool} {x y : Term} (h : Syn Nm A F arg x)
+    (hx : x = .tuple #[.atom "not", y]) : Syn Nm A F Bool.false y := by
   cases h with
   | leaf _ e => subst hx; rcases e with e | ⟨X, e, -⟩ <;> simp at e
   | not _ hy =>
@@ -680,7 +697,7 @@ theorem syn_not_inv {Nm : Term → Prop} {A : List Term} {arg : Bool} {x y : Ter
     have := congrArg (fun a : Array Term => a[0]?) (Term.tuple.inj hx); simp at this
   | _ => have := congrArg (fun a : Array Term => a.size) (Term.tuple.inj hx); simp at this
 
-theorem ung_var {Nm : Term → Prop} {A : List Term} {m : Term} : ∀ {x : Term}, Ung x m → ∀ {arg : Bool}, Syn Nm A arg x → Nm m := by
+theorem ung_var {Nm : Term → Prop} {A : List Term} {F : Prop} {m : Term} : ∀ {x : Term}, Ung x m → ∀ {arg : Bool}, Syn Nm A F arg x → Nm m := by
   intro x u
   induction u with
   | var n => intro arg h; exact syn_var_inv h rfl
@@ -693,14 +710,14 @@ theorem ung_var {Nm : Term → Prop} {A : List Term} {m : Term} : ∀ {x : Term}
   | not _ ih => intro arg h; exact ih (syn_not_inv h rfl)
 
 /-- Equations as `recursive_check/1` accepts them: right-hand sides over their variables, contractive. -/
-def EnvOk (S : List (Term × Term)) (A : List Term) : Prop :=
-  (∀ n v, mapLookup S n = some v → Syn (VarOf S) A Bool.false v) ∧ (∀ a ∈ A, Syn (VarOf S) A Bool.true a) ∧
+def EnvOk (F : Prop) (S : List (Term × Term)) (A : List Term) : Prop :=
+  (∀ n v, mapLookup S n = some v → Syn (VarOf S) A F Bool.false v) ∧ (∀ a ∈ A, Syn (VarOf S) A F Bool.true a) ∧
     ∃ (rank : Term → Nat) (R : Nat), Contractive S rank ∧ ∀ n, VarOf S n → rank n < R
 
 /-- Nodes of arguments of contractive equations expand to nested types over the basic types and nodes of the same
 equations. -/
-theorem rexpand_node_run {k : Int} {S : List (Term × Term)} {A : List Term} (env : EnvOk S A) {a : Term} {arg : Bool}
-    (ha : Syn (VarOf S) A arg a) :
+theorem rexpand_node_run {k : Int} {S : List (Term × Term)} {A : List Term} {F : Prop} (env : EnvOk F S A) {a : Term} {arg : Bool}
+    (ha : Syn (VarOf S) A F arg a) :
     ∃ r, NestC (REl k S A) r ∧ ∀ m, 3 ≤ m →
       Elixir.Module.Types.Descr.«expand_node/1» (D m) (.tuple #[.integer k, a, .map S]) = .ok r := by
   have unf : ∀ m, Elixir.Module.Types.Descr.«expand_node/1» (D m) (.tuple #[.integer k, a, .map S]) =
