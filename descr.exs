@@ -5260,7 +5260,8 @@ defmodule STTDescrProofsTest do
     law(map_update_within(map, atom, key, value, mode, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          arrows_static?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and
+          arrows_static?(value, {depth, node}) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           mode in [:force, :keep, :reject] and
           is_atom(atom) and Descr.subtype?(Descr.atom([atom]), key) and not Descr.empty?(value) and
           match?({_, _, _}, Descr.map_update(map, Descr.atom([atom]), value, mode, true)) and
@@ -5280,8 +5281,73 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.1.1.1.2
+      rotate_left
+      -- Any recursive node: both updates run on the group's levels, and the update at the atom gives fewer maps.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hmp, hk⟩, hv⟩, -⟩, -⟩, ha⟩, -⟩, -⟩, -⟩, -⟩ := checked
+        have hmp : «arrows_static?/2» map (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using hmp
+        obtain ⟨s, rfl⟩ : ∃ s, atom = .atom s := by
+          cases atom <;> simp [Erlang.erlang.«is_atom/1»] at ha
+          exact ⟨_, rfl⟩
+        obtain ⟨K, law⟩ := Nest.g_update_withinBW canonical_node rn d canonical_map canonical_key canonical_value hmp hk hv s
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «map_update_within:requires/7», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, hmode⟩, -⟩, hsub⟩, hne⟩, hupdL⟩, hupdR⟩ := r
+        have mt : mode = .atom "force" ∨ mode = .atom "keep" ∨ mode = .atom "reject" := by
+          by_cases h : mode = .atom "force"
+          · exact Or.inl h
+          by_cases h' : mode = .atom "keep"
+          · exact Or.inr (Or.inl h')
+          by_cases h'' : mode = .atom "reject"
+          · exact Or.inr (Or.inr h'')
+          simp [Lynx.Term.isMember, h, h', h''] at hmode
+        obtain ⟨eb, reb⟩ : ∃ eb, Elixir.Module.Types.Descr.«empty?/1»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') value = .ok eb := by
+          cases h : Elixir.Module.Types.Descr.«empty?/1» (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') value with
+          | error _ => rw [h] at hne; cases hne
+          | ok r => exact ⟨r, rfl⟩
+        rw [reb, Lynx.Except.ok_bind] at hne
+        have ef : eb = .atom "false" := by
+          revert hne
+          unfold Erlang.erlang.«not/1»
+          split <;> intro h <;> first | rfl | (simp at h)
+        subst ef
+        rw [Nest.atom_one, Lynx.Except.ok_bind] at hsub hupdL
+        obtain ⟨T₁, Y₁, e₁, run₁⟩ : ∃ T Y e, Elixir.Module.Types.Descr.«map_update/5»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') map (Nest.atomT s) value mode (.atom "true") =
+            .ok (.tuple #[T, Y, e]) := by
+          cases h : Elixir.Module.Types.Descr.«map_update/5» (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth')
+              map (Nest.atomT s) value mode (.atom "true") with
+          | error e => rw [h] at hupdL; simp at hupdL
+          | ok r =>
+            rw [h] at hupdL
+            simp only [Lynx.Except.ok_bind] at hupdL
+            split at hupdL
+            · rename_i a b c; exact ⟨a, b, c, rfl⟩
+            · simp at hupdL
+        obtain ⟨T₂, Y₂, e₂, run₂⟩ : ∃ T Y e, Elixir.Module.Types.Descr.«map_update/5»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') map key value mode (.atom "true") =
+            .ok (.tuple #[T, Y, e]) := by
+          cases h : Elixir.Module.Types.Descr.«map_update/5» (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth')
+              map key value mode (.atom "true") with
+          | error e => rw [h] at hupdR; simp at hupdR
+          | ok r =>
+            rw [h] at hupdR
+            simp only [Lynx.Except.ok_bind] at hupdR
+            split at hupdR
+            · rename_i a b c; exact ⟨a, b, c, rfl⟩
+            · simp at hupdR
+        have subE := law depth' hm mode mt hsub reb T₁ Y₁ e₁ T₂ Y₂ e₂ run₁ run₂
+        simp only [Lynx.apply_eq, «map_update_within:ensures/7»]
+        rw [Nest.atom_one, Lynx.Except.ok_bind, run₁]
+        simp [run₂, Erlang.erlang.«element/2», subE, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -5406,7 +5472,7 @@ defmodule STTDescrProofsTest do
         arrows_static?(left, {depth + 1, node}) and arrows_static?(right, {depth + 1, node}) and
           arrows_static?(small_key, {depth, node}) and arrows_static?(large_key, {depth, node}) and
           arrows_static?(small, {depth, node}) and arrows_static?(large, {depth, node}) and
-          (depth?(depth) and tuple_list_node?(node)) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           mode in [:force, :keep, :reject] and Descr.subtype?(left, right) and
           Descr.subtype?(small_key, large_key) and Descr.subtype?(small, large) and
           not Descr.empty?(small) and
@@ -5427,8 +5493,71 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.1.1.1.1.2
+      rotate_left
+      -- Any recursive node: both updates run on the group's levels, and are monotone.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hl, hr⟩, hsk⟩, hlk⟩, hs⟩, hg⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := checked
+        have hl : «arrows_static?/2» left (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using hl
+        have hr : «arrows_static?/2» right (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using hr
+        obtain ⟨K, law⟩ := Nest.g_update_subtypeBW canonical_node rn d canonical_left canonical_right
+          canonical_small_key canonical_large_key canonical_small canonical_large hl hr hsk hlk hs hg
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «map_update_subtype:requires/9», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, hmode⟩, hsub⟩, hsubk⟩, hsubv⟩, hne⟩, hupdL⟩, hupdR⟩ := r
+        have mt : mode = .atom "force" ∨ mode = .atom "keep" ∨ mode = .atom "reject" := by
+          by_cases h : mode = .atom "force"
+          · exact Or.inl h
+          by_cases h' : mode = .atom "keep"
+          · exact Or.inr (Or.inl h')
+          by_cases h'' : mode = .atom "reject"
+          · exact Or.inr (Or.inr h'')
+          simp [Lynx.Term.isMember, h, h', h''] at hmode
+        obtain ⟨eb, reb⟩ : ∃ eb, Elixir.Module.Types.Descr.«empty?/1»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') small = .ok eb := by
+          cases h : Elixir.Module.Types.Descr.«empty?/1» (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') small with
+          | error _ => rw [h] at hne; cases hne
+          | ok r => exact ⟨r, rfl⟩
+        rw [reb, Lynx.Except.ok_bind] at hne
+        have ef : eb = .atom "false" := by
+          revert hne
+          unfold Erlang.erlang.«not/1»
+          split <;> intro h <;> first | rfl | (simp at h)
+        subst ef
+        obtain ⟨T₁, Y₁, e₁, run₁⟩ : ∃ T Y e, Elixir.Module.Types.Descr.«map_update/5»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') left small_key small mode (.atom "true") =
+            .ok (.tuple #[T, Y, e]) := by
+          cases h : Elixir.Module.Types.Descr.«map_update/5» (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth')
+              left small_key small mode (.atom "true") with
+          | error e => rw [h] at hupdL; simp at hupdL
+          | ok r =>
+            rw [h] at hupdL
+            simp only [Lynx.Except.ok_bind] at hupdL
+            split at hupdL
+            · rename_i a b c; exact ⟨a, b, c, rfl⟩
+            · simp at hupdL
+        obtain ⟨T₂, Y₂, e₂, run₂⟩ : ∃ T Y e, Elixir.Module.Types.Descr.«map_update/5»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') right large_key large mode (.atom "true") =
+            .ok (.tuple #[T, Y, e]) := by
+          cases h : Elixir.Module.Types.Descr.«map_update/5» (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth')
+              right large_key large mode (.atom "true") with
+          | error e => rw [h] at hupdR; simp at hupdR
+          | ok r =>
+            rw [h] at hupdR
+            simp only [Lynx.Except.ok_bind] at hupdR
+            split at hupdR
+            · rename_i a b c; exact ⟨a, b, c, rfl⟩
+            · simp at hupdR
+        have subE := law depth' hm mode mt hsub hsubk hsubv reb T₁ Y₁ e₁ T₂ Y₂ e₂ run₁ run₂
+        simp only [Lynx.apply_eq, «map_update_subtype:ensures/9»]
+        simp [run₁, run₂, Erlang.erlang.«element/2», subE, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -5566,7 +5695,7 @@ defmodule STTDescrProofsTest do
     law(map_delete_within(map, atom, key, mode, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          (depth?(depth) and tuple_list_node?(node)) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           mode in [:force, :keep, :reject] and is_atom(atom) and
           Descr.subtype?(Descr.atom([atom]), key) and
           match?({_, _, _}, Descr.map_update(map, Descr.atom([atom]), :delete, mode, true)) and
@@ -5586,8 +5715,62 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.1.1.2
+      rotate_left
+      -- Any recursive node: both deletions run on the group's levels, and the one at the atom gives fewer maps.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        obtain ⟨⟨⟨⟨⟨⟨⟨hmp, hk⟩, -⟩, -⟩, ha⟩, -⟩, -⟩, -⟩ := checked
+        have hmp : «arrows_static?/2» map (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using hmp
+        obtain ⟨s, rfl⟩ : ∃ s, atom = .atom s := by
+          cases atom <;> simp [Erlang.erlang.«is_atom/1»] at ha
+          exact ⟨_, rfl⟩
+        obtain ⟨K, law⟩ := Nest.g_delete_withinBW canonical_node rn d canonical_map canonical_key hmp hk s
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «map_delete_within:requires/6», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+        obtain ⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, hmode⟩, -⟩, hsub⟩, hupdL⟩, hupdR⟩ := r
+        have mt : mode = .atom "force" ∨ mode = .atom "keep" ∨ mode = .atom "reject" := by
+          by_cases h : mode = .atom "force"
+          · exact Or.inl h
+          by_cases h' : mode = .atom "keep"
+          · exact Or.inr (Or.inl h')
+          by_cases h'' : mode = .atom "reject"
+          · exact Or.inr (Or.inr h'')
+          simp [Lynx.Term.isMember, h, h', h''] at hmode
+        rw [Nest.atom_one, Lynx.Except.ok_bind] at hsub hupdL
+        obtain ⟨T₁, Y₁, e₁, run₁⟩ : ∃ T Y e, Elixir.Module.Types.Descr.«map_update/5»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') map (Nest.atomT s) (.atom "delete") mode (.atom "true") =
+            .ok (.tuple #[T, Y, e]) := by
+          cases h : Elixir.Module.Types.Descr.«map_update/5» (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth')
+              map (Nest.atomT s) (.atom "delete") mode (.atom "true") with
+          | error e => rw [h] at hupdL; simp at hupdL
+          | ok r =>
+            rw [h] at hupdL
+            simp only [Lynx.Except.ok_bind] at hupdL
+            split at hupdL
+            · rename_i a b c; exact ⟨a, b, c, rfl⟩
+            · simp at hupdL
+        obtain ⟨T₂, Y₂, e₂, run₂⟩ : ∃ T Y e, Elixir.Module.Types.Descr.«map_update/5»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') map key (.atom "delete") mode (.atom "true") =
+            .ok (.tuple #[T, Y, e]) := by
+          cases h : Elixir.Module.Types.Descr.«map_update/5» (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth')
+              map key (.atom "delete") mode (.atom "true") with
+          | error e => rw [h] at hupdR; simp at hupdR
+          | ok r =>
+            rw [h] at hupdR
+            simp only [Lynx.Except.ok_bind] at hupdR
+            split at hupdR
+            · rename_i a b c; exact ⟨a, b, c, rfl⟩
+            · simp at hupdR
+        have subE := law depth' hm mode mt hsub T₁ Y₁ e₁ T₂ Y₂ e₂ run₁ run₂
+        simp only [Lynx.apply_eq, «map_delete_within:ensures/6»]
+        rw [Nest.atom_one, Lynx.Except.ok_bind, run₁]
+        simp [run₂, Erlang.erlang.«element/2», subE, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -5688,7 +5871,7 @@ defmodule STTDescrProofsTest do
       requires:
         arrows_static?(left, {depth + 1, node}) and arrows_static?(right, {depth + 1, node}) and
           arrows_static?(small_key, {depth, node}) and arrows_static?(large_key, {depth, node}) and
-          (depth?(depth) and tuple_list_node?(node)) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           mode in [:force, :keep, :reject] and Descr.subtype?(left, right) and
           Descr.subtype?(small_key, large_key) and
           match?({_, _, _}, Descr.map_update(left, small_key, :delete, mode, true)) and
@@ -5708,8 +5891,60 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.1.1.2
+      rotate_left
+      -- Any recursive node: both deletions run on the group's levels, and are monotone.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hl, hr⟩, hsk⟩, hlk⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := checked
+        have hl : «arrows_static?/2» left (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using hl
+        have hr : «arrows_static?/2» right (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using hr
+        obtain ⟨K, law⟩ := Nest.g_delete_subtypeBW canonical_node rn d canonical_left canonical_right
+          canonical_small_key canonical_large_key hl hr hsk hlk
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «map_delete_subtype:requires/7», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, -⟩, hmode⟩, hsub⟩, hsubk⟩, hupdL⟩, hupdR⟩ := r
+        have mt : mode = .atom "force" ∨ mode = .atom "keep" ∨ mode = .atom "reject" := by
+          by_cases h : mode = .atom "force"
+          · exact Or.inl h
+          by_cases h' : mode = .atom "keep"
+          · exact Or.inr (Or.inl h')
+          by_cases h'' : mode = .atom "reject"
+          · exact Or.inr (Or.inr h'')
+          simp [Lynx.Term.isMember, h, h', h''] at hmode
+        obtain ⟨T₁, Y₁, e₁, run₁⟩ : ∃ T Y e, Elixir.Module.Types.Descr.«map_update/5»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') left small_key (.atom "delete") mode (.atom "true") =
+            .ok (.tuple #[T, Y, e]) := by
+          cases h : Elixir.Module.Types.Descr.«map_update/5» (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth')
+              left small_key (.atom "delete") mode (.atom "true") with
+          | error e => rw [h] at hupdL; simp at hupdL
+          | ok r =>
+            rw [h] at hupdL
+            simp only [Lynx.Except.ok_bind] at hupdL
+            split at hupdL
+            · rename_i a b c; exact ⟨a, b, c, rfl⟩
+            · simp at hupdL
+        obtain ⟨T₂, Y₂, e₂, run₂⟩ : ∃ T Y e, Elixir.Module.Types.Descr.«map_update/5»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') right large_key (.atom "delete") mode (.atom "true") =
+            .ok (.tuple #[T, Y, e]) := by
+          cases h : Elixir.Module.Types.Descr.«map_update/5» (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth')
+              right large_key (.atom "delete") mode (.atom "true") with
+          | error e => rw [h] at hupdR; simp at hupdR
+          | ok r =>
+            rw [h] at hupdR
+            simp only [Lynx.Except.ok_bind] at hupdR
+            split at hupdR
+            · rename_i a b c; exact ⟨a, b, c, rfl⟩
+            · simp at hupdR
+        have subE := law depth' hm mode mt hsub hsubk T₁ Y₁ e₁ T₂ Y₂ e₂ run₁ run₂
+        simp only [Lynx.apply_eq, «map_delete_subtype:ensures/7»]
+        simp [run₁, run₂, Erlang.erlang.«element/2», subE, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
