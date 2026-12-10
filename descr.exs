@@ -2912,7 +2912,8 @@ defmodule STTDescrProofsTest do
 
     law(map_fetch_key_sound(map, key, depth, node),
       requires:
-        arrows_static?(map, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and is_atom(key) and
+        arrows_static?(map, {depth, node}) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and is_atom(key) and
           match?({false, _}, Descr.map_fetch_key(map, key)),
       ensures:
         Descr.subtype?(
@@ -2924,8 +2925,26 @@ defmodule STTDescrProofsTest do
       -- precondition from its own bound.
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
-      simp only [Lynx.apply_eq, «map_fetch_key_sound:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
+      simp only [Lynx.apply_eq, «map_fetch_key_sound:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+        Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.2
+      rotate_left
+      -- Any recursive node: the fold over the lines of the map field climbs the leveled classes of the node's group,
+      -- as many levels as the size of the field bounds, and the open map is a map over them.
+      · obtain ⟨⟨⟨hs, -⟩, hi⟩, -⟩ := checked
+        obtain ⟨a, rfl⟩ : ∃ a : String, key = .atom a := by
+          cases key <;> simp [Erlang.erlang.«is_atom/1»] at hi
+          exact ⟨_, rfl⟩
+        obtain ⟨K, law⟩ := Nest.g_fetch_key_sound canonical_node rn d canonical_map (by simpa using hs) a
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have hf := requires depth' hb
+        simp only [Lynx.apply_eq, «map_fetch_key_sound:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at hf
+        obtain ⟨res, run, rfl | rfl | ⟨e, O, rfl, rom, sub⟩⟩ := law depth' hm
+        · rw [run] at hf; simp at hf
+        · rw [run] at hf; simp at hf
+        simp only [Lynx.apply_eq, «map_fetch_key_sound:ensures/4»]
+        simp [run, Erlang.erlang.«element/2», rom, sub, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -2958,7 +2977,7 @@ defmodule STTDescrProofsTest do
     law(map_fetch_key_least(map, key, value, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          (depth?(depth) and tuple_list_node?(node)) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           is_atom(key) and match?({false, _}, Descr.map_fetch_key(map, key)) and
           Descr.subtype?(map, Descr.open_map([{key, {value, false}}])),
       ensures: Descr.subtype?(elem(Descr.map_fetch_key(map, key), 1), value),
@@ -2973,8 +2992,32 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.2
+      rotate_left
+      -- Any recursive node: the fold over the lines of the map field climbs the leveled classes of the node's group,
+      -- and the open map of the value is a map over them.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        obtain ⟨⟨⟨⟨⟨ht, hel⟩, -⟩, hi⟩, -⟩, -⟩ := checked
+        have ht : «arrows_static?/2» map (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using ht
+        obtain ⟨a, rfl⟩ : ∃ a : String, key = .atom a := by
+          cases key <;> simp [Erlang.erlang.«is_atom/1»] at hi
+          exact ⟨_, rfl⟩
+        obtain ⟨K, law⟩ := Nest.g_fetch_key_least canonical_node rn d canonical_map canonical_value ht hel a
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «map_fetch_key_least:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+        obtain ⟨⟨-, hf⟩, hsub⟩ := r
+        obtain ⟨res, run, rfl | rfl | ⟨e, O, rfl, rom, sub⟩⟩ := law depth' hm
+        · rw [run] at hf; simp at hf
+        · rw [run] at hf; simp at hf
+        rw [rom, Lynx.Except.ok_bind] at hsub
+        simp only [Lynx.apply_eq, «map_fetch_key_least:ensures/5»]
+        simp [run, Erlang.erlang.«element/2», sub hsub]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -3017,7 +3060,8 @@ defmodule STTDescrProofsTest do
 
     law(map_fetch_key_badkey(map, key, depth, node),
       requires:
-        arrows_static?(map, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and is_atom(key) and
+        arrows_static?(map, {depth, node}) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and is_atom(key) and
           Descr.subtype?(map, Descr.open_map()) and not Descr.empty?(map),
       ensures:
         Descr.map_fetch_key(map, key) == :badkey ==
@@ -3027,8 +3071,40 @@ defmodule STTDescrProofsTest do
       -- precondition from its own bound.
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
-      simp only [Lynx.apply_eq, «map_fetch_key_badkey:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
+      simp only [Lynx.apply_eq, «map_fetch_key_badkey:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+        Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.2
+      rotate_left
+      -- Any recursive node: the fetch runs over the leveled classes of the node's group.
+      · obtain ⟨⟨⟨⟨hs, -⟩, hi⟩, -⟩, -⟩ := checked
+        obtain ⟨a, rfl⟩ : ∃ a : String, key = .atom a := by
+          cases key <;> simp [Erlang.erlang.«is_atom/1»] at hi
+          exact ⟨_, rfl⟩
+        obtain ⟨K, law⟩ := Nest.g_fetch_key_badkey canonical_node rn d canonical_map (by simpa using hs) a
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «map_fetch_key_badkey:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at r
+        obtain ⟨⟨-, hmap⟩, hne⟩ := r
+        rw [show Elixir.Module.Types.Descr.«open_map/0» = .ok Nest.gMapTop from rfl, Lynx.Except.ok_bind] at hmap
+        obtain ⟨eb, reb⟩ : ∃ eb, Elixir.Module.Types.Descr.«empty?/1»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') map = .ok eb := by
+          cases h : Elixir.Module.Types.Descr.«empty?/1» (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') map with
+          | error _ => rw [h] at hne; cases hne
+          | ok r => exact ⟨r, rfl⟩
+        rw [reb, Lynx.Except.ok_bind] at hne
+        have ef : eb = .atom "false" := by
+          revert hne
+          unfold Erlang.erlang.«not/1»
+          split <;> intro h <;> first | rfl | (simp at h)
+        subst ef
+        obtain ⟨res, O, s, run, rom, sub, ⟨rfl, rfl⟩ | ⟨rfl, e, rfl⟩⟩ := law depth' hm hmap reb
+        · simp only [Lynx.apply_eq, «map_fetch_key_badkey:ensures/4»]
+          simp [run, Erlang.erlang.«==/2», Elixir.Module.Types.Descr.«term/0», rom, sub,
+            Erlang.erlang.«not/1», Lynx.Term.true, boolAtom]
+        · simp only [Lynx.apply_eq, «map_fetch_key_badkey:ensures/4»]
+          simp [run, Erlang.erlang.«==/2», Elixir.Module.Types.Descr.«term/0», rom, sub,
+            Erlang.erlang.«not/1», Lynx.Term.true, boolAtom]
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
