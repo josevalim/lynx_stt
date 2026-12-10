@@ -6348,7 +6348,7 @@ defmodule STTDescrProofsTest do
     law(map_put_gradual_upper(map, key, value, depth, node),
       requires:
         arrows_gradual?(map, {depth + 1, node}) and arrows_gradual?(key, {depth, node}) and
-          arrows_gradual?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and
+          arrows_gradual?(value, {depth, node}) and (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           match?({:ok, _}, Descr.map_put(map, key, value)) and
           match?(
             {:ok, _},
@@ -6380,8 +6380,41 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.2
+      rotate_left
+      -- Any recursive node: the key and its upper bound split into static splits, the first selecting the keys of
+      -- the second, and a second deep invariant covers the updates at both, where the dynamic update at the key holds
+      -- the update at its upper bound.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        obtain ⟨K, law⟩ := Nest.g_put_gradual_upperGK canonical_node rn d canonical_map canonical_key canonical_value
+          ⟨bound, fun m hm => by
+            have r := requires m hm
+            simp only [Lynx.apply_eq, «map_put_gradual_upper:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+              Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+            simpa using r.1.1.1.1.1⟩
+          ⟨bound, fun m hm => by
+            have r := requires m hm
+            simp only [Lynx.apply_eq, «map_put_gradual_upper:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+              Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+            simpa using r.1.1.1.1.2⟩
+          ⟨bound, fun m hm => by
+            have r := requires m hm
+            simp only [Lynx.apply_eq, «map_put_gradual_upper:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+              Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+            simpa using r.1.1.1.2⟩
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «map_put_gradual_upper:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+        obtain ⟨⟨-, hput⟩, hputU⟩ := r
+        obtain ⟨res, run, rfl | ⟨R, rfl, u, um, uk, uv, r', hu, hum, huk, huv, hr, rfl | ⟨Y, rfl, sub⟩⟩⟩ := law depth' hm
+        · rw [run] at hput; simp at hput
+        · simp [hum, huk, huv, hr] at hputU
+        simp only [Lynx.apply_eq, «map_put_gradual_upper:ensures/5»]
+        simp [run, Erlang.erlang.«element/2», hu, hum, huk, huv, hr, sub, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -15638,7 +15671,7 @@ defmodule STTDescrProofsTest do
     law(map_put_upper_key(map, key, value, depth, node),
       requires:
         arrows_gradual?(map, {depth + 1, node}) and arrows_gradual?(key, {depth, node}) and
-          arrows_gradual?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and
+          arrows_gradual?(value, {depth, node}) and (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           match?({:ok, _}, Descr.map_put(map, key, value)),
       ensures:
         case Descr.map_put(map, Descr.upper_bound(key), value) do
@@ -15655,8 +15688,49 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.2
+      rotate_left
+      -- Any recursive node: the key and its upper bound split into static splits, the first selecting the keys of
+      -- the second, and a second deep invariant covers the updates at both, where both parts of the put at the key
+      -- hold in the parts of the put at its upper bound.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        obtain ⟨K, law⟩ := Nest.g_put_upper_keyGK canonical_node rn d canonical_map canonical_key canonical_value
+          ⟨bound, fun m hm => by
+            have r := requires m hm
+            simp only [Lynx.apply_eq, «map_put_upper_key:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+              Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+            simpa using r.1.1.1.1⟩
+          ⟨bound, fun m hm => by
+            have r := requires m hm
+            simp only [Lynx.apply_eq, «map_put_upper_key:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+              Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+            simpa using r.1.1.1.2⟩
+          ⟨bound, fun m hm => by
+            have r := requires m hm
+            simp only [Lynx.apply_eq, «map_put_upper_key:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+              Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+            simpa using r.1.1.2⟩
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «map_put_upper_key:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+        obtain ⟨-, hput⟩ := r
+        obtain ⟨R, run⟩ : ∃ R, Elixir.Module.Types.Descr.«map_put/3»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') map key value = .ok (.tuple #[.atom "ok", R]) := by
+          cases h : Elixir.Module.Types.Descr.«map_put/3» (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth')
+              map key value with
+          | error _ => rw [h] at hput; cases hput
+          | ok r =>
+            rw [h, Lynx.Except.ok_bind] at hput
+            split at hput
+            · rename_i a; exact ⟨a, rfl⟩
+            · simp at hput
+        obtain ⟨ub, R₂, run₂, sub⟩ := law depth' hm R run
+        simp only [Lynx.apply_eq, «map_put_upper_key:ensures/5»]
+        simp [run, ub, run₂, sub, Erlang.erlang.«element/2», Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
