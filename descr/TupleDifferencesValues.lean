@@ -4296,39 +4296,6 @@ theorem fieldC_empty (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (
     exact ⟨b, run m hm, fun N hx hS' => ⟨fun h => (ex N hx hS').mpr fun p v => h p (ptOk_map ks v),
       fun hb p ok => (ex N hx hS').mp hb p (ok.2.2.2.2.1 rfl)⟩⟩
 
-/-- `fieldC_empty` with no seen set, on kinds exact only there. -/
-theorem fieldC_emptyZ (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H) {m : Nat} (hm : K ≤ m)
-    {name : String} {x : Term} (fx : FieldC Fn TF LF MF name x) (hS : name = "fun" → FS []) :
-    ∃ b : Bool, Elixir.Module.Types.Descr.«empty_key?/3» (D m) (.atom name) x (.map []) = .ok (boolAtom b) ∧
-      ∀ N, lh x < N → SafeN N [] →
-        ((∀ p, PtOkC TV LV MV FV name p → dn name (some x) p = Bool.false) → b = Bool.true) ∧
-        (b = Bool.true → ∀ p, PtOkC TV LV MV FV name p → dn name (some x) p = Bool.false) := by
-  rcases fieldC_cases fx with rfl | rfl | rfl | rfl | rfl | rfl
-  · refine ⟨Bool.false, by simp [Elixir.Module.Types.Descr.«empty_key?/3», boolAtom], fun N _ _ => ⟨fun h => ?_,
-      fun h => by cases h⟩⟩
-    obtain ⟨i, lt, hi⟩ := bit_point (fieldC_bitmap fx)
-    have := h (i, .nil, fun _ => Bool.true) ⟨resp_const _, fun _ => lt, by simp, by simp, by simp, by simp⟩
-    simp [dn_bitmap, hi] at this
-  · refine ⟨Bool.false, by simp [Elixir.Module.Types.Descr.«empty_key?/3», boolAtom], fun N _ _ => ⟨fun h => ?_,
-      fun h => by cases h⟩⟩
-    obtain ⟨⟨p₀, S₀, e, -⟩, q, hq⟩ := fieldC_atom fx
-    have := h (0, q, fun _ => Bool.true) ⟨resp_const _, by simp, by simp, by simp, by simp, by simp⟩
-    simp [dn_atom, hq] at this
-  · obtain ⟨comp, total⟩ := fc.empty [] (fieldC_fun fx) (hS rfl) hm
-    obtain ⟨b, run, snd⟩ := total hH
-    refine ⟨b, run, fun N hx hS' => ⟨fun h => ?_, fun hb p ok => snd N hx hS' hb p ok.1 (ok.2.2.2.2.2 rfl)⟩⟩
-    have := (comp N hx hS' fun p r f => h p (ptOk_fun r f)).symm.trans run
-    cases b <;> simp_all [boolAtom]
-  · obtain ⟨b, run, ex⟩ := ks.l.empty [] (fieldC_list fx)
-    exact ⟨b, run m hm, fun N hx hS' => ⟨fun h => (ex rfl).mpr fun p v => h p (ptZ_list ks v),
-      fun hb p ok => (ex rfl).mp hb p (ok.2.2.1 rfl)⟩⟩
-  · obtain ⟨b, run, ex⟩ := ks.t.empty [] (fieldC_tuple fx)
-    exact ⟨b, run m hm, fun N hx hS' => ⟨fun h => (ex rfl).mpr fun p v => h p (ptZ_tuple ks v),
-      fun hb p ok => (ex rfl).mp hb p (ok.2.2.2.1 rfl)⟩⟩
-  · obtain ⟨b, run, ex⟩ := ks.m.empty [] (fieldC_map fx)
-    exact ⟨b, run m hm, fun N hx hS' => ⟨fun h => (ex rfl).mpr fun p v => h p (ptZ_map ks v),
-      fun hb p ok => (ex rfl).mp hb p (ok.2.2.2.2.1 rfl)⟩⟩
-
 /-- Fields with no points are checked empty. -/
 theorem fieldC_empty_none (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) {m : Nat} (hm : K ≤ m) {name : String}
     {x : Term} (fx : FieldC Fn TF LF MF name x) (hS : name = "fun" → FS [])
@@ -4831,21 +4798,6 @@ theorem key_bool (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH :
     exact ⟨b, ⟨fun x' h => by simp only [Option.some.injEq] at h; subst h; exact run, fun h => by simp at h,
       fun N hN hs => ex N (by have := lh_field_le hx; omega) hs⟩⟩
 
-theorem key_boolZ (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H) {m : Nat} (hm : K ≤ m)
-    {X : List (Term × Term)} (sX : DescrC Fn TF LF MF X) (hS : FS []) (name : String) :
-    ∃ b : Bool, (∀ x, mapLookup X (.atom name) = some x →
-        Elixir.Module.Types.Descr.«empty_key?/3» (D m) (.atom name) x (.map []) = .ok (boolAtom b)) ∧
-      (mapLookup X (.atom name) = none → b = Bool.true) ∧
-      ∀ N, lh (.map X) < N → SafeN N [] →
-        ((∀ p, PtOkC TV LV MV FV name p → dn name (mapLookup X (.atom name)) p = Bool.false) → b = Bool.true) ∧
-        (b = Bool.true → ∀ p, PtOkC TV LV MV FV name p → dn name (mapLookup X (.atom name)) p = Bool.false) := by
-  cases hx : mapLookup X (.atom name) with
-  | none => exact ⟨Bool.true, ⟨fun _ h => by simp at h, fun _ => rfl, fun _ _ _ => ⟨fun _ => rfl, fun _ p _ => dn_none _ _⟩⟩⟩
-  | some x =>
-    obtain ⟨b, run, ex⟩ := fieldC_emptyZ ks fc hH hm (sX.fields name x hx) (fun _ => hS)
-    exact ⟨b, ⟨fun x' h => by simp only [Option.some.injEq] at h; subst h; exact run, fun h => by simp at h,
-      fun N hN hs => ex N (by have := lh_field_le hx; omega) hs⟩⟩
-
 theorem descr_empty_run (d : Dispatcher) {X : List (Term × Term)} (static : mapLookup X (.atom "dynamic") = none)
     (nonempty : X ≠ []) {S : Term} {bt bm bl bf : Bool}
     (ht : ∀ x, mapLookup X (.atom "tuple") = some x → Elixir.Module.Types.Descr.«tuple_empty?/2» d x S = .ok (boolAtom bt))
@@ -4900,68 +4852,6 @@ theorem descr_empty (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (h
   obtain ⟨bl, rl, nl, el⟩ := key_bool ks fc hH hm sX S hS "list"
   obtain ⟨bf, rf, nf, efu⟩ := key_bool ks fc hH hm sX S hS "fun"
   have run := descr_empty_run (D m) (S := .map S) (bt := bt) (bm := bm) (bl := bl) (bf := bf) sX.static ne
-    (fun x h => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using rt x h)
-    (fun x h => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using rm x h)
-    (fun x h => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using rl x h)
-    (fun x h => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using rf x h)
-  refine ⟨_, run, fun N hN hs => ⟨fun none => ?_, fun yes name p ok => ?_⟩⟩
-  · have noA : (mapLookup X (.atom "atom")).isSome = Bool.false := by
-      cases h : mapLookup X (.atom "atom") with
-      | none => rfl
-      | some x =>
-        obtain ⟨p, ok, hp⟩ := atom_full sX h
-        have := none "atom" p ok; rw [h, hp] at this; cases this
-    have noB : (mapLookup X (.atom "bitmap")).isSome = Bool.false := by
-      cases h : mapLookup X (.atom "bitmap") with
-      | none => rfl
-      | some x =>
-        obtain ⟨p, ok, hp⟩ := bitmap_full sX h
-        have := none "bitmap" p ok; rw [h, hp] at this; cases this
-    rw [noA, noB, (et N hN hs).1 (none "tuple"), (em N hN hs).1 (none "map"), (el N hN hs).1 (none "list"),
-      (efu N hN hs).1 (none "fun")]
-    simp
-  · simp only [Bool.and_eq_true, Bool.not_eq_true', Option.isSome_eq_false_iff, Option.isNone_iff_eq_none,
-      Bool.or_eq_true] at yes
-    obtain ⟨⟨⟨⟨⟨hA, hB⟩, yt⟩, ym⟩, yl⟩, yf⟩ := yes
-    by_cases mem : name ∈ names
-    rotate_left
-    · have : mapLookup X (.atom name) = none := by
-        cases h : mapLookup X (.atom name) with
-        | none => rfl
-        | some x =>
-          obtain ⟨name', m', e⟩ := sX.keys _ (by rw [h]; rfl)
-          simp only [Term.atom.injEq] at e; subst e; exact absurd m' mem
-      rw [this, dn_none]
-    have kindCase : ∀ {b : Bool}, (mapLookup X (.atom name) = none ∨ b = Bool.true) →
-        (b = Bool.true → dn name (mapLookup X (.atom name)) p = Bool.false) →
-        dn name (mapLookup X (.atom name)) p = Bool.false := fun h k => by
-      rcases h with h | h
-      · rw [h, dn_none]
-      · exact k h
-    rcases names_mem mem with rfl | rfl | rfl | rfl | rfl | rfl
-    · rw [hB, dn_none]
-    · rw [hA, dn_none]
-    · exact kindCase yf fun h => (efu N hN hs).2 h p ok
-    · exact kindCase yl fun h => (el N hN hs).2 h p ok
-    · exact kindCase yt fun h => (et N hN hs).2 h p ok
-    · exact kindCase ym fun h => (em N hN hs).2 h p ok
-
-/-- `descr_empty` with no seen set, on kinds exact only there. -/
-theorem descr_emptyZ (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H) {m : Nat} (hm : K ≤ m)
-    {X : List (Term × Term)} (sX : DescrC Fn TF LF MF X) (hS : FS []) :
-    ∃ b : Bool, Elixir.Module.Types.Descr.«empty_seen?/2» (D m) (.map X) (.map []) = .ok (boolAtom b) ∧
-      ∀ N, lh (.map X) < N → SafeN N [] →
-        ((∀ name p, PtOkC TV LV MV FV name p → dn name (mapLookup X (.atom name)) p = Bool.false) → b = Bool.true) ∧
-        (b = Bool.true → ∀ name p, PtOkC TV LV MV FV name p → dn name (mapLookup X (.atom name)) p = Bool.false) := by
-  by_cases ne : X = []
-  · subst ne
-    exact ⟨Bool.true, by simpa [boolAtom] using empty_none_seen (D m) (.map []),
-      fun _ _ _ => ⟨fun _ => rfl, fun _ name p _ => by simp [mapLookup, dn_none]⟩⟩
-  obtain ⟨bt, rt, nt, et⟩ := key_boolZ ks fc hH hm sX hS "tuple"
-  obtain ⟨bm, rm, nm, em⟩ := key_boolZ ks fc hH hm sX hS "map"
-  obtain ⟨bl, rl, nl, el⟩ := key_boolZ ks fc hH hm sX hS "list"
-  obtain ⟨bf, rf, nf, efu⟩ := key_boolZ ks fc hH hm sX hS "fun"
-  have run := descr_empty_run (D m) (S := .map []) (bt := bt) (bm := bm) (bl := bl) (bf := bf) sX.static ne
     (fun x h => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using rt x h)
     (fun x h => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using rm x h)
     (fun x h => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using rl x h)
@@ -5554,24 +5444,6 @@ theorem fieldC_disj (ks : Kinds K TF LF MF TV LV MV) {name : String} (nm : LazyK
   · obtain ⟨b, run, ex⟩ := ks.l.disj S (fieldC_list fx) (fieldC_list fy)
     exact ⟨b, run, fun N hx hy hS => (ex N hx hy hS).trans
       ⟨fun h p ok => h p (ok.2.2.1 rfl), fun h p v => h p (ptOk_list ks v)⟩⟩
-
-/-- `fieldC_disj` with no seen set, on kinds exact only there. -/
-theorem fieldC_disjZ (ks : KindsZ K TF LF MF TV LV MV) {name : String} (nm : LazyKey (.atom name)) {x y : Term}
-    (fx : FieldC Fn TF LF MF name x) (fy : FieldC Fn TF LF MF name y) :
-    ∃ b : Bool, (∀ m, K ≤ m →
-        Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) (.atom name) x y (.map []) = .ok (boolAtom b)) ∧
-      ∀ N, lh x < N → lh y < N → SafeN N [] →
-        (b = Bool.true ↔ ∀ p, PtOkC TV LV MV FV name p → (dn name (some x) p && dn name (some y) p) = Bool.false) := by
-  rcases nm with h | h | h <;> cases h
-  · obtain ⟨b, run, ex⟩ := ks.m.disj [] (fieldC_map fx) (fieldC_map fy)
-    exact ⟨b, run, fun N hx hy hS => (ex rfl).trans
-      ⟨fun h p ok => h p (ok.2.2.2.2.1 rfl), fun h p v => h p (ptZ_map ks v)⟩⟩
-  · obtain ⟨b, run, ex⟩ := ks.t.disj [] (fieldC_tuple fx) (fieldC_tuple fy)
-    exact ⟨b, run, fun N hx hy hS => (ex rfl).trans
-      ⟨fun h p ok => h p (ok.2.2.2.1 rfl), fun h p v => h p (ptZ_tuple ks v)⟩⟩
-  · obtain ⟨b, run, ex⟩ := ks.l.disj [] (fieldC_list fx) (fieldC_list fy)
-    exact ⟨b, run, fun N hx hy hS => (ex rfl).trans
-      ⟨fun h p ok => h p (ok.2.2.1 rfl), fun h p v => h p (ptZ_list ks v)⟩⟩
 
 /-- Fields the disjointness walk leaves share no point. -/
 theorem walk_disj_sem (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H) {S : List (Term × Term)}

@@ -950,36 +950,6 @@ theorem pair_step {a rest N : Term} (h : Elixir.STTDescrProofsTest.«map_pairs?/
       exact second rfl h
     · exact (cons_nil_false h).elim
 
-section
-variable {t : Term} {d : Nat}
-
-theorem map_pairs_canon (tn : TLN t) : ∀ (P : Term), Canonical P → Elixir.STTDescrProofsTest.«map_pairs?/2» P
-    (.tuple #[.integer d, t]) = .ok (.atom "true") → ∃ fs, P = Term.list fs ∧ ∀ p ∈ fs, CPair (level t (d + 1)).E p
-  | .cons a rest, c, h => by
-    obtain ⟨pa, hr⟩ := pair_step h
-    obtain ⟨fs, rfl, hfs⟩ := map_pairs_canon tn rest (canon_cons c).2 hr
-    refine ⟨a :: fs, rfl, fun p hp => ?_⟩
-    rcases List.mem_cons.mp hp with rfl | hp
-    · have ca := (canon_cons c).1
-      rcases pa with ⟨s, v, b, rfl, hv⟩ | ⟨ks, v, rfl, hks, hv⟩
-      · have cv : Canonical v := canon_tuple (canon_tuple ca (.tuple #[v, boolAtom b]) (by simp)) v (by simp)
-        exact Or.inl ⟨s, v, b, rfl, Or.inl (arrows_static_ok hv cv)⟩
-      · have cv : Canonical v := canon_tuple ca v (by simp)
-        exact Or.inr ⟨ks, v, rfl, hks, Or.inl (arrows_static_ok hv cv)⟩
-    · exact hfs p hp
-  | .nil, _, _ => ⟨[], rfl, by simp⟩
-  | .integer _, _, h | .float _, _, h | .atom _, _, h | .reference _, _, h | .function _ _ _ _ _, _, h | .pid _, _, h
-  | .tuple _, _, h | .map _, _, h | .bitstring _ _ _, _, h => by
-    rw [Elixir.STTDescrProofsTest.«map_pairs?/2».eq_def] at h
-    cases nil_of_eq h
-
-
-/-- Pairs that `map_pairs?/2` accepts at a nesting are pairs of constructors one level up. -/
-theorem map_pairs_ok (P : Term) (h : Elixir.STTDescrProofsTest.«map_pairs?/2» P (.tuple #[.integer d, t]) =
-    .ok (.atom "true")) (c : Canonical P := by assumption) (tn : TLN t := by assumption) : ∃ fs, P = Term.list fs ∧ ∀ p ∈ fs, CPair (level t (d + 1)).E p :=
-  map_pairs_canon tn P c h
-
-end
 
 theorem kind_in_run (s : String) : ∀ ks : List Term, (∀ k ∈ ks, ∃ s', k = .atom s') →
     ∃ b : Bool, Elixir.STTDescrProofsTest.«kind_in?/2» (Term.list ks) (.atom s) = .ok (boolAtom b) ∧
@@ -1200,46 +1170,10 @@ theorem sub_of_maps {A B : Term} {QA QB : MW (level t n).V → Prop} (hA : MapsO
   obtain ⟨w, hw⟩ := pt_map p (hA.2.1 p hp)
   exact (hB.2.2 p w hw).mpr (h w ((hA.2.2 p w hw).mp hp))
 
-theorem maps_of_sub {A B : Term} {QA QB : MW (level t n).V → Prop} (hA : MapsOf t n A QA) (hB : MapsOf t n B QB)
-    (h : SubN t n A B) : ∀ w, QA w → QB w := fun w q =>
-  (hB.2.2 _ w (mapOf_mpt w)).mp (h _ ((hA.2.2 _ w (mapOf_mpt w)).mpr q))
-
-theorem some_map {C : Term} {Q : MW (level t n).V → Prop} (hC : MapsOf t n C Q)
-    (ne : ¬∀ p : PN t n, ¬denD C p) : ∃ w, Q w := by
-  obtain ⟨p, hp⟩ := Classical.not_forall.mp ne
-  have hp := Classical.not_not.mp hp
-  obtain ⟨w, hw⟩ := pt_map p (hC.2.1 p hp)
-  exact ⟨w, (hC.2.2 p w hw).mp hp⟩
-
 theorem sub_true {A B : Term} {QA QB : MW (level t n).V → Prop} (hA : MapsOf t n A QA) (hB : MapsOf t n B QB)
     (h : ∀ w, QA w → QB w) {m : Nat} (hm : (level t n).K + 23 ≤ m) :
     Elixir.Module.Types.Descr.«subtype?/2» (D m) A B = .ok (.atom "true") := by
   rw [next_sub hA.1 hB.1 hm, bp_true.mpr (sub_of_maps hA hB h)]; rfl
-
-/-- `open_map/1` of one atom key with a field. -/
-theorem single_atom (s : String) {T : Term} (b : Bool) (he : (level t n).E T) (m : Nat) :
-    ∃ H, Elixir.Module.Types.Descr.«open_map/1» (D (m + 1)) (Term.list [.tuple #[.atom s, .tuple #[T, boolAtom b]]]) =
-      .ok H ∧ MapsOf t n H (fun w => FieldSem (level t n).den (.tuple #[T, boolAtom b]) (w (.atom s))) := by
-  have hv := (level t n).lef.static he
-  cases b
-  · obtain ⟨k, run, key⟩ := open_map_run s hv m
-    refine ⟨_, run, mapsOf_congr (mapsOf_one _ (mleaf_field (Or.inl rfl) (fieldsV_req he) key)) fun w => ?_⟩
-    rw [mt_open_at he s k w, fieldSem_mk]
-    simp
-  · obtain ⟨k, run, key⟩ := open_map_opt s hv m
-    refine ⟨_, run, mapsOf_congr (mapsOf_one _ (mleaf_field (Or.inl rfl) (fieldsV_opt he) key)) fun w => ?_⟩
-    rw [mt_open_opt he s k w, fieldSem_mk]
-    simp [OkAt]
-
-/-- `open_map/1` of one domain kind. -/
-theorem single_kind {d : String} (hd : d ∈ domainKinds) {U : Term} (he : (level t n).E U) (m : Nat) :
-    ∃ H, Elixir.Module.Types.Descr.«open_map/1» (D (m + 1)) (Term.list [.tuple #[Term.list [.atom d], U]]) = .ok H ∧
-      MapsOf t n H (fun w => (d = "atom" → ∀ s, OkAt (level t n).den U (w (.atom s))) ∧
-        ∀ k i, domKind k = d → OkAt (level t n).den U (w (.dom k i))) := by
-  obtain ⟨k, run, key⟩ := open_map_dom hd ((level t n).lef.static he) he m
-  have fb : MField (level t n).E (.tuple #[.integer k, fieldsTerm (domL d U), .nil]) :=
-    mleaf_field (Or.inr (Or.inr ⟨_, rfl, domsV_domL d he⟩)) (l := []) ⟨by simp, by simp⟩ key
-  exact ⟨_, run, mapsOf_congr (mapsOf_one _ fb) fun w => mt_dom he k w⟩
 
 theorem ckind_open {tag : String} {fs : List Term} {s : String} {o : Option V}
     (h : CKind den tag fs s o) : CKind den "open" fs s o := by
@@ -1295,173 +1229,7 @@ theorem ckind_iff {tag : String} {fs : List Term} {s : String} {U : Term}
 
 end
 
-section
-variable {t : Term} {d : Nat}
 
-theorem ctor_closed_open_core {fs : List Term} (h : ∀ p ∈ fs, CPair (level t (d + 1)).E p) {m : Nat}
-    (hm : (level t (d + 1)).K + 24 ≤ m) (depth node : Term) :
-    Elixir.STTDescrProofsTest.«map_constructor_closed_open:ensures/3» (D (m + 1)) (Term.list fs) depth node =
-      .ok (.atom "true") := by
-  obtain ⟨C, rC, hC⟩ := descr_maps (m := m) (by omega) "closed" (Or.inr rfl) fs h
-  obtain ⟨O, rO, hO⟩ := descr_maps (m := m) (by omega) "open" (Or.inl rfl) fs h
-  simp [Elixir.STTDescrProofsTest.«map_constructor_closed_open:ensures/3», Elixir.Module.Types.Descr.«closed_map/1»,
-    Elixir.Module.Types.Descr.«open_map/1», rC, rO, sub_true hC hO (fun w q => csem_open q) (m := m + 1) (by omega)]
-
-theorem ctor_atom_core {tag : String} (ht : tag = "open" ∨ tag = "closed") {fs : List Term}
-    (h : ∀ p ∈ fs, CPair (level t (d + 1)).E p) (s : String) {m : Nat} (hm : (level t (d + 1)).K + 24 ≤ m) (depth node : Term) :
-    Elixir.STTDescrProofsTest.«map_constructor_atom:ensures/5» (D (m + 1)) (.atom tag) (Term.list fs) (.atom s)
-      depth node = .ok (.atom "true") := by
-  obtain ⟨C, rC, hC⟩ := descr_maps (m := m) (by omega) tag ht fs h
-  obtain ⟨T, b, rA, eT, iA⟩ := atom_field_run (level t (d + 1)).lef.optBase tag ht s fs h
-  obtain ⟨H, rH, hH⟩ := single_atom (t := t) (n := d + 1) s b eT m
-  simp [Elixir.STTDescrProofsTest.«map_constructor_atom:ensures/5», construct_run tag ht, rC, rA (m + 1) (by omega), rH,
-    sub_true hC hH (fun w q => (iA _).mpr (q.1 s)) (m := m + 1) (by omega)]
-
-theorem ctor_kind_core {tag : String} (ht : tag = "open" ∨ tag = "closed") {fs : List Term}
-    (h : ∀ p ∈ fs, CPair (level t (d + 1)).E p) {kind : String} (hk : kind ∈ domainKinds) (na : kind ≠ "atom") {m : Nat}
-    (hm : (level t (d + 1)).K + 24 ≤ m) (depth node : Term) :
-    Elixir.STTDescrProofsTest.«map_constructor_kind:ensures/5» (D (m + 1)) (.atom tag) (Term.list fs) (.atom kind)
-      depth node = .ok (.atom "true") := by
-  obtain ⟨C, rC, hC⟩ := descr_maps (m := m) (by omega) tag ht fs h
-  obtain ⟨U, rU, eU, dU⟩ := domain_value_run (level t (d + 1)).lef.optBase tag ht kind fs h
-  obtain ⟨H, rH, hH⟩ := single_kind (t := t) (n := d + 1) hk eU m
-  simp [Elixir.STTDescrProofsTest.«map_constructor_kind:ensures/5», construct_run tag ht, rC, rU (m + 1) (by omega), rH,
-    sub_true hC hH (fun w q => ⟨fun e => absurd e na, fun k i e => by
-      subst e; exact (ckind_iff dU _).mp (q.2 k i)⟩) (m := m + 1) (by omega)]
-
-theorem not_empty_of {C : Term} {Q : MW (level t (d + 1)).V → Prop} (hC : MapsOf t (d + 1) C Q) {M : Nat}
-    (hM : (level t (d + 1)).K + 23 ≤ M)
-    (r : (Elixir.Module.Types.Descr.«empty?/1» (D M) C >>= fun y => Erlang.erlang.«not/1» y) = .ok (.atom "true")) :
-    ∃ w, Q w := by
-  rw [next_empty hC.1 hM, Lynx.Except.ok_bind] at r
-  refine some_map hC fun h => ?_
-  rw [bp_true.mpr h] at r
-  simp [boolAtom, Erlang.erlang.«not/1»] at r
-
-theorem sub_of_true {A B : Term} {QA QB : MW (level t (d + 1)).V → Prop} (hA : MapsOf t (d + 1) A QA)
-    (hB : MapsOf t (d + 1) B QB) {M : Nat} (hM : (level t (d + 1)).K + 23 ≤ M)
-    (r : Elixir.Module.Types.Descr.«subtype?/2» (D M) A B = .ok (.atom "true")) : ∀ w, QA w → QB w := by
-  rw [next_sub hA.1 hB.1 hM] at r
-  exact maps_of_sub hA hB (bp_true.mp (boolAtom_inj (q := Bool.true) (Except.ok.inj r)))
-
-theorem ctor_atom_least_core {tag : String} (ht : tag = "open" ∨ tag = "closed") {fs : List Term}
-    (h : ∀ p ∈ fs, CPair (level t (d + 1)).E p) (s : String) {v : Term} (ev : (level t (d + 1)).E v) (o : Bool) {m : Nat}
-    (hm : (level t (d + 1)).K + 24 ≤ m)
-    (r1 : (Elixir.STTDescrProofsTest.«construct/2» (D (m + 1)) (.atom tag) (Term.list fs) >>= fun x =>
-      Elixir.Module.Types.Descr.«empty?/1» (D (m + 1)) x >>= fun y => Erlang.erlang.«not/1» y) = .ok (.atom "true"))
-    (r2 : (Elixir.STTDescrProofsTest.«construct/2» (D (m + 1)) (.atom tag) (Term.list fs) >>= fun x =>
-      Elixir.Module.Types.Descr.«open_map/1» (D (m + 1)) (Term.list [.tuple #[.atom s, .tuple #[v, boolAtom o]]]) >>=
-        fun y => Elixir.Module.Types.Descr.«subtype?/2» (D (m + 1)) x y) = .ok (.atom "true")) (depth node : Term) :
-    Elixir.STTDescrProofsTest.«map_constructor_atom_least:ensures/7» (D (m + 1)) (.atom tag) (Term.list fs) (.atom s)
-      v (boolAtom o) depth node = .ok (.atom "true") := by
-  obtain ⟨C, rC, hC⟩ := descr_maps (m := m) (by omega) tag ht fs h
-  obtain ⟨T, b, rA, eT, iA⟩ := atom_field_run (level t (d + 1)).lef.optBase tag ht s fs h
-  obtain ⟨H, rH, hH⟩ := single_atom (t := t) (n := d + 1) s o ev m
-  rw [construct_run tag ht, rC, Lynx.Except.ok_bind] at r1 r2
-  rw [rH, Lynx.Except.ok_bind] at r2
-  obtain ⟨w, hw⟩ := not_empty_of hC (by omega) r1
-  have inc := sub_of_true hC hH (by omega) r2
-  -- every value of the field is a value of the type
-  have sem : ∀ x, (level t (d + 1)).den T x → (level t (d + 1)).den v x := by
-    intro x hx
-    have hs := inc _ (csem_set hw s ((iA (some x)).mp ((fieldSem_mk).mpr (Or.inr ⟨x, rfl, hx⟩))))
-    rw [fieldSem_mk] at hs
-    simp [setK] at hs
-    exact hs
-  -- an optional field allows no value, which only an optional field of the type allows
-  have opt : o = Bool.true ∨ b = Bool.false := by
-    cases b
-    · exact Or.inr rfl
-    · have hs := inc _ (csem_set hw s ((iA none).mp ((fieldSem_mk).mpr (Or.inl ⟨rfl, rfl⟩))))
-      rw [fieldSem_mk] at hs
-      simp [setK] at hs
-      exact Or.inl hs
-  have sub := (level t (d + 1)).lef.subc eT ev sem (m + 1) (by omega)
-  simp only [Elixir.STTDescrProofsTest.«map_constructor_atom_least:ensures/7», rA (m + 1) (by omega), Lynx.Except.ok_bind]
-  rcases opt with rfl | rfl
-  · cases b <;> simp [Erlang.erlang.«element/2», sub, boolAtom, Lynx.Except.orElse]
-  · cases o <;> simp [Erlang.erlang.«element/2», sub, boolAtom, Lynx.Except.orElse, Erlang.erlang.«not/1»]
-
-theorem ctor_kind_least_core {tag : String} (ht : tag = "open" ∨ tag = "closed") {fs : List Term}
-    (h : ∀ p ∈ fs, CPair (level t (d + 1)).E p) {kind : String} (hk : kind ∈ domainKinds) (na : kind ≠ "atom") {v : Term}
-    (ev : (level t (d + 1)).E v) {m : Nat} (hm : (level t (d + 1)).K + 24 ≤ m)
-    (r1 : (Elixir.STTDescrProofsTest.«construct/2» (D (m + 1)) (.atom tag) (Term.list fs) >>= fun x =>
-      Elixir.Module.Types.Descr.«empty?/1» (D (m + 1)) x >>= fun y => Erlang.erlang.«not/1» y) = .ok (.atom "true"))
-    (r2 : (Elixir.STTDescrProofsTest.«construct/2» (D (m + 1)) (.atom tag) (Term.list fs) >>= fun x =>
-      Elixir.Module.Types.Descr.«open_map/1» (D (m + 1)) (Term.list [.tuple #[Term.list [.atom kind], v]]) >>=
-        fun y => Elixir.Module.Types.Descr.«subtype?/2» (D (m + 1)) x y) = .ok (.atom "true")) (depth node : Term) :
-    Elixir.STTDescrProofsTest.«map_constructor_kind_least:ensures/6» (D (m + 1)) (.atom tag) (Term.list fs)
-      (.atom kind) v depth node = .ok (.atom "true") := by
-  obtain ⟨C, rC, hC⟩ := descr_maps (m := m) (by omega) tag ht fs h
-  obtain ⟨U, rU, eU, dU⟩ := domain_value_run (level t (d + 1)).lef.optBase tag ht kind fs h
-  obtain ⟨H, rH, hH⟩ := single_kind (t := t) (n := d + 1) hk ev m
-  rw [construct_run tag ht, rC, Lynx.Except.ok_bind] at r1 r2
-  rw [rH, Lynx.Except.ok_bind] at r2
-  obtain ⟨w, hw⟩ := not_empty_of hC (by omega) r1
-  have inc := sub_of_true hC hH (by omega) r2
-  obtain ⟨k, hkd⟩ := exists_domKind hk na
-  subst hkd
-  have sem : ∀ x, (level t (d + 1)).den U x → (level t (d + 1)).den v x := by
-    intro x hx
-    have hs := (inc _ (csem_setD hw k ((ckind_iff dU _).mpr (Or.inr ⟨x, rfl, hx⟩)))).2 k 0 rfl
-    simp [setD, OkAt] at hs
-    exact hs
-  simp [Elixir.STTDescrProofsTest.«map_constructor_kind_least:ensures/6», rU (m + 1) (by omega),
-    (level t (d + 1)).lef.subc eU ev sem (m + 1) (by omega)]
-
-end
-
-section
-variable {t : Term} {n : Nat}
-
-/-- The maps of `empty_map/0`: no key holds a value. -/
-theorem empty_map_maps : MapsOf t n (.map [(.atom "map", .tuple #[.integer (-288230376038284242), .atom "closed", .nil])])
-    (CSem (level t n).den "closed" []) := by
-  have key : KeyOk (.tuple #[.integer (-288230376038284242), .atom "closed", fieldsTerm []]) := by
-    intro k tag l e
-    obtain ⟨e₁, e₂, -⟩ := tuple3_inj e
-    simp only [Term.integer.injEq, Term.atom.injEq] at e₁ e₂
-    subst e₁ e₂
-    exact ⟨fun _ => by decide, fun h => absurd h (by decide)⟩
-  have g : TagV (level t n).E (.atom "closed") := Or.inr (Or.inl rfl)
-  have sl : FieldsV (level t n).E [] := ⟨by simp, by simp⟩
-  refine mapsOf_congr (mapsOf_one _ (mleaf_field g sl key)) fun w => ?_
-  simp only [MT, mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some, Option.some.injEq,
-    exists_eq_left', equalExact_eq_decide]
-  rw [show (Term.nil : Term) = fieldsTerm [] from rfl, denMF_leaf (level t n).lef.optBase sl g]
-  have none : ∀ (s : String) (o : Option (level t n).V), CKind (level t n).den "closed" [] s o ↔ o = none := by
-    intro s o; cases o <;> simp [CKind, DomAny]
-  constructor
-  · intro ms
-    refine ⟨fun s => ?_, fun k i => (none _ _).mpr ?_⟩
-    · have := ms.atoms s
-      unfold FSem at this
-      simp only [mapLookup, List.find?_nil, Option.map_none, tagSem_atom, equalExact_eq_decide] at this
-      unfold CAtom
-      simp only [fieldsRev, List.filter_nil, List.reverse_nil, USort.lk_nil]
-      exact (none _ _).mpr (by simpa using this)
-    · have := ms.doms k i; rw [tagSem_atom] at this; simpa using this
-  · rintro ⟨ha, hd⟩
-    refine ⟨fun s => ?_, fun k i => ?_⟩
-    · have := ha s
-      unfold CAtom at this
-      simp only [fieldsRev, List.filter_nil, List.reverse_nil, USort.lk_nil] at this
-      unfold FSem
-      simp only [mapLookup, List.find?_nil, Option.map_none, tagSem_atom, equalExact_eq_decide]
-      exact Or.inr ((none _ _).mp this)
-    · rw [tagSem_atom]; exact Or.inr ((none _ _).mp (hd k i))
-
-theorem ctor_empty_core {m : Nat} (hm : (level t n).K + 24 ≤ m) :
-    Elixir.STTDescrProofsTest.«map_constructor_empty:ensures/0» (D (m + 1)) = .ok (.atom "true") := by
-  obtain ⟨C, rC, hC⟩ := descr_maps (t := t) (n := n) (m := m) (by omega) "closed" (Or.inr rfl) [] (by simp)
-  have hE := empty_map_maps (t := t) (n := n)
-  have s1 := sub_true hE hC (fun w q => q) (m := m + 1) (by omega)
-  have s2 := sub_true hC hE (fun w q => q) (m := m + 1) (by omega)
-  simp [Elixir.STTDescrProofsTest.«map_constructor_empty:ensures/0», Elixir.Module.Types.Descr.«empty_map/0»,
-    Elixir.Module.Types.Descr.«closed_map/1», rC, Elixir.Module.Types.Descr.«equal?/2», s1, s2,
-    Erlang.erlang.«==/2»]
-
-end
 
 theorem tag_ok {tag : Term} (h : isMember tag [.atom "open", .atom "closed"] = .atom "true") :
     ∃ s, tag = .atom s ∧ (s = "open" ∨ s = "closed") := by

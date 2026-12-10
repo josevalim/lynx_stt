@@ -663,16 +663,11 @@ theorem group_inputs {node : Term} (cn : Canonical node) (rn : «recursive_node?
   obtain ⟨K, p⟩ := pk (n + 1)
   exact ⟨Nd, L, N, K, p, fun a ma ca m hm h => gg_of_gradual cn mt n p hm h ca (hx a ma)⟩
 
-/-- The depths of the laws proved for every recursive node are natural numbers, and their node is the recursive
-tuple or a recursive node. -/
-theorem depth_any {depth t : Term}
-    (h : «depth?/1» depth = .ok (.atom "true") ∧ («tuple_list_node?/1» t = .ok (.atom "true") ∨
-      «tuple_list_node?/1» t = .ok (.atom "false") ∧ «recursive_node?/1» t = .ok (.atom "true")))
-    (ct : Canonical t := by assumption) :
-    ∃ n : Nat, depth = .integer n ∧ (TLN t ∨ «recursive_node?/1» t = .ok Term.true) := by
-  obtain ⟨n, e⟩ := depth_nat h.1
-  rcases h.2 with h | ⟨-, h⟩
-  · exact ⟨n, e, Or.inl ⟨h, ct⟩⟩
-  · exact ⟨n, e, Or.inr h⟩
+/-- The depths of the laws are natural numbers, and their node is a recursive node. -/
+theorem depth_rec {depth t : Term}
+    (h : «depth?/1» depth = .ok (.atom "true") ∧ «recursive_node?/1» t = .ok (.atom "true")) :
+    ∃ n : Nat, depth = .integer n ∧ «recursive_node?/1» t = .ok Term.true :=
+  let ⟨n, e⟩ := depth_nat h.1
+  ⟨n, e, h.2⟩
 
 end Elixir.STTDescrProofsTest.Nest

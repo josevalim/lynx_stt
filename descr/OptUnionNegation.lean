@@ -1055,11 +1055,6 @@ theorem diff_term_right (d : Dispatcher) (e : Term) :
 /-- Element types of lines: the top type or basic types. -/
 def LElem (e : Term) : Prop := e = .atom "term" ∨ ∃ M, e = .map M ∧ Basic M
 
-theorem elem_lelem {e : Term} (h : ElemTerm e) : LElem e := by
-  rcases h with rfl | ⟨X, rfl, valid⟩
-  · exact Or.inl rfl
-  · exact Or.inr ⟨X, rfl, (Valid.basic valid).1⟩
-
 theorem inter_basic_u (A B : List (Term × Term)) (bA : Basic A) (bB : Basic B) :
     ∃ C, (∀ m, 0 + 1 ≤ m → Elixir.Module.Types.Descr.«bare_intersection/2» (D m) (.map A) (.map B) =
       .ok (.map C)) ∧ Basic C := by
@@ -8807,9 +8802,6 @@ theorem nestDiff (hterm : E (.atom "term")) (K : Nat) : ElemDiff (NestC E) (K + 
   · obtain ⟨C, run, nC, -⟩ := nest_diff_fold hterm (.map A) A B nA nB (Or.inl rfl)
     exact ⟨_, Or.inr ⟨C, rfl, nC⟩, fun m hm => run m (by omega)⟩
 
-theorem nest_none : NestC E (.map []) :=
-  Or.inr ⟨[], rfl, ⟨fun q h => by simp [mapLookup] at h, fun name w h => by simp [mapLookup] at h⟩⟩
-
 /-- `list_tail_unfold/1` of the top type: the top type without lists. -/
 def tailTerm : List (Term × Term) :=
   [(.atom "bitmap", .integer 255), (.atom "tuple", .tuple #[.integer 61102469, .atom "open", .nil]),
@@ -8918,13 +8910,6 @@ theorem tail_lelem : TailOk LElem := by
   · obtain ⟨T, run, bT⟩ := tail_term
     exact ⟨.map T, fun m _ => run (D m), Or.inr ⟨T, rfl, bT⟩⟩
   · exact ⟨_, fun m _ => tail_map (D m) M, Or.inr ⟨_, rfl, bM.noList⟩⟩
-
-theorem tail_nest (hterm : E (.atom "term")) : TailOk (NestC E) := by
-  intro e he
-  rcases he with rfl | ⟨M, rfl, nM⟩
-  · obtain ⟨T, run, bT⟩ := tail_term
-    exact ⟨.map T, fun m _ => run (D m), Or.inr ⟨T, rfl, Basic.nest hterm bT⟩⟩
-  · exact ⟨_, fun m _ => tail_map (D m) M, Or.inr ⟨_, rfl, nM.noList⟩⟩
 
 theorem union_term_l (d : Dispatcher) (b : Term) :
     Elixir.Module.Types.Descr.«bare_union/2» d (.atom "term") b = .ok (.atom "term") := by

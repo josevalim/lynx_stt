@@ -851,84 +851,6 @@ theorem lit_values (ef : LEF E V den tl K) {tag : Term} (g : TagV E tag) {l : Li
   · rintro ⟨w, hw, rfl⟩
     exact ((msem_at ef g l a w).mp hw).1
 
-/-- `map_fetch_key_static/3` on a map field: `:badmap` when it is empty, otherwise the field of the values at a key of
-its maps. -/
-theorem mstatic_fetch (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) {X : List (Term × Term)} {b : Term}
-    (hb : mapLookup X (.atom "map") = some b) (fb : MField E b) (a : String) :
-    ∃ res, Elixir.Module.Types.Descr.«map_fetch_key_static/3» (D (n + 3)) (.map X) (.atom a) (.atom "true") = .ok res ∧
-      ((res = .atom "badmap" ∧ ∀ w, denMF E den b w = Bool.false) ∨
-        (FieldValue E res ∧ (∃ w, denMF E den b w = Bool.true) ∧
-          ∀ o, FieldSem den res o ↔ ∃ w, denMF E den b w = Bool.true ∧ w (.atom a) = o)) := by
-  by_cases three : ∃ k x y, b = .tuple #[k, x, y]
-  · obtain ⟨k₀, x₀, y₀, e₀⟩ := three
-    obtain ⟨k, tag, l, rfl, g, sl⟩ := mfield_three fb e₀
-    have sem : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w :=
-      fun w => denMF_leaf ef.optBase sl g w
-    obtain ⟨e, run⟩ := init_total ef.mopsE ef.mdopsE ef.jopsU [] g.plain (fun e me => (sl.1 e me).2) (negs := []) (by simp)
-    have run : Elixir.Module.Types.Descr.«map_line_empty?/4» (D (n + 3)) tag (fieldsTerm l) .nil (.map []) =
-        .ok (boolAtom e) := run (n + 3) (by omega)
-    cases e
-    · -- Not empty: a map of the literal.
-      have ne : ∃ w, MSem den tag l w := Classical.byContradiction fun none => by
-        have := run.symm.trans (init_val ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ (m := n + 3) (by omega) rfl g sl (negs := []) (by simp)
-          fun w hw => absurd ⟨w, hw⟩ none)
-        simp [boolAtom] at this
-      obtain ⟨w₀, h₀⟩ := ne
-      refine ⟨fieldAt tag l a, ?_, Or.inr ⟨fieldAt_ok ef g sl a, ⟨w₀, (sem w₀).mpr h₀⟩, fun o => ?_⟩⟩
-      · unfold Elixir.Module.Types.Descr.«map_fetch_key_static/3»
-        have ff := find_val (E := E) a sl
-        simp [getMapKeys_single, hb, Elixir.Module.Types.Descr.«map_leaf_empty?/1»,
-          Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom,
-          Elixir.Module.Types.Descr.«map_fetch_field/3», ff, fieldAt]
-        cases h : mapLookup l (.atom a) <;> simp [key_tag_field g]
-      · rw [lit_values ef g a h₀]
-        exact ⟨fun ⟨w, hw, e⟩ => ⟨w, (sem w).mpr hw, e⟩, fun ⟨w, hw, e⟩ => ⟨w, (sem w).mp hw, e⟩⟩
-    · refine ⟨.atom "badmap", ?_, Or.inl ⟨rfl, fun w => ?_⟩⟩
-      · unfold Elixir.Module.Types.Descr.«map_fetch_key_static/3»
-        simp [getMapKeys_single, hb, Elixir.Module.Types.Descr.«map_leaf_empty?/1»,
-          Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
-      · cases h : denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w
-        · rfl
-        · obtain ⟨N, mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS.soundS ef.jopsU (m := n + 3) (by omega) rfl g sl (negs := []) (by simp) run w
-            ((sem w).mp h)
-          simp at mN
-  · have wb : Bdd (MLit E) b := by
-      rcases fb with ⟨k, rfl⟩ | wb
-      · exact absurd ⟨_, _, _, rfl⟩ three
-      · exact wb
-    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ rfl (m := n + 3) (by omega) wb
-    have inB : ∀ w, denMF E den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := fun w => by
-      rw [denMF_bdd wb]; exact sl w
-    cases lines with
-    | nil =>
-      refine ⟨.atom "badmap", ?_, Or.inl ⟨rfl, fun w => ?_⟩⟩
-      · unfold Elixir.Module.Types.Descr.«map_fetch_key_static/3»
-        rcases wb.shape with rfl | rfl | ⟨k, x, y, rfl⟩ | ⟨h', lit, c, u, d, rfl⟩
-        · simp [getMapKeys_single, hb, rl, Lynx.Term.isMember, Term.list]
-        · simp [getMapKeys_single, hb, rl, Lynx.Term.isMember, Term.list]
-        · exact absurd ⟨_, _, _, rfl⟩ three
-        · simp [getMapKeys_single, hb, rl, Lynx.Term.isMember, Term.list]
-      · cases h : denMF E den b w
-        · rfl
-        · simpa using (inB w).mp h
-    | cons L rest =>
-      obtain ⟨F, rF, hF, sF⟩ := mdnf_fetch ef mz hn a (L :: rest) hl
-      obtain ⟨w₀, h₀⟩ := (hl L List.mem_cons_self).2
-      refine ⟨F, ?_, Or.inr ⟨hF, ⟨w₀, (inB w₀).mpr ⟨L, List.mem_cons_self, h₀⟩⟩, fun o => ?_⟩⟩
-      · unfold Elixir.Module.Types.Descr.«map_fetch_key_static/3»
-        rcases wb.shape with rfl | rfl | ⟨k, x, y, rfl⟩ | ⟨h', lit, c, u, d, rfl⟩
-        · simp [getMapKeys_single, hb, rl, rF, Term.list]
-        · simp [getMapKeys_single, hb, rl, rF, Term.list]
-        · exact absurd ⟨_, _, _, rfl⟩ three
-        · simp [getMapKeys_single, hb, rl, rF, Term.list]
-      · rw [sF]
-        constructor
-        · rintro ⟨L', mL', w, hw, rfl⟩
-          exact ⟨w, (inB w).mpr ⟨L', mL', hw⟩, rfl⟩
-        · rintro ⟨w, hw, rfl⟩
-          obtain ⟨L', mL', hL'⟩ := (inB w).mp hw
-          exact ⟨L', mL', w, hL', rfl⟩
-
 end
 
 end Elixir.STTDescrProofsTest.Nest
@@ -942,10 +864,6 @@ variable {t : Term} {n : Nat}
 /-- Maps of values in the map field of a type. -/
 def MT (t : Term) (n : Nat) (X : List (Term × Term)) (w : MW (level t n).V) : Prop :=
   ∃ b, mapLookup X (.atom "map") = some b ∧ denMF (level t n).E (level t n).den b w = Bool.true
-
-/-- Types of maps only, with some map. -/
-def MOnly (t : Term) (n : Nat) (X : List (Term × Term)) : Prop :=
-  (∀ v : PN t n, denD (.map X) v → v.1.1 = "map") ∧ ∃ w, MT t n X w
 
 /-- The point of the next level of a map of values. -/
 noncomputable def mpt (w : MW (level t n).V) : PN t n :=
@@ -1001,103 +919,10 @@ theorem rest_map {X : List (Term × Term)} (hX : DE (level t n).E (.map X)) :
     · simp [h, dn_none]
     · simp [h]
 
-/-- `map_fetch_key/2` on static types of the next level: types holding only maps, all of them with the key, give the
-type of their values there; types holding a map without the key give `:badkey`, and others `:badmap`. -/
-theorem fetch_map {X : List (Term × Term)} (hX : DE (level t n).E (.map X)) (a : String) {m : Nat}
-    (hm : (level t n).K + 25 ≤ m) : ∃ res, Elixir.Module.Types.Descr.«map_fetch_key/2» (D m) (.map X) (.atom a) = .ok res ∧
-      ((res = .atom "badmap" ∧ ¬MOnly t n X) ∨
-        (res = .atom "badkey" ∧ MOnly t n X ∧ ∃ w, MT t n X w ∧ w (.atom a) = none) ∨
-        ∃ e, res = .tuple #[.atom "false", e] ∧ (level t n).E e ∧ MOnly t n X ∧
-          (∀ w, MT t n X w → ∃ x, w (.atom a) = some x ∧ (level t n).den e x) ∧
-          (∀ x, (level t n).den e x → ∃ w, MT t n X w ∧ w (.atom a) = some x)) := by
-  obtain ⟨k, rfl⟩ : ∃ k, m = k + 3 := ⟨m - 3, by omega⟩
-  have sX := de_map hX
-  rw [Elixir.Module.Types.Descr.«map_fetch_key/2».eq_def]
-  simp only [Erlang.maps.«take/2», sX.static]
-  have bad : ∀ r, Lynx.Dispatcher.pure (D (k + 3))
-      (.function false "Elixir.Module.Types.Descr" "-map_fetch_key/2-fun-0-" 1 #[]) #[r] =
-        Elixir.Module.Types.Descr.«-map_fetch_key/2-fun-0-/1» r := fun r => by
-    rw [Erlang.program.«Elixir.Module.Types.Descr:-map_fetch_key/2-fun-0-/1».pure]
-  cases hb : mapLookup X (.atom "map") with
-  | none =>
-    refine ⟨.atom "badmap", ?_, Or.inl ⟨rfl, fun ⟨_, w, b, h, _⟩ => by rw [hb] at h; cases h⟩⟩
-    simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Lynx.Except.andAlso, bad,
-      Elixir.Module.Types.Descr.«-map_fetch_key/2-fun-0-/1»]
-  | some b =>
-    have fb : MField (level t n).E b := fieldC_map (sX.fields "map" b hb)
-    obtain ⟨dR, sR⟩ := rest_map hX
-    have rE := next_empty dR (m := k + 3) (by omega)
-    have mt : ∀ w, MT t n X w ↔ denMF (level t n).E (level t n).den b w = Bool.true := fun w => by simp [MT, hb]
-    have only : MOnly t n X ↔ (∀ v : PN t n, ¬denD (.map (rmM X)) v) ∧
-        ∃ w, denMF (level t n).E (level t n).den b w = Bool.true := by
-      constructor
-      · rintro ⟨h₁, w, hw⟩
-        exact ⟨fun v hv => ((sR v).mp hv).2 (h₁ v ((sR v).mp hv).1), w, (mt w).mp hw⟩
-      · rintro ⟨h₁, w, hw⟩
-        exact ⟨fun v hv => Classical.byContradiction fun ne => h₁ v ((sR v).mpr ⟨hv, ne⟩), w, (mt w).mpr hw⟩
-    have key : Elixir.Module.Types.Descr.«descr_key?/2» (.map X) (.atom "map") = .ok (.atom "true") := by
-      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Term.true]
-    have mo : Elixir.Module.Types.Descr.«map_only?/1» (D (k + 3)) (.map X) =
-        .ok (boolAtom (bp (∀ v : PN t n, ¬denD (.map (rmM X)) v))) := by
-      simp only [Elixir.Module.Types.Descr.«map_only?/1», Erlang.maps.«remove/2», Lynx.Except.ok_bind, equalExact_eq_decide]
-      exact rE
-    by_cases restE : ∀ v : PN t n, ¬denD (.map (rmM X)) v
-    · rw [bp_true.mpr restE] at mo
-      obtain ⟨res, run, ⟨rfl, emp⟩ | ⟨hF, ⟨w₀, hw₀⟩, sF⟩⟩ := mstatic_fetch (level t n).lef (level t n).mz (n := k) (by omega) hb fb a
-      · refine ⟨.atom "badmap", ?_, Or.inl ⟨rfl, fun h => ?_⟩⟩
-        · simp [key, mo, run, Lynx.Except.andAlso, bad, Elixir.Module.Types.Descr.«-map_fetch_key/2-fun-0-/1»]
-        · obtain ⟨-, w, hw⟩ := only.mp h
-          rw [emp w] at hw; cases hw
-      obtain ⟨ty, opt, rfl, hty⟩ := hF
-      have ok : MOnly t n X := only.mpr ⟨restE, w₀, hw₀⟩
-      obtain ⟨eb, reb, seb⟩ := (level t n).lef.empty_pub hty
-      cases opt
-      · cases eb
-        · refine ⟨_, ?_, Or.inr (Or.inr ⟨ty, rfl, hty, ok, fun w hw => ?_, fun x hx => ?_⟩)⟩
-          · simp [key, mo, run, Lynx.Except.andAlso, reb (k + 3) (by omega), Lynx.Except.orElse, Lynx.Term.isMember,
-              boolAtom]
-          · have := (sF (w (.atom a))).mpr ⟨w, (mt w).mp hw, rfl⟩
-            rw [fieldSem_mk] at this
-            rcases this with ⟨-, h⟩ | ⟨x, hx, hd⟩
-            · cases h
-            · exact ⟨x, hx, hd⟩
-          · obtain ⟨w, hw, e⟩ := (sF (some x)).mp ((fieldSem_mk (opt := Bool.false)).mpr (Or.inr ⟨x, rfl, hx⟩))
-            exact ⟨w, (mt w).mpr hw, e⟩
-        · exfalso
-          have := (sF (w₀ (.atom a))).mpr ⟨w₀, hw₀, rfl⟩
-          rw [fieldSem_mk] at this
-          rcases this with ⟨-, h⟩ | ⟨x, -, hd⟩
-          · cases h
-          · exact seb.mp rfl x hd
-      · refine ⟨.atom "badkey", ?_, Or.inr (Or.inl ⟨rfl, ok, ?_⟩)⟩
-        · simp [key, mo, run, Lynx.Except.andAlso, Lynx.Except.orElse, Lynx.Term.isMember, boolAtom]
-        · obtain ⟨w, hw, e⟩ := (sF none).mp ((fieldSem_mk (opt := Bool.true)).mpr (Or.inl ⟨rfl, rfl⟩))
-          exact ⟨w, (mt w).mpr hw, e⟩
-    · rw [bp_false.mpr restE] at mo
-      refine ⟨.atom "badmap", ?_, Or.inl ⟨rfl, fun h => restE (only.mp h).1⟩⟩
-      simp [key, mo, Lynx.Except.andAlso, bad, Elixir.Module.Types.Descr.«-map_fetch_key/2-fun-0-/1», boolAtom]
-
 theorem ukeysort_one (x : Term) : Erlang.lists.«ukeysort/2» (.integer 1) (.cons x .nil) = .ok (.cons x .nil) := by
   rw [Erlang.lists.«ukeysort/2».eq_def]
   simp [Erlang.erlang.«>/2», Erlang.erlang.«and/2», Lynx.Except.guard, Lynx.Except.tryWith]
   rfl
-
-/-- `open_map/1` of one required key is the open literal of that field. -/
-theorem open_map_run (a : String) {v : Term} (hv : Static v) (m : Nat) : ∃ k : Int,
-    Elixir.Module.Types.Descr.«open_map/1» (D (m + 1)) (Term.list [.tuple #[.atom a, .tuple #[v, .atom "false"]]]) =
-      .ok (.map [(.atom "map", .tuple #[.integer k, .atom "open", fieldsTerm [(.atom a, .tuple #[v, .atom "false"])]])]) ∧
-    KeyOk (.tuple #[.integer k, .atom "open", fieldsTerm [(.atom a, .tuple #[v, .atom "false"])]]) := by
-  obtain ⟨k, leaf, key⟩ := leaf_new_key "open" (Or.inl rfl) [.tuple #[.atom a, .tuple #[v, .atom "false"]]]
-  refine ⟨k, ?_, key⟩
-  simp only [Elixir.Module.Types.Descr.«open_map/1», Elixir.Module.Types.Descr.«map_descr/2»,
-    Elixir.Module.Types.Descr.«map_descr_pairs/1»]
-  simp [Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2», Erlang.lists.«foldl_1/3»,
-    Erlang.program.«Elixir.Module.Types.Descr:-map_descr_pairs/1-fun-0-/2».pure,
-    Elixir.Module.Types.Descr.«-map_descr_pairs/1-fun-0-/2», Erlang.erlang.«is_atom/1», Erlang.erlang.«is_boolean/1»,
-    Elixir.Module.Types.Descr.«map_descr_pair/4», split_static hv, Lynx.Except.orElse, Lynx.Except.andAlso,
-    Erlang.erlang.«==/2», ukeysort_one, Elixir.Module.Types.Descr.«map_descr_static/3», Elixir.Module.Types.Descr.«map_new/2»]
-  simp only [Term.list] at leaf
-  simp [fieldsTerm, Term.list, leaf]
 
 /-- A map type of a single map field. -/
 theorem mfused_de {x : Term} (hx : MField (level t n).E x) : DE (level t n).E (.map [(.atom "map", x)]) := by
@@ -1113,23 +938,6 @@ theorem mfused_de {x : Term} (hx : MField (level t n).E x) : DE (level t n).E (.
       subst h
       exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, hx⟩))))
     · simp [e] at h
-
-theorem fieldsV_req {a : String} {e : Term} (he : (level t n).E e) :
-    FieldsV (level t n).E [(.atom a, .tuple #[e, .atom "false"])] :=
-  ⟨fun x mx => by simp at mx; subst mx; exact ⟨⟨a, rfl⟩, ⟨e, Bool.false, rfl, he⟩⟩, by simp⟩
-
-/-- The maps of an open literal of one required key. -/
-theorem mt_open_at {e : Term} (he : (level t n).E e) (a : String) (k : Int) (w : MW (level t n).V) :
-    MT t n [(.atom "map", .tuple #[.integer k, .atom "open", fieldsTerm [(.atom a, .tuple #[e, .atom "false"])]])] w ↔
-      ∃ x, w (.atom a) = some x ∧ (level t n).den e x := by
-  simp only [MT, mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some, Option.some.injEq,
-    exists_eq_left', equalExact_eq_decide]
-  rw [denMF_leaf (level t n).lef.optBase (fieldsV_req he) (Or.inl rfl), msem_at (level t n).lef (Or.inl rfl) _ a]
-  have er : eraseKey a [(.atom a, .tuple #[e, .atom "false"])] = [] := by simp [eraseKey]
-  rw [er]
-  simp only [fieldAt, lookup_cons_atom, ite_true, Option.getD_some, msem_open_nil, and_true]
-  rw [show Term.atom "false" = boolAtom Bool.false from rfl, fieldSem_mk]
-  simp
 
 /-- The top map type, as `open_map/0` builds it. -/
 theorem mapTop_de : DE (level t n).E (.map [(.atom "map", .tuple #[.integer 61102469, .atom "open", .nil])]) :=
@@ -1162,36 +970,6 @@ theorem fieldValue_den {F : Term} (hF : FieldValue E F) :
   obtain ⟨t, o, rfl, ht⟩ := hF
   exact ⟨t, ht, ⟨_, rfl⟩, fun x => by rw [fieldSem_mk]; simp⟩
 
-/-- `map_get_keys/3` unites the values at atom keys of the maps of non-empty lines. -/
-theorem get_keys (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
-    (hl : ∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w) (rs : List Term) (hr : ∀ r ∈ rs, ∃ s, r = .atom s)
-    {acc : Term} (ha : E acc) :
-    ∃ T, Elixir.Module.Types.Descr.«map_get_keys/3» (D (n + 4)) (Term.list lines) (Term.list rs) acc = .ok T ∧
-      E T ∧ ∀ x, den T x ↔ den acc x ∨ ∃ s, .atom s ∈ rs ∧ ∃ L ∈ lines, LongM den L s (some x) := by
-  obtain ⟨T, ⟨hT, sT⟩, run⟩ := foldl_rel_at (m := n + 4) "Elixir.Module.Types.Descr" "-map_get_keys/3-fun-0-"
-    #[Term.list lines] (fun pre a => E a ∧ ∀ x, den a x ↔ den acc x ∨ ∃ s, .atom s ∈ pre ∧ ∃ L ∈ lines, LongM den L s (some x))
-    rs (fun pre r a mr ⟨ha', sa⟩ => by
-      obtain ⟨s, rfl⟩ := hr r mr
-      obtain ⟨F, rF, hF, sF⟩ := mdnf_fetch ef mz hn s lines hl
-      obtain ⟨t, ht, ⟨o, rfl⟩, st⟩ := fieldValue_den (den := den) hF
-      obtain ⟨c, hc, rc, sc⟩ := ef.opt_union [] ht ha' (m := n + 3) (by omega)
-      refine ⟨c, ⟨hc, fun x => ?_⟩, ?_⟩
-      · rw [sc, sa, st, sF]
-        simp only [List.mem_append, List.mem_singleton]
-        constructor
-        · rintro (h | h | ⟨s', m', h⟩)
-          · exact Or.inr ⟨s, Or.inr rfl, h⟩
-          · exact Or.inl h
-          · exact Or.inr ⟨s', Or.inl m', h⟩
-        · rintro (h | ⟨s', m' | e, h⟩)
-          · exact Or.inr (Or.inl h)
-          · exact Or.inr (Or.inr ⟨s', m', h⟩)
-          · cases e; exact Or.inl h
-      · rw [Erlang.program.«Elixir.Module.Types.Descr:-map_get_keys/3-fun-0-/2».pure]
-        simp [Elixir.Module.Types.Descr.«-map_get_keys/3-fun-0-/3», rF, Elixir.Module.Types.Descr.«opt_union/2», rc])
-    acc ⟨ha, fun x => by simp⟩
-  exact ⟨T, by simpa [Elixir.Module.Types.Descr.«map_get_keys/3»] using run, hT, sT⟩
-
 theorem is_list_fieldsTerm (l : List (Term × Term)) : Erlang.erlang.«is_list/1» (fieldsTerm l) = .ok (.atom "true") := by
   cases l <;> simp [fieldsTerm, Term.list, Erlang.erlang.«is_list/1»]
 
@@ -1219,58 +997,6 @@ theorem tag_type_run {tag : Term} (g : TagV E tag) (s : String) (d : Dispatcher)
 def LineTag (den : Term → V → Prop) (L : Term) (s : String) (x : V) : Prop :=
   ∃ (tag : Term) (l : List (Term × Term)) (negs : List Term), L = .tuple #[tag, fieldsTerm l, Term.list negs] ∧
     den (tagType tag s) x
-
-/-- `map_get_domain/3` folded over kinds unites the types the tags of lines give them. -/
-theorem get_domains (ef : LEF E V den tl K) {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
-    (hl : ∀ L ∈ lines, MLine E L) (ds : List Term) (hd : ∀ d ∈ ds, ∃ s, d = .atom s) {acc : Term} (ha : E acc) :
-    ∃ T, Erlang.lists.«foldl/3» (D (n + 4))
-        (.function false "Elixir.Module.Types.Descr" "-map_get_static_dnf/3-fun-0-" 2 #[Term.list lines]) acc (Term.list ds) =
-          .ok T ∧ E T ∧ ∀ x, den T x ↔ den acc x ∨ ∃ s, .atom s ∈ ds ∧ ∃ L ∈ lines, LineTag den L s x := by
-  obtain ⟨T, ⟨hT, sT⟩, run⟩ := foldl_rel_at (m := n + 4) "Elixir.Module.Types.Descr" "-map_get_static_dnf/3-fun-0-"
-    #[Term.list lines] (fun pre a => E a ∧ ∀ x, den a x ↔ den acc x ∨ ∃ s, .atom s ∈ pre ∧ ∃ L ∈ lines, LineTag den L s x)
-    ds (fun pre r a mr ⟨ha', sa⟩ => by
-      obtain ⟨s, rfl⟩ := hd r mr
-      obtain ⟨c, ⟨hc, sc⟩, rc⟩ := foldl_rel_at (m := n + 3) "Elixir.Module.Types.Descr" "-map_get_domain/3-fun-0-"
-        #[.atom s] (fun pre' a' => E a' ∧ ∀ x, den a' x ↔ den a x ∨ ∃ L ∈ pre', LineTag den L s x) lines
-        (fun pre' L b mL ⟨hb, sb⟩ => by
-          obtain ⟨tag, l, negs, rfl, g, -, -⟩ := hl L mL
-          have hty := tagType_value ef.mopsE g s
-          obtain ⟨c, hc, rc, sc⟩ := ef.opt_union [] hty hb (m := n + 2) (by omega)
-          refine ⟨c, ⟨hc, fun x => ?_⟩, ?_⟩
-          · rw [sc, sb]
-            simp only [List.mem_append, List.mem_singleton]
-            constructor
-            · rintro (h | h | ⟨L', m', h⟩)
-              · exact Or.inr ⟨_, Or.inr rfl, tag, l, negs, rfl, h⟩
-              · exact Or.inl h
-              · exact Or.inr ⟨L', Or.inl m', h⟩
-            · rintro (h | ⟨L', m' | e, h⟩)
-              · exact Or.inr (Or.inl h)
-              · exact Or.inr (Or.inr ⟨L', m', h⟩)
-              · subst e
-                obtain ⟨tag', l', negs', e', h'⟩ := h
-                obtain ⟨rfl, -, -⟩ := tuple3_inj e'
-                exact Or.inl h'
-          · rw [Erlang.program.«Elixir.Module.Types.Descr:-map_get_domain/3-fun-0-/2».pure,
-              tag_type_run g s, Elixir.Module.Types.Descr.«opt_union/2», rc])
-        a ⟨ha', fun x => by simp⟩
-      refine ⟨c, ⟨hc, fun x => ?_⟩, ?_⟩
-      · rw [sc, sa]
-        simp only [List.mem_append, List.mem_singleton]
-        constructor
-        · rintro ((h | ⟨s', m', h⟩) | h)
-          · exact Or.inl h
-          · exact Or.inr ⟨s', Or.inl m', h⟩
-          · exact Or.inr ⟨s, Or.inr rfl, h⟩
-        · rintro (h | ⟨s', m' | e, h⟩)
-          · exact Or.inl (Or.inl h)
-          · exact Or.inl (Or.inr ⟨s', m', h⟩)
-          · cases e; exact Or.inr h
-      · rw [Erlang.program.«Elixir.Module.Types.Descr:-map_get_static_dnf/3-fun-0-/2».pure]
-        simpa [Elixir.Module.Types.Descr.«-map_get_static_dnf/3-fun-0-/3», Elixir.Module.Types.Descr.«map_get_domain/3»]
-          using rc)
-    acc ⟨ha, fun x => by simp⟩
-  exact ⟨T, run, hT, sT⟩
 
 /-! Keys of map BDDs outside a negated set of atoms. -/
 
@@ -1750,30 +1476,6 @@ theorem pieces_sem (ef : LEF E V den tl K) {b : Term} (lines : List Term)
       rw [hx] at this
       exact Or.inr ⟨domKind k, sk, _, mL, tag, l, negs, rfl, (tagSem_some ef g _ x).mp this⟩
 
-/-- `map_get_static_dnf/3` on the non-empty lines of a map type and a split of static keys unites the values its maps
-hold at the keys the split selects. -/
-theorem get_dnf (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) {b : Term} (fb : MField E b) (lines : List Term)
-    (hl : ∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w)
-    (sl : ∀ w, denMF E den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w) {rs : List Term} {neg : Term}
-    {ds : List Term} (hs : SplitOk rs neg ds) :
-    ∃ T, Elixir.Module.Types.Descr.«map_get_static_dnf/3» (D (n + 4)) b (Term.list lines)
-        (.tuple #[Term.list rs, .nil, neg, Term.list ds, .nil]) = .ok T ∧ E T ∧
-      ∀ x, den T x ↔ ∃ w, denMF E den b w = Bool.true ∧ ∃ κ, SplitKey rs neg ds κ ∧ w κ = some x := by
-  have hl' : ∀ L ∈ lines, MLine E L := fun L m => (hl L m).1
-  obtain ⟨T₂, r₂, h₂, s₂⟩ := get_keys ef mz hn lines hl rs hs.hrs ef.none
-  obtain ⟨T₃, r₃, h₃, s₃⟩ := get_keys ef mz hn lines hl [] (by simp) h₂
-  obtain ⟨R, rR, hR, swR⟩ := neg_keys_split ef fb (n + 3) hs
-  obtain ⟨T₄, r₄, h₄, s₄⟩ := get_keys ef mz hn lines hl R (fun r mr => let ⟨s, e, _⟩ := hR r mr; ⟨s, e⟩) h₃
-  obtain ⟨T₅, r₅, h₅, s₅⟩ := get_domains ef hn lines hl' ds (fun d md => let ⟨s, _, e⟩ := hs.hds d md; ⟨s, e⟩) h₄
-  refine ⟨T₅, ?_, h₅, fun x => ?_⟩
-  · have nil : Erlang.lists.«foldl/3» (D (n + 4))
-        (.function false "Elixir.Module.Types.Descr" "-map_get_static_dnf/3-fun-1-" 2 #[Term.list lines]) T₅ .nil = .ok T₅ := by
-      simp [Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2»]
-    simp only [Term.list] at r₃
-    simp [Elixir.Module.Types.Descr.«map_get_static_dnf/3», r₂, r₃, rR, r₄, r₅, nil]
-  rw [s₅, s₄, s₃, s₂, ← pieces_sem ef lines hl sl hs hR swR x]
-  simp only [ef.den_none x, false_or, List.not_mem_nil, false_and, exists_false, or_false]
-
 end
 
 end Elixir.STTDescrProofsTest.Nest
@@ -1788,82 +1490,6 @@ variable {nd : Term} {E : Term → Prop} {V : Type} {den : Term → V → Prop} 
 def splitT (rs : List Term) (neg : Term) (ds : List Term) : Term :=
   .tuple #[Term.list rs, .nil, neg, Term.list ds, .nil]
 
-/-- `map_get_static/2` on a map field and a split of static keys: `:badmap` when it is empty, otherwise the union of
-the values its maps hold at the keys the split selects. -/
-theorem mstatic_get (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) {X : List (Term × Term)} {b : Term}
-    (hb : mapLookup X (.atom "map") = some b) (fb : MField E b) {rs : List Term} {neg : Term} {ds : List Term}
-    (hs : SplitOk rs neg ds) :
-    ∃ res, Elixir.Module.Types.Descr.«map_get_static/2» (D (n + 4)) (.map X) (splitT rs neg ds) = .ok res ∧
-      ((res = .atom "badmap" ∧ ∀ w, denMF E den b w = Bool.false) ∨
-        (∃ T, res = .tuple #[.atom "ok", T] ∧ E T ∧ (∃ w, denMF E den b w = Bool.true) ∧
-          ∀ x, den T x ↔ ∃ w, denMF E den b w = Bool.true ∧ ∃ κ, SplitKey rs neg ds κ ∧ w κ = some x)) := by
-  by_cases three : ∃ k x y, b = .tuple #[k, x, y]
-  · obtain ⟨k₀, x₀, y₀, e₀⟩ := three
-    obtain ⟨k, tag, l, rfl, g, sl⟩ := mfield_three fb e₀
-    have sem : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w :=
-      fun w => denMF_leaf ef.optBase sl g w
-    obtain ⟨e, run⟩ := init_total ef.mopsE ef.mdopsE ef.jopsU [] g.plain (fun e me => (sl.1 e me).2) (negs := []) (by simp)
-    have run : Elixir.Module.Types.Descr.«map_line_empty?/4» (D (n + 4)) tag (fieldsTerm l) .nil (.map []) =
-        .ok (boolAtom e) := run (n + 4) (by omega)
-    cases e
-    · -- Not empty: a map of the literal.
-      have ne : ∃ w, MSem den tag l w := Classical.byContradiction fun none => by
-        have := run.symm.trans (init_val ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ (m := n + 4) (by omega) rfl g sl (negs := []) (by simp)
-          fun w hw => absurd ⟨w, hw⟩ none)
-        simp [boolAtom] at this
-      obtain ⟨w₀, h₀⟩ := ne
-      have line : ∀ w, InMLine den (.tuple #[tag, fieldsTerm l, Term.list []]) w ↔ MSem den tag l w := fun w => by
-        rw [inMLine_iff]; simp
-      obtain ⟨T, rT, hT, sT⟩ := get_dnf ef mz hn fb [.tuple #[tag, fieldsTerm l, Term.list []]]
-        (fun L mL => by
-          simp only [List.mem_singleton] at mL
-          subst mL
-          exact ⟨⟨tag, l, [], rfl, g, sl, by simp⟩, w₀, (line w₀).mpr h₀⟩)
-        (fun w => by simp [sem, line]) hs
-      refine ⟨_, ?_, Or.inr ⟨T, rfl, hT, ⟨w₀, (sem w₀).mpr h₀⟩, sT⟩⟩
-      unfold Elixir.Module.Types.Descr.«map_get_static/2»
-      simp only [Term.list] at rT
-      simp [getMapKeys_single, hb, Elixir.Module.Types.Descr.«map_leaf_empty?/1»,
-        Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom, rT, splitT]
-    · refine ⟨.atom "badmap", ?_, Or.inl ⟨rfl, fun w => ?_⟩⟩
-      · unfold Elixir.Module.Types.Descr.«map_get_static/2»
-        simp [getMapKeys_single, hb, Elixir.Module.Types.Descr.«map_leaf_empty?/1»,
-          Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
-      · cases h : denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w
-        · rfl
-        · obtain ⟨N, mN, -⟩ := init_sound ef.mopsE ef.mdopsE ef.msemZS.soundS ef.jopsU (m := n + 4) (by omega) rfl g sl (negs := []) (by simp) run w
-            ((sem w).mp h)
-          simp at mN
-  · have wb : Bdd (MLit E) b := by
-      rcases fb with ⟨k, rfl⟩ | wb
-      · exact absurd ⟨_, _, _, rfl⟩ three
-      · exact wb
-    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ef.mopsE ef.mdopsE ef.msemZS ef.jopsU ef.jsemZ rfl (m := n + 4) (by omega) wb
-    have inB : ∀ w, denMF E den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := fun w => by
-      rw [denMF_bdd wb]; exact sl w
-    cases lines with
-    | nil =>
-      refine ⟨.atom "badmap", ?_, Or.inl ⟨rfl, fun w => ?_⟩⟩
-      · unfold Elixir.Module.Types.Descr.«map_get_static/2»
-        rcases wb.shape with rfl | rfl | ⟨k, x, y, rfl⟩ | ⟨h', lit, c, u, d, rfl⟩
-        · simp [getMapKeys_single, hb, rl, Term.list]
-        · simp [getMapKeys_single, hb, rl, Term.list]
-        · exact absurd ⟨_, _, _, rfl⟩ three
-        · simp [getMapKeys_single, hb, rl, Term.list]
-      · cases h : denMF E den b w
-        · rfl
-        · simpa using (inB w).mp h
-    | cons L rest =>
-      obtain ⟨T, rT, hT, sT⟩ := get_dnf ef mz hn fb (L :: rest) hl inB hs
-      obtain ⟨w₀, h₀⟩ := (hl L List.mem_cons_self).2
-      refine ⟨_, ?_, Or.inr ⟨T, rfl, hT, ⟨w₀, (inB w₀).mpr ⟨L, List.mem_cons_self, h₀⟩⟩, sT⟩⟩
-      unfold Elixir.Module.Types.Descr.«map_get_static/2»
-      rcases wb.shape with rfl | rfl | ⟨k, x, y, rfl⟩ | ⟨h', lit, c, u, d, rfl⟩
-      · simp [getMapKeys_single, hb, rl, rT, Term.list, splitT]
-      · simp [getMapKeys_single, hb, rl, rT, Term.list, splitT]
-      · exact absurd ⟨_, _, _, rfl⟩ three
-      · simp [getMapKeys_single, hb, rl, rT, Term.list, splitT]
-
 end
 
 end Elixir.STTDescrProofsTest.Nest
@@ -1873,73 +1499,6 @@ open Lynx Lynx.Term BddProofs
 
 section
 variable {t : Term} {n : Nat}
-
-/-- `map_get/2` on static types of the next level, with keys that split into static keys: types holding only maps give
-the union of the values their maps hold at the selected keys, or `:error` when there are none, and others `:badmap`. -/
-theorem get_map {X : List (Term × Term)} (hX : DE (level t n).E (.map X)) {rs : List Term} {neg : Term}
-    {ds : List Term} (hs : SplitOk rs neg ds) {key : Term} {m : Nat} (hm : (level t n).K + 25 ≤ m)
-    (hk : Elixir.Module.Types.Descr.«map_split_keys_and_domains/1» (D m) key = .ok (splitT rs neg ds)) :
-    ∃ res, Elixir.Module.Types.Descr.«map_get/2» (D m) (.map X) key = .ok res ∧
-      ((res = .atom "badmap" ∧ ¬MOnly t n X) ∨
-        (res = .atom "error" ∧ MOnly t n X ∧ ∀ w, MT t n X w → ∀ κ, SplitKey rs neg ds κ → w κ = none) ∨
-        ∃ T, res = .tuple #[.atom "ok", T] ∧ (level t n).E T ∧ MOnly t n X ∧ (∃ x, (level t n).den T x) ∧
-          ∀ x, (level t n).den T x ↔ ∃ w, MT t n X w ∧ ∃ κ, SplitKey rs neg ds κ ∧ w κ = some x) := by
-  obtain ⟨k, rfl⟩ : ∃ k, m = k + 4 := ⟨m - 4, by omega⟩
-  have sX := de_map hX
-  rw [Elixir.Module.Types.Descr.«map_get/2».eq_def]
-  simp only [hk, Lynx.Except.ok_bind, Erlang.maps.«take/2», sX.static]
-  have bad : ∀ r, Lynx.Dispatcher.pure (D (k + 4))
-      (.function false "Elixir.Module.Types.Descr" "-map_get/2-fun-0-" 1 #[]) #[r] =
-        Elixir.Module.Types.Descr.«-map_get/2-fun-0-/1» r := fun r => by
-    rw [Erlang.program.«Elixir.Module.Types.Descr:-map_get/2-fun-0-/1».pure]
-  cases hb : mapLookup X (.atom "map") with
-  | none =>
-    refine ⟨.atom "badmap", ?_, Or.inl ⟨rfl, fun ⟨_, w, b, h, _⟩ => by rw [hb] at h; cases h⟩⟩
-    simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Lynx.Except.andAlso, bad,
-      Elixir.Module.Types.Descr.«-map_get/2-fun-0-/1»]
-  | some b =>
-    have fb : MField (level t n).E b := fieldC_map (sX.fields "map" b hb)
-    obtain ⟨dR, sR⟩ := rest_map hX
-    have rE := next_empty dR (m := k + 4) (by omega)
-    have mt : ∀ w, MT t n X w ↔ denMF (level t n).E (level t n).den b w = Bool.true := fun w => by simp [MT, hb]
-    have only : MOnly t n X ↔ (∀ v : PN t n, ¬denD (.map (rmM X)) v) ∧
-        ∃ w, denMF (level t n).E (level t n).den b w = Bool.true := by
-      constructor
-      · rintro ⟨h₁, w, hw⟩
-        exact ⟨fun v hv => ((sR v).mp hv).2 (h₁ v ((sR v).mp hv).1), w, (mt w).mp hw⟩
-      · rintro ⟨h₁, w, hw⟩
-        exact ⟨fun v hv => Classical.byContradiction fun ne => h₁ v ((sR v).mpr ⟨hv, ne⟩), w, (mt w).mpr hw⟩
-    have key : Elixir.Module.Types.Descr.«descr_key?/2» (.map X) (.atom "map") = .ok (.atom "true") := by
-      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Term.true]
-    have mo : Elixir.Module.Types.Descr.«map_only?/1» (D (k + 4)) (.map X) =
-        .ok (boolAtom (bp (∀ v : PN t n, ¬denD (.map (rmM X)) v))) := by
-      simp only [Elixir.Module.Types.Descr.«map_only?/1», Erlang.maps.«remove/2», Lynx.Except.ok_bind, equalExact_eq_decide]
-      exact rE
-    by_cases restE : ∀ v : PN t n, ¬denD (.map (rmM X)) v
-    · rw [bp_true.mpr restE] at mo
-      obtain ⟨res, run, ⟨rfl, emp⟩ | ⟨T, rfl, hT, ⟨w₀, hw₀⟩, sT⟩⟩ := mstatic_get (level t n).lef (level t n).mz (n := k) (by omega) hb fb hs
-      · refine ⟨.atom "badmap", ?_, Or.inl ⟨rfl, fun h => ?_⟩⟩
-        · simp [key, mo, run, Lynx.Except.andAlso, bad, Elixir.Module.Types.Descr.«-map_get/2-fun-0-/1»]
-        · obtain ⟨-, w, hw⟩ := only.mp h
-          rw [emp w] at hw; cases hw
-      have ok : MOnly t n X := only.mpr ⟨restE, w₀, hw₀⟩
-      obtain ⟨eb, reb, seb⟩ := (level t n).lef.empty_pub hT
-      cases eb
-      · refine ⟨_, ?_, Or.inr (Or.inr ⟨T, rfl, hT, ok, Classical.byContradiction fun h => ?_, fun x => ?_⟩)⟩
-        · simp [key, mo, run, Lynx.Except.andAlso, reb (k + 4) (by omega), Lynx.Term.isMember,
-            boolAtom]
-        · exact absurd (seb.mpr fun x hx => h ⟨x, hx⟩) (by simp)
-        · rw [sT]
-          exact ⟨fun ⟨w, hw, h⟩ => ⟨w, (mt w).mpr hw, h⟩, fun ⟨w, hw, h⟩ => ⟨w, (mt w).mp hw, h⟩⟩
-      · refine ⟨.atom "error", ?_, Or.inr (Or.inl ⟨rfl, ok, fun w hw κ hκ => ?_⟩)⟩
-        · simp [key, mo, run, Lynx.Except.andAlso, reb (k + 4) (by omega), Lynx.Term.isMember,
-            boolAtom]
-        · cases h : w κ with
-          | none => rfl
-          | some x => exact absurd ((sT x).mpr ⟨w, (mt w).mp hw, κ, hκ, h⟩) (seb.mp rfl x)
-    · rw [bp_false.mpr restE] at mo
-      refine ⟨.atom "badmap", ?_, Or.inl ⟨rfl, fun h => restE (only.mp h).1⟩⟩
-      simp [key, mo, Lynx.Except.andAlso, bad, Elixir.Module.Types.Descr.«-map_get/2-fun-0-/1», boolAtom]
 
 theorem get_map_term (d : Dispatcher) (key : Term) :
     Elixir.Module.Types.Descr.«map_get/2» d (.atom "term") key = .ok (.atom "badmap") := by

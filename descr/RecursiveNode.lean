@@ -1406,78 +1406,6 @@ variable {t : Term} {C : Term → Prop} {K : Nat}
 /-- A class of maps with the node `t`. -/
 def WithNode (t : Term) (C : Term → Prop) (a : Term) : Prop := C a ∨ IsT t a
 
-theorem addOk (_hC : ∀ {a}, C a → a = .atom "term" ∨ ∃ X, a = .map X)
-    (hexp : ∀ {e}, IsT t e → C (expN e (keyOf t))) (ops : ElemOk C K) : ElemOk (WithNode t C) (K + 1) := by
-  have succ : ∀ m, K + 1 ≤ m → ∃ m', m = m' + 1 ∧ K ≤ m' := fun m hm => ⟨m - 1, by omega, by omega⟩
-  -- The left and right types as types of the class.
-  have norm : ∀ {a}, WithNode t C a → ∃ a', C a' ∧
-      (∀ m b Sm, Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D (m + 1)) a b Sm =
-        Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D (m + 1)) a' b Sm) ∧
-      (∀ m b Sm, Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D (m + 1)) b a Sm =
-        Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D (m + 1)) b a' Sm) ∧
-      (∀ m b Sm, Elixir.Module.Types.Descr.«subtype?/3» (D (m + 1)) a b Sm =
-        Elixir.Module.Types.Descr.«subtype?/3» (D (m + 1)) a' b Sm) ∧
-      (∀ m b Sm, Elixir.Module.Types.Descr.«subtype?/3» (D (m + 1)) b a Sm =
-        Elixir.Module.Types.Descr.«subtype?/3» (D (m + 1)) b a' Sm) := by
-    intro a ha
-    rcases ha with ha | ha
-    · exact ⟨a, ha, fun _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ _ => rfl⟩
-    · exact ⟨_, hexp ha, fun m b Sm => edsub_node_l ha.node m (expand_isT ha m) b Sm,
-        fun m b Sm => edsub_node_r ha.node m (expand_isT ha m) b Sm,
-        fun m b Sm => sub3_node_l ha.node m (expand_isT ha m) b Sm,
-        fun m b Sm => sub3_node_r ha.node m (expand_isT ha m) b Sm⟩
-  refine ⟨Or.inl ops.term, fun {a b} ha hb => ?_, fun {a} ha S _ => ?_, Or.inl ops.none, by omega,
-    fun {a b} ha hb S _ => ?_, fun {a b} ha hb S _ => ?_⟩
-  rotate_left 2
-  · obtain ⟨a', ca, ea, -, -, -⟩ := norm ha
-    obtain ⟨b', cb, -, eb, -, -⟩ := norm hb
-    obtain ⟨s, hs⟩ := ops.sub ca cb S
-    exact ⟨s, fun m hm => by obtain ⟨m', rfl, hm'⟩ := succ m hm; rw [ea, eb]; exact hs _ (by omega)⟩
-  · obtain ⟨a', ca, -, -, ea, -⟩ := norm ha
-    obtain ⟨b', cb, -, -, -, eb⟩ := norm hb
-    obtain ⟨s, hs⟩ := ops.gsub ca cb S
-    exact ⟨s, fun m hm => by obtain ⟨m', rfl, hm'⟩ := succ m hm; rw [ea, eb]; exact hs _ (by omega)⟩
-  · by_cases bt : b = .atom "term"
-    · subst bt; exact ⟨a, ha, fun m _ => inter_term_right _ _⟩
-    by_cases at' : a = .atom "term"
-    · subst at'; exact ⟨b, hb, fun m _ => by unfold Elixir.Module.Types.Descr.«bare_intersection/2»; rfl⟩
-    obtain ⟨A, cA, nA, ea⟩ : ∃ A, C A ∧ A ≠ .atom "term" ∧ ∀ m, Elixir.Module.Types.Descr.«bare_intersection/2»
-        (D (m + 1)) a b = Elixir.Module.Types.Descr.«bare_intersection/2» (D (m + 1)) A b := by
-      rcases ha with ha | ha
-      · exact ⟨a, ha, at', fun _ => rfl⟩
-      · exact ⟨_, hexp ha, expN_ne_term _ _, fun m => inter_node_l ha.node m (expand_isT ha m) b bt⟩
-    obtain ⟨B, cB, eb⟩ : ∃ B, C B ∧ ∀ m, Elixir.Module.Types.Descr.«bare_intersection/2»
-        (D (m + 1)) A b = Elixir.Module.Types.Descr.«bare_intersection/2» (D (m + 1)) A B := by
-      rcases hb with hb | hb
-      · exact ⟨b, hb, fun _ => rfl⟩
-      · exact ⟨_, hexp hb, fun m => inter_node_r hb.node m (expand_isT hb m) A nA⟩
-    obtain ⟨c, hc, run⟩ := ops.inter cA cB
-    exact ⟨c, Or.inl hc, fun m hm => by obtain ⟨m', rfl, hm'⟩ := succ m hm; rw [ea, eb]; exact run _ (by omega)⟩
-  · rcases ha with ha | ha
-    · obtain ⟨b, run⟩ := ops.empty ha S
-      exact ⟨b, fun m hm => run m (by omega)⟩
-    · exact ⟨_, fun m hm => by obtain ⟨m', rfl, -⟩ := succ m hm; exact empty_node ha.node m' S⟩
-
-theorem addDisj (hC : ∀ {a}, C a → a = .atom "term" ∨ ∃ X, a = .map X)
-    (hexp : ∀ {e}, IsT t e → C (expN e (keyOf t))) (ops : ElemOk C K) (jops : ElemDisj C K) :
-    ElemDisj (WithNode t C) (K + 1) := by
-  have aops := addOk hC hexp ops
-  have viaInter : ∀ {a b}, WithNode t C a → WithNode t C b → ∀ S : List (Term × Term), (∀ d,
-      Elixir.Module.Types.Descr.«disjoint_seen?/3» d a b (.map S) =
-        (Elixir.Module.Types.Descr.«bare_intersection/2» d a b).bind
-          fun c => Elixir.Module.Types.Descr.«empty_seen?/2» d c (.map S)) →
-      BoolAt (K + 1 + 3) (fun m => Elixir.Module.Types.Descr.«disjoint_seen?/3» (D m) a b (.map S)) := by
-    intro a b ha hb S eq
-    obtain ⟨c, hc, rc⟩ := aops.inter ha hb
-    obtain ⟨e, he⟩ := aops.empty hc S
-    exact ⟨e, fun m hm => by dsimp only; rw [eq, rc m (by omega)]; exact he m (by omega)⟩
-  refine ⟨fun {a b} ha hb S _ => ?_⟩
-  rcases ha with ha' | ha'
-  · rcases hb with hb' | hb'
-    · exact (jops.disj ha' hb' S).mono (by omega)
-    · exact viaInter (Or.inl ha') (Or.inr hb') S fun d => disj_seen_nonmap_r d _ _ (node_nonmap hb')
-  · exact viaInter (Or.inr ha') hb S fun d => disj_seen_nonmap_l d _ _ (node_nonmap ha')
-
 theorem diff_none (d : Dispatcher) (a b : Term) (bt : b ≠ .atom "term") (none : Term.compare (Term.fuel b (.map [])) b (.map []) = .eq) :
     Elixir.Module.Types.Descr.«bare_difference/2» d a b = .ok a := by
   rw [Elixir.Module.Types.Descr.«bare_difference/2».eq_def]
@@ -1487,29 +1415,6 @@ theorem diff_none (d : Dispatcher) (a b : Term) (bt : b ≠ .atom "term") (none 
     · exact absurd (by rw [ht]) bt
     · simp_all [Erlang.erlang.«==/2»]
   all_goals simp_all [Erlang.erlang.«==/2»]
-
-theorem addDiff (_hC : ∀ {a}, C a → a = .atom "term" ∨ ∃ X, a = .map X)
-    (hexp : ∀ {e}, IsT t e → C (expN e (keyOf t))) (hnone : C (.map [])) (dops : ElemDiff C K) :
-    ElemDiff (WithNode t C) (K + 1) := by
-  have succ : ∀ m, K + 1 ≤ m → ∃ m', m = m' + 1 ∧ K ≤ m' := fun m hm => ⟨m - 1, by omega, by omega⟩
-  refine ⟨fun {a b} ha hb => ?_⟩
-  by_cases bt : b = .atom "term"
-  · subst bt; exact ⟨_, Or.inl hnone, fun m _ => diff_term_right _ _⟩
-  by_cases none : Term.compare (Term.fuel b (.map [])) b (.map []) = .eq
-  · exact ⟨a, ha, fun m _ => diff_none _ a b bt none⟩
-  obtain ⟨B, cB, nB, sB, eb⟩ : ∃ B, C B ∧ B ≠ .atom "term" ∧ ¬Term.compare (Term.fuel B (.map [])) B (.map []) = .eq ∧
-      ∀ m a, Elixir.Module.Types.Descr.«bare_difference/2» (D (m + 1)) a b =
-        Elixir.Module.Types.Descr.«bare_difference/2» (D (m + 1)) a B := by
-    rcases hb with hb | hb
-    · exact ⟨b, hb, bt, none, fun _ _ => rfl⟩
-    · exact ⟨_, hexp hb, expN_ne_term _ _, expN_ne_none _ _, fun m a => diff_node_r hb.node m (expand_isT hb m) a⟩
-  obtain ⟨A, cA, ea⟩ : ∃ A, C A ∧ ∀ m, Elixir.Module.Types.Descr.«bare_difference/2» (D (m + 1)) a B =
-      Elixir.Module.Types.Descr.«bare_difference/2» (D (m + 1)) A B := by
-    rcases ha with ha | ha
-    · exact ⟨a, ha, fun _ => rfl⟩
-    · exact ⟨_, hexp ha, fun m => diff_node_l ha.node m (expand_isT ha m) B nB sB⟩
-  obtain ⟨c, hc, run⟩ := dops.diff cA cB
-  exact ⟨c, Or.inl hc, fun m hm => by obtain ⟨m', rfl, hm'⟩ := succ m hm; rw [eb, ea]; exact run _ (by omega)⟩
 
 theorem union_none (d : Dispatcher) (a b : Term) (at' : a ≠ .atom "term") (bt : b ≠ .atom "term")
     (none : Term.compare (Term.fuel a (.map [])) a (.map []) = .eq) : Elixir.Module.Types.Descr.«bare_union/2» d a b = .ok b := by
@@ -1528,88 +1433,6 @@ theorem union_none_r (d : Dispatcher) (a b : Term) (at' : a ≠ .atom "term") (b
   · exact absurd rfl bt
   · simp_all [Erlang.erlang.«==/2»]
 
-theorem addFun (hC : ∀ {a}, C a → a = .atom "term" ∨ ∃ X, a = .map X ∧ mapLookup X (.atom "dynamic") = none)
-    (hexp : ∀ {e}, IsT t e → C (expN e (keyOf t))) (ops : ElemOk C K) (fops : ElemFun C K) :
-    ElemFun (WithNode t C) (K + 1) := by
-  have succ : ∀ m, K + 1 ≤ m → ∃ m', m = m' + 1 ∧ K ≤ m' := fun m hm => ⟨m - 1, by omega, by omega⟩
-  have static : ∀ {x}, WithNode t C x → ∀ X, x = .map X → mapLookup X (.atom "dynamic") = none := by
-    intro x hx X e
-    rcases hx with hx | hx
-    · rcases hC hx with rfl | ⟨Y, rfl, sY⟩
-      · cases e
-      · cases e; exact sY
-    · obtain ⟨S, rfl, -⟩ := hx.node; cases e
-  refine ⟨fun {a} ha => ?_, fun {a b} ha hb => ?_, fun {a b} ha hb _ => ?_, fun {a b} ha hb _ => ?_⟩
-  · rcases ha with ha | ha
-    · exact fops.static ha
-    · exact (show Static a from Or.inr (Or.inr ⟨_, _, _, ha.eq⟩)).g
-  · -- Unions.
-    by_cases at' : a = .atom "term"
-    · subst at'; exact ⟨_, Or.inl ops.term, fun m _ => union_term_l _ _⟩
-    by_cases bt : b = .atom "term"
-    · subst bt; exact ⟨_, Or.inl ops.term, fun m _ => union_any_term _ _⟩
-    by_cases na : Term.compare (Term.fuel a (.map [])) a (.map []) = .eq
-    · exact ⟨b, hb, fun m _ => union_none _ a b at' bt na⟩
-    by_cases nb : Term.compare (Term.fuel b (.map [])) b (.map []) = .eq
-    · exact ⟨a, ha, fun m _ => union_none_r _ a b at' bt na nb⟩
-    obtain ⟨A, cA, nA, sA, ea⟩ : ∃ A, C A ∧ A ≠ .atom "term" ∧ ¬Term.compare (Term.fuel A (.map [])) A (.map []) = .eq ∧
-        ∀ m, Elixir.Module.Types.Descr.«bare_union/2» (D (m + 1)) a b =
-          Elixir.Module.Types.Descr.«bare_union/2» (D (m + 1)) A b := by
-      rcases ha with ha | ha
-      · exact ⟨a, ha, at', na, fun _ => rfl⟩
-      · exact ⟨_, hexp ha, expN_ne_term _ _, expN_ne_none _ _,
-          fun m => union_node_l ha.node m (expand_isT ha m) b bt nb⟩
-    obtain ⟨B, cB, eb⟩ : ∃ B, C B ∧ ∀ m, Elixir.Module.Types.Descr.«bare_union/2» (D (m + 1)) A b =
-        Elixir.Module.Types.Descr.«bare_union/2» (D (m + 1)) A B := by
-      rcases hb with hb | hb
-      · exact ⟨b, hb, fun _ => rfl⟩
-      · exact ⟨_, hexp hb, fun m => union_node_r hb.node m (expand_isT hb m) A nA sA⟩
-    obtain ⟨c, hc, run⟩ := fops.union cA cB
-    exact ⟨c, Or.inl hc, fun m hm => by obtain ⟨m', rfl, hm'⟩ := succ m hm; rw [ea, eb]; exact run _ (by omega)⟩
-  · -- Inclusions.
-    obtain ⟨A, cA, ea⟩ : ∃ A, C A ∧ ∀ m b, Elixir.Module.Types.Descr.«subtype?/2» (D (m + 1)) a b =
-        Elixir.Module.Types.Descr.«subtype?/2» (D (m + 1)) A b := by
-      rcases ha with ha | ha
-      · exact ⟨a, ha, fun _ _ => rfl⟩
-      · exact ⟨_, hexp ha, fun m b => sub_node_l ha.node m (expand_isT ha m) b⟩
-    obtain ⟨B, cB, eb⟩ : ∃ B, C B ∧ ∀ m a, Elixir.Module.Types.Descr.«subtype?/2» (D (m + 1)) a b =
-        Elixir.Module.Types.Descr.«subtype?/2» (D (m + 1)) a B := by
-      rcases hb with hb | hb
-      · exact ⟨b, hb, fun _ _ => rfl⟩
-      · exact ⟨_, hexp hb, fun m a => sub_node_r hb.node m (expand_isT hb m) a⟩
-    obtain ⟨s, hs⟩ := fops.sub cA cB
-    exact ⟨s, fun m hm => by obtain ⟨m', rfl, hm'⟩ := succ m hm; dsimp only; rw [ea, eb]; exact hs _ (by omega)⟩
-  · -- Disjointness: nodes are not empty, and behave as their expansions otherwise.
-    have nodeEmpty : ∀ {e}, IsT t e → BoolAt (K + 1) (fun m => Elixir.Module.Types.Descr.«empty?/1» (D m) e) :=
-      fun he => ⟨Bool.false, fun m hm => by obtain ⟨m', rfl, -⟩ := succ m hm; exact empty_any_node he m'⟩
-    by_cases bt : b = .atom "term"
-    · subst bt
-      rcases ha with ha | ha
-      · exact (fops.disj ha ops.term).mono (by omega)
-      · obtain ⟨s, hs⟩ := nodeEmpty ha
-        exact ⟨s, fun m hm => by dsimp only; rw [disj_term_r]; exact hs m (by omega)⟩
-    by_cases at' : a = .atom "term"
-    · subst at'
-      rcases hb with hb | hb
-      · exact (fops.disj ops.term hb).mono (by omega)
-      · obtain ⟨s, hs⟩ := nodeEmpty hb
-        exact ⟨s, fun m hm => by dsimp only; rw [disj_term_l]; exact hs m (by omega)⟩
-    obtain ⟨A, cA, nA, sA, ea⟩ : ∃ A, C A ∧ A ≠ .atom "term" ∧
-        (∀ X, A = .map X → mapLookup X (.atom "dynamic") = none) ∧
-        ∀ m, Elixir.Module.Types.Descr.«disjoint?/2» (D (m + 1)) a b =
-          Elixir.Module.Types.Descr.«disjoint?/2» (D (m + 1)) A b := by
-      rcases ha with ha' | ha'
-      · exact ⟨a, ha', at', static (Or.inl ha'), fun _ => rfl⟩
-      · exact ⟨_, hexp ha', expN_ne_term _ _, fun X e => by simp [expN] at e; subst e; simp [mapLookup],
-          fun m => disj_node_l ha'.node m (expand_isT ha' m) b bt (static hb)⟩
-    obtain ⟨B, cB, eb⟩ : ∃ B, C B ∧ ∀ m, Elixir.Module.Types.Descr.«disjoint?/2» (D (m + 1)) A b =
-        Elixir.Module.Types.Descr.«disjoint?/2» (D (m + 1)) A B := by
-      rcases hb with hb | hb
-      · exact ⟨b, hb, fun _ => rfl⟩
-      · exact ⟨_, hexp hb, fun m => disj_node_r hb.node m (expand_isT hb m) A nA sA⟩
-    obtain ⟨s, hs⟩ := fops.disj cA cB
-    exact ⟨s, fun m hm => by obtain ⟨m', rfl, hm'⟩ := succ m hm; dsimp only; rw [ea, eb]; exact hs _ (by omega)⟩
-
 end
 
 theorem PureMap.noList {t : Term} {M : List (Term × Term)} (p : PureMap t M) : PureMap t (noList M) := by
@@ -1618,99 +1441,11 @@ theorem PureMap.noList {t : Term} {M : List (Term × Term)} (p : PureMap t M) : 
   rw [this] at h
   exact p.fields _ _ h
 
-theorem pureTail (t : Term) : TailOk (Pure t) := by
-  intro e he
-  rcases he with rfl | he | ⟨M, rfl, pM⟩
-  · obtain ⟨T, run, bT⟩ := tail_term
-    exact ⟨.map T, fun m _ => run (D m), Or.inr (Or.inr ⟨T, rfl, Basic.pure bT⟩)⟩
-  · exact ⟨_, fun m hm => by
-      obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
-      exact tail_node he.node m' (expand_isT he m'), Or.inr (Or.inr ⟨_, rfl, expN_pure he⟩)⟩
-  · exact ⟨_, fun m _ => tail_map (D m) M, Or.inr (Or.inr ⟨_, rfl, pM.noList⟩)⟩
-
-theorem addTail {t : Term} {C : Term → Prop} (hexp : ∀ {e}, IsT t e → C (expN e (keyOf t))) (tail : TailOk C) :
-    TailOk (WithNode t C) := by
-  intro e he
-  rcases he with he | he
-  · obtain ⟨e', run, he'⟩ := tail e he
-    exact ⟨e', run, Or.inl he'⟩
-  · exact ⟨_, fun m hm => by
-      obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
-      exact tail_node he.node m' (expand_isT he m'), Or.inl (hexp he)⟩
-
-/-- The expansion of a node nests its elements. -/
-theorem expN_nest {E : Term → Prop} (hterm : E (.atom "term")) {e : Term} (he : E e) (k : Int) :
-    NestC E (expN e k) := by
-  refine Or.inr ⟨_, rfl, fun q h => ?_, fun name w h => ?_⟩
-  · simp only [mapLookup, List.find?, equalExact_eq_decide] at h
-    by_cases t₁ : Term.compareExact (Term.fuel q (.atom "tuple")) q (.atom "tuple") = .eq
-    · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ((compareExact_eq_atom _ _).mp t₁)))))
-    · by_cases t₂ : Term.compareExact (Term.fuel q (.atom "atom")) q (.atom "atom") = .eq
-      · exact Or.inr (Or.inl ((compareExact_eq_atom _ _).mp t₂))
-      · simp [t₁, t₂] at h
-  · by_cases t₁ : name = "tuple"
-    · subst t₁
-      simp [mapLookup] at h
-      subst h
-      refine Or.inr (Or.inr (Or.inl ⟨rfl, Or.inr (Bdd.leaf_iff.mpr ⟨⟨k, "closed", [.atom "term", e], rfl, Or.inr rfl,
-        fun x mx => ?_⟩, fun ⟨_, h⟩ => by simp [Term.list] at h⟩)⟩))
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at mx
-      rcases mx with rfl | rfl
-      · exact hterm
-      · exact he
-    · by_cases t₂ : name = "atom"
-      · subst t₂
-        simp [mapLookup] at h
-        subst h
-        exact Or.inl ⟨by decide, by decide, by decide, by decide, Or.inr (Or.inl ⟨rfl,
-          ⟨Bool.true, [(.atom "nil", .nil)], rfl, by simp [Lynx.Sets.elements?]⟩, .atom "nil",
-          by simp [amemV, mapLookup]⟩)⟩
-      · simp [mapLookup, t₁, t₂] at h
-
 /-- Nested element types of a depth with the recursive node `t`, closed under intersection and difference: at
 depth 0, they nest the node, its expansion, and their combinations with basic types. -/
 def Closed (t : Term) : Nat → Term → Prop
   | 0 => WithNode t (NestC (Pure t))
   | d + 1 => WithNode t (NestC (Closed t d))
-
-theorem closed_node {t e : Term} (he : IsT t e) : ∀ d, Closed t d e
-  | 0 => Or.inr he
-  | _ + 1 => Or.inr he
-
-/-- Adding the node to nested types of elements holding it. -/
-theorem nest_node {t : Term} {E : Term → Prop} {K : Nat} (hterm : E (.atom "term")) (hnode : ∀ {e}, IsT t e → E e)
-    (ops : ElemOk E K) (dops : ElemDiff E K) (fops : ElemFun E K) (hnone : E (.map [])) (tail : TailOk E)
-    (jops : ElemDisj E K) :
-    ElemOk (WithNode t (NestC E)) (K + 15) ∧ ElemDiff (WithNode t (NestC E)) (K + 15) ∧
-      ElemFun (WithNode t (NestC E)) (K + 15) ∧ WithNode t (NestC E) (.map []) ∧ TailOk (WithNode t (NestC E)) ∧
-      ElemDisj (WithNode t (NestC E)) (K + 15) := by
-  have hC : ∀ {a}, NestC E a → a = .atom "term" ∨ ∃ X, a = .map X := fun {a} ha => by
-    rcases ha with rfl | ⟨X, rfl, -⟩
-    · exact Or.inl rfl
-    · exact Or.inr ⟨X, rfl⟩
-  have hS : ∀ {a}, NestC E a → a = .atom "term" ∨ ∃ X, a = .map X ∧ mapLookup X (.atom "dynamic") = none :=
-    fun {a} ha => by
-      rcases ha with rfl | ⟨X, rfl, v⟩
-      · exact Or.inl rfl
-      · exact Or.inr ⟨X, rfl, v.static⟩
-  have hexp : ∀ {e}, IsT t e → NestC E (expN e (keyOf t)) := fun he => expN_nest hterm (hnode he) _
-  have n₁ := (nestOk ops dops jops fops hnone tail).mono (show K + 8 ≤ K + 14 by omega)
-  have n₂ := (nestDiff hterm K).mono (show K + 3 ≤ K + 14 by omega)
-  have n₃ := nestFun ops dops jops fops hnone tail
-  have n₄ := (nestDisj ops dops jops fops hnone tail).mono (show K + 8 + 3 ≤ K + 14 by omega)
-  exact ⟨addOk hC hexp n₁, addDiff hC hexp nest_none n₂, addFun hS hexp n₁ n₃, Or.inl nest_none,
-    addTail hexp (tail_nest hterm), addDisj hC hexp n₁ n₄⟩
-
-theorem closed_ok (t : Term) : ∀ d, ElemOk (Closed t d) (25 + 15 * d) ∧ ElemDiff (Closed t d) (25 + 15 * d) ∧
-    ElemFun (Closed t d) (25 + 15 * d) ∧ Closed t d (.map []) ∧ TailOk (Closed t d) ∧
-      ElemDisj (Closed t d) (25 + 15 * d)
-  | 0 => nest_node (Or.inl rfl) (fun he => Or.inr (Or.inl he)) ((pureOk t).mono (by omega))
-      ((pureDiff t).mono (by omega)) ((pureFun t).mono (by omega)) (pure_none t) (pureTail t) ((pureDisj t).mono (by omega))
-  | d + 1 => by
-    obtain ⟨ops, dops, fops, hnone, tail, jops⟩ := closed_ok t d
-    have := nest_node ops.term (fun he => closed_node he d) ops dops fops hnone tail (jops.mono (by omega))
-    rw [show 25 + 15 * (d + 1) = 25 + 15 * d + 15 by omega]
-    exact this
 
 theorem OField.mono {ok ok' : Term → Prop} (h : ∀ t, ok t → ok' t) {x : Term} (f : OField ok x) : OField ok' x := by
   rcases f with top | b
@@ -1721,37 +1456,6 @@ theorem FField.mono {E E' : Term → Prop} (h : ∀ t, E t → E' t) {w : Term} 
   obtain ⟨p, R, rfl, b⟩ := f
   exact ⟨p, R, rfl, fun q v hv => (b q v hv).mono fun t ⟨n, e, k, args, ret, ht, len, ha, hr⟩ =>
     ⟨n, e, k, args, ret, ht, len, fun a ma => h a (ha a ma), h ret hr⟩⟩
-
-/-- The nested types of the specification are closed nested types. -/
-theorem nest_closed (t : Term) : ∀ d e, Nest t d e → Closed t d e
-  | 0, _, h => by
-    rcases h with h | h
-    · rcases elem_lelem h with rfl | ⟨M, rfl, bM⟩
-      · exact Or.inl (Or.inl rfl)
-      · exact Or.inl (Or.inr ⟨M, rfl, Basic.nest (Or.inl rfl) bM⟩)
-    · exact Or.inr h
-  | d + 1, _, h => by
-    rcases h with h | h
-    rotate_left
-    · exact Or.inr h
-    rcases h with rfl | ⟨X, rfl, v⟩
-    · exact Or.inl (Or.inl rfl)
-    refine Or.inl (Or.inr ⟨X, rfl, ⟨v.keys, fun name w h => ?_⟩⟩)
-    rcases v.keys (.atom name) (by rw [h]; rfl) with e | e | e | e | e | e <;> simp only [Term.atom.injEq] at e <;>
-      subst e
-    · exact Or.inl ⟨by decide, by decide, by decide, by decide, Or.inl ⟨rfl, v.bitmap w h⟩⟩
-    · obtain ⟨p, S, rfl, set⟩ := v.atom w h
-      refine Or.inl ⟨by decide, by decide, by decide, by decide, Or.inr (Or.inl ⟨rfl, ⟨p, S, rfl, set⟩, ?_⟩)⟩
-      exact atom_nonempty p S fun hp => v.atomUnion S (by subst hp; simpa using h)
-    · exact Or.inr (Or.inl ⟨rfl, (v.funs w h).mono (nest_closed t d)⟩)
-    · refine Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, ?_⟩)))
-      rcases v.lists w h with ⟨k, rfl⟩ | b
-      · exact Bdd.leaf_iff.mpr ⟨k, _, _, rfl, (closed_ok t d).1.term, (closed_ok t d).1.term⟩
-      · exact b.mono fun x ok => by
-          obtain ⟨-, k, a, b, rfl, ha, hb⟩ := ok
-          exact ⟨k, a, b, rfl, nest_closed t d a ha, nest_closed t d b hb⟩
-    · exact Or.inr (Or.inr (Or.inl ⟨rfl, OField.mono (fun x ok => ok.mono (nest_closed t d)) (v.tuples w h)⟩))
-    · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, OField.mono (fun x ok => ok.mono (nest_closed t d)) (v.maps w h)⟩)))
 
 /-! The law. -/
 

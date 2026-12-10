@@ -86,18 +86,4 @@ theorem keys_ok {A K : Term} (h : Elixir.STTDescrProofsTest.«keys?/2» A K = .o
   obtain ⟨ks, rfl, hk⟩ := kind_list_ok _ h.2
   exact ⟨as, ks, rfl, rfl, ha, hk⟩
 
-/-- Types holding only maps, with some map, are subtypes of `open_map()` holding some point. -/
-theorem monly_iff {t : Term} {n : Nat} {X : List (Term × Term)} :
-    MOnly t n X ↔ SubN t n (.map X) (.map [(.atom "map", .tuple #[.integer 61102469, .atom "open", .nil])]) ∧
-      ¬∀ v : PN t n, ¬denD (.map X) v := by
-  constructor
-  · rintro ⟨h₁, w, hw⟩
-    exact ⟨fun v hv => (mapTop_den v).mpr (h₁ v hv), fun h => h _ ((denD_mpt w).mpr hw)⟩
-  · rintro ⟨h₁, h₂⟩
-    refine ⟨fun v hv => (mapTop_den v).mp (h₁ v hv), ?_⟩
-    obtain ⟨v, hv⟩ := Classical.not_forall.mp h₂
-    have hv := Classical.not_not.mp hv
-    obtain ⟨w, hw⟩ := pt_map v ((mapTop_den v).mp (h₁ v hv))
-    exact ⟨w, (hw X).mp hv⟩
-
 end Elixir.STTDescrProofsTest.Nest

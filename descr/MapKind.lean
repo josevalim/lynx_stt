@@ -13235,9 +13235,8 @@ def ComboMap (nd : Term) (X : List (Term × Term)) : Prop :=
     ∀ name w, name ≠ "tuple" → mapLookup X (.atom name) = some w → lh w = 0
 
 theorem isT_map {nd : Term} {X : List (Term × Term)} : ¬IsT nd (.map X) := by
-  rintro ⟨-, h⟩
-  unfold «tuple_list_node?/1» at h
-  simp at h
+  rintro ⟨-, ⟨k, h⟩, -⟩
+  cases h
 
 theorem combo_map {nd : Term} {X : List (Term × Term)} : Combo nd (.map X) ↔ ComboMap nd X := by
   constructor
