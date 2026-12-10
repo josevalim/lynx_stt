@@ -119,7 +119,7 @@ include ef inD inU dE uE
 
 /-- The one-key difference of a literal and another that agrees with it but at one key, with the fields of the
 answers in the classes of the field operations' results. -/
-theorem one_key_valG {m : Nat} (hm : K ≤ m) {k₁ : Int} {tag : Term} (g : TagV Fin tag)
+theorem one_key_valGU {k₁ : Int} {tag : Term} (g : TagV Fin tag)
     {l : List (Term × Term)} (sl : FieldsV Fin l) (a₂ : Term) {a : String}
     {t₁ t₂ : Term} {o₁ o₂ : Bool} (ht₁ : Fin t₁) (ht₂ : Fin t₂)
     (split : ∀ w, MSem den tag l w ↔ MSemExcept den tag l a w ∧ FieldSem den (.tuple #[t₁, boolAtom o₁]) (w (.atom a)))
@@ -129,26 +129,26 @@ theorem one_key_valG {m : Nat} (hm : K ≤ m) {k₁ : Int} {tag : Term} (g : Tag
     (rel : ∀ w, MSem den tag l w → (valM E den w a₂ = Bool.true ↔ FieldSem den (.tuple #[t₂, boolAtom o₂]) (w (.atom a))))
     (full : type = .atom "union" → ∀ w, valM E den w a₂ = Bool.true ↔
       MSemExcept den tag l a w ∧ FieldSem den (.tuple #[t₂, boolAtom o₂]) (w (.atom a))) :
-    ∃ res, Elixir.Module.Types.Descr.«opt_map_leaf_one_key_difference/7» (D m) tag (fieldsTerm l) (.atom a)
-        (.tuple #[t₁, boolAtom o₁]) (.tuple #[t₂, boolAtom o₂]) type (.map S) = .ok res ∧
+    ∃ res, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_map_leaf_one_key_difference/7» (D m) tag (fieldsTerm l) (.atom a)
+        (.tuple #[t₁, boolAtom o₁]) (.tuple #[t₂, boolAtom o₂]) type (.map S) = .ok res) ∧
       CmpOkG (ValM E den) (MLit Fd) (MLit Fu) (.tuple #[.integer k₁, tag, fieldsTerm l]) a₂ type res := by
   have iE : ∀ {a}, Fin a → E a := fun h => dE (inD h)
   have v₁ : ∀ w, valM E den w (.tuple #[.integer k₁, tag, fieldsTerm l]) = Bool.true ↔ MSem den tag l w :=
     valM_leaf ef (FieldsV.mono (fun _ h => iE h) sl) (TagV.mono (fun _ h => iE h) g)
-  obtain ⟨c, hc, runc, semc⟩ : ∃ c, Fd c ∧ Elixir.Module.Types.Descr.«field_opt_difference/3» (D m)
-      (.tuple #[t₁, boolAtom o₁]) (.tuple #[t₂, boolAtom o₂]) (.map S) = .ok (.tuple #[c, boolAtom (o₁ && !o₂)]) ∧
+  obtain ⟨c, hc, runc, semc⟩ : ∃ c, Fd c ∧ (∀ m, K ≤ m → Elixir.Module.Types.Descr.«field_opt_difference/3» (D m)
+      (.tuple #[t₁, boolAtom o₁]) (.tuple #[t₂, boolAtom o₂]) (.map S) = .ok (.tuple #[c, boolAtom (o₁ && !o₂)])) ∧
       ∀ x, FieldSem den (.tuple #[c, boolAtom (o₁ && !o₂)]) x ↔
         FieldSem den (.tuple #[t₁, boolAtom o₁]) x ∧ ¬FieldSem den (.tuple #[t₂, boolAtom o₂]) x := by
-    obtain ⟨c, hc, run, sem⟩ := od.opt_diff ht₁ ht₂ hm
-    refine ⟨c, hc, ?_, fieldSem_diff sem⟩
-    simp only [Elixir.Module.Types.Descr.«field_opt_difference/3», run]
+    obtain ⟨c, hc, run, sem⟩ := od.opt_diffU ht₁ ht₂
+    refine ⟨c, hc, fun m hm => ?_, fieldSem_diff sem⟩
+    simp only [Elixir.Module.Types.Descr.«field_opt_difference/3», run m hm]
     cases o₁ <;> cases o₂ <;> simp [boolAtom, Lynx.Except.andAlso, Erlang.erlang.«not/1»]
-  obtain ⟨e, rune, seme⟩ := field_empty1_val ef (m := m) (by omega) (dE hc) (o₁ && !o₂)
+  obtain ⟨e, rune, seme⟩ := field_empty1_valU ef (dE hc) (o₁ && !o₂)
   cases e
   rotate_left
-  · refine ⟨.atom "subtype", ?_, Or.inr (Or.inl ⟨rfl, fun ρ ⟨w, ew⟩ h => ?_⟩)⟩
+  · refine ⟨.atom "subtype", fun m hm => ?_, Or.inr (Or.inl ⟨rfl, fun ρ ⟨w, ew⟩ h => ?_⟩)⟩
     · rw [Elixir.Module.Types.Descr.«opt_map_leaf_one_key_difference/7».eq_def]
-      simp only [runc, rune, Lynx.Except.ok_bind]
+      simp only [runc m hm, rune m hm, Lynx.Except.ok_bind]
       simp [boolAtom, isMember]
     · subst ew
       have hm₁ := (v₁ w).mp h
@@ -170,27 +170,27 @@ theorem one_key_valG {m : Nat} (hm : K ≤ m) {k₁ : Int} {tag : Term} (g : Tag
       exact ⟨h, f₁, fun f₂ => nr ((rel w ((split w).mpr ⟨h, f₁⟩)).mpr f₂)⟩
   have ad : LeafOrBot (MLit Fd) (.tuple #[.integer kd, tag, fieldsTerm ld]) := Or.inr ⟨kd, _, _, rfl, okd⟩
   rcases htype with rfl | rfl | rfl
-  · refine ⟨_, ?_, Or.inr (Or.inr (Or.inl ⟨_, .atom "bdd_bot", rfl, ad, fun _ => Or.inl rfl, fun h => by simp at h,
+  · refine ⟨_, fun m hm => ?_, Or.inr (Or.inr (Or.inl ⟨_, .atom "bdd_bot", rfl, ad, fun _ => Or.inl rfl, fun h => by simp at h,
       sad, fun h => by simp at h, fun h => by simp at h, fun _ => rfl⟩))⟩
     rw [Elixir.Module.Types.Descr.«opt_map_leaf_one_key_difference/7».eq_def]
-    simp only [runc, rune, runS, leafd, Lynx.Except.ok_bind]
+    simp only [runc m hm, rune m hm, runS, leafd, Lynx.Except.ok_bind]
     simp [boolAtom, isMember]
-  · obtain ⟨ci, hci, runi, semi⟩ : ∃ c, Fd c ∧ Elixir.Module.Types.Descr.«field_opt_intersection/3» (D m)
-        (.tuple #[t₁, boolAtom o₁]) (.tuple #[t₂, boolAtom o₂]) (.map S) = .ok (.tuple #[c, boolAtom (o₁ && o₂)]) ∧
+  · obtain ⟨ci, hci, runi, semi⟩ : ∃ c, Fd c ∧ (∀ m, K ≤ m → Elixir.Module.Types.Descr.«field_opt_intersection/3» (D m)
+        (.tuple #[t₁, boolAtom o₁]) (.tuple #[t₂, boolAtom o₂]) (.map S) = .ok (.tuple #[c, boolAtom (o₁ && o₂)])) ∧
         ∀ x, FieldSem den (.tuple #[c, boolAtom (o₁ && o₂)]) x ↔
           FieldSem den (.tuple #[t₁, boolAtom o₁]) x ∧ FieldSem den (.tuple #[t₂, boolAtom o₂]) x := by
-      obtain ⟨c, hc, run, sem⟩ := oi.opt_inter ht₁ ht₂ hm
-      refine ⟨c, hc, ?_, fieldSem_meet sem⟩
-      simp only [Elixir.Module.Types.Descr.«field_opt_intersection/3», run]
+      obtain ⟨c, hc, run, sem⟩ := oi.opt_interU ht₁ ht₂
+      refine ⟨c, hc, fun m hm => ?_, fieldSem_meet sem⟩
+      simp only [Elixir.Module.Types.Descr.«field_opt_intersection/3», run m hm]
       cases o₁ <;> cases o₂ <;> simp [boolAtom, Lynx.Except.andAlso]
-    obtain ⟨ei, runei, semei⟩ := field_empty1_val ef (m := m) (by omega) (dE hci) (o₁ && o₂)
+    obtain ⟨ei, runei, semei⟩ := field_empty1_valU ef (dE hci) (o₁ && o₂)
     cases ei
     · obtain ⟨ki, li, runSi, leafi, oki, semli⟩ := store_leafL ef dE (TagV.mono (fun _ h => inD h) g)
         (FieldsV.mono (fun _ h => inD h) sl) a (d := .tuple #[ci, boolAtom (o₁ && o₂)]) ⟨ci, _, rfl, hci⟩
-      refine ⟨_, ?_, Or.inr (Or.inr (Or.inl ⟨_, _, rfl, ad, fun _ => Or.inr ⟨ki, _, _, rfl, oki⟩,
+      refine ⟨_, fun m hm => ?_, Or.inr (Or.inr (Or.inl ⟨_, _, rfl, ad, fun _ => Or.inr ⟨ki, _, _, rfl, oki⟩,
         fun h => by simp at h, sad, fun _ ρ hρ => ?_, fun h => by simp at h, fun h => by simp at h⟩))⟩
       · rw [Elixir.Module.Types.Descr.«opt_map_leaf_one_key_difference/7».eq_def]
-        simp only [runc, rune, runS, leafd, runi, runei, runSi, leafi, Lynx.Except.ok_bind]
+        simp only [runc m hm, rune m hm, runS, leafd, runi m hm, runei m hm, runSi, leafi, Lynx.Except.ok_bind]
         simp [boolAtom, isMember]
       · obtain ⟨w, rfl⟩ := hρ
         rw [eval_leaf]
@@ -201,10 +201,10 @@ theorem one_key_valG {m : Nat} (hm : K ≤ m) {k₁ : Int} {tag : Term} (g : Tag
           exact ⟨⟨h, f₁⟩, (rel w ((split w).mpr ⟨h, f₁⟩)).mpr f₂⟩
         · rintro ⟨⟨h, f₁⟩, r⟩
           exact ⟨h, f₁, (rel w ((split w).mpr ⟨h, f₁⟩)).mp r⟩
-    · refine ⟨_, ?_, Or.inr (Or.inr (Or.inl ⟨_, .atom "bdd_bot", rfl, ad, fun _ => Or.inl rfl,
+    · refine ⟨_, fun m hm => ?_, Or.inr (Or.inr (Or.inl ⟨_, .atom "bdd_bot", rfl, ad, fun _ => Or.inl rfl,
         fun h => by simp at h, sad, fun _ ρ hρ => ?_, fun h => by simp at h, fun h => by simp at h⟩))⟩
       · rw [Elixir.Module.Types.Descr.«opt_map_leaf_one_key_difference/7».eq_def]
-        simp only [runc, rune, runS, leafd, runi, runei, Lynx.Except.ok_bind]
+        simp only [runc m hm, rune m hm, runS, leafd, runi m hm, runei m hm, Lynx.Except.ok_bind]
         simp [boolAtom, isMember]
       · obtain ⟨w, rfl⟩ := hρ
         symm
@@ -214,14 +214,14 @@ theorem one_key_valG {m : Nat} (hm : K ≤ m) {k₁ : Int} {tag : Term} (g : Tag
         obtain ⟨h₁, h₂⟩ := h
         have f₁ := ((split w).mp h₁).2
         exact (semei.mp rfl) (w (.atom a)) ((semi (w (.atom a))).mpr ⟨f₁, (rel w h₁).mp h₂⟩)
-  · obtain ⟨cu, hcu, runu, semu⟩ := field_opt_union_valU (m := m) (o₁ := o₁) (o₂ := o₂) (by omega) rfl rfl ht₁ ht₂ S
+  · obtain ⟨cu, hcu, runu, semu⟩ := field_opt_union_valUni (o₁ := o₁) (o₂ := o₂) rfl rfl ht₁ ht₂ S
       ou
     obtain ⟨ku, lu, runSu, leafu, oku, semlu⟩ := store_leafL ef uE (TagV.mono (fun _ h => inU h) g)
       (FieldsV.mono (fun _ h => inU h) sl) a (d := .tuple #[cu, boolAtom (o₁ || o₂)]) ⟨cu, _, rfl, hcu⟩
-    refine ⟨_, ?_, Or.inr (Or.inr (Or.inl ⟨_, _, rfl, ad, fun h => absurd rfl h, fun _ => Or.inr ⟨ku, _, _, rfl, oku⟩,
+    refine ⟨_, fun m hm => ?_, Or.inr (Or.inr (Or.inl ⟨_, _, rfl, ad, fun h => absurd rfl h, fun _ => Or.inr ⟨ku, _, _, rfl, oku⟩,
       sad, fun h => by simp at h, fun _ ρ hρ => ?_, fun h => by simp at h⟩))⟩
     · rw [Elixir.Module.Types.Descr.«opt_map_leaf_one_key_difference/7».eq_def]
-      simp only [runc, rune, runS, leafd, runu, runSu, leafu, Lynx.Except.ok_bind]
+      simp only [runc m hm, rune m hm, runS, leafd, runu m hm, runSu, leafu, Lynx.Except.ok_bind]
       simp [boolAtom, isMember]
     · obtain ⟨w, rfl⟩ := hρ
       rw [eval_leaf]
@@ -235,12 +235,30 @@ theorem one_key_valG {m : Nat} (hm : K ≤ m) {k₁ : Int} {tag : Term} (g : Tag
         · exact ⟨h, Or.inl f₁⟩
         · exact ⟨h, Or.inr f₂⟩
 
+/-- The one-key difference of a literal and another that agrees with it but at one key, with the fields of the
+answers in the classes of the field operations' results. -/
+theorem one_key_valG {m : Nat} (hm : K ≤ m) {k₁ : Int} {tag : Term} (g : TagV Fin tag)
+    {l : List (Term × Term)} (sl : FieldsV Fin l) (a₂ : Term) {a : String}
+    {t₁ t₂ : Term} {o₁ o₂ : Bool} (ht₁ : Fin t₁) (ht₂ : Fin t₂)
+    (split : ∀ w, MSem den tag l w ↔ MSemExcept den tag l a w ∧ FieldSem den (.tuple #[t₁, boolAtom o₁]) (w (.atom a)))
+    (type : Term) (S : List (Term × Term)) (od : OptDAt Fin Fin Fd V den K S) (oi : OptIAt Fin Fin Fd V den K S)
+    (ou : OptUAt Fin Fin Fu V den K S)
+    (htype : type = .atom "none" ∨ type = .atom "intersection" ∨ type = .atom "union")
+    (rel : ∀ w, MSem den tag l w → (valM E den w a₂ = Bool.true ↔ FieldSem den (.tuple #[t₂, boolAtom o₂]) (w (.atom a))))
+    (full : type = .atom "union" → ∀ w, valM E den w a₂ = Bool.true ↔
+      MSemExcept den tag l a w ∧ FieldSem den (.tuple #[t₂, boolAtom o₂]) (w (.atom a))) :
+    ∃ res, Elixir.Module.Types.Descr.«opt_map_leaf_one_key_difference/7» (D m) tag (fieldsTerm l) (.atom a)
+        (.tuple #[t₁, boolAtom o₁]) (.tuple #[t₂, boolAtom o₂]) type (.map S) = .ok res ∧
+      CmpOkG (ValM E den) (MLit Fd) (MLit Fu) (.tuple #[.integer k₁, tag, fieldsTerm l]) a₂ type res :=
+  let ⟨res, run, cmp⟩ := one_key_valGU ef inD inU dE uE g sl a₂ ht₁ ht₂ split type S od oi ou htype rel full
+  ⟨res, run m hm, cmp⟩
+
 /-- `opt_map_leaf_difference/4` compares map literals soundly, with the fields of the answers in the classes of the
 field operations' results. -/
-theorem map_leaf_cmpG (fT : Fin (.atom "term")) (fN : Fin (.map [])) {m : Nat} (hm : K ≤ m) (a₁ a₂ type : Term)
+theorem map_leaf_cmpGU (fT : Fin (.atom "term")) (fN : Fin (.map [])) (a₁ a₂ type : Term)
     (S : List (Term × Term)) (od : OptDAt Fin Fin Fd V den K S) (oi : OptIAt Fin Fin Fd V den K S)
     (ou : OptUAt Fin Fin Fu V den K S) (ht : TypeOk type) (h₁ : MLit Fin a₁) (h₂ : MLit Fin a₂) :
-    ∃ res, Elixir.Module.Types.Descr.«opt_map_leaf_difference/4» (D m) a₁ a₂ type (.map S) = .ok res ∧
+    ∃ res, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_map_leaf_difference/4» (D m) a₁ a₂ type (.map S) = .ok res) ∧
       CmpOkG (ValM E den) (MLit Fd) (MLit Fu) a₁ a₂ type res := by
   have iE : ∀ e, Fin e → E e := fun _ h => dE (inD h)
   obtain ⟨⟨k₁, t₁, l₁, rfl, g₁, s₁⟩, n₁, key₁⟩ := h₁
@@ -266,7 +284,7 @@ theorem map_leaf_cmpG (fT : Fin (.atom "term")) (fN : Fin (.map [])) {m : Nat} (
       rw [hl] at fnd
       rcases g₁ with rfl | rfl | ⟨dl, rfl, dv⟩
       · have nn : fieldsTerm l₁ ≠ .nil := fun e => nt₁ ⟨rfl, fieldsTerm_eq_nil.mp e⟩
-        refine ⟨.atom "none", ?_, Or.inr (Or.inr (Or.inr rfl))⟩
+        refine ⟨.atom "none", fun m hm => ?_, Or.inr (Or.inr (Or.inr rfl))⟩
         rw [Elixir.Module.Types.Descr.«opt_map_leaf_difference/4».eq_def]
         simp only [e2]
         rcases tyc with rfl | rfl <;>
@@ -277,7 +295,7 @@ theorem map_leaf_cmpG (fT : Fin (.atom "term")) (fN : Fin (.map [])) {m : Nat} (
           · exact absurd c (by decide)
           · exact e
         cases o₂
-        · refine ⟨.atom "disjoint", ?_, Or.inl ⟨rfl, fun ρ ⟨w, e⟩ => ?_⟩⟩
+        · refine ⟨.atom "disjoint", fun m hm => ?_, Or.inl ⟨rfl, fun ρ ⟨w, e⟩ => ?_⟩⟩
           · rw [Elixir.Module.Types.Descr.«opt_map_leaf_difference/4».eq_def]
             simp only [e2]
             rcases tyc with rfl | rfl <;>
@@ -289,7 +307,7 @@ theorem map_leaf_cmpG (fT : Fin (.atom "term")) (fN : Fin (.map [])) {m : Nat} (
             rw [Bool.and_eq_true, v₁, rel₂] at h
             rw [absent w h.1, fieldSem_mk] at h
             simp at h
-        · refine ⟨.atom "subtype", ?_, Or.inr (Or.inl ⟨rfl, fun ρ ⟨w, e⟩ h => ?_⟩)⟩
+        · refine ⟨.atom "subtype", fun m hm => ?_, Or.inr (Or.inl ⟨rfl, fun ρ ⟨w, e⟩ h => ?_⟩)⟩
           · rw [Elixir.Module.Types.Descr.«opt_map_leaf_difference/4».eq_def]
             simp only [e2]
             rcases tyc with rfl | rfl <;>
@@ -303,28 +321,29 @@ theorem map_leaf_cmpG (fT : Fin (.atom "term")) (fN : Fin (.map [])) {m : Nat} (
         have gd : TagV Fin (fieldsTerm dl) := Or.inr (Or.inr ⟨dl, rfl, dv⟩)
         have hu₁ := tagType_valueP fT fN gd "atom"
         have split := msem_split_absent ef (TagV.mono iE gd) hl
-        obtain ⟨bd, rund, soundd⟩ := field_disj_bool ef hm (f₁ := tagField (fieldsTerm dl))
+        obtain ⟨bd, rund, soundd⟩ := field_disj_boolU ef (f₁ := tagField (fieldsTerm dl))
           ⟨_, Bool.true, rfl, iE _ hu₁⟩ ⟨u₂, o₂, rfl, iE _ hu₂⟩
         have ne : ∀ s, Erlang.erlang.«==/2» (fieldsTerm dl) (.atom s) = .ok (.atom "false") := fun s => by
           simp [Erlang.erlang.«==/2», fieldsTerm_ne_atom, Term.false]
         cases bd
-        · obtain ⟨res, run, cmp⟩ := one_key_valG ef inD inU dE uE hm gd s₁ (k₁ := k₁) (o₁ := Bool.true)
+        · obtain ⟨res, run, cmp⟩ := one_key_valGU ef inD inU dE uE gd s₁ (k₁ := k₁) (o₁ := Bool.true)
             (.tuple #[.integer k₂, .atom "open", fieldsTerm [(.atom b, .tuple #[u₂, boolAtom o₂])]]) hu₁ hu₂ split
             type S od oi ou (by rcases tyc with h | h <;> simp [h]) (fun w _ => rel₂ w) (fun h => absurd h nu)
-          refine ⟨res, ?_, cmp⟩
+          refine ⟨res, fun m hm => ?_, cmp⟩
+          specialize run m hm
           rw [Elixir.Module.Types.Descr.«opt_map_leaf_difference/4».eq_def]
           simp only [e2]
           simp [tagField, boolAtom] at run rund
           rcases tyc with rfl | rfl <;>
             simp [Erlang.erlang.«/=/2», fnd, ne, Lynx.Except.andAlso, key_tag_field gd, tagField,
-              rund, boolAtom, run]
-        · refine ⟨.atom "disjoint", ?_, Or.inl ⟨rfl, fun ρ ⟨w, e⟩ => ?_⟩⟩
+              rund m hm, boolAtom, run]
+        · refine ⟨.atom "disjoint", fun m hm => ?_, Or.inl ⟨rfl, fun ρ ⟨w, e⟩ => ?_⟩⟩
           · rw [Elixir.Module.Types.Descr.«opt_map_leaf_difference/4».eq_def]
             simp only [e2]
             simp [tagField, boolAtom] at rund
             rcases tyc with rfl | rfl <;>
               simp [Erlang.erlang.«/=/2», fnd, ne, Lynx.Except.andAlso, key_tag_field gd, tagField,
-                rund, boolAtom]
+                rund m hm, boolAtom]
           · subst e
             apply Bool.eq_false_iff.mpr
             intro h
@@ -334,26 +353,27 @@ theorem map_leaf_cmpG (fT : Fin (.atom "term")) (fN : Fin (.map [])) {m : Nat} (
       rw [hl] at fnd
       obtain ⟨u₁, o₁, ef₁, hu₁⟩ := lookup_fieldValue s₁ hl
       subst ef₁
-      obtain ⟨bd, rund, soundd⟩ := field_disj_bool ef hm ⟨u₁, o₁, rfl, iE _ hu₁⟩ ⟨u₂, o₂, rfl, iE _ hu₂⟩
+      obtain ⟨bd, rund, soundd⟩ := field_disj_boolU ef ⟨u₁, o₁, rfl, iE _ hu₁⟩ ⟨u₂, o₂, rfl, iE _ hu₂⟩
       cases bd
-      · obtain ⟨res, run, cmp⟩ := one_key_valG ef inD inU dE uE hm g₁ s₁ (k₁ := k₁)
+      · obtain ⟨res, run, cmp⟩ := one_key_valGU ef inD inU dE uE g₁ s₁ (k₁ := k₁)
           (.tuple #[.integer k₂, .atom "open", fieldsTerm [(.atom b, .tuple #[u₂, boolAtom o₂])]]) hu₁ hu₂
           (msem_split hl) type S od oi ou
           (by rcases tyc with h | h <;> simp [h]) (fun w _ => rel₂ w) (fun h => absurd h nu)
-        refine ⟨res, ?_, cmp⟩
+        refine ⟨res, fun m hm => ?_, cmp⟩
+        specialize run m hm
         rw [Elixir.Module.Types.Descr.«opt_map_leaf_difference/4».eq_def]
         simp only [e2]
         simp only [boolAtom] at run rund
         rcases g₁ with rfl | rfl | ⟨dl, rfl, -⟩ <;> rcases tyc with rfl | rfl <;>
           simp [Erlang.erlang.«/=/2», fnd, Erlang.erlang.«==/2», Lynx.Except.andAlso,
-            Erlang.erlang.«not/1», rund, boolAtom, run, fieldsTerm_ne_atom]
-      · refine ⟨.atom "disjoint", ?_, Or.inl ⟨rfl, fun ρ ⟨w, e⟩ => ?_⟩⟩
+            Erlang.erlang.«not/1», rund m hm, boolAtom, run, fieldsTerm_ne_atom]
+      · refine ⟨.atom "disjoint", fun m hm => ?_, Or.inl ⟨rfl, fun ρ ⟨w, e⟩ => ?_⟩⟩
         · rw [Elixir.Module.Types.Descr.«opt_map_leaf_difference/4».eq_def]
           simp only [e2]
           simp only [boolAtom] at rund
           rcases g₁ with rfl | rfl | ⟨dl, rfl, -⟩ <;> rcases tyc with rfl | rfl <;>
             simp [Erlang.erlang.«/=/2», fnd, Erlang.erlang.«==/2», Lynx.Except.andAlso,
-              Erlang.erlang.«not/1», rund, boolAtom, fieldsTerm_ne_atom]
+              Erlang.erlang.«not/1», rund m hm, boolAtom, fieldsTerm_ne_atom]
         · subst e
           apply Bool.eq_false_iff.mpr
           intro h
@@ -365,17 +385,18 @@ theorem map_leaf_cmpG (fT : Fin (.atom "term")) (fN : Fin (.map [])) {m : Nat} (
       exact Classical.byContradiction fun nu => c1 ⟨⟨ho, b, f, rfl⟩, nu⟩
     -- literals with domains have no strategy
     by_cases atoms : ¬∃ x₁ x₂ : String, t₁ = .atom x₁ ∧ t₂ = .atom x₂
-    · have hs : Elixir.Module.Types.Descr.«opt_map_difference_strategy/4» (D m) (fieldsTerm l₁) (fieldsTerm l₂) t₁ t₂ =
+    · have hs : ∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_map_difference_strategy/4» (D m) (fieldsTerm l₁) (fieldsTerm l₂) t₁ t₂ =
           .ok (.atom "none") := by
+        intro m _
         rw [Elixir.Module.Types.Descr.«opt_map_difference_strategy/4».eq_def]
         simp [atoms_guard g₁ g₂ atoms]
-      exact ⟨_, leaf_diff_general h hs (Or.inr (Or.inr (Or.inl ⟨rfl, rfl⟩))), Or.inr (Or.inr (Or.inr rfl))⟩
+      exact ⟨_, fun m hm => leaf_diff_general h (hs m hm) (Or.inr (Or.inr (Or.inl ⟨rfl, rfl⟩))), Or.inr (Or.inr (Or.inr rfl))⟩
     obtain ⟨t₁, t₂, rfl, rfl⟩ := Classical.not_not.mp atoms
     have g₁' := g₁.of_atom
     have g₂' := g₂.of_atom
-    obtain ⟨st, hs, dres⟩ := dstrat_val ef hm g₁' g₂' (FieldsV.mono iE s₁) (FieldsV.mono iE s₂)
+    obtain ⟨st, hs, dres⟩ := dstrat_valU ef g₁' g₂' (FieldsV.mono iE s₁) (FieldsV.mono iE s₂)
     rcases dres with ⟨rfl, s, hd⟩ | ⟨a, p₁, p₂, rfl, et, -, -, la₁, la₂, eqv⟩ | ⟨rfl, sub⟩ | rfl
-    · refine ⟨_, leaf_diff_general h hs (Or.inl ⟨rfl, rfl⟩), Or.inl ⟨rfl, fun ρ ⟨w, e⟩ => ?_⟩⟩
+    · refine ⟨_, fun m hm => leaf_diff_general h (hs m hm) (Or.inl ⟨rfl, rfl⟩), Or.inl ⟨rfl, fun ρ ⟨w, e⟩ => ?_⟩⟩
       subst e
       apply Bool.eq_false_iff.mpr
       intro hh
@@ -391,17 +412,27 @@ theorem map_leaf_cmpG (fT : Fin (.atom "term")) (fN : Fin (.map [])) {m : Nat} (
         constructor
         · rintro ⟨⟨hs', hd⟩, ha⟩; exact ⟨⟨fun s ne => (eqv s ne t₁ (w (.atom s))).mpr (hs' s ne), hd⟩, ha⟩
         · rintro ⟨⟨hs', hd⟩, ha⟩; exact ⟨⟨fun s ne => (eqv s ne t₁ (w (.atom s))).mp (hs' s ne), hd⟩, ha⟩
-      obtain ⟨res, run, cmp⟩ := one_key_valG ef inD inU dE uE hm g₁ s₁ (k₁ := k₁) _ hu₁ hu₂ (msem_split la₁) type S
+      obtain ⟨res, run, cmp⟩ := one_key_valGU ef inD inU dE uE g₁ s₁ (k₁ := k₁) _ hu₁ hu₂ (msem_split la₁) type S
         od oi ou ht (fun w hw => by rw [full w, msem_split la₁] at *; exact ⟨fun h => h.2, fun h => ⟨hw.1, h⟩⟩)
         (fun _ => full)
-      exact ⟨res, leaf_diff_general h hs (Or.inr (Or.inr (Or.inr ⟨_, _, _, rfl, run⟩))), cmp⟩
-    · refine ⟨_, leaf_diff_general h hs (Or.inr (Or.inl ⟨rfl, rfl⟩)), Or.inr (Or.inl ⟨rfl, fun ρ ⟨w, e⟩ hh => ?_⟩)⟩
+      exact ⟨res, fun m hm => leaf_diff_general h (hs m hm) (Or.inr (Or.inr (Or.inr ⟨_, _, _, rfl, run m hm⟩))), cmp⟩
+    · refine ⟨_, fun m hm => leaf_diff_general h (hs m hm) (Or.inr (Or.inl ⟨rfl, rfl⟩)), Or.inr (Or.inl ⟨rfl, fun ρ ⟨w, e⟩ hh => ?_⟩)⟩
       subst e
       rw [v₁] at hh
       rw [v₂]
       obtain ⟨v₀⟩ := ef.inhabited
       exact msem_of_atoms v₀ (fun s o => sub s o) hh
-    · exact ⟨_, leaf_diff_general h hs (Or.inr (Or.inr (Or.inl ⟨rfl, rfl⟩))), Or.inr (Or.inr (Or.inr rfl))⟩
+    · exact ⟨_, fun m hm => leaf_diff_general h (hs m hm) (Or.inr (Or.inr (Or.inl ⟨rfl, rfl⟩))), Or.inr (Or.inr (Or.inr rfl))⟩
+
+/-- `opt_map_leaf_difference/4` compares map literals soundly, with the fields of the answers in the classes of the
+field operations' results. -/
+theorem map_leaf_cmpG (fT : Fin (.atom "term")) (fN : Fin (.map [])) {m : Nat} (hm : K ≤ m) (a₁ a₂ type : Term)
+    (S : List (Term × Term)) (od : OptDAt Fin Fin Fd V den K S) (oi : OptIAt Fin Fin Fd V den K S)
+    (ou : OptUAt Fin Fin Fu V den K S) (ht : TypeOk type) (h₁ : MLit Fin a₁) (h₂ : MLit Fin a₂) :
+    ∃ res, Elixir.Module.Types.Descr.«opt_map_leaf_difference/4» (D m) a₁ a₂ type (.map S) = .ok res ∧
+      CmpOkG (ValM E den) (MLit Fd) (MLit Fu) a₁ a₂ type res :=
+  let ⟨res, run, cmp⟩ := map_leaf_cmpGU ef inD inU dE uE fT fN a₁ a₂ type S od oi ou ht h₁ h₂
+  ⟨res, run m hm, cmp⟩
 
 end
 
@@ -410,17 +441,18 @@ variable {E Ein Fr : Term → Prop} {V : Type} {den : Term → V → Prop} {K : 
 
 /-- Optimized negations of map types, with the fields of the negated literals in the class of the optimized
 differences of the top type and the literals' fields. -/
-theorem map_neg_valD (ef : OptBase E V den K) (inR : ∀ {a}, Ein a → Fr a) (rE : ∀ {a}, Fr a → E a) (k₀ : Int)
-    {m : Nat} (hm : K + 1 ≤ m) {x : Term} (fx : MField Ein x) (S : List (Term × Term))
+theorem map_neg_valDU (ef : OptBase E V den K) (inR : ∀ {a}, Ein a → Fr a) (rE : ∀ {a}, Fr a → E a) (k₀ : Int)
+    {x : Term} (fx : MField Ein x) (S : List (Term × Term))
     (oe : OptSeen (fun S' => OptDAt (· = .atom "term") Ein Fr V den K S') S "map_difference" (MField Ein)
       (MField Ein)) :
-    ∃ w, Elixir.Module.Types.Descr.«opt_map_difference/3» (D m) (.tuple #[.integer k₀, .atom "open", .nil]) x (.map S) = .ok w ∧
+    ∃ w, (∀ m, K + 1 ≤ m →
+        Elixir.Module.Types.Descr.«opt_map_difference/3» (D m) (.tuple #[.integer k₀, .atom "open", .nil]) x (.map S) = .ok w) ∧
       (kept (.atom "map", w) = Bool.true → MField Fr w ∧ ∀ v, denMF E den w v = !denMF E den x v) ∧
       (kept (.atom "map", w) = Bool.false → ∀ v, denMF E den x v = Bool.true) ∧
       ∀ n, LitsLe n x → LitsLe (n + 1) w := by
   have inc : ∀ {a}, Ein a → E a := fun h => rE (inR h)
   rcases fx with ⟨k, rfl⟩ | wx
-  · exact ⟨.atom "bdd_bot", by unfold Elixir.Module.Types.Descr.«opt_map_difference/3»; rfl,
+  · exact ⟨.atom "bdd_bot", fun m _ => by unfold Elixir.Module.Types.Descr.«opt_map_difference/3»; rfl,
       fun k => by simp [kept] at k, fun _ v => denMF_top (E := E) (den := den) _ v,
       fun _ _ => litsLe_bot.mono (Nat.zero_le _)⟩
   have wE : Bdd (MLit E) x := wx.mono fun _ => MLit.mono fun _ => inc
@@ -428,20 +460,21 @@ theorem map_neg_valD (ef : OptBase E V den K) (inR : ∀ {a}, Ein a → Fr a) (r
   -- plain negations
   have plain : ∀ (arr : Array Term), x = .tuple arr →
       (∀ k key f, x ≠ .tuple #[k, .atom "open", .cons (.tuple #[key, f]) .nil]) →
-      ∃ w, Elixir.Module.Types.Descr.«opt_map_difference/3» (D m) (.tuple #[.integer k₀, .atom "open", .nil]) x (.map S) = .ok w ∧
+      ∃ w, (∀ m, K + 1 ≤ m →
+          Elixir.Module.Types.Descr.«opt_map_difference/3» (D m) (.tuple #[.integer k₀, .atom "open", .nil]) x (.map S) = .ok w) ∧
         (kept (.atom "map", w) = Bool.true → MField Fr w ∧ ∀ v, denMF E den w v = !denMF E den x v) ∧
         (kept (.atom "map", w) = Bool.false → ∀ v, denMF E den x v = Bool.true) ∧
         ∀ n, LitsLe n x → LitsLe (n + 1) w := by
     intro arr hx none
     obtain ⟨w, run, keep, sem, nl⟩ := neg_okN wE
     have ww := keep _ wE
-    refine ⟨w, by rw [opt_neg_plainK k₀ (D m) _ arr hx (not_top_of_ok wE mlit_not) none, run],
+    refine ⟨w, fun m _ => by rw [opt_neg_plainK k₀ (D m) _ arr hx (not_top_of_ok wE mlit_not) none, run],
       fun _ => ⟨Or.inr (keep _ wR), fun v => by rw [denMF_bdd ww, denMF_bdd wE, sem _ (valM_resp v)]⟩, fun kw v => ?_,
       fun n h => (litsLe_keep keep h).mono (Nat.le_succ n)⟩
     rw [denMF_bdd wE]
     exact neg_drop (sem _ (valM_resp v)) (drop_bdd ww kw _)
   rcases wx.shape with rfl | rfl | ⟨k, a, b, rfl⟩ | ⟨h, lit, c, u, d, rfl⟩
-  · refine ⟨.atom "bdd_bot", ?_, fun k => by simp [kept] at k, fun _ v => by simp [denMF_bdd wE],
+  · refine ⟨.atom "bdd_bot", fun m _ => ?_, fun k => by simp [kept] at k, fun _ v => by simp [denMF_bdd wE],
       fun _ _ => litsLe_bot.mono (Nat.zero_le _)⟩
     rcases opt_bdd_seen_map S (.atom "map_difference") (.tuple #[.integer k₀, .atom "open", .nil]) (.atom "bdd_top") with seen | ⟨S', ok⟩
     · unfold Elixir.Module.Types.Descr.«opt_map_difference/3»
@@ -451,7 +484,7 @@ theorem map_neg_valD (ef : OptBase E V den K) (inR : ∀ {a}, Ein a → Fr a) (r
       simp [ok]
       unfold Elixir.Module.Types.Descr.«bdd_difference/3»
       simp [Elixir.Module.Types.Descr.«bdd_difference/2», Erlang.erlang.«=:=/2»]
-  · refine ⟨(.tuple #[.integer k₀, .atom "open", .nil]), ?_, fun _ => ⟨Or.inl ⟨_, rfl⟩, fun v => by simp [denMF_top, denMF_bdd wE]⟩,
+  · refine ⟨(.tuple #[.integer k₀, .atom "open", .nil]), fun m _ => ?_, fun _ => ⟨Or.inl ⟨_, rfl⟩, fun v => by simp [denMF_top, denMF_bdd wE]⟩,
       fun k => by simp [kept] at k, fun _ _ => (litsLe_leaf _ _ _).mono (by omega)⟩
     rcases opt_bdd_seen_map S (.atom "map_difference") (.tuple #[.integer k₀, .atom "open", .nil]) (.atom "bdd_bot") with seen | ⟨S', ok⟩
     · unfold Elixir.Module.Types.Descr.«opt_map_difference/3»
@@ -475,7 +508,7 @@ theorem map_neg_valD (ef : OptBase E V den K) (inR : ∀ {a}, Ein a → Fr a) (r
         (.tuple #[.integer k, .atom "open", fieldsTerm [(.atom a, .tuple #[t, boolAtom o])]]) with seen | ⟨S', ok⟩
       · obtain ⟨w, run, keep, sem, nl⟩ := neg_okN wE
         have ww := keep _ wE
-        refine ⟨w, ?_, fun _ => ⟨Or.inr (keep _ wR), fun v => by
+        refine ⟨w, fun m _ => ?_, fun _ => ⟨Or.inr (keep _ wR), fun v => by
           rw [denMF_bdd ww, denMF_bdd wE, sem _ (valM_resp v)]⟩, fun kw v => ?_,
           fun n h => (litsLe_keep keep h).mono (Nat.le_succ n)⟩
         · unfold Elixir.Module.Types.Descr.«opt_map_difference/3»
@@ -485,12 +518,12 @@ theorem map_neg_valD (ef : OptBase E V den K) (inR : ∀ {a}, Ein a → Fr a) (r
           exact (map_difference_neg (not_top_of_ok wE mlit_not) _ rfl).trans run
         · rw [denMF_bdd wE]
           exact neg_drop (sem _ (valM_resp v)) (drop_bdd ww kw _)
-      · obtain ⟨c, hc, runc, semc'⟩ := (oe _ _ S' (Or.inl ⟨_, rfl⟩) (Or.inr wx) ok).opt_diff rfl ht
-          (show K ≤ m by omega)
+      · obtain ⟨c, hc, runc, semc'⟩ := (oe _ _ S' (Or.inl ⟨_, rfl⟩) (Or.inr wx) ok).opt_diffU rfl ht
         have semc : ∀ v, den c v ↔ ¬den t v := fun v => by simp [semc' v, ef.den_term]
-        have fd : Elixir.Module.Types.Descr.«field_opt_difference/3» (D m) (.tuple #[.atom "term", .atom "true"])
+        have fd : ∀ m, K ≤ m → Elixir.Module.Types.Descr.«field_opt_difference/3» (D m) (.tuple #[.atom "term", .atom "true"])
             (.tuple #[t, boolAtom o]) (.map S') = .ok (.tuple #[c, boolAtom (!o)]) := by
-          simp only [Elixir.Module.Types.Descr.«field_opt_difference/3», runc]
+          intro m hm
+          simp only [Elixir.Module.Types.Descr.«field_opt_difference/3», runc m hm]
           cases o <;> simp [boolAtom, Lynx.Except.andAlso, Erlang.erlang.«not/1»]
         have compl := fieldSem_compl (o := o) semc
         have leafCase : ∃ H : Int, 0 ≤ H ∧
@@ -513,25 +546,30 @@ theorem map_neg_valD (ef : OptBase E V den K) (inR : ∀ {a}, Ein a → Fr a) (r
         simp only [fieldsTerm, List.map, Term.list] at ok leaf
         cases o
         · simp only [boolAtom, Bool.not_false, ite_true, Bool.false_eq_true, ite_false] at ok leaf fd
-          refine ⟨_, ?_, fun _ => ⟨leafNeg, leafSem⟩, fun kw => by simp [kept] at kw,
+          refine ⟨_, fun m hm => ?_, fun _ => ⟨leafNeg, leafSem⟩, fun kw => by simp [kept] at kw,
             fun _ _ => (litsLe_leaf _ _ _).mono (by omega)⟩
+          have fd := fd m (by omega)
           unfold Elixir.Module.Types.Descr.«opt_map_difference/3»
           simp only [fieldsTerm, List.map, Term.list] at ok leaf ⊢
           simp only [leaf_guard, cons_ne_top3, ite_false]
           simp [ok, fd, Elixir.Module.Types.Descr.«field_empty?/1», Elixir.Module.Types.Descr.«map_key_tag_to_field/1», boolAtom, isMember, leaf]
-        · obtain ⟨b, runb, semb⟩ := ef.empty1 (show K ≤ m by omega) (rE hc)
+        · obtain ⟨b, runb, semb⟩ := ef.empty1U (rE hc)
           simp only [boolAtom, Bool.not_true, ite_true, Bool.false_eq_true, ite_false] at ok leaf fd
           cases b
-          · refine ⟨_, ?_, fun _ => ⟨leafNeg, leafSem⟩, fun kw => by simp [kept] at kw,
+          · refine ⟨_, fun m hm => ?_, fun _ => ⟨leafNeg, leafSem⟩, fun kw => by simp [kept] at kw,
             fun _ _ => (litsLe_leaf _ _ _).mono (by omega)⟩
+            have fd := fd m (by omega)
+            have runb := runb m (by omega)
             unfold Elixir.Module.Types.Descr.«opt_map_difference/3»
             simp only [fieldsTerm, List.map, Term.list] at ok leaf ⊢
             simp only [leaf_guard, cons_ne_top3, ite_false]
             simp [ok, fd, Elixir.Module.Types.Descr.«field_empty?/1», Elixir.Module.Types.Descr.«map_key_tag_to_field/1», boolAtom, isMember, leaf,
               runb]
-          · refine ⟨.atom "bdd_bot", ?_, fun kw => by simp [kept] at kw, fun _ v => ?_,
+          · refine ⟨.atom "bdd_bot", fun m hm => ?_, fun kw => by simp [kept] at kw, fun _ v => ?_,
               fun _ _ => litsLe_bot.mono (Nat.zero_le _)⟩
-            · unfold Elixir.Module.Types.Descr.«opt_map_difference/3»
+            · have fd := fd m (by omega)
+              have runb := runb m (by omega)
+              unfold Elixir.Module.Types.Descr.«opt_map_difference/3»
               simp only [fieldsTerm, List.map, Term.list] at ok ⊢
               simp only [leaf_guard, cons_ne_top3, ite_false]
               simp [ok, fd, Elixir.Module.Types.Descr.«field_empty?/1», Elixir.Module.Types.Descr.«map_key_tag_to_field/1», boolAtom, isMember, runb]
@@ -558,6 +596,18 @@ theorem map_neg_valD (ef : OptBase E V den K) (inR : ∀ {a}, Ein a → Fr a) (r
           | cons y ys => simp [fieldsTerm, Term.list] at e₂⟩
   · exact plain _ rfl fun _ _ _ e => by simp at e
 
+/-- Optimized negations of map types, with the fields of the negated literals in the class of the optimized
+differences of the top type and the literals' fields. -/
+theorem map_neg_valD (ef : OptBase E V den K) (inR : ∀ {a}, Ein a → Fr a) (rE : ∀ {a}, Fr a → E a) (k₀ : Int)
+    {m : Nat} (hm : K + 1 ≤ m) {x : Term} (fx : MField Ein x) (S : List (Term × Term))
+    (oe : OptSeen (fun S' => OptDAt (· = .atom "term") Ein Fr V den K S') S "map_difference" (MField Ein)
+      (MField Ein)) :
+    ∃ w, Elixir.Module.Types.Descr.«opt_map_difference/3» (D m) (.tuple #[.integer k₀, .atom "open", .nil]) x (.map S) = .ok w ∧
+      (kept (.atom "map", w) = Bool.true → MField Fr w ∧ ∀ v, denMF E den w v = !denMF E den x v) ∧
+      (kept (.atom "map", w) = Bool.false → ∀ v, denMF E den x v = Bool.true) ∧
+      ∀ n, LitsLe n x → LitsLe (n + 1) w :=
+  let ⟨w, run, rest⟩ := map_neg_valDU ef inR rE k₀ fx S oe; ⟨w, run m hm, rest⟩
+
 end
 
 /-! Differences guided by comparing leaves whose answers all climb levels: the comparison of two leaves of a level
@@ -567,27 +617,31 @@ the number of literals bounds the paths, and the results of the bare operations 
 operands), and its result has at most a number of literals that only depends on those two numbers. -/
 
 /-- Leaf comparisons of the levels below `M` answer with leaves one level up. -/
-def CmpSpecC (Val : (Term → Bool) → Prop) (ok : Nat → Term → Prop) (M : Nat) (d : Dispatcher) (cmp : Term) : Prop :=
+def CmpSpecC (Val : (Term → Bool) → Prop) (ok : Nat → Term → Prop) (M : Nat) {ι : Type} (I : ι → Prop)
+    (ds : ι → Dispatcher) (cmp : Term) : Prop :=
   ∀ i, i < M → ∀ a₁ a₂ type, TypeOk type → ok i a₁ → ok i a₂ →
-    ∃ res, d.pure cmp #[a₁, a₂, type] = .ok res ∧ CmpOkG Val (ok (i + 1)) (ok (i + 1)) a₁ a₂ type res
+    ∃ res, (∀ ix, I ix → (ds ix).pure cmp #[a₁, a₂, type] = .ok res) ∧ CmpOkG Val (ok (i + 1)) (ok (i + 1)) a₁ a₂ type res
 
 /-- What `bdd_difference/3` guarantees, with a bound on the literals of its result. -/
-def Diff3C (Val : (Term → Bool) → Prop) (ok : Term → Prop) (t : Nat) (d : Dispatcher) (cmp a b : Term) : Prop :=
-  ∃ r, Elixir.Module.Types.Descr.«bdd_difference/3» d a b cmp = .ok r ∧ Bdd ok r ∧ LitsLe t r ∧
+def Diff3C (Val : (Term → Bool) → Prop) (ok : Term → Prop) (t : Nat) {ι : Type} (I : ι → Prop) (ds : ι → Dispatcher)
+    (cmp a b : Term) : Prop :=
+  ∃ r, (∀ ix, I ix → Elixir.Module.Types.Descr.«bdd_difference/3» (ds ix) a b cmp = .ok r) ∧ Bdd ok r ∧ LitsLe t r ∧
     ∀ ρ, Val ρ → eval ρ r = (eval ρ a && !eval ρ b)
 
-theorem Diff3C.mono {Val : (Term → Bool) → Prop} {ok ok' : Term → Prop} {t t' : Nat} {d : Dispatcher}
-    {cmp a b : Term} (h : Diff3C Val ok t d cmp a b) (hok : ∀ x, ok x → ok' x) (ht : t ≤ t') :
-    Diff3C Val ok' t' d cmp a b :=
+theorem Diff3C.mono {Val : (Term → Bool) → Prop} {ok ok' : Term → Prop} {t t' : Nat} {ι : Type} {I : ι → Prop}
+    {ds : ι → Dispatcher} {cmp a b : Term} (h : Diff3C Val ok t I ds cmp a b) (hok : ∀ x, ok x → ok' x) (ht : t ≤ t') :
+    Diff3C Val ok' t' I ds cmp a b :=
   let ⟨r, run, w, u, s⟩ := h
   ⟨r, run, w.mono hok, u.mono ht, s⟩
 
-theorem diff3C_plain {Val : (Term → Bool) → Prop} (resp : ∀ ρ, Val ρ → Resp ρ) {ok : Term → Prop} {d : Dispatcher}
+theorem diff3C_plain {Val : (Term → Bool) → Prop} (resp : ∀ ρ, Val ρ → Resp ρ) {ok : Term → Prop} {ι : Type}
+    {I : ι → Prop} {ds : ι → Dispatcher}
     {cmp a b : Term} {na nb : Nat} (wa : Bdd ok a) (wb : Bdd ok b) (ua : LitsLe na a) (ub : LitsLe nb b)
-    (run : Elixir.Module.Types.Descr.«bdd_difference/3» d a b cmp = Elixir.Module.Types.Descr.«bdd_difference/2» a b) :
-    Diff3C Val ok (na + nb) d cmp a b := by
+    (run : ∀ ix, I ix → Elixir.Module.Types.Descr.«bdd_difference/3» (ds ix) a b cmp =
+      Elixir.Module.Types.Descr.«bdd_difference/2» a b) :
+    Diff3C Val ok (na + nb) I ds cmp a b := by
   obtain ⟨r, hr, okr, semr⟩ := diff_ok wa wb
-  exact ⟨r, by rw [run, hr], okr ok wa wb, litsLe_op (fun ok => okr ok) ua ub, fun ρ v => semr ρ (resp ρ v)⟩
+  exact ⟨r, fun ix hix => by rw [run ix hix, hr], okr ok wa wb, litsLe_op (fun ok => okr ok) ua ub, fun ρ v => semr ρ (resp ρ v)⟩
 
 /-- How many literals `bdd_difference/3` of a BDD with `n` literals minus a leaf gives at most. -/
 def climbT : Nat → Nat
@@ -608,44 +662,47 @@ variable {Val : (Term → Bool) → Prop} {ok : Nat → Term → Prop}
 include resp mono
 
 /-- Leaves minus leaves, one level up. -/
-theorem diff3C_leaves {d : Dispatcher} {cmp : Term} {M : Nat} (spec : CmpSpecC Val ok M d cmp) {i n : Nat}
+theorem diff3C_leaves {ι : Type} {I : ι → Prop} {ds : ι → Dispatcher} {cmp : Term} {M : Nat}
+    (spec : CmpSpecC Val ok M I ds cmp) {i n : Nat}
     (hi : i < M) (k₁ : Int) (x₁ y₁ : Term) (k₂ : Int) (x₂ y₂ : Term)
     (h₁ : ok i (.tuple #[.integer k₁, x₁, y₁])) (h₂ : ok i (.tuple #[.integer k₂, x₂, y₂]))
     (u₁ : LitsLe n (.tuple #[.integer k₁, x₁, y₁])) :
-    Diff3C Val (ok (i + 1)) (n + 1) d cmp (.tuple #[.integer k₁, x₁, y₁]) (.tuple #[.integer k₂, x₂, y₂]) := by
+    Diff3C Val (ok (i + 1)) (n + 1) I ds cmp (.tuple #[.integer k₁, x₁, y₁]) (.tuple #[.integer k₂, x₂, y₂]) := by
   obtain ⟨res, run, cmpOk⟩ := spec i hi _ _ (.atom "none") (Or.inl rfl) h₁ h₂
   have w₁ : Bdd (ok (i + 1)) (.tuple #[.integer k₁, x₁, y₁]) := Bdd.leaf_iff.mpr (mono h₁)
   have w₂ : Bdd (ok (i + 1)) (.tuple #[.integer k₂, x₂, y₂]) := Bdd.leaf_iff.mpr (mono h₂)
   have p := litsLe_leaf_pos u₁
   rcases cmpOk with ⟨rfl, disj⟩ | ⟨rfl, sub⟩ | ⟨ad, at', rfl, had, -, -, sad, -, -, -⟩ | rfl
-  · refine ⟨_, ?_, w₁, u₁.mono (by omega), fun ρ v => ?_⟩
-    · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]; simp only [run, Lynx.Except.ok_bind]; rfl
+  · refine ⟨_, fun ix hix => ?_, w₁, u₁.mono (by omega), fun ρ v => ?_⟩
+    · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]; simp only [run ix hix, Lynx.Except.ok_bind]; rfl
     · have := disj ρ v
       simp only [eval_leaf] at this ⊢
       revert this; cases ρ (.tuple #[.integer k₁, x₁, y₁]) <;> cases ρ (.tuple #[.integer k₂, x₂, y₂]) <;> simp
-  · refine ⟨_, ?_, Bdd.bot, litsLe_bot.mono (Nat.zero_le _), fun ρ v => ?_⟩
-    · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]; simp only [run, Lynx.Except.ok_bind]; rfl
+  · refine ⟨_, fun ix hix => ?_, Bdd.bot, litsLe_bot.mono (Nat.zero_le _), fun ρ v => ?_⟩
+    · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]; simp only [run ix hix, Lynx.Except.ok_bind]; rfl
     · have := sub ρ v
       simp only [eval_leaf] at this ⊢
       revert this; cases ρ (.tuple #[.integer k₁, x₁, y₁]) <;> cases ρ (.tuple #[.integer k₂, x₂, y₂]) <;> simp
-  · refine ⟨ad, ?_, had.bdd, (litsLe_leafOrBot had).mono (by omega), fun ρ v => by simp only [eval_leaf]; exact sad ρ v⟩
-    rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]; simp only [run, Lynx.Except.ok_bind]; rfl
-  · refine diff3C_plain resp w₁ w₂ u₁ (litsLe_leaf k₂ x₂ y₂) ?_
-    rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]; simp only [run, Lynx.Except.ok_bind]
+  · refine ⟨ad, fun ix hix => ?_, had.bdd, (litsLe_leafOrBot had).mono (by omega),
+      fun ρ v => by simp only [eval_leaf]; exact sad ρ v⟩
+    rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]; simp only [run ix hix, Lynx.Except.ok_bind]; rfl
+  · refine diff3C_plain resp w₁ w₂ u₁ (litsLe_leaf k₂ x₂ y₂) fun ix hix => ?_
+    rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]; simp only [run ix hix, Lynx.Except.ok_bind]
 
 /-- BDDs with `n` literals of a level minus leaves of that level climb at most `n` levels, along the dual branches
 (where the answers' unions are subtracted). -/
-theorem diff3C_left {d : Dispatcher} {cmp : Term} {M : Nat} (spec : CmpSpecC Val ok M d cmp) :
+theorem diff3C_left {ι : Type} {I : ι → Prop} {ds : ι → Dispatcher} {cmp : Term} {M : Nat}
+    (spec : CmpSpecC Val ok M I ds cmp) :
     ∀ n i, i + n ≤ M → ∀ b₁, Bdd (ok i) b₁ → LitsLe n b₁ → ∀ (k : Int) x y, ok i (.tuple #[.integer k, x, y]) →
-      Diff3C Val (ok (i + n)) (climbT n) d cmp b₁ (.tuple #[.integer k, x, y]) := by
+      Diff3C Val (ok (i + n)) (climbT n) I ds cmp b₁ (.tuple #[.integer k, x, y]) := by
   intro n
   induction n with
   | zero =>
     intro i _ b₁ w₁ u₁ k x y h₂
     have w₂ : Bdd (ok i) (.tuple #[.integer k, x, y]) := Bdd.leaf_iff.mpr h₂
     rcases w₁.shape with rfl | rfl | ⟨k₁, x₁, y₁, rfl⟩ | ⟨h₁, l₁, c₁, u₁', d₁, rfl⟩
-    · exact (diff3C_plain resp w₁ w₂ u₁ (litsLe_leaf k x y) (d3_top_left _ _ _)).mono (fun _ h => h) (by simp [climbT])
-    · exact (diff3C_plain resp w₁ w₂ u₁ (litsLe_leaf k x y) (d3_bot_left _ _ _)).mono (fun _ h => h) (by simp [climbT])
+    · exact (diff3C_plain resp w₁ w₂ u₁ (litsLe_leaf k x y) (fun _ _ => d3_top_left _ _ _)).mono (fun _ h => h) (by simp [climbT])
+    · exact (diff3C_plain resp w₁ w₂ u₁ (litsLe_leaf k x y) (fun _ _ => d3_bot_left _ _ _)).mono (fun _ h => h) (by simp [climbT])
     · exact absurd (litsLe_leaf_pos u₁) (by omega)
     · exact absurd (litsLe_node u₁).1 (by omega)
   | succ n ih =>
@@ -655,9 +712,9 @@ theorem diff3C_left {d : Dispatcher} {cmp : Term} {M : Nat} (spec : CmpSpecC Val
     have lup : ∀ {j : Nat} {b : Term}, j ≤ i + (n + 1) → Bdd (ok j) b → Bdd (ok (i + (n + 1))) b :=
       fun le w => bdd_liftL mono le w
     rcases w₁.shape with rfl | rfl | ⟨k₁, x₁, y₁, rfl⟩ | ⟨hh, a₁, c₁, u₁, d₁, rfl⟩
-    · exact (diff3C_plain resp w₁ w₂ ub₁ (litsLe_leaf k x y) (d3_top_left _ _ _)).mono
+    · exact (diff3C_plain resp w₁ w₂ ub₁ (litsLe_leaf k x y) (fun _ _ => d3_top_left _ _ _)).mono
         (fun _ h => okL_le mono (by omega) h) (by simp only [climbT]; omega)
-    · exact (diff3C_plain resp w₁ w₂ ub₁ (litsLe_leaf k x y) (d3_bot_left _ _ _)).mono
+    · exact (diff3C_plain resp w₁ w₂ ub₁ (litsLe_leaf k x y) (fun _ _ => d3_bot_left _ _ _)).mono
         (fun _ h => okL_le mono (by omega) h) (by simp only [climbT]; omega)
     · exact (diff3C_leaves resp mono spec (by omega) k₁ x₁ y₁ k x y (Bdd.leaf_iff.mp w₁) h₂ ub₁).mono
         (fun _ h => okL_le mono (by omega) h) (by simp only [climbT]; omega)
@@ -682,9 +739,11 @@ theorem diff3C_left {d : Dispatcher} {cmp : Term} {M : Nat} (spec : CmpSpecC Val
       obtain ⟨r₂, hr₂, okr₂, semr₂⟩ := diff_ok wn w₂
       have ur₂ := litsLe_op (fun ok => okr₂ ok) un (litsLe_leaf k x y)
       obtain ⟨r, hr, okr, semr⟩ := union_ok okru (okr₂ _ wn w₂)
-      refine ⟨r, ?_, okr _ okru' (lup (by omega) (okr₂ _ wn w₂)),
+      refine ⟨r, fun ix hix => ?_, okr _ okru' (lup (by omega) (okr₂ _ wn w₂)),
         (litsLe_op (fun ok => okr ok) uru ur₂).mono (by simp only [climbT]; omega), fun ρ v => ?_⟩
-      · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
+      · have run := run ix hix
+        have hru := hru ix hix
+        rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
         simp only [eq_bot_atom]
         by_cases e : d₁ = .atom "bdd_bot"
         · simp only [ite_eq_left e, type] at run ⊢; simp [run, hru, runn, hr₂, hr]
@@ -695,9 +754,12 @@ theorem diff3C_left {d : Dispatcher} {cmp : Term} {M : Nat} (spec : CmpSpecC Val
           cases eval ρ u₁ <;> cases eval ρ d₁ <;> rfl
     · obtain ⟨rd, hrd, okrd, urd, semrd⟩ := ih i (by omega) d₁ wd ud k x y h₂
       obtain ⟨r, hr, okr, semr⟩ := union_ok okru okrd
-      refine ⟨r, ?_, okr _ okru' (lup (by omega) okrd),
+      refine ⟨r, fun ix hix => ?_, okr _ okru' (lup (by omega) okrd),
         (litsLe_op (fun ok => okr ok) uru urd).mono (by simp only [climbT]; omega), fun ρ v => ?_⟩
-      · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
+      · have run := run ix hix
+        have hru := hru ix hix
+        have hrd := hrd ix hix
+        rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
         simp only [eq_bot_atom]
         by_cases e : d₁ = .atom "bdd_bot"
         · simp only [ite_eq_left e, type] at run ⊢; simp [run, hru, hrd, hr]
@@ -714,22 +776,25 @@ theorem diff3C_left {d : Dispatcher} {cmp : Term} {M : Nat} (spec : CmpSpecC Val
       obtain ⟨r₁, hr₁, okr₁, semr₁⟩ := union_ok (okri _ had.bdd wc') okru
       have ur₁ := litsLe_op (fun ok => okr₁ ok) uri uru
       have ok₁ := okr₁ _ (lup (by omega) (okri _ had.bdd wc')) okru'
-      obtain ⟨rd, hrd, okrd, urd, semrd⟩ : Diff3C Val (ok (i + (n + 1))) (climbT n) d cmp d₁ au := by
+      obtain ⟨rd, hrd, okrd, urd, semrd⟩ : Diff3C Val (ok (i + (n + 1))) (climbT n) I ds cmp d₁ au := by
         by_cases e : d₁ = .atom "bdd_bot"
         · subst e
           have := snone (by simp [type])
           subst this
-          exact (diff3C_plain resp Bdd.bot Bdd.bot litsLe_bot (litsLe_bot) (d3_bot_left _ _ _)).mono
+          exact (diff3C_plain resp Bdd.bot Bdd.bot litsLe_bot (litsLe_bot) (fun _ _ => d3_bot_left _ _ _)).mono
             (fun _ h => h) (Nat.zero_le _)
         · rcases hau' (by simp [type, e]) with rfl | ⟨k', x', y', rfl, okau⟩
-          · exact (diff3C_plain resp (lup (by omega) wd) Bdd.bot ud litsLe_bot (d3_atom_right _ wd _ _)).mono
+          · exact (diff3C_plain resp (lup (by omega) wd) Bdd.bot ud litsLe_bot (fun _ _ => d3_atom_right _ wd _ _)).mono
               (fun _ h => h) (by omega)
           · exact (ih (i + 1) (by omega) d₁ (bdd_liftL mono (by omega) wd) ud k' x' y' okau).mono
               (fun _ h => okL_le mono (by omega) h) (by omega)
       obtain ⟨r, hr, okr, semr⟩ := union_ok ok₁ okrd
-      refine ⟨r, ?_, okr _ ok₁ okrd, (litsLe_op (fun ok => okr ok) ur₁ urd).mono (by simp only [climbT]; omega),
+      refine ⟨r, fun ix hix => ?_, okr _ ok₁ okrd, (litsLe_op (fun ok => okr ok) ur₁ urd).mono (by simp only [climbT]; omega),
         fun ρ v => ?_⟩
-      · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
+      · have run := run ix hix
+        have hru := hru ix hix
+        have hrd := hrd ix hix
+        rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
         simp only [eq_bot_atom]
         by_cases e : d₁ = .atom "bdd_bot"
         · simp only [ite_eq_left e, type] at run ⊢; simp [run, hri, hru, hr₁, hrd, hr]
@@ -745,8 +810,9 @@ theorem diff3C_left {d : Dispatcher} {cmp : Term} {M : Nat} (spec : CmpSpecC Val
         · rw [sau (by simp [type, e]) ρ v]
           cases ρ (.tuple #[.integer k₁, x₁, y₁]) <;> cases ρ (.tuple #[.integer k, x, y]) <;> cases eval ρ c₁ <;>
             cases eval ρ u₁ <;> cases eval ρ d₁ <;> rfl
-    · refine (diff3C_plain resp w₁ w₂ ub₁ (litsLe_leaf k x y) ?_).mono (fun _ h => okL_le mono (by omega) h)
+    · refine (diff3C_plain resp w₁ w₂ ub₁ (litsLe_leaf k x y) fun ix hix => ?_).mono (fun _ h => okL_le mono (by omega) h)
         (by simp only [climbT]; omega)
+      have run := run ix hix
       rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
       simp only [eq_bot_atom]
       by_cases e : d₁ = .atom "bdd_bot"
@@ -759,18 +825,18 @@ end
 literals its BDDs have, into a BDD with at most a number of literals that only depends on them too, for the valuations
 its leaf comparisons are right about. -/
 theorem diff3C_ok : ∀ m n, ∃ c t, ∀ {Val : (Term → Bool) → Prop} {ok : Nat → Term → Prop},
-    (∀ ρ, Val ρ → Resp ρ) → (∀ {i t}, ok i t → ok (i + 1) t) → ∀ (d : Dispatcher) (cmp : Term) (M : Nat),
-    CmpSpecC Val ok M d cmp →
+    (∀ ρ, Val ρ → Resp ρ) → (∀ {i t}, ok i t → ok (i + 1) t) → ∀ {ι : Type} (I : ι → Prop) (ds : ι → Dispatcher)
+    (cmp : Term) (M : Nat), CmpSpecC Val ok M I ds cmp →
     ∀ i, i + c ≤ M → ∀ b₂, Bdd (ok i) b₂ → LitsLe m b₂ → ∀ b₁, Bdd (ok i) b₁ → LitsLe n b₁ →
-      Diff3C Val (ok (i + c)) t d cmp b₁ b₂ := by
+      Diff3C Val (ok (i + c)) t I ds cmp b₁ b₂ := by
   intro m
   induction m with
   | zero =>
     intro n
-    refine ⟨0, n, fun {Val ok} resp mono d cmp M _ i _ b₂ w₂ u₂ b₁ w₁ u₁ => ?_⟩
+    refine ⟨0, n, fun {Val ok} resp mono {ι} I ds cmp M _ i _ b₂ w₂ u₂ b₁ w₁ u₁ => ?_⟩
     rcases w₂.shape with rfl | rfl | ⟨k, x, y, rfl⟩ | ⟨h, l, c, u, d', rfl⟩
-    · exact (diff3C_plain resp w₁ w₂ u₁ u₂ (d3_atom_right _ w₁ _ _)).mono (fun _ h => h) (by omega)
-    · exact (diff3C_plain resp w₁ w₂ u₁ u₂ (d3_atom_right _ w₁ _ _)).mono (fun _ h => h) (by omega)
+    · exact (diff3C_plain resp w₁ w₂ u₁ u₂ (fun _ _ => d3_atom_right _ w₁ _ _)).mono (fun _ h => h) (by omega)
+    · exact (diff3C_plain resp w₁ w₂ u₁ u₂ (fun _ _ => d3_atom_right _ w₁ _ _)).mono (fun _ h => h) (by omega)
     · exact absurd (litsLe_leaf_pos u₂) (by omega)
     · exact absurd (litsLe_node u₂).1 (by omega)
   | succ m ih =>
@@ -778,16 +844,16 @@ theorem diff3C_ok : ∀ m n, ∃ c t, ∀ {Val : (Term → Bool) → Prop} {ok :
     obtain ⟨c₁, t₁, h₁⟩ := ih 1
     obtain ⟨c₂, t₂, h₂⟩ := ih t₁
     refine ⟨n + 1 + c₁ + c₂, climbT n + (n + (m + 1)) + 2 * t₂,
-      fun {Val ok} resp mono d cmp M spec i hi b₂ w₂ u₂ b₁ w₁ u₁ => ?_⟩
+      fun {Val ok} resp mono {ι} I ds cmp M spec i hi b₂ w₂ u₂ b₁ w₁ u₁ => ?_⟩
     have lup : ∀ {j : Nat} {b : Term}, j ≤ i + (n + 1 + c₁ + c₂) → Bdd (ok j) b →
         Bdd (ok (i + (n + 1 + c₁ + c₂))) b := fun le w => bdd_liftL mono le w
-    have plain : Elixir.Module.Types.Descr.«bdd_difference/3» d b₁ b₂ cmp =
-        Elixir.Module.Types.Descr.«bdd_difference/2» b₁ b₂ →
-        Diff3C Val (ok (i + (n + 1 + c₁ + c₂))) (climbT n + (n + (m + 1)) + 2 * t₂) d cmp b₁ b₂ :=
+    have plain : (∀ ix, I ix → Elixir.Module.Types.Descr.«bdd_difference/3» (ds ix) b₁ b₂ cmp =
+        Elixir.Module.Types.Descr.«bdd_difference/2» b₁ b₂) →
+        Diff3C Val (ok (i + (n + 1 + c₁ + c₂))) (climbT n + (n + (m + 1)) + 2 * t₂) I ds cmp b₁ b₂ :=
       fun run => (diff3C_plain resp w₁ w₂ u₁ u₂ run).mono (fun _ h => okL_le mono (by omega) h) (by omega)
     rcases w₂.shape with rfl | rfl | ⟨k, x, y, rfl⟩ | ⟨hh, a₂, c₂', u₂', d₂, rfl⟩
-    · exact plain (d3_atom_right _ w₁ _ _)
-    · exact plain (d3_atom_right _ w₁ _ _)
+    · exact plain (fun _ _ => d3_atom_right _ w₁ _ _)
+    · exact plain (fun _ _ => d3_atom_right _ w₁ _ _)
     · exact (diff3C_left resp mono spec n i (by omega) b₁ w₁ u₁ k x y (Bdd.leaf_iff.mp w₂)).mono
         (fun _ h => okL_le mono (by omega) h) (by omega)
     obtain ⟨isLeaf, oka, hc, hu, hd⟩ := Bdd.node_iff.mp w₂
@@ -798,20 +864,23 @@ theorem diff3C_ok : ∀ m n, ∃ c t, ∀ {Val : (Term → Bool) → Prop} {ok :
     have wd : ∀ {j}, i ≤ j → Bdd (ok j) d₂ := fun le => bdd_liftL mono le (hd.mono fun t ht => ht.1)
     obtain ⟨k₂, x₂, y₂, rfl⟩ := isLeaf
     rcases w₁.shape with rfl | rfl | ⟨k₁, x₁, y₁, rfl⟩ | ⟨h₁, l₁, c₁', u₁', d₁', rfl⟩
-    · exact plain (d3_top_left _ _ _)
-    · exact plain (d3_bot_left _ _ _)
+    · exact plain (fun _ _ => d3_top_left _ _ _)
+    · exact plain (fun _ _ => d3_bot_left _ _ _)
     rotate_left
-    · exact plain (by rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def])
+    · exact plain (fun _ _ => by rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def])
     have ha₁ : ok i (.tuple #[.integer k₁, x₁, y₁]) := Bdd.leaf_iff.mp w₁
     classical
     let type : Term := .atom (if c₂' = .atom "bdd_top" then "none" else "intersection")
     obtain ⟨res, run, cmpOk⟩ := spec i (by omega) _ _ type (by simp only [type]; split <;> simp [TypeOk]) ha₁ oka
     rcases cmpOk with ⟨rfl, dj⟩ | ⟨rfl, sb⟩ | ⟨ad, ai, rfl, had, hai, -, sad, sai, -, snone⟩ | rfl
-    · obtain ⟨r₁, hr₁, okr₁, ur₁, semr₁⟩ := h₁ resp mono d cmp M spec i (by omega) d₂ (wd (Nat.le_refl _)) ud _ w₁
+    · obtain ⟨r₁, hr₁, okr₁, ur₁, semr₁⟩ := h₁ resp mono I ds cmp M spec i (by omega) d₂ (wd (Nat.le_refl _)) ud _ w₁
         (litsLe_leaf k₁ x₁ y₁)
-      obtain ⟨r, hr, okr, ur, semr⟩ := h₂ resp mono d cmp M spec (i + c₁) (by omega) u₂' (wu (by omega)) uu _ okr₁ ur₁
-      refine ⟨r, ?_, lup (by omega) okr, ur.mono (by omega), fun ρ v => ?_⟩
-      · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
+      obtain ⟨r, hr, okr, ur, semr⟩ := h₂ resp mono I ds cmp M spec (i + c₁) (by omega) u₂' (wu (by omega)) uu _ okr₁ ur₁
+      refine ⟨r, fun ix hix => ?_, lup (by omega) okr, ur.mono (by omega), fun ρ v => ?_⟩
+      · have run := run ix hix
+        have hr₁ := hr₁ ix hix
+        have hr := hr ix hix
+        rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
         simp only [eq_top_atom]
         by_cases e : c₂' = .atom "bdd_top"
         · simp only [ite_eq_left e, type] at run ⊢; simp [run, hr₁, hr]
@@ -822,11 +891,14 @@ theorem diff3C_ok : ∀ m n, ∃ c t, ∀ {Val : (Term → Bool) → Prop} {ok :
         revert this
         cases ρ (.tuple #[.integer k₁, x₁, y₁]) <;> cases ρ (.tuple #[.integer k₂, x₂, y₂]) <;> cases eval ρ c₂' <;>
           cases eval ρ u₂' <;> cases eval ρ d₂ <;> simp
-    · obtain ⟨r₁, hr₁, okr₁, ur₁, semr₁⟩ := h₁ resp mono d cmp M spec i (by omega) c₂' (wc (Nat.le_refl _)) uc _ w₁
+    · obtain ⟨r₁, hr₁, okr₁, ur₁, semr₁⟩ := h₁ resp mono I ds cmp M spec i (by omega) c₂' (wc (Nat.le_refl _)) uc _ w₁
         (litsLe_leaf k₁ x₁ y₁)
-      obtain ⟨r, hr, okr, ur, semr⟩ := h₂ resp mono d cmp M spec (i + c₁) (by omega) u₂' (wu (by omega)) uu _ okr₁ ur₁
-      refine ⟨r, ?_, lup (by omega) okr, ur.mono (by omega), fun ρ v => ?_⟩
-      · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
+      obtain ⟨r, hr, okr, ur, semr⟩ := h₂ resp mono I ds cmp M spec (i + c₁) (by omega) u₂' (wu (by omega)) uu _ okr₁ ur₁
+      refine ⟨r, fun ix hix => ?_, lup (by omega) okr, ur.mono (by omega), fun ρ v => ?_⟩
+      · have run := run ix hix
+        have hr₁ := hr₁ ix hix
+        have hr := hr ix hix
+        rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
         simp only [eq_top_atom]
         by_cases e : c₂' = .atom "bdd_top"
         · simp only [ite_eq_left e, type] at run ⊢; simp [run, hr₁, hr]
@@ -838,17 +910,22 @@ theorem diff3C_ok : ∀ m n, ∃ c t, ∀ {Val : (Term → Bool) → Prop} {ok :
         cases ρ (.tuple #[.integer k₁, x₁, y₁]) <;> cases ρ (.tuple #[.integer k₂, x₂, y₂]) <;> cases eval ρ c₂' <;>
           cases eval ρ u₂' <;> cases eval ρ d₂ <;> simp
     · have hai' := hai (by simp only [type]; split <;> simp)
-      obtain ⟨r₁, hr₁, okr₁, ur₁, semr₁⟩ := h₁ resp mono d cmp M spec (i + 1) (by omega) d₂ (wd (by omega)) ud _ had.bdd
+      obtain ⟨r₁, hr₁, okr₁, ur₁, semr₁⟩ := h₁ resp mono I ds cmp M spec (i + 1) (by omega) d₂ (wd (by omega)) ud _ had.bdd
         (litsLe_leafOrBot had)
-      obtain ⟨r₂, hr₂, okr₂, ur₂, semr₂⟩ := h₂ resp mono d cmp M spec (i + 1 + c₁) (by omega) u₂' (wu (by omega)) uu _ okr₁ ur₁
-      obtain ⟨r₃, hr₃, okr₃, ur₃, semr₃⟩ := h₁ resp mono d cmp M spec (i + 1) (by omega) c₂' (wc (by omega)) uc _ hai'.bdd
+      obtain ⟨r₂, hr₂, okr₂, ur₂, semr₂⟩ := h₂ resp mono I ds cmp M spec (i + 1 + c₁) (by omega) u₂' (wu (by omega)) uu _ okr₁ ur₁
+      obtain ⟨r₃, hr₃, okr₃, ur₃, semr₃⟩ := h₁ resp mono I ds cmp M spec (i + 1) (by omega) c₂' (wc (by omega)) uc _ hai'.bdd
         (litsLe_leafOrBot hai')
-      obtain ⟨r₄, hr₄, okr₄, ur₄, semr₄⟩ := h₂ resp mono d cmp M spec (i + 1 + c₁) (by omega) u₂' (wu (by omega)) uu _ okr₃ ur₃
+      obtain ⟨r₄, hr₄, okr₄, ur₄, semr₄⟩ := h₂ resp mono I ds cmp M spec (i + 1 + c₁) (by omega) u₂' (wu (by omega)) uu _ okr₃ ur₃
       have o₂ := lup (by omega) okr₂
       have o₄ := lup (by omega) okr₄
       obtain ⟨r, hr, okr, semr⟩ := union_ok o₂ o₄
-      refine ⟨r, ?_, okr _ o₂ o₄, (litsLe_op (fun ok => okr ok) ur₂ ur₄).mono (by omega), fun ρ v => ?_⟩
-      · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
+      refine ⟨r, fun ix hix => ?_, okr _ o₂ o₄, (litsLe_op (fun ok => okr ok) ur₂ ur₄).mono (by omega), fun ρ v => ?_⟩
+      · have run := run ix hix
+        have hr₁ := hr₁ ix hix
+        have hr₂ := hr₂ ix hix
+        have hr₃ := hr₃ ix hix
+        have hr₄ := hr₄ ix hix
+        rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
         simp only [eq_top_atom]
         by_cases e : c₂' = .atom "bdd_top"
         · simp only [ite_eq_left e, type] at run ⊢; simp [run, hr₁, hr₂, hr₃, hr₄, hr]
@@ -864,13 +941,13 @@ theorem diff3C_ok : ∀ m n, ∃ c t, ∀ {Val : (Term → Bool) → Prop} {ok :
         · rw [sai (by simp [type, e]) ρ v]
           cases ρ (.tuple #[.integer k₁, x₁, y₁]) <;> cases ρ (.tuple #[.integer k₂, x₂, y₂]) <;> cases eval ρ c₂' <;>
             cases eval ρ u₂' <;> cases eval ρ d₂ <;> rfl
-    · refine plain ?_
+    · refine plain fun ix hix => ?_
+      have run := run ix hix
       rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
       simp only [eq_top_atom]
       by_cases e : c₂' = .atom "bdd_top"
       · simp only [ite_eq_left e, type] at run ⊢; simp [run]
       · simp only [ite_eq_right e, type] at run ⊢; simp [run]
-
 
 /-- The leaf comparisons of the optimized differences of map types whose literals hold elements of the levels of a
 family of classes, whose optimized differences, intersections and unions all climb one level, at the seen sets of the
@@ -891,26 +968,27 @@ sets of the walk. -/
 theorem opt_map_diff_valC : ∀ mx my : Nat, ∃ c t, ∀ {E : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat}
     (ef : OptBase E V den K) {F : Nat → Term → Prop} (inc : ∀ {i a}, F i a → E a)
     (mono : ∀ {i a}, F i a → F (i + 1) a) (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
-    {n : Nat} (hn : K ≤ n) {x y : Term} (fx : MField (F 0) x) (fy : MField (F 0) y)
+    {x y : Term} (fx : MField (F 0) x) (fy : MField (F 0) y)
     (lx : LitsLe mx x) (ly : LitsLe my y) (S : List (Term × Term))
     (oe : OptSeen (LevelOpsC F V den K c) S "map_difference" (MField (F 0)) (MField (F 0))),
-    ∃ w, Elixir.Module.Types.Descr.«opt_map_difference/3» (D (n + 1)) x y (.map S) = .ok w ∧ LitsLe t w ∧
+    ∃ w, (∀ n, K ≤ n → Elixir.Module.Types.Descr.«opt_map_difference/3» (D (n + 1)) x y (.map S) = .ok w) ∧
+      LitsLe t w ∧
       (kept (.atom "map", w) = Bool.true →
         MField (F c) w ∧ ∀ v, denMF E den w v = (denMF E den x v && !denMF E den y v)) ∧
       (kept (.atom "map", w) = Bool.false → ∀ v, (denMF E den x v && !denMF E den y v) = Bool.false) := by
   intro mx my
   obtain ⟨c₀, t₀, climb⟩ := diff3C_ok my mx
-  refine ⟨c₀ + 1, t₀ + (mx + my + 1), fun {E V den K} ef {F} inc mono fT fN {n} hn {x y} fx fy lx ly S oe => ?_⟩
+  refine ⟨c₀ + 1, t₀ + (mx + my + 1), fun {E V den K} ef {F} inc mono fT fN {x y} fx fy lx ly S oe => ?_⟩
   have lift : ∀ {i j a}, i ≤ j → F i a → F j a := fun le h => okL_le (ok := F) mono le h
   rcases fy with ⟨k, rfl⟩ | wy
-  · exact ⟨.atom "bdd_bot", by unfold Elixir.Module.Types.Descr.«opt_map_difference/3»; rfl,
+  · exact ⟨.atom "bdd_bot", fun n _ => by unfold Elixir.Module.Types.Descr.«opt_map_difference/3»; rfl,
       litsLe_bot.mono (Nat.zero_le _), fun kw => by simp [kept] at kw, fun _ v => by rw [denMF_top]; simp⟩
   rcases fx with ⟨k₀, rfl⟩ | wx
-  · obtain ⟨w, run, k, d, lw⟩ := map_neg_valD ef (Ein := F 0) (Fr := F (c₀ + 1)) (fun h => lift (Nat.zero_le _) h) inc
-      k₀ (m := n + 1) (by omega) (Or.inr wy) S
+  · obtain ⟨w, run, k, d, lw⟩ := map_neg_valDU ef (Ein := F 0) (Fr := F (c₀ + 1)) (fun h => lift (Nat.zero_le _) h) inc
+      k₀ (Or.inr wy) S
       (fun a b S' pa pb run => ((oe a b S' pa pb run) 0 (by omega)).1.restrict (fun h => h ▸ fT 0) id
         (fun h => lift (by omega) h) (Nat.le_refl _))
-    exact ⟨w, run, (lw my ly).mono (by omega), fun kw => ⟨(k kw).1, fun v => by rw [(k kw).2 v, denMF_top]; simp⟩,
+    exact ⟨w, fun n hn => run (n + 1) (by omega), (lw my ly).mono (by omega), fun kw => ⟨(k kw).1, fun v => by rw [(k kw).2 v, denMF_top]; simp⟩,
       fun kw v => by rw [d kw v]; simp⟩
   have wxV : Bdd (MLit E) x := wx.mono fun _ => MLit.mono fun _ => inc
   have wyV : Bdd (MLit E) y := wy.mono fun _ => MLit.mono fun _ => inc
@@ -920,7 +998,7 @@ theorem opt_map_diff_valC : ∀ mx my : Nat, ∃ c t, ∀ {E : Term → Prop} {V
   have ny := not_top_of_ok wyV mlit_not
   by_cases same : ∃ a b c, x = .tuple #[a, b, c] ∧ compareExact (fuel y x) y x = .eq
   · obtain ⟨a, b, c, rfl, e⟩ := same
-    exact ⟨_, opt_map_diff_same ny e, litsLe_bot.mono (Nat.zero_le _), fun kw => by simp [kept] at kw, fun _ v => by
+    exact ⟨.atom "bdd_bot", fun n _ => opt_map_diff_same ny e, litsLe_bot.mono (Nat.zero_le _), fun kw => by simp [kept] at kw, fun _ v => by
       rw [denMF_exact (Or.inr wxV) (Or.inr wyV) e, Bool.and_not_self]⟩
   have ne : ∀ a b c, x = .tuple #[a, b, c] → compareExact (fuel y x) y x ≠ .eq := fun a b c ex e => same ⟨a, b, c, ex, e⟩
   rcases opt_bdd_seen_map S (.atom "map_difference") x y with seen | ⟨S', ok⟩
@@ -931,7 +1009,7 @@ theorem opt_map_diff_valC : ∀ mx my : Nat, ∃ c t, ∀ {E : Term → Prop} {V
     obtain ⟨w₂, run₂, keep₂, -⟩ := diff_ok wxV wyV
     have ew₂ : w₂ = w := by rw [map_difference_bdd nx ny, run₂] at run; cases run; rfl
     rw [ew₂] at keep₂
-    refine ⟨w, by rw [opt_map_seen nx ny ne seen, run], (litsLe_op (fun ok => keep₂ ok) lx ly).mono (by omega),
+    refine ⟨w, fun n _ => by rw [opt_map_seen nx ny ne seen, run], (litsLe_op (fun ok => keep₂ ok) lx ly).mono (by omega),
       fun _ => ⟨fw', sem⟩, fun kw v => ?_⟩
     rw [← sem v]
     rcases fw with ⟨k', rfl⟩ | ww
@@ -939,21 +1017,21 @@ theorem opt_map_diff_valC : ∀ mx my : Nat, ∃ c t, ∀ {E : Term → Prop} {V
     · rw [denMF_bdd ww]; exact drop_bdd ww kw _
   · have ops := oe _ _ S' (Or.inr wx) (Or.inr wy) ok
     obtain ⟨r, hr, okr, ur, semr⟩ := climb (Val := ValM E den) (ok := fun i t => MLit (F i) t) valM_respM
-      (fun h => MLit.mono (fun _ h => mono h) h) (D (n + 1))
+      (fun h => MLit.mono (fun _ h => mono h) h) (fun n => K ≤ n) (fun n => D (n + 1))
       (.function false "Elixir.Module.Types.Descr" "-opt_map_difference/3-fun-0-" 3 #[.map S']) c₀
       (fun i hi a₁ a₂ type ht h₁ h₂ => by
         obtain ⟨od, oi, ou⟩ := ops i (by omega)
-        obtain ⟨res, run, cmp⟩ := map_leaf_cmpG ef (Fin := F i) (Fd := F (i + 1)) (Fu := F (i + 1)) (fun h => mono h)
-          (fun h => mono h) (fun h => inc h) (fun h => inc h) (fT i) (fN i) (m := n) hn a₁ a₂ type S' od oi ou ht h₁ h₂
-        refine ⟨res, ?_, cmp⟩
+        obtain ⟨res, run, cmp⟩ := map_leaf_cmpGU ef (Fin := F i) (Fd := F (i + 1)) (Fu := F (i + 1)) (fun h => mono h)
+          (fun h => mono h) (fun h => inc h) (fun h => inc h) (fT i) (fN i) a₁ a₂ type S' od oi ou ht h₁ h₂
+        refine ⟨res, fun n hn => ?_, cmp⟩
         rw [Erlang.program.«Elixir.Module.Types.Descr:-opt_map_difference/3-fun-0-/3».pure]
-        simpa [Elixir.Module.Types.Descr.«-opt_map_difference/3-fun-0-/4»] using run)
+        simpa [Elixir.Module.Types.Descr.«-opt_map_difference/3-fun-0-/4»] using run n hn)
       0 (by omega) y wy ly x wx lx
     have okrE : Bdd (MLit E) r := okr.mono fun _ => MLit.mono fun _ => inc
     have okrM : Bdd (MLit (F (c₀ + 1))) r := okr.mono fun _ => MLit.mono fun _ h => lift (by omega) h
     have sem : ∀ v, denMF E den r v = (denMF E den x v && !denMF E den y v) := fun v => by
       rw [denMF_bdd okrE, denMF_bdd wxV, denMF_bdd wyV, semr _ ⟨v, rfl⟩]
-    refine ⟨r, by rw [opt_map_ok nx ny ne ok, hr], ur.mono (by omega), fun _ => ⟨Or.inr okrM, sem⟩, fun kw v => ?_⟩
+    refine ⟨r, fun n hn => by rw [opt_map_ok nx ny ne ok, hr n hn], ur.mono (by omega), fun _ => ⟨Or.inr okrM, sem⟩, fun kw v => ?_⟩
     rw [← sem v, denMF_bdd okrE]; exact drop_bdd okrE kw _
 
 
@@ -966,6 +1044,19 @@ noncomputable def mapClimb (mx my : Nat) : Nat := (opt_map_diff_valC mx my).choo
 /-- How many literals the optimized difference of map types with at most `mx` and `my` literals has at most. -/
 noncomputable def mapLitsB (mx my : Nat) : Nat := (opt_map_diff_valC mx my).choose_spec.choose
 
+theorem opt_map_diff_climbU (mx my : Nat) {E : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat}
+    (ef : OptBase E V den K) {F : Nat → Term → Prop} (inc : ∀ {i a}, F i a → E a)
+    (mono : ∀ {i a}, F i a → F (i + 1) a) (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
+    {x y : Term} (fx : MField (F 0) x) (fy : MField (F 0) y)
+    (lx : LitsLe mx x) (ly : LitsLe my y) (S : List (Term × Term))
+    (oe : OptSeen (LevelOpsC F V den K (mapClimb mx my)) S "map_difference" (MField (F 0)) (MField (F 0))) :
+    ∃ w, (∀ n, K ≤ n → Elixir.Module.Types.Descr.«opt_map_difference/3» (D (n + 1)) x y (.map S) = .ok w) ∧
+      LitsLe (mapLitsB mx my) w ∧
+      (kept (.atom "map", w) = Bool.true →
+        MField (F (mapClimb mx my)) w ∧ ∀ v, denMF E den w v = (denMF E den x v && !denMF E den y v)) ∧
+      (kept (.atom "map", w) = Bool.false → ∀ v, (denMF E den x v && !denMF E den y v) = Bool.false) :=
+  (opt_map_diff_valC mx my).choose_spec.choose_spec ef inc mono fT fN fx fy lx ly S oe
+
 theorem opt_map_diff_climb (mx my : Nat) {E : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat}
     (ef : OptBase E V den K) {F : Nat → Term → Prop} (inc : ∀ {i a}, F i a → E a)
     (mono : ∀ {i a}, F i a → F (i + 1) a) (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
@@ -977,7 +1068,7 @@ theorem opt_map_diff_climb (mx my : Nat) {E : Term → Prop} {V : Type} {den : T
       (kept (.atom "map", w) = Bool.true →
         MField (F (mapClimb mx my)) w ∧ ∀ v, denMF E den w v = (denMF E den x v && !denMF E den y v)) ∧
       (kept (.atom "map", w) = Bool.false → ∀ v, (denMF E den x v && !denMF E den y v) = Bool.false) :=
-  (opt_map_diff_valC mx my).choose_spec.choose_spec ef inc mono fT fN hn fx fy lx ly S oe
+  let ⟨w, run, rest⟩ := opt_map_diff_climbU mx my ef inc mono fT fN fx fy lx ly S oe; ⟨w, run n hn, rest⟩
 
 /-- Every literal of a BDD is a leaf. -/
 theorem bdd_leafShape {ok : Term → Prop} {b : Term} (wb : Bdd ok b) :
@@ -1028,33 +1119,36 @@ include gc ef hKe inty incF monoF fT fN inF
 
 /-- Optimized differences of fields whose map fields have at most `mx` literals, given the optimized operations of
 their literal elements at every seen set, and those of the levels the map differences climb. -/
-theorem xfl_opt_diff {mx : Nat} (oa : ∀ S, OptAt Ein Ein Ty GW (gdw Ty Nd exp) Ke S)
+theorem xfl_opt_diffU {mx : Nat} (oa : ∀ S, OptAt Ein Ein Ty GW (gdw Ty Nd exp) Ke S)
     (ops : ∀ S, LevelOpsC F GW (gdw Ty Nd exp) Ke (mapClimb mx mx) S) {name : String} {x y : Term}
-    (fx : XFL Fn Ein mx name x) (fy : XFL Fn Ein mx name y) (S : List (Term × Term)) {m : Nat} (hm : Ke + 3 ≤ m) :
-    ∃ w, Elixir.Module.Types.Descr.«opt_difference/4» (D m) (.atom name) x y (.map S) = .ok w ∧
+    (fx : XFL Fn Ein mx name x) (fy : XFL Fn Ein mx name y) (S : List (Term × Term)) :
+    ∃ w, (∀ m, Ke + 3 ≤ m → Elixir.Module.Types.Descr.«opt_difference/4» (D m) (.atom name) x y (.map S) = .ok w) ∧
       (kept (.atom name, w) = Bool.true → FieldC Fn (TField Ty) (LF Ty) (MField Ty) name w ∧
         (name = "map" → LitsLe (mapLitsB mx mx) w)) ∧
       ∀ p, PtGr Ty Nd exp name p → dn name (keptO name w) p = (dn name (some x) p && !dn name (some y) p) := by
   have hK := gc.hK
-  obtain ⟨n, rfl, hn⟩ := succ_of_le (show Ke + 2 + 1 ≤ m by omega)
   rcases fieldC_cases fx with rfl | rfl | rfl | rfl | rfl | rfl
-  · obtain ⟨w, run, k, sem⟩ := fieldC_diff (groupOps gc 1) gc.fn.ops (m := n + 1) (by omega)
+  · obtain ⟨w, run, k, sem⟩ := fieldC_diff (groupOps gc 1) gc.fn.ops (m := Ke + 3) (by omega)
       (xfl_up inty fx) (xfl_up inty fy)
-    exact ⟨w, by rw [opt_diff4_eq _ (Or.inl rfl)]; exact run, fun kw => ⟨(k kw).1, fun h => absurd h (by decide)⟩,
+    exact ⟨w, fun m _ => by rw [opt_diff4_eq _ (Or.inl rfl), ← run]; rfl, fun kw => ⟨(k kw).1, fun h => absurd h (by decide)⟩,
       sem⟩
-  · obtain ⟨w, run, k, sem⟩ := fieldC_diff (groupOps gc 1) gc.fn.ops (m := n + 1) (by omega)
+  · obtain ⟨w, run, k, sem⟩ := fieldC_diff (groupOps gc 1) gc.fn.ops (m := Ke + 3) (by omega)
       (xfl_up inty fx) (xfl_up inty fy)
-    exact ⟨w, by rw [opt_diff4_eq _ (Or.inr (Or.inl rfl))]; exact run,
+    exact ⟨w, fun m _ => by rw [opt_diff4_eq _ (Or.inr (Or.inl rfl)), ← run]; rfl,
       fun kw => ⟨(k kw).1, fun h => absurd h (by decide)⟩, sem⟩
-  · obtain ⟨w, run, k, sem⟩ := fieldC_diff (groupOps gc 1) gc.fn.ops (m := n + 1) (by omega)
+  · obtain ⟨w, run, k, sem⟩ := fieldC_diff (groupOps gc 1) gc.fn.ops (m := Ke + 3) (by omega)
       (xfl_up inty fx) (xfl_up inty fy)
-    exact ⟨w, by rw [opt_diff4_eq _ (Or.inr (Or.inr rfl))]; exact run,
+    exact ⟨w, fun m hm => by
+        rw [opt_diff4_eq _ (Or.inr (Or.inr rfl)), ← run]
+        obtain ⟨n, rfl⟩ : ∃ n, m = n + 2 := ⟨m - 2, by omega⟩
+        exact fun_diff_congr n (Ke + 1) (gc.fn.ops.funF (fieldC_fun (xfl_up inty fx)))
+          (gc.fn.ops.funF (fieldC_fun (xfl_up inty fy))),
       fun kw => ⟨(k kw).1, fun h => absurd h (by decide)⟩, sem⟩
   · have wx := fieldC_list (xfl_up inty fx)
     have wy := fieldC_list (xfl_up inty fy)
-    obtain ⟨w, run, fw, sem⟩ := nl_opt_diff ef inty (P := LLit Ein) id (m := n + 1) (by omega)
+    obtain ⟨w, run, fw, sem⟩ := nl_opt_diffU ef inty (P := LLit Ein) id
       (fieldC_list fx) (fieldC_list fy) S (fun _ _ S' _ _ _ => oa S')
-    refine ⟨w, run, fun _ => ⟨Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, fw⟩))), fun h => absurd h (by decide)⟩,
+    refine ⟨w, fun m hm => run m (by omega), fun _ => ⟨Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, fw⟩))), fun h => absurd h (by decide)⟩,
       fun p ok => ?_⟩
     obtain ⟨v, lv, hv⟩ := ok.2.2.1 rfl
     cases k : kept (.atom "list", w)
@@ -1064,8 +1158,10 @@ theorem xfl_opt_diff {mx : Nat} (oa : ∀ S, OptAt Ein Ein Ty GW (gdw Ty Nd exp)
         sem v lv]
   · have tx := fieldC_tuple (xfl_up inty fx)
     have ty := fieldC_tuple (xfl_up inty fy)
-    obtain ⟨w, run, fw, sem⟩ := opt_tuple_diff_val ef (show Ke ≤ n by omega) tx ty
-    refine ⟨w, by simpa [Elixir.Module.Types.Descr.«opt_difference/4»] using run,
+    obtain ⟨w, run, fw, sem⟩ := opt_tuple_diff_valU ef tx ty
+    refine ⟨w, fun m hm => by
+        obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
+        simpa [Elixir.Module.Types.Descr.«opt_difference/4»] using run n (by omega),
       fun _ => ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, fw⟩)))), fun h => absurd h (by decide)⟩,
       fun p ok => ?_⟩
     obtain ⟨v, hv⟩ := ok.2.2.2.1 rfl
@@ -1076,16 +1172,29 @@ theorem xfl_opt_diff {mx : Nat} (oa : ∀ S, OptAt Ein Ein Ty GW (gdw Ty Nd exp)
   · have mx' := fieldC_map fx
     have my' := fieldC_map fy
     have up : ∀ {z}, MField Ein z → MField (F 0) z := fun h => OField.mono (fun _ h => MLit.mono (fun _ h => inF h) h) h
-    obtain ⟨w, run, lw, k, d⟩ := opt_map_diff_climb mx mx ef incF monoF fT fN (show Ke ≤ n by omega) (up mx'.1)
+    obtain ⟨w, run, lw, k, d⟩ := opt_map_diff_climbU mx mx ef incF monoF fT fN (up mx'.1)
       (up my'.1) mx'.2 my'.2 S (fun _ _ S' _ _ _ => ops S')
     have down : ∀ {z}, MField (F (mapClimb mx mx)) z → MField Ty z :=
       fun h => OField.mono (fun _ h => MLit.mono (fun _ h => incF h) h) h
-    refine ⟨w, by simpa [Elixir.Module.Types.Descr.«opt_difference/4»] using run,
+    refine ⟨w, fun m hm => by
+        obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
+        simpa [Elixir.Module.Types.Descr.«opt_difference/4»] using run n (by omega),
       fun kw => ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, down (k kw).1⟩)))), fun _ => lw⟩, fun p ok => ?_⟩
     obtain ⟨v, hv⟩ := ok.2.2.2.2.1 rfl
     cases kw : kept (.atom "map", w)
     · rw [keptO_false kw, dn_none, dn_mapW hv, dn_mapW hv, d kw v]
     · rw [keptO_true kw, dn_mapW hv, dn_mapW hv, dn_mapW hv, (k kw).2]
+
+/-- Optimized differences of fields whose map fields have at most `mx` literals, given the optimized operations of
+their literal elements at every seen set, and those of the levels the map differences climb. -/
+theorem xfl_opt_diff {mx : Nat} (oa : ∀ S, OptAt Ein Ein Ty GW (gdw Ty Nd exp) Ke S)
+    (ops : ∀ S, LevelOpsC F GW (gdw Ty Nd exp) Ke (mapClimb mx mx) S) {name : String} {x y : Term}
+    (fx : XFL Fn Ein mx name x) (fy : XFL Fn Ein mx name y) (S : List (Term × Term)) {m : Nat} (hm : Ke + 3 ≤ m) :
+    ∃ w, Elixir.Module.Types.Descr.«opt_difference/4» (D m) (.atom name) x y (.map S) = .ok w ∧
+      (kept (.atom name, w) = Bool.true → FieldC Fn (TField Ty) (LF Ty) (MField Ty) name w ∧
+        (name = "map" → LitsLe (mapLitsB mx mx) w)) ∧
+      ∀ p, PtGr Ty Nd exp name p → dn name (keptO name w) p = (dn name (some x) p && !dn name (some y) p) :=
+  let ⟨w, run, rest⟩ := xfl_opt_diffU gc ef hKe inty incF monoF fT fN inF oa ops fx fy S; ⟨w, run m hm, rest⟩
 
 end
 
@@ -1200,6 +1309,33 @@ theorem xcl_opt_diff {mx : Nat} (hmx : L.length + 1 ≤ mx) (oa : ∀ S, OptAt E
   · rw [eA, eB, gdw_map_iff gc, gdw_map_iff gc, gdw_map_iff gc, semO _ _ (gptW _ _ _ w).2.2]
     simp [Bool.and_eq_true]
 
+/-- Optimized differences of types whose literals hold elements of `Ein` and whose map fields have at most `mx`
+literals, the same at every call depth. -/
+theorem xcl_opt_diffU {mx : Nat} (hmx : L.length + 1 ≤ mx) (oa : ∀ S, OptAt Ein Ein Ty GW (gdw Ty Nd exp) Ke S)
+    (ops : ∀ S, LevelOpsC F GW (gdw Ty Nd exp) Ke (mapClimb mx mx) S) {a b : Term}
+    (ha : XCL Fn Nd Ein mx a) (hb : XCL Fn Nd Ein mx b) (tya : Ty a) (tyb : Ty b)
+    (S : List (Term × Term)) :
+    ∃ c, ResC Fn Ty c ∧ MapLits (mapLitsB mx mx + mx) c ∧
+      (∀ m, Ke + 5 ≤ m → Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c) ∧
+      ∀ w, gdw Ty Nd exp c w ↔ gdw Ty Nd exp a w ∧ ¬gdw Ty Nd exp b w := by
+  obtain ⟨c, hc, lc, run₀, sem⟩ := xcl_opt_diff g no mfx e0in gc ef hKe inty incF monoF fT fN inF hmx oa ops ha hb
+    tya tyb S (Nat.le_refl _)
+  refine ⟨c, hc, lc, fun m hm => ?_, sem⟩
+  rw [← run₀]
+  have hK := gc.hK
+  obtain ⟨A, uA, sA, -⟩ := xcl_unfT g no mfx e0in gc hmx ha tya
+  obtain ⟨B, uB, sB, -⟩ := xcl_unfT g no mfx e0in gc hmx hb tyb
+  let gf : Term → Term → Term → Term := fun q x y =>
+    match Elixir.Module.Types.Descr.«opt_difference/4» (D (Ke + 3)) q x y (.map S) with
+    | .ok w => w | .error _ => .nil
+  refine unf_diff_congr (K := Ke + 3) uA uB sA.static sB.static (.map S) gf (fun k hk q x y hx hy => ?_)
+    (by omega) (by omega) (by omega) (by omega)
+  obtain ⟨name, -, rfl⟩ := sA.keys q (by simp [hx])
+  obtain ⟨u, r, -⟩ := xfl_opt_diffU gc ef hKe inty incF monoF fT fN inF oa ops (sA.fields name x hx)
+    (sB.fields name y hy) S
+  rw [r k hk]
+  simp [gf, r (Ke + 3) (Nat.le_refl _)]
+
 end
 
 theorem LevelOpsC.fuel {F : Nat → Term → Prop} {V : Type} {den : Term → V → Prop} {K K' M : Nat}
@@ -1247,15 +1383,15 @@ theorem diff_level_map {d C K K' Ke : Nat} (hC : c₀ ≤ C)
     (S : List (Term × Term)) :
     OptDAt (TDHF Fn Nd L N (d + 1)) (TDHF Fn Nd L N (d + 1)) (TD Fn Nd L N (C + 1)) GW
       (gdw (TD Fn Nd L N (C + 1)) Nd exp) (max Ke (K + 15) + 5) S where
-  opt_diff := fun {a b m} pa pb hm => by
+  opt_diffU := fun {a b} pa pb => by
     have ef := (fo.ob g no hC gc).mono (Nat.le_max_right Ke (K + 15))
     have oa' := fun S => (oa S).restrict id id id (Nat.le_max_left Ke (K + 15))
     have ops' := fun S => (ops S).fuel (Nat.le_max_left Ke (K + 15))
     have inty : ∀ {a}, TDHF Fn Nd L N d a → TD Fn Nd L N C a := fun h => td_mono (by omega) h.1
     have ty : ∀ {a}, TDHF Fn Nd L N (d + 1) a → TD Fn Nd L N C a := fun h => td_mono le h.1
-    obtain ⟨c, hc, -, run, sem⟩ := xcl_opt_diff g no mfx (Ein := TDHF Fn Nd L N d) (fun h => ⟨e0_td h, (e0_om h).1⟩) gc ef
+    obtain ⟨c, hc, -, run, sem⟩ := xcl_opt_diffU g no mfx (Ein := TDHF Fn Nd L N d) (fun h => ⟨e0_td h, (e0_om h).1⟩) gc ef
       (by omega) inty incF monoF fT fN inF (Nat.le_refl _) oa' ops' (tdh_xcl no pa) (tdh_xcl no pb)
-      (ty pa) (ty pb) S hm
+      (ty pa) (ty pb) S
     have sub : ∀ {x}, TD Fn Nd L N C x → TD Fn Nd L N (C + 1) x := fun h => Or.inl h
     refine ⟨c, (resc_up gc gc' hc).1, run, fun w => ?_⟩
     rw [(resc_up gc gc' hc).2, sem, gdw_transferA gc gc' sub (ty pa) w, gdw_transferA gc gc' sub (ty pb) w]

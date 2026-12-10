@@ -48,8 +48,8 @@ theorem denTF_classUp (sub : ∀ {a}, E a → E' a)
 theorem FuseAt.transferD {Ein E : Term → Prop} {K : Nat} (fu : FuseAt Ein E V den K)
     (hin : ∀ e, Ein e → ∀ w, den e w ↔ den' e w) (h : ∀ e, E e → ∀ w, den e w ↔ den' e w) :
     FuseAt Ein E V den' K where
-  fuse := fun {_ _} n {_} pa pb ne hm => by
-    obtain ⟨r, run, hr⟩ := fu.fuse n pa pb ne hm
+  fuseU := fun {_ _} n pa pb ne => by
+    obtain ⟨r, run, hr⟩ := fu.fuseU n pa pb ne
     refine ⟨r, run, hr.imp id fun ⟨er, sem⟩ => ⟨er, fun v => ?_⟩⟩
     rw [← h _ er, ← hin _ pa, ← h _ pb]; exact sem v
 
@@ -528,8 +528,8 @@ theorem g_delete {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
           · exact wb
         obtain ⟨r, rr, tr', sr⟩ := delete_staticL (K := K₀ + K₀ + 3 + Kp + Kl + K + Kg) (U := U) (M := M)
           (den' := TDen Nd (G U)) (ob.mono (by omega)) (tz.mono (by omega)) mono inB
-          (fun j hj => ⟨fun ha hb hm => (ops' j hj).opt_union ha hb (by omega),
-            fun ha hb hm => (ops' j hj).opt_inter ha hb (by omega), fun ha hb hm => (ops' j hj).opt_diff ha hb (by omega)⟩)
+          (fun j hj => ⟨fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops' j hj).opt_unionU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩),
+            fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops' j hj).opt_interU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩), fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops' j hj).opt_diffU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩)⟩)
           (fun ha => let ⟨e, re, se⟩ := emp ha; ⟨e, fun m hm => re m (by omega), se⟩) resp gmono
           (fun h => gTy (sub (inB h))) (fun j hj => (gob j hj).mono (by omega))
           (fun j hj => (gfu j hj).restrict id (by omega)) (fun e he w => tG (sub (inB he)) w) (n := k) (by omega)

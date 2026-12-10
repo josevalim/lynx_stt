@@ -288,12 +288,12 @@ include gc₁ gc₂ sub
 theorem optAt_den {A E : Term → Prop} (hA : ∀ {a}, A a → Ty₁ a) (hE : ∀ {a}, E a → Ty₁ a) {Ke : Nat}
     {S : List (Term × Term)} (oa : OptAt A A E GW (gdw Ty₁ Nd exp) Ke S) : OptAt A A E GW (gdw Ty₂ Nd exp) Ke S := by
   have tr := fun {x} (hx : Ty₁ x) w => gdw_transferA gc₁ gc₂ sub hx w
-  refine ⟨fun {a b m} pa pb hm => ?_, fun {a b m} pa pb hm => ?_, fun {a b m} pa pb hm => ?_⟩
-  · obtain ⟨c, hc, run, sem⟩ := oa.opt_union pa pb hm
+  refine ⟨fun {a b} pa pb => ?_, fun {a b} pa pb => ?_, fun {a b} pa pb => ?_⟩
+  · obtain ⟨c, hc, run, sem⟩ := oa.opt_unionU pa pb
     exact ⟨c, hc, run, fun w => by rw [← tr (hE hc), sem, tr (hA pa), tr (hA pb)]⟩
-  · obtain ⟨c, hc, run, sem⟩ := oa.opt_inter pa pb hm
+  · obtain ⟨c, hc, run, sem⟩ := oa.opt_interU pa pb
     exact ⟨c, hc, run, fun w => by rw [← tr (hE hc), sem, tr (hA pa), tr (hA pb)]⟩
-  · obtain ⟨c, hc, run, sem⟩ := oa.opt_diff pa pb hm
+  · obtain ⟨c, hc, run, sem⟩ := oa.opt_diffU pa pb
     exact ⟨c, hc, run, fun w => by rw [← tr (hE hc), sem, tr (hA pa), tr (hA pb)]⟩
 
 theorem optAt_lift {A : Term → Prop} (hA : ∀ {a}, A a → Ty₁ a) {Ke : Nat} {S : List (Term × Term)}
@@ -449,6 +449,31 @@ theorem tdn_opt_diff {n : Nat} (inty : ∀ {a}, TDN Nd L N n a → Ty a)
   · rw [eA, eB, gdw_map_iff gc, gdw_map_iff gc, gdw_map_iff gc, semO _ _ (gptW _ _ _ w).2.2]
     simp [Bool.and_eq_true]
 
+/-- Optimized differences of the nested types whose map literals only hold the top and empty types, one depth more,
+the same at every call depth. -/
+theorem tdn_opt_diffU {n : Nat} (inty : ∀ {a}, TDN Nd L N n a → Ty a)
+    (oa : ∀ S, OptAt (TDN Nd L N n) (TDN Nd L N n) Ty GW (gdw Ty Nd exp) Ke S) {a b : Term}
+    (ha : TDN Nd L N (n + 1) a) (hb : TDN Nd L N (n + 1) b) (tya : Ty a) (tyb : Ty b)
+    (S : List (Term × Term)) :
+    ∃ c, ResC2 FunTop Ty TN c ∧
+      (∀ m, Ke + 5 ≤ m → Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c) ∧
+      ∀ w, gdw Ty Nd exp c w ↔ gdw Ty Nd exp a w ∧ ¬gdw Ty Nd exp b w := by
+  obtain ⟨c, hc, run₀, sem⟩ := tdn_opt_diff g no mfx gc ef hKe inty oa ha hb tya tyb S (Nat.le_refl _)
+  refine ⟨c, hc, fun m hm => ?_, sem⟩
+  rw [← run₀]
+  have hK := gc.hK
+  obtain ⟨A, uA, sA, -⟩ := tdn_unfT g no mfx gc ha tya
+  obtain ⟨B, uB, sB, -⟩ := tdn_unfT g no mfx gc hb tyb
+  let gf : Term → Term → Term → Term := fun q x y =>
+    match Elixir.Module.Types.Descr.«opt_difference/4» (D (Ke + 3)) q x y (.map S) with
+    | .ok w => w | .error _ => .nil
+  refine unf_diff_congr (K := Ke + 3) uA uB sA.static sB.static (.map S) gf (fun k hk q x y hx hy => ?_)
+    (by omega) (by omega) (by omega) (by omega)
+  obtain ⟨name, -, rfl⟩ := sA.keys q (by simp [hx])
+  obtain ⟨u, r, -⟩ := ff_opt_diffU gc ef hKe inty oa (sA.fields name x hx) (sB.fields name y hy) S
+  rw [r k hk]
+  simp [gf, r (Ke + 3) (Nat.le_refl _)]
+
 end
 
 section
@@ -465,12 +490,12 @@ theorem diff_levelN {n C K K' Ke : Nat} (gc : GClass FunTop Nd (TDN Nd L N C) ex
     (S : List (Term × Term)) :
     OptDAt (TDN Nd L N (n + 1)) (TDN Nd L N (n + 1)) (TDN Nd L N (C + 1)) GW
       (gdw (TDN Nd L N (C + 1)) Nd exp) (max Ke (K + 15) + 5) S where
-  opt_diff := fun {a b m} pa pb hm => by
+  opt_diffU := fun {a b} pa pb => by
     have ef := (class_optBase gc (tdn_tyT g no C) cov).mono (Nat.le_max_right Ke (K + 15))
     have oa' := fun S => (oa S).restrict id id id (Nat.le_max_left Ke (K + 15))
     have inty : ∀ {a}, TDN Nd L N n a → TDN Nd L N C a := fun h => tdn_mono (by omega) h
     have ty : ∀ {a}, TDN Nd L N (n + 1) a → TDN Nd L N C a := fun h => tdn_mono le h
-    obtain ⟨c, hc, run, sem⟩ := tdn_opt_diff g no mfx gc ef (by omega) inty oa' pa pb (ty pa) (ty pb) S hm
+    obtain ⟨c, hc, run, sem⟩ := tdn_opt_diffU g no mfx gc ef (by omega) inty oa' pa pb (ty pa) (ty pb) S
     have sub : ∀ {x}, TDN Nd L N C x → TDN Nd L N (C + 1) x := fun h => tdn_succ h
     have up := resc2_up gc gc' sub (fun h => tn_tdn h) (fun sU => tdn_map sU) hc
     refine ⟨c, up.1, run, fun w => ?_⟩
@@ -600,15 +625,15 @@ theorem tdh0_opt_diff : ∃ B Ke, c₀ ≤ B ∧ ∀ S,
     fun S => ((h₀ S).restrict (fun h => e0_om h) (fun h => e0_om h) id (Nat.le_refl _)).liftG gc₀ gc
       (fun h => td_mono (Nat.le_max_right _ _) h) (fun h => e0_td h) (fun h => e0_td h)
   let Ke := max (max Ke₀ Kl) (K + 15)
-  refine ⟨C + 1, Ke + 5, by omega, fun S => ⟨fun {a b m} pa pb hm => ?_⟩⟩
+  refine ⟨C + 1, Ke + 5, by omega, fun S => ⟨fun {a b} pa pb => ?_⟩⟩
   have ef := (fo.ob g no (by omega) gc).mono (Nat.le_max_right (max Ke₀ Kl) (K + 15))
   have oa' := fun S => (oa S).restrict id id id
     (Nat.le_trans (Nat.le_max_left Ke₀ Kl) (Nat.le_max_left _ (K + 15)))
   have ops' := fun S => (ops S).fuel (Nat.le_trans (Nat.le_max_right Ke₀ Kl) (Nat.le_max_left _ (K + 15)))
   have ty : ∀ {a}, TDHF Fn Nd L N 0 a → TD Fn Nd L N C a := fun h => td_mono (Nat.zero_le _) h.1
-  obtain ⟨c, hc, -, run, sem⟩ := xcl_opt_diff g no mfx (Ein := E0 Nd L N) id gc ef (by omega) (fun h => e0_td h)
+  obtain ⟨c, hc, -, run, sem⟩ := xcl_opt_diffU g no mfx (Ein := E0 Nd L N) id gc ef (by omega) (fun h => e0_td h)
     incF monoF fT fN inF (Nat.le_refl _) oa' ops' (tdh0_xcl no pa) (tdh0_xcl no pb)
-    (ty pa) (ty pb) S hm
+    (ty pa) (ty pb) S
   have sub : ∀ {x}, TD Fn Nd L N C x → TD Fn Nd L N (C + 1) x := fun h => Or.inl h
   refine ⟨c, (resc_up gc gc' hc).1, run, fun w => ?_⟩
   rw [(resc_up gc gc' hc).2, sem, gdw_transferA gc gc' sub (ty pa) w, gdw_transferA gc gc' sub (ty pb) w]

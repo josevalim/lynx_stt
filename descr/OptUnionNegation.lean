@@ -653,6 +653,63 @@ theorem opt_union_lookup (depth : Nat) (L R : List (Term × Term)) (seen : Term)
   · rw [look, hR, hL]
   · rw [look, hR, hL]; simp only [value _ _ _ _ ru]
 
+theorem mapM_okU {α β : Type} (f : α → Except Exception β) (h : α → β) :
+    ∀ xs : List α, (∀ x ∈ xs, f x = .ok (h x)) → xs.mapM f = .ok (xs.map h)
+  | [], _ => rfl
+  | x :: xs, all => by
+    simp [List.mapM_cons, all x (by simp), mapM_okU f h xs (fun y my => all y (by simp [my]))]
+
+/-- `maps:merge_with/3` gives the same map under two dispatchers whose calls of the combiner agree. -/
+theorem merge_with_congrU (d₁ d₂ : Dispatcher) (external : Bool) (module name : String) (captures : Array Term)
+    (l r : List (Term × Term)) (g : Term → Term → Term → Term)
+    (c₁ : ∀ entry ∈ Term.mapEntries r, ∀ value, Term.mapLookup l entry.1 = some value →
+      d₁.pure (.function external module name 3 captures) #[entry.1, value, entry.2] = .ok (g entry.1 value entry.2))
+    (c₂ : ∀ entry ∈ Term.mapEntries r, ∀ value, Term.mapLookup l entry.1 = some value →
+      d₂.pure (.function external module name 3 captures) #[entry.1, value, entry.2] = .ok (g entry.1 value entry.2)) :
+    (Erlang.maps.«merge_with/3» d₁ (.function external module name 3 captures) (.map l) (.map r) : Except Exception Term) =
+      Erlang.maps.«merge_with/3» d₂ (.function external module name 3 captures) (.map l) (.map r) := by
+  simp only [Erlang.maps.«merge_with/3», Dispatch.dispatch]
+  rw [mapM_okU _ (fun e => (e.1, match Term.mapLookup l e.1 with | some v => g e.1 v e.2 | none => e.2)) _ ?a,
+    mapM_okU _ (fun e => (e.1, match Term.mapLookup l e.1 with | some v => g e.1 v e.2 | none => e.2)) _ ?b]
+  · intro e me
+    cases hl : Term.mapLookup l e.1 with
+    | none => simp [hl]
+    | some v => simp only [hl]; first | (rw [c₁ e me v hl]; rfl) | (rw [c₂ e me v hl]; rfl)
+  · intro e me
+    cases hl : Term.mapLookup l e.1 with
+    | none => simp [hl]
+    | some v => simp only [hl]; first | (rw [c₁ e me v hl]; rfl) | (rw [c₂ e me v hl]; rfl)
+
+/-- Optimized unions of static types give the same type at two call depths whose unions of fields agree. -/
+theorem opt_union3_congr (n n' : Nat) (L R : List (Term × Term)) (seen : Term)
+    (staticL : mapLookup L (.atom "dynamic") = Option.none) (staticR : mapLookup R (.atom "dynamic") = Option.none)
+    (g : Term → Term → Term → Term)
+    (c : ∀ q x y, mapLookup L q = some x → mapLookup R q = some y →
+      Elixir.Module.Types.Descr.«opt_union/4» (Dispatcher.ofTable Erlang.program.fun_table n) q x y seen = .ok (g q x y))
+    (c' : ∀ q x y, mapLookup L q = some x → mapLookup R q = some y →
+      Elixir.Module.Types.Descr.«opt_union/4» (Dispatcher.ofTable Erlang.program.fun_table n') q x y seen = .ok (g q x y)) :
+    Elixir.Module.Types.Descr.«opt_union/3» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) (.map L) (.map R) seen =
+      Elixir.Module.Types.Descr.«opt_union/3» (Dispatcher.ofTable Erlang.program.fun_table (n' + 1)) (.map L) (.map R)
+        seen := by
+  unfold Elixir.Module.Types.Descr.«opt_union/3»
+  simp [getMapKeys_single, Erlang.erlang.«==/2», staticL, staticR]
+  by_cases emptyL : L = []
+  · subst emptyL; simp
+  by_cases emptyR : R = []
+  · subst emptyR; simp [emptyL]
+  simp only [emptyL, emptyR]
+  unfold Elixir.Module.Types.Descr.«symmetrical_merge/3»
+  rw [merge_with_congrU _ (Dispatcher.ofTable Erlang.program.fun_table (n' + 1)) false "Elixir.Module.Types.Descr"
+    "-opt_union/3-anonymous-0-" #[seen] L R g ?a ?b]
+  · intro e me x hx
+    rw [Erlang.program.«Elixir.Module.Types.Descr:-opt_union/3-anonymous-0-/3».pure]
+    simp only [Elixir.Module.Types.Descr.«-opt_union/3-anonymous-0-/4»]
+    exact c e.1 x e.2 hx (mapLookup_of_mem_mapEntries me)
+  · intro e me x hx
+    rw [Erlang.program.«Elixir.Module.Types.Descr:-opt_union/3-anonymous-0-/3».pure]
+    simp only [Elixir.Module.Types.Descr.«-opt_union/3-anonymous-0-/4»]
+    exact c' e.1 x e.2 hx (mapLookup_of_mem_mapEntries me)
+
 /-- Types of non-empty bitmaps and atoms are basic types without top fields. -/
 theorem Valid.basic {V : List (Term × Term)} (valid : Valid V) :
     Basic V ∧ ∀ name, name ≠ "bitmap" → name ≠ "atom" → has V name = Bool.false := by

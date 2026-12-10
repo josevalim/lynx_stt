@@ -112,7 +112,7 @@ theorem g_proc_vals {b : Term} (fb : TField (TDA Nd L N n) b)
   have cP := hM P rP
   have tdaE : ∀ {e}, TDA Nd L N n e → TDA Nd L N (n + 1) e := fun h => tda_mono (Nat.le_succ n) h
   have ops' : ∀ i, i < M → OptUAt (F i) (F i) (F (i + 1)) GW (gdw Ty Nd nodeExp) (K + Kl) [] :=
-    fun i hi => ⟨fun ha hb hm => (ops i hi).opt_union ha hb (by omega)⟩
+    fun i hi => ⟨fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops i hi).opt_unionU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩)⟩
   obtain ⟨r, hr, rr, sr⟩ := values_piecesL (F := F) (M := M) (E := TDA Nd L N n) mono ops'
     (fun h => inF (tdaE h)) fN fT (fun w h => by rw [gdw_map_iff sp.gc] at h; simp [mapLookup, dn_none] at h)
     (fun w => (tyBase sp.gc).den_term w)

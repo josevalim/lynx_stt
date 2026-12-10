@@ -96,6 +96,24 @@ theorem xfl3_opt_inter (tin : Es (.atom "term")) (nin : Es (.map []))
     cases runr
     exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, fw', lr _ _ (fieldC_map fx).2 (fieldC_map fy).2⟩))))
 
+/-- Optimized intersections of fields of three element classes, the same at every call depth. -/
+theorem xfl3_opt_interU (tin : Es (.atom "term")) (nin : Es (.map []))
+    (oi : ∀ S, OptIAt Es Es Ty GW (gdw Ty Nd exp) Ke S) (oiL : ∀ S, OptIAt El El Rl GW (gdw Ty Nd exp) Ke S)
+    (oiM : ∀ S, OptIAt Em Em Rm GW (gdw Ty Nd exp) Ke S)
+    (biM : ∀ {a b c}, Em a → Em b → (∀ m, Ke ≤ m → Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c) →
+      Rm c)
+    {H : Nat} {name : String} {x y : Term}
+    (fx : XFL3 Fn Et El Em H name x) (fy : XFL3 Fn Et El Em H name y) (S : List (Term × Term)) :
+    ∃ w, (∀ m, Ke + 3 ≤ m → Elixir.Module.Types.Descr.«opt_intersection/4» (D m) (.atom name) x y (.map S) = .ok w) ∧
+      (kept (.atom name, w) = Bool.true → XFL3 Fn Ty Rl Rm (3 * (H + H) + 3) name w) ∧
+      ∀ p, PtGr Ty Nd exp name p → dn name (keptO name w) p = (dn name (some x) p && dn name (some y) p) := by
+  obtain ⟨w₀, run₀, -⟩ := xf_opt_interU gc ef hKe inty tin nin oi (xfl3_xf sT sL sM fx) (xfl3_xf sT sL sM fy) S
+  obtain ⟨w, run, k, sem⟩ := xfl3_opt_inter gc ef hKe sT sL sM inty lR rlT mR rmT rT mT mN tin nin oi oiL oiM biM
+    fx fy S (Nat.le_refl _)
+  rw [run₀ _ (Nat.le_refl _)] at run
+  cases run
+  exact ⟨_, run₀, k, sem⟩
+
 omit mT mN in
 /-- Optimized unions of fields of three element classes. -/
 theorem xfl3_opt_union (fu : FuseAt Es Ty GW (gdw Ty Nd exp) Ke)
@@ -132,6 +150,22 @@ theorem xfl3_opt_union (fu : FuseAt Es Ty GW (gdw Ty Nd exp) Ke)
     cases run'
     cases runr
     exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, fw', kr.lits (fieldC_map fx).2 (fieldC_map fy).2⟩))))
+
+omit mT mN in
+/-- Optimized unions of fields of three element classes, the same at every call depth. -/
+theorem xfl3_opt_unionU (fu : FuseAt Es Ty GW (gdw Ty Nd exp) Ke)
+    (ou : ∀ S, OptUAt Es Es Ty GW (gdw Ty Nd exp) Ke S) (ouM : ∀ S, OptUAt Em Em Rm GW (gdw Ty Nd exp) Ke S)
+    {H : Nat} {name : String} {x y : Term}
+    (fx : XFL3 Fn Et El Em H name x) (fy : XFL3 Fn Et El Em H name y) (S : List (Term × Term)) :
+    ∃ u, (∀ m, Ke + 3 ≤ m → Elixir.Module.Types.Descr.«opt_union/4» (D m) (.atom name) x y (.map S) = .ok u) ∧
+      XFL3 Fn Ty Rl Rm (H + H + 1) name u ∧
+      ∀ p, PtGr Ty Nd exp name p → dn name (some u) p = (dn name (some x) p || dn name (some y) p) := by
+  obtain ⟨w₀, run₀, -⟩ := xf_opt_unionU gc ef hKe inty fu ou (xfl3_xf sT sL sM fx) (xfl3_xf sT sL sM fy) S
+  obtain ⟨w, run, k, sem⟩ := xfl3_opt_union gc ef hKe sT sL sM inty lR rlT mR rmT rT fu ou ouM fx fy S
+    (Nat.le_refl _)
+  rw [run₀ _ (Nat.le_refl _)] at run
+  cases run
+  exact ⟨_, run₀, k, sem⟩
 
 omit sT sL sM inty mR rmT mT mN rT in
 /-- Optimized differences of fields of three element classes, given the operations of the list literals' elements and
@@ -204,6 +238,50 @@ theorem xfl3_opt_diff (tty : ∀ {a}, Et a → Ty a) (lty : ∀ {a}, El a → Ty
     cases kw : kept (.atom "map", w)
     · rw [keptO_false kw, dn_none, dn_mapW hv, dn_mapW hv, d kw v]
     · rw [keptO_true kw, dn_mapW hv, dn_mapW hv, dn_mapW hv, (k kw).2]
+
+omit sT sL sM inty mR rmT mT mN rT in
+/-- Optimized differences of fields of three element classes, the same at every call depth. -/
+theorem xfl3_opt_diffU (tty : ∀ {a}, Et a → Ty a) (lty : ∀ {a}, El a → Ty a)
+    (efT : OptBase Et GW (gdw Et Nd exp) Ke)
+    {F : Nat → Term → Prop} (incF : ∀ {i a}, F i a → Ty a)
+    (monoF : ∀ {i a}, F i a → F (i + 1) a) (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
+    (inF : ∀ {a}, Em a → F 0 a) {H : Nat}
+    (oaL : ∀ S, OptAt El El Ty GW (gdw Ty Nd exp) Ke S) (odL : ∀ S, OptDAt El El Rl GW (gdw Ty Nd exp) Ke S)
+    (rT : Rl (.atom "term"))
+    (ops : ∀ S, LevelOpsC F GW (gdw Ty Nd exp) Ke (mapClimb H H) S) {name : String} {x y : Term}
+    (fx : XFL3 Fn Et El Em H name x) (fy : XFL3 Fn Et El Em H name y) (S : List (Term × Term)) :
+    ∃ w, (∀ m, Ke + 3 ≤ m → Elixir.Module.Types.Descr.«opt_difference/4» (D m) (.atom name) x y (.map S) = .ok w) ∧
+      (kept (.atom name, w) = Bool.true → XFL3 Fn Et Rl (F (mapClimb H H)) (mapLitsB H H) name w) ∧
+      ∀ p, PtGr Ty Nd exp name p → dn name (keptO name w) p = (dn name (some x) p && !dn name (some y) p) := by
+  have hK := gc.hK
+  obtain ⟨w, run, k, sem⟩ := xfl3_opt_diff gc ef hKe lR rlT tty lty efT incF monoF fT fN inF oaL odL rT ops fx fy S
+    (Nat.le_refl _)
+  refine ⟨w, fun m hm => ?_, k, sem⟩
+  rw [← run]
+  have up : ∀ {name z}, XFL3 Fn Et El Em H name z → FieldC Fn (TField Ty) (LF Ty) (MField Ty) name z :=
+    fun h => (xfl3_xf (Es := Ty) tty lty (fun h => incF (inF h)) h)
+  rcases fieldC_cases fx with rfl | rfl | rfl | rfl | rfl | rfl
+  · rw [opt_diff4_eq _ (Or.inl rfl), opt_diff4_eq _ (Or.inl rfl)]; rfl
+  · rw [opt_diff4_eq _ (Or.inr (Or.inl rfl)), opt_diff4_eq _ (Or.inr (Or.inl rfl))]; rfl
+  · rw [opt_diff4_eq _ (Or.inr (Or.inr rfl)), opt_diff4_eq _ (Or.inr (Or.inr rfl))]
+    obtain ⟨n, rfl⟩ : ∃ n, m = n + 2 := ⟨m - 2, by omega⟩
+    exact fun_diff_congr n (Ke + 1) (gc.fn.ops.funF (fieldC_fun (up fx))) (gc.fn.ops.funF (fieldC_fun (up fy)))
+  · obtain ⟨w', run', -⟩ := nl_opt_diffU (tl := tlw) ef lty (P := LLit El) id (fieldC_list fx) (fieldC_list fy) S
+      (fun _ _ S' _ _ _ => oaL S')
+    rw [run' m (by omega), run' _ (by omega)]
+  · obtain ⟨w', run', -⟩ := opt_tuple_diff_valU ef (fieldC_tuple (up fx)) (fieldC_tuple (up fy))
+    have r : ∀ m, Ke + 1 ≤ m → Elixir.Module.Types.Descr.«opt_tuple_difference/2» (D m) x y = .ok w' := fun m hm => by
+      obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
+      exact run' n (by omega)
+    simp [Elixir.Module.Types.Descr.«opt_difference/4», r m (by omega), r (Ke + 3) (by omega)]
+  · have upF : ∀ {z}, MField Em z → MField (F 0) z := fun h => OField.mono (fun _ h => MLit.mono (fun _ h => inF h) h) h
+    obtain ⟨w', run', -⟩ := opt_map_diff_climbU H H ef incF monoF fT fN (upF (fieldC_map fx).1) (upF (fieldC_map fy).1)
+      (fieldC_map fx).2 (fieldC_map fy).2 S (fun _ _ S' _ _ _ => ops S')
+    have r : ∀ m, Ke + 1 ≤ m → Elixir.Module.Types.Descr.«opt_map_difference/3» (D m) x y (.map S) = .ok w' :=
+      fun m hm => by
+        obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
+        exact run' n (by omega)
+    simp [Elixir.Module.Types.Descr.«opt_difference/4», r m (by omega), r (Ke + 3) (by omega)]
 
 end
 
@@ -308,6 +386,35 @@ theorem xcl3_opt_inter (tin : Es (.atom "term")) (nin : Es (.map []))
   · rw [unf_opt_inter _ (uA _ (by omega)) (uB _ (by omega)) ta tb]; exact run
   · rw [eA, eB, gdw_map_iff gc, gdw_map_iff gc, gdw_map_iff gc, semI _ _ (gptW _ _ _ w).2.2, Bool.and_eq_true]
 
+/-- Optimized intersections of types of three element classes, the same at every call depth. -/
+theorem xcl3_opt_interU (tin : Es (.atom "term")) (nin : Es (.map []))
+    (oi : ∀ S, OptIAt Es Es Ty GW (gdw Ty Nd exp) Ke S) (oiL : ∀ S, OptIAt El El Rl GW (gdw Ty Nd exp) Ke S)
+    (oiM : ∀ S, OptIAt Em Em Rm GW (gdw Ty Nd exp) Ke S)
+    (biM : ∀ {a b c}, Em a → Em b → (∀ m, Ke ≤ m → Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c) →
+      Rm c)
+    {H : Nat} (hH : L.length + 1 ≤ H) {a b : Term} (ha : XCL3 Fn Nd Et El Em H a) (hb : XCL3 Fn Nd Et El Em H b)
+    (tya : Ty a) (tyb : Ty b) (S : List (Term × Term)) :
+    ∃ c, ResL3 Fn Ty Rl Rm (3 * (H + H) + 3) a b c ∧
+      (∀ m, Ke + 5 ≤ m → Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map S) = .ok c) ∧
+      ∀ w, gdw Ty Nd exp c w ↔ gdw Ty Nd exp a w ∧ gdw Ty Nd exp b w := by
+  obtain ⟨c, hc, run₀, sem⟩ := xcl3_opt_inter g no mfx e0t e0l gc ef hKe sT sL sM inty lR rlT mR rmT rT mT mN tin nin oi
+    oiL oiM biM hH ha hb tya tyb S (Nat.le_refl _)
+  refine ⟨c, hc, fun m hm => ?_, sem⟩
+  rw [← run₀]
+  have hK := gc.hK
+  obtain ⟨A, uA, sA, -⟩ := xcl3_unfT g no mfx e0t e0l gc hH ha tya
+  obtain ⟨B, uB, sB, -⟩ := xcl3_unfT g no mfx e0t e0l gc hH hb tyb
+  let gf : Term → Term → Term → Term := fun q x y =>
+    match Elixir.Module.Types.Descr.«opt_intersection/4» (D (Ke + 3)) q x y (.map S) with
+    | .ok w => w | .error _ => .nil
+  refine unf_inter_congr (K := Ke + 3) uA uB sA.static sB.static (.map S) gf (fun k hk q x y hx hy => ?_)
+    (by omega) (by omega) (by omega) (by omega)
+  obtain ⟨name, -, rfl⟩ := sA.keys q (by simp [hx])
+  obtain ⟨u, r, -⟩ := xfl3_opt_interU gc ef hKe sT sL sM inty lR rlT mR rmT rT mT mN tin nin oi oiL oiM biM
+    (sA.fields name x hx) (sB.fields name y hy) S
+  rw [r k hk]
+  simp [gf, r (Ke + 3) (Nat.le_refl _)]
+
 omit mT mN in
 /-- Optimized unions of types of three element classes. -/
 theorem xcl3_opt_union (fu : FuseAt Es Ty GW (gdw Ty Nd exp) Ke)
@@ -352,6 +459,33 @@ theorem xcl3_opt_union (fu : FuseAt Es Ty GW (gdw Ty Nd exp) Ke)
   refine ⟨.map U, Or.inr (Or.inr (Or.inr (Or.inr ⟨U, rfl, ⟨kU, fU⟩⟩))), ?_, fun w => ?_⟩
   · rw [unf_opt_union _ (uA _ (by omega)) (uB _ (by omega)) ta tb na nb sA.static sB.static]; exact run
   · rw [eA, eB, gdw_map_iff gc, gdw_map_iff gc, gdw_map_iff gc, semU _ _ (gptW _ _ _ w).2.2, Bool.or_eq_true]
+
+omit mT mN in
+/-- Optimized unions of types of three element classes, the same at every call depth. -/
+theorem xcl3_opt_unionU (fu : FuseAt Es Ty GW (gdw Ty Nd exp) Ke)
+    (ou : ∀ S, OptUAt Es Es Ty GW (gdw Ty Nd exp) Ke S) (ouM : ∀ S, OptUAt Em Em Rm GW (gdw Ty Nd exp) Ke S)
+    (tty : ∀ {a}, Et a → Ty a)
+    {H : Nat} (hH : L.length + 1 ≤ H) {a b : Term} (ha : XCL3 Fn Nd Et El Em H a) (hb : XCL3 Fn Nd Et El Em H b)
+    (tya : Ty a) (tyb : Ty b) (S : List (Term × Term)) :
+    ∃ c, ResL3 Fn Ty Rl Rm (H + H + 1) a b c ∧ (∀ m, Ke + 5 ≤ m → Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c) ∧
+      ∀ w, gdw Ty Nd exp c w ↔ gdw Ty Nd exp a w ∨ gdw Ty Nd exp b w := by
+  obtain ⟨c, hc, run₀, sem⟩ := xcl3_opt_union g no mfx e0t e0l gc ef hKe sT sL sM inty lR rlT mR rmT rT fu ou ouM tty
+    hH ha hb tya tyb S (Nat.le_refl _)
+  refine ⟨c, hc, fun m hm => ?_, sem⟩
+  rw [← run₀]
+  have hK := gc.hK
+  obtain ⟨A, uA, sA, -⟩ := xcl3_unfT g no mfx e0t e0l gc hH ha tya
+  obtain ⟨B, uB, sB, -⟩ := xcl3_unfT g no mfx e0t e0l gc hH hb tyb
+  let gf : Term → Term → Term → Term := fun q x y =>
+    match Elixir.Module.Types.Descr.«opt_union/4» (D (Ke + 3)) q x y (.map S) with
+    | .ok w => w | .error _ => .nil
+  refine unf_union_congr (K := Ke + 3) uA uB sA.static sB.static (.map S) gf (fun k hk q x y hx hy => ?_)
+    (by omega) (by omega) (by omega) (by omega)
+  obtain ⟨name, -, rfl⟩ := sA.keys q (by simp [hx])
+  obtain ⟨u, r, -⟩ := xfl3_opt_unionU gc ef hKe sT sL sM inty lR rlT mR rmT rT fu ou ouM
+    (sA.fields name x hx) (sB.fields name y hy) S
+  rw [r k hk]
+  simp [gf, r (Ke + 3) (Nat.le_refl _)]
 
 omit sT sL sM inty mR rmT mT mN in
 /-- Optimized differences of types of three element classes, given the operations of the list literals' elements and
@@ -409,6 +543,38 @@ theorem xcl3_opt_diff (tty : ∀ {a}, Et a → Ty a) (lty : ∀ {a}, El a → Ty
     simpa using fold
   · rw [eA, eB, gdw_map_iff gc, gdw_map_iff gc, gdw_map_iff gc, semO _ _ (gptW _ _ _ w).2.2]
     simp [Bool.and_eq_true]
+
+omit sT sL sM inty mR rmT mT mN in
+/-- Optimized differences of types of three element classes, the same at every call depth. -/
+theorem xcl3_opt_diffU (tty : ∀ {a}, Et a → Ty a) (lty : ∀ {a}, El a → Ty a)
+    (efT : OptBase Et GW (gdw Et Nd exp) Ke)
+    {F : Nat → Term → Prop} (incF : ∀ {i a}, F i a → Ty a)
+    (monoF : ∀ {i a}, F i a → F (i + 1) a) (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
+    (inF : ∀ {a}, Em a → F 0 a) {H : Nat} (hH : L.length + 1 ≤ H)
+    (oaL : ∀ S, OptAt El El Ty GW (gdw Ty Nd exp) Ke S) (odL : ∀ S, OptDAt El El Rl GW (gdw Ty Nd exp) Ke S)
+    (ops : ∀ S, LevelOpsC F GW (gdw Ty Nd exp) Ke (mapClimb H H) S) {a b : Term}
+    (ha : XCL3 Fn Nd Et El Em H a) (hb : XCL3 Fn Nd Et El Em H b) (tya : Ty a) (tyb : Ty b)
+    (S : List (Term × Term)) :
+    ∃ c, ResL3 Fn Et Rl (F (mapClimb H H)) (mapLitsB H H + H) a b c ∧
+      (∀ m, Ke + 5 ≤ m → Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c) ∧
+      ∀ w, gdw Ty Nd exp c w ↔ gdw Ty Nd exp a w ∧ ¬gdw Ty Nd exp b w := by
+  obtain ⟨c, hc, run₀, sem⟩ := xcl3_opt_diff g no mfx e0t e0l gc ef hKe lR rlT rT tty lty efT incF monoF fT fN inF hH
+    oaL odL ops ha hb tya tyb S (Nat.le_refl _)
+  refine ⟨c, hc, fun m hm => ?_, sem⟩
+  rw [← run₀]
+  have hK := gc.hK
+  obtain ⟨A, uA, sA, -⟩ := xcl3_unfT g no mfx e0t e0l gc hH ha tya
+  obtain ⟨B, uB, sB, -⟩ := xcl3_unfT g no mfx e0t e0l gc hH hb tyb
+  let gf : Term → Term → Term → Term := fun q x y =>
+    match Elixir.Module.Types.Descr.«opt_difference/4» (D (Ke + 3)) q x y (.map S) with
+    | .ok w => w | .error _ => .nil
+  refine unf_diff_congr (K := Ke + 3) uA uB sA.static sB.static (.map S) gf (fun k hk q x y hx hy => ?_)
+    (by omega) (by omega) (by omega) (by omega)
+  obtain ⟨name, -, rfl⟩ := sA.keys q (by simp [hx])
+  obtain ⟨u, r, -⟩ := xfl3_opt_diffU gc ef hKe lR rlT tty lty efT incF monoF fT fN inF oaL odL rT ops
+    (sA.fields name x hx) (sB.fields name y hy) S
+  rw [r k hk]
+  simp [gf, r (Ke + 3) (Nat.le_refl _)]
 
 end
 

@@ -434,7 +434,7 @@ theorem g_values {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
       obtain ⟨P, rP, tP, sP, cP⟩ := hP b hb
       have tdaE : ∀ {e}, TDA Nd L N n e → TDA Nd L N (n + 1) e := fun h => tda_mono (Nat.le_succ n) h
       have ops' : ∀ i, i < M → OptUAt (F i) (F i) (F (i + 1)) GW (gdw Ty Nd nodeExp) (K + Kl) [] :=
-        fun i hi => ⟨fun ha hb hm => (ops i hi).opt_union ha hb (by omega)⟩
+        fun i hi => ⟨fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops i hi).opt_unionU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩)⟩
       obtain ⟨r, hr, rr, sr⟩ := values_piecesL (F := F) (M := M) (E := TDA Nd L N n) mono ops'
         (fun h => inF (tdaE h)) fN fT (fun w h => by rw [gdw_map_iff sp.gc] at h; simp [mapLookup, dn_none] at h)
         (fun w => (tyBase sp.gc).den_term w)
@@ -1911,8 +1911,8 @@ theorem fetch_base :
         Elixir.Module.Types.Descr.«empty?/1» (D m) a = .ok (boolAtom b)) ∧ (b = Bool.true ↔ ∀ v, ¬TDen Nd Ty a v)) ∧
       (∀ {i j e e' v}, F i e → F j e' → compare (fuel e e') e e' = .eq → TDen Nd Ty e' v → TDen Nd Ty e v) := by
   refine ⟨(pl.obE.transferD fun e he w => lift_down pl lift he w).mono (by omega), fun fx => ?_,
-    fun i hi => ⟨fun ha hb hm => (ops i hi).opt_union ha hb (by omega),
-      fun ha hb hm => (ops i hi).opt_inter ha hb (by omega), fun ha hb hm => (ops i hi).opt_diff ha hb (by omega)⟩,
+    fun i hi => ⟨fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops i hi).opt_unionU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩),
+      fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops i hi).opt_interU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩), fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops i hi).opt_diffU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩)⟩,
     fun {i a} ha => ⟨_, fun m hm => g_empty1T sp (sub ha) (by omega), by simp only [bp_true]⟩,
     fun he he' c d => gdw_resp sp.gc (sub he) (sub he') c _ d⟩
   obtain ⟨b, run, ex⟩ := tupEx_up sp' mapC up tr (E := TDA Nd L N n) (fun h => sub (inF (tda_mono (Nat.le_succ n) h))) fx

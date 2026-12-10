@@ -187,31 +187,31 @@ theorem xcl3_step {G : Nat → Term → Prop} (tw : Tw Fn Nd L N exp G) (j H C :
     fun h => xcl3_mono inty (fun h => tw.le (by omega) h) (fun h => tw.le (by omega) h) (by omega) h
   obtain ⟨K', gc'⟩ := fo.gc (C' + 1 + 1) (by omega)
   refine ⟨j', H', C' + 1, C' + 1 + 1, Ke + 5, by omega, by omega, by omega, fun h => toTy (Nat.le_refl _) h,
-    fun C'' hC'' S => OptAt.mk3 ⟨fun {a b m} pa pb hm => ?_⟩ ⟨fun {a b m} pa pb hm => ?_⟩
-      ⟨fun {a b m} pa pb hm => ?_⟩⟩
+    fun C'' hC'' S => OptAt.mk3 ⟨fun {a b} pa pb => ?_⟩ ⟨fun {a b} pa pb => ?_⟩
+      ⟨fun {a b} pa pb => ?_⟩⟩
   all_goals obtain ⟨K₂, gc₂⟩ := fo.gc C'' (by omega)
   all_goals have tr := fun {x} (hx : TD Fn Nd L N (C' + 1) x) w =>
     gdw_transferA gc gc₂ (fun h => td_mono (show C' + 1 ≤ C'' by omega) h) hx w
   all_goals have tr' := fun {x} (hx : TD Fn Nd L N (C' + 1 + 1) x) w =>
     gdw_transferA gc' gc₂ (fun h => td_mono (show C' + 1 + 1 ≤ C'' by omega) h) hx w
-  · obtain ⟨c, hc, run, sem⟩ := xcl3_opt_union g no mfx e0t e0l gc ef (by omega) (Es := TD Fn Nd L N C) id hC hC
+  · obtain ⟨c, hc, run, sem⟩ := xcl3_opt_unionU g no mfx e0t e0l gc ef (by omega) (Es := TD Fn Nd L N C) id hC hC
       inty tw.mono (fun h => toTy (by omega) h) tw.mono (fun h => toTy (by omega) h) (tw.term _) fu ou
-      (fun S => (oL S).toU) inty hH pa pb (tyX pa) (tyX pb) S (by omega)
+      (fun S => (oL S).toU) inty hH pa pb (tyX pa) (tyX pb) S
     have xc := resL3_xcl id (fun h => tw.le (by omega) h) (fun h => tw.le (by omega) h) (by omega) (upX pa) (upX pb) hc
     obtain ⟨tc, ec⟩ := resc_up gc gc' (resL3_resc (Ty := TD Fn Nd L N (C' + 1)) id (fun h => toTy (by omega) h)
       (fun h => toTy (by omega) h) (tt := td_term) (tn := td_none) (ha := tyX pa) (hb := tyX pb) (hc := hc))
     exact ⟨c, xc, run, fun w => by rw [← tr' tc, ec, sem, tr (tyX pa), tr (tyX pb)]⟩
-  · obtain ⟨c, hc, run, sem⟩ := xcl3_opt_inter g no mfx e0t e0l gc ef (by omega) (Es := TD Fn Nd L N C) id hC hC
+  · obtain ⟨c, hc, run, sem⟩ := xcl3_opt_interU g no mfx e0t e0l gc ef (by omega) (Es := TD Fn Nd L N C) id hC hC
       inty tw.mono (fun h => toTy (by omega) h) tw.mono (fun h => toTy (by omega) h) (tw.term _) (tw.term _)
       (tw.none _) td_term td_none oi (fun S => (oL S).toI) (fun S => (oL S).toI) biM hH pa pb (tyX pa)
-      (tyX pb) S (by omega)
+      (tyX pb) S
     have xc := resL3_xcl id (fun h => tw.le (by omega) h) (fun h => tw.le (by omega) h) (by omega) (upX pa) (upX pb) hc
     obtain ⟨tc, ec⟩ := resc_up gc gc' (resL3_resc (Ty := TD Fn Nd L N (C' + 1)) id (fun h => toTy (by omega) h)
       (fun h => toTy (by omega) h) (tt := td_term) (tn := td_none) (ha := tyX pa) (hb := tyX pb) (hc := hc))
     exact ⟨c, xc, run, fun w => by rw [← tr' tc, ec, sem, tr (tyX pa), tr (tyX pb)]⟩
-  · obtain ⟨c, hc, run, sem⟩ := xcl3_opt_diff g no mfx e0t e0l gc ef (by omega) tw.mono (fun h => toTy (by omega) h)
+  · obtain ⟨c, hc, run, sem⟩ := xcl3_opt_diffU g no mfx e0t e0l gc ef (by omega) tw.mono (fun h => toTy (by omega) h)
       (tw.term _) inty (fun h => toTy (by omega) h) efT (F := F) incF monoF (fun _ => tw.term _) (fun _ => tw.none _) inF hH
-      oaL (fun S => (oL S).toD) ops pa pb (tyX pa) (tyX pb) S (by omega)
+      oaL (fun S => (oL S).toD) ops pa pb (tyX pa) (tyX pb) S
     have xc := resL3_xcl inty (fun h => tw.le (by omega) h) (fun h => tw.le (by omega) h) (by omega) (upX pa) (upX pb)
       hc
     obtain ⟨tc, ec⟩ := resc_up gc gc' (resL3_resc (Ty := TD Fn Nd L N (C' + 1)) inty (fun h => toTy (by omega) h)

@@ -3123,56 +3123,56 @@ theorem eq_cmp (a b : Term) [Decidable (Term.compare (Term.fuel a b) a b = .eq)]
     Erlang.erlang.«==/2» a b = .ok (.atom (if Term.compare (Term.fuel a b) a b = .eq then "true" else "false")) := by
   by_cases h : Term.compare (Term.fuel a b) a b = .eq <;> simp [Erlang.erlang.«==/2», h, Term.true, Term.false]
 
-theorem open_leaf_ok {Val : (Term → Bool) → Prop} (resp : ∀ ρ, Val ρ → Resp ρ) {ok : Term → Prop} {d : Dispatcher}
-    {sub fo : Term} {kL : Int} (hL : ok (.tuple #[.integer kL, .atom "open", fo]))
+theorem open_leaf_okF {Val : (Term → Bool) → Prop} (resp : ∀ ρ, Val ρ → Resp ρ) {ok : Term → Prop} {ι : Type}
+    (I : ι → Prop) (ds : ι → Dispatcher) {sub fo : Term} {kL : Int} (hL : ok (.tuple #[.integer kL, .atom "open", fo]))
     (order : ∀ (k : Int) cl, ok (.tuple #[.integer k, .atom "closed", cl]) →
       Term.compare (Term.fuel (.tuple #[.integer k, .atom "closed", cl]) (.tuple #[.integer kL, .atom "open", fo])) (.tuple #[.integer k, .atom "closed", cl]) (.tuple #[.integer kL, .atom "open", fo]) = .lt)
     (spec : ∀ (k : Int) cl, ok (.tuple #[.integer k, .atom "closed", cl]) → ∃ c : Bool,
-      d.pure sub #[cl, fo] = .ok (boolAtom c) ∧ (c = Bool.true → ∀ ρ, Val ρ →
+      (∀ i, I i → (ds i).pure sub #[cl, fo] = .ok (boolAtom c)) ∧ (c = Bool.true → ∀ ρ, Val ρ →
         ρ (.tuple #[.integer k, .atom "closed", cl]) = Bool.true → ρ (.tuple #[.integer kL, .atom "open", fo]) = Bool.true)) :
     ∀ ok₁ b, Bdd ok₁ b → (∀ t, ok₁ t → ok t) → ∃ r,
-      Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3» d b (.tuple #[.integer kL, .atom "open", fo]) sub =
-        .ok r ∧ (∀ P : Term → Prop, (∀ t, ok₁ t → P t) → P (.tuple #[.integer kL, .atom "open", fo]) → Bdd P r) ∧
+      (∀ i, I i → Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3» (ds i) b (.tuple #[.integer kL, .atom "open", fo])
+        sub = .ok r) ∧ (∀ P : Term → Prop, (∀ t, ok₁ t → P t) → P (.tuple #[.integer kL, .atom "open", fo]) → Bdd P r) ∧
       ∀ ρ, Val ρ → eval ρ r = (eval ρ b && ρ (.tuple #[.integer kL, .atom "open", fo])) := by
   have wL : ∀ {P : Term → Prop}, P (.tuple #[.integer kL, .atom "open", fo]) →
       Bdd P (.tuple #[.integer kL, .atom "open", fo]) := fun h => Bdd.leaf_iff.mpr h
   have fallback : ∀ {ok₁ : Term → Prop} {b : Term}, Bdd ok₁ b →
-      Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3» d b (.tuple #[.integer kL, .atom "open", fo]) sub =
-        Elixir.Module.Types.Descr.«bdd_intersection/2» b (.tuple #[.integer kL, .atom "open", fo]) → ∃ r,
-      Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3» d b (.tuple #[.integer kL, .atom "open", fo]) sub =
-        .ok r ∧ (∀ P : Term → Prop, (∀ t, ok₁ t → P t) → P (.tuple #[.integer kL, .atom "open", fo]) → Bdd P r) ∧
+      (∀ i, I i → Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3» (ds i) b (.tuple #[.integer kL, .atom "open", fo])
+        sub = Elixir.Module.Types.Descr.«bdd_intersection/2» b (.tuple #[.integer kL, .atom "open", fo])) → ∃ r,
+      (∀ i, I i → Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3» (ds i) b (.tuple #[.integer kL, .atom "open", fo])
+        sub = .ok r) ∧ (∀ P : Term → Prop, (∀ t, ok₁ t → P t) → P (.tuple #[.integer kL, .atom "open", fo]) → Bdd P r) ∧
       ∀ ρ, Val ρ → eval ρ r = (eval ρ b && ρ (.tuple #[.integer kL, .atom "open", fo])) := by
     intro ok₁ b wb e
     obtain ⟨r, hr, okr, semr⟩ := open_leaf_inter resp (ok₁ := fun t => ok₁ t ∨ t = .tuple #[.integer kL, .atom "open", fo])
       (wb.mono fun t h => Or.inl h) (wL (Or.inr rfl))
-    refine ⟨r, by rw [e, hr], fun P sub hP => okr P (fun t h => h.elim (sub t) (fun e => e ▸ hP)) hP, fun ρ v => ?_⟩
+    refine ⟨r, fun i hi => by rw [e i hi, hr], fun P sub hP => okr P (fun t h => h.elim (sub t) (fun e => e ▸ hP)) hP, fun ρ v => ?_⟩
     rw [semr ρ v, eval_leaf]
   refine Bdd.induction (P := fun ok₁ b => (∀ t, ok₁ t → ok t) → ∃ r,
-      Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3» d b (.tuple #[.integer kL, .atom "open", fo]) sub =
-        .ok r ∧ (∀ P : Term → Prop, (∀ t, ok₁ t → P t) → P (.tuple #[.integer kL, .atom "open", fo]) → Bdd P r) ∧
+      (∀ i, I i → Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3» (ds i) b (.tuple #[.integer kL, .atom "open", fo])
+        sub = .ok r) ∧ (∀ P : Term → Prop, (∀ t, ok₁ t → P t) → P (.tuple #[.integer kL, .atom "open", fo]) → Bdd P r) ∧
       ∀ ρ, Val ρ → eval ρ r = (eval ρ b && ρ (.tuple #[.integer kL, .atom "open", fo]))) ?_ ?_ ?_ ?_
   · intro ok₁ _
-    refine ⟨_, by rw [Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3».eq_def]; rfl, fun P _ hP => wL hP,
+    refine ⟨_, fun _ _ => by rw [Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3».eq_def]; rfl, fun P _ hP => wL hP,
       fun ρ _ => by simp [eval]⟩
   · intro ok₁ _
-    refine ⟨_, by rw [Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3».eq_def]; rfl, fun P _ _ => Bdd.bot,
+    refine ⟨_, fun _ _ => by rw [Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3».eq_def]; rfl, fun P _ _ => Bdd.bot,
       fun ρ _ => by simp⟩
   · intro ok₁ k x y okl sub₁
     by_cases hx : x = .atom "closed"
     · subst hx
       obtain ⟨c, run, sc⟩ := spec k y (sub₁ _ okl)
       cases c
-      · refine fallback (Bdd.leaf_iff.mpr okl) ?_
+      · refine fallback (Bdd.leaf_iff.mpr okl) fun i hi => ?_
         rw [Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3».eq_def]
-        simp [run, isMember, boolAtom]
-      · refine ⟨_, ?_, fun P sub _ => Bdd.leaf_iff.mpr (sub _ okl), fun ρ v => ?_⟩
+        simp [run i hi, isMember, boolAtom]
+      · refine ⟨_, fun i hi => ?_, fun P sub _ => Bdd.leaf_iff.mpr (sub _ okl), fun ρ v => ?_⟩
         · rw [Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3».eq_def]
-          simp [run, isMember, boolAtom]
+          simp [run i hi, isMember, boolAtom]
         · have := sc rfl ρ v
           simp only [eval_leaf]
           revert this
           cases ρ (.tuple #[.integer k, .atom "closed", y]) <;> cases ρ (.tuple #[.integer kL, .atom "open", fo]) <;> simp
-    · refine fallback (Bdd.leaf_iff.mpr okl) (open_leaf_other _ _ _ _ _ (by simp) (by simp) (fun k' cl e => ?_)
+    · refine fallback (Bdd.leaf_iff.mpr okl) (fun _ _ => open_leaf_other _ _ _ _ _ (by simp) (by simp) (fun k' cl e => ?_)
         (fun h k' cl c u d' e => by simp at e))
       simp at e
       exact hx e.2.1
@@ -3181,7 +3181,7 @@ theorem open_leaf_ok {Val : (Term → Bool) → Prop} (resp : ∀ ρ, Val ρ →
     have w : Bdd ok₁ (.tuple #[.integer hh, .tuple #[.integer k, x, y], c, u, d']) :=
       Bdd.node_iff.mpr ⟨⟨k, x, y, rfl⟩, okl, hc, hu, hd⟩
     by_cases hx : x ≠ .atom "closed"
-    · refine fallback w (open_leaf_other _ _ _ _ _ (by simp) (by simp) (fun k' cl e => by simp at e)
+    · refine fallback w (fun _ _ => open_leaf_other _ _ _ _ _ (by simp) (by simp) (fun k' cl e => by simp at e)
         (fun h k' cl c' u' d'' e => ?_))
       simp at e
       exact hx e.2.1.2.1
@@ -3192,10 +3192,10 @@ theorem open_leaf_ok {Val : (Term → Bool) → Prop} (resp : ∀ ρ, Val ρ →
     obtain ⟨c₀, run, sc⟩ := spec k y (sub₁ _ okl)
     obtain ⟨nu, hnu, bnu, snu⟩ := iu sub'
     obtain ⟨nd, hnd, bnd, snd⟩ := id sub'
-    obtain ⟨nc, hnc, bnc, snc⟩ : ∃ nc, (match c₀ with
+    obtain ⟨nc, hnc, bnc, snc⟩ : ∃ nc, (∀ i, I i → (match c₀ with
         | Bool.true => (Except.ok c : Except Exception Term)
-        | Bool.false => Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3» d c
-            (.tuple #[.integer kL, .atom "open", fo]) sub) = .ok nc ∧
+        | Bool.false => Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3» (ds i) c
+            (.tuple #[.integer kL, .atom "open", fo]) sub) = .ok nc) ∧
         (∀ P : Term → Prop, (∀ t, Above ok₁ (.tuple #[.integer k, .atom "closed", y]) t → P t) →
           P (.tuple #[.integer kL, .atom "open", fo]) → Bdd P nc) ∧
         ∀ ρ, Val ρ → (ρ (.tuple #[.integer k, .atom "closed", y]) && eval ρ nc) =
@@ -3203,7 +3203,7 @@ theorem open_leaf_ok {Val : (Term → Bool) → Prop} (resp : ∀ ρ, Val ρ →
       cases c₀
       · obtain ⟨nc, hnc, bnc, snc⟩ := ic sub'
         exact ⟨nc, hnc, bnc, fun ρ v => by rw [snc ρ v, Bool.and_assoc]⟩
-      · refine ⟨c, rfl, fun P sub _ => hc.mono sub, fun ρ v => ?_⟩
+      · refine ⟨c, fun _ _ => rfl, fun P sub _ => hc.mono sub, fun ρ v => ?_⟩
         have := sc rfl ρ v
         revert this
         cases ρ (.tuple #[.integer k, .atom "closed", y]) <;> cases ρ (.tuple #[.integer kL, .atom "open", fo]) <;>
@@ -3224,7 +3224,7 @@ theorem open_leaf_ok {Val : (Term → Bool) → Prop} (resp : ∀ ρ, Val ρ →
       revert hc'
       cases ρ (.tuple #[.integer k, .atom "closed", y]) <;> cases ρ (.tuple #[.integer kL, .atom "open", fo]) <;>
         cases eval ρ c <;> cases eval ρ u <;> cases eval ρ d' <;> cases eval ρ nc <;> simp
-    have runBlock : Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3» d
+    have runBlock : ∀ i, I i → Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3» (ds i)
         (.tuple #[.integer hh, .tuple #[.integer k, .atom "closed", y], c, u, d']) (.tuple #[.integer kL, .atom "open", fo])
         sub = (do
           let r ← Lynx.Except.andAlso (Lynx.Except.andAlso (Erlang.erlang.«==/2» nc c) (Erlang.erlang.«==/2» nu u))
@@ -3233,33 +3233,50 @@ theorem open_leaf_ok {Val : (Term → Bool) → Prop} (resp : ∀ ρ, Val ρ →
           | .atom "false" => Elixir.Module.Types.Descr.«bdd_node_new/4» (.tuple #[.integer k, .atom "closed", y]) nc nu nd
           | .atom "true" => pure (.tuple #[.integer hh, .tuple #[.integer k, .atom "closed", y], c, u, d'])
           | r => .error (.error (.tuple #[.atom "case_clause", r]))) := by
+      intro i hi
+      have hnc := hnc i hi
       rw [Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3».eq_def]
       cases c₀
       · simp only at hnc
-        simp [run, isMember, boolAtom, hnc, hnu, hnd]
+        simp [run i hi, isMember, boolAtom, hnc, hnu i hi, hnd i hi]
         rfl
       · simp only [Except.ok.injEq] at hnc
         subst hnc
-        simp [run, isMember, boolAtom, hnu, hnd]
+        simp [run i hi, isMember, boolAtom, hnu i hi, hnd i hi]
         rfl
     classical
     by_cases same : Term.compare (Term.fuel nc c) nc c = .eq ∧ Term.compare (Term.fuel nu u) nu u = .eq ∧ Term.compare (Term.fuel nd d') nd d' = .eq
     · obtain ⟨e₁, e₂, e₃⟩ := same
-      refine ⟨_, ?_, fun P sub _ => w.mono sub, fun ρ v => ?_⟩
-      · rw [runBlock]; simp [eq_cmp, e₁, e₂, e₃, Lynx.Except.andAlso]
+      refine ⟨_, fun i hi => ?_, fun P sub _ => w.mono sub, fun ρ v => ?_⟩
+      · rw [runBlock i hi]; simp [eq_cmp, e₁, e₂, e₃, Lynx.Except.andAlso]
       · rw [← semNode ρ v]
         simp only [eval_node, eval_congr_cmp ncOk (resp ρ v) e₁, eval_congr_cmp nuOk (resp ρ v) e₂,
           eval_congr_cmp ndOk (resp ρ v) e₃]
     · obtain ⟨hn, runn⟩ := node_new (.tuple #[.integer k, .atom "closed", y]) nc nu nd ⟨k, _, y, rfl⟩ ncOk nuOk ndOk
-      refine ⟨.tuple #[.integer hn, .tuple #[.integer k, .atom "closed", y], nc, nu, nd], ?_,
+      refine ⟨.tuple #[.integer hn, .tuple #[.integer k, .atom "closed", y], nc, nu, nd], fun i hi => ?_,
         fun P sub hP => Bdd.node_iff.mpr ⟨⟨k, _, y, rfl⟩, sub _ okl, bnc _ (liftA sub)
         ⟨hP, below⟩, bnu _ (liftA sub) ⟨hP, below⟩, bnd _ (liftA sub) ⟨hP, below⟩⟩,
         fun ρ v => by simpa only [eval_node] using semNode ρ v⟩
-      rw [runBlock, ← runn]
+      rw [runBlock i hi, ← runn]
       by_cases e₁ : Term.compare (Term.fuel nc c) nc c = .eq <;> by_cases e₂ : Term.compare (Term.fuel nu u) nu u = .eq <;>
         by_cases e₃ : Term.compare (Term.fuel nd d') nd d' = .eq
       · exact absurd ⟨e₁, e₂, e₃⟩ same
       all_goals simp [eq_cmp, e₁, e₂, e₃, Lynx.Except.andAlso]
+
+theorem open_leaf_ok {Val : (Term → Bool) → Prop} (resp : ∀ ρ, Val ρ → Resp ρ) {ok : Term → Prop} {d : Dispatcher}
+    {sub fo : Term} {kL : Int} (hL : ok (.tuple #[.integer kL, .atom "open", fo]))
+    (order : ∀ (k : Int) cl, ok (.tuple #[.integer k, .atom "closed", cl]) →
+      Term.compare (Term.fuel (.tuple #[.integer k, .atom "closed", cl]) (.tuple #[.integer kL, .atom "open", fo])) (.tuple #[.integer k, .atom "closed", cl]) (.tuple #[.integer kL, .atom "open", fo]) = .lt)
+    (spec : ∀ (k : Int) cl, ok (.tuple #[.integer k, .atom "closed", cl]) → ∃ c : Bool,
+      d.pure sub #[cl, fo] = .ok (boolAtom c) ∧ (c = Bool.true → ∀ ρ, Val ρ →
+        ρ (.tuple #[.integer k, .atom "closed", cl]) = Bool.true → ρ (.tuple #[.integer kL, .atom "open", fo]) = Bool.true)) :
+    ∀ ok₁ b, Bdd ok₁ b → (∀ t, ok₁ t → ok t) → ∃ r,
+      Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3» d b (.tuple #[.integer kL, .atom "open", fo]) sub =
+        .ok r ∧ (∀ P : Term → Prop, (∀ t, ok₁ t → P t) → P (.tuple #[.integer kL, .atom "open", fo]) → Bdd P r) ∧
+      ∀ ρ, Val ρ → eval ρ r = (eval ρ b && ρ (.tuple #[.integer kL, .atom "open", fo])) := fun ok₁ b wb sub₁ =>
+  let ⟨r, run, rest⟩ := open_leaf_okF resp (fun _ : Unit => True) (fun _ => d) hL order
+    (fun k cl h => let ⟨c, run, sc⟩ := spec k cl h; ⟨c, fun _ _ => run, sc⟩) ok₁ b wb sub₁
+  ⟨r, run () trivial, rest⟩
 
 end Elixir.STTDescrProofsTest
 
@@ -3496,7 +3513,76 @@ theorem opt_inter4_eq (n : Nat) {name x y : Term} (h : name = .atom "bitmap" ∨
       Elixir.Module.Types.Descr.«bare_intersection/3» (D n) name x y := by
   rcases h with rfl | rfl | rfl <;> rfl
 
-/-- A type is a subtype of another when each field holds less on points of values. -/
+/-- `maps:intersect_with/3` gives the same map under two dispatchers whose calls of the combiner agree. -/
+theorem intersect_with_congrU (d₁ d₂ : Dispatcher) (external : Bool) (module name : String) (captures : Array Term)
+    (l r : List (Term × Term)) (g : Term → Term → Term → Term)
+    (c₁ : ∀ entry ∈ Term.mapEntries l, ∀ value, Term.mapLookup r entry.1 = some value →
+      d₁.pure (.function external module name 3 captures) #[entry.1, entry.2, value] = .ok (g entry.1 entry.2 value))
+    (c₂ : ∀ entry ∈ Term.mapEntries l, ∀ value, Term.mapLookup r entry.1 = some value →
+      d₂.pure (.function external module name 3 captures) #[entry.1, entry.2, value] = .ok (g entry.1 entry.2 value)) :
+    (Erlang.maps.«intersect_with/3» d₁ (.function external module name 3 captures) (.map l) (.map r) :
+      Except Exception Term) =
+      Erlang.maps.«intersect_with/3» d₂ (.function external module name 3 captures) (.map l) (.map r) := by
+  simp only [Erlang.maps.«intersect_with/3», Dispatch.dispatch]
+  rw [mapM_okU _ (fun e => ((Term.mapLookup r e.1).map (g e.1 e.2)).map fun v => (e.1, v)) _ ?a,
+    mapM_okU _ (fun e => ((Term.mapLookup r e.1).map (g e.1 e.2)).map fun v => (e.1, v)) _ ?b]
+  all_goals
+    intro e me
+    cases hr : Term.mapLookup r e.1 with
+    | none => simp [hr]
+    | some v => simp only [hr]; first | (rw [c₁ e me v hr]; rfl) | (rw [c₂ e me v hr]; rfl)
+
+/-- `maps:filter/2` gives the same map under two dispatchers whose calls of the predicate agree. -/
+theorem filter_congrU (d₁ d₂ : Dispatcher) (external : Bool) (module name : String) (captures : Array Term)
+    (entries : List (Term × Term)) (keep : Term × Term → Bool)
+    (c₁ : ∀ entry ∈ Term.mapEntries entries, d₁.pure (.function external module name 2 captures) #[entry.1, entry.2] =
+      .ok (if keep entry then Term.true else Term.false))
+    (c₂ : ∀ entry ∈ Term.mapEntries entries, d₂.pure (.function external module name 2 captures) #[entry.1, entry.2] =
+      .ok (if keep entry then Term.true else Term.false)) :
+    (Erlang.maps.«filter/2» d₁ (.function external module name 2 captures) (.map entries) : Except Exception Term) =
+      Erlang.maps.«filter/2» d₂ (.function external module name 2 captures) (.map entries) := by
+  simp only [Erlang.maps.«filter/2», Dispatch.dispatch]
+  rw [mapM_okU _ (fun e => ((if keep e then some e.2 else none : Option Term)).map fun v => (e.1, v)) _ ?a,
+    mapM_okU _ (fun e => ((if keep e then some e.2 else none : Option Term)).map fun v => (e.1, v)) _ ?b]
+  all_goals
+    intro e me
+    cases hk : keep e <;> simp [c₁ e me, c₂ e me, hk, Term.true, Term.false]
+
+/-- Optimized intersections of static types give the same type at two call depths whose intersections of fields
+agree. -/
+theorem opt_inter3_congr (n n' : Nat) (L R : List (Term × Term)) (seen : Term)
+    (sL : mapLookup L (.atom "dynamic") = Option.none) (sR : mapLookup R (.atom "dynamic") = Option.none)
+    (g : Term → Term → Term → Term)
+    (c : ∀ q x y, mapLookup L q = some x → mapLookup R q = some y →
+      Elixir.Module.Types.Descr.«opt_intersection/4» (D n) q x y seen = .ok (g q x y))
+    (c' : ∀ q x y, mapLookup L q = some x → mapLookup R q = some y →
+      Elixir.Module.Types.Descr.«opt_intersection/4» (D n') q x y seen = .ok (g q x y)) :
+    Elixir.Module.Types.Descr.«opt_intersection/3» (D (n + 1)) (.map L) (.map R) seen =
+      Elixir.Module.Types.Descr.«opt_intersection/3» (D (n' + 1)) (.map L) (.map R) seen := by
+  have calls : ∀ k, (∀ q x y, mapLookup L q = some x → mapLookup R q = some y →
+      Elixir.Module.Types.Descr.«opt_intersection/4» (D k) q x y seen = .ok (g q x y)) →
+      ∀ e ∈ mapEntries L, ∀ y, mapLookup R e.1 = some y →
+        (D (k + 1)).pure (.function false "Elixir.Module.Types.Descr" "-opt_intersection/3-anonymous-0-" 3 #[seen])
+          #[e.1, e.2, y] = .ok (g e.1 e.2 y) := by
+    intro k ck e member y hy
+    rw [Erlang.program.«Elixir.Module.Types.Descr:-opt_intersection/3-anonymous-0-/3».pure]
+    simp only [Elixir.Module.Types.Descr.«-opt_intersection/3-anonymous-0-/4»]
+    exact ck e.1 e.2 y (mapLookup_of_mem_mapEntries member) hy
+  obtain ⟨I, runI, -⟩ := Erlang.maps.intersect_with_lookup (D (n + 1)) false "Elixir.Module.Types.Descr"
+    "-opt_intersection/3-anonymous-0-" #[seen] L R g (calls n c)
+  have runI' := (intersect_with_congrU (D (n + 1)) (D (n' + 1)) false "Elixir.Module.Types.Descr"
+    "-opt_intersection/3-anonymous-0-" #[seen] L R g (calls n c) (calls n' c')).symm.trans runI
+  have keepC : ∀ k, ∀ e ∈ mapEntries I,
+      (D (k + 1)).pure (.function false "Elixir.Module.Types.Descr" "-symmetrical_intersection/3-fun-0-" 2 #[])
+        #[e.1, e.2] = .ok (if kept e then Term.true else Term.false) := by
+    intro k e _
+    rw [Erlang.program.«Elixir.Module.Types.Descr:-symmetrical_intersection/3-fun-0-/2».pure, keep_field]
+  have runF := filter_congrU (D (n + 1)) (D (n' + 1)) false "Elixir.Module.Types.Descr"
+    "-symmetrical_intersection/3-fun-0-" #[] I kept (keepC n) (keepC n')
+  unfold Elixir.Module.Types.Descr.«opt_intersection/3»
+  simp [getMapKeys_single, sL, sR]
+  unfold Elixir.Module.Types.Descr.«symmetrical_intersection/3»
+  simp [runI, runI', runF]
 
 theorem opt_inter_lookup (depth : Nat) (L R : List (Term × Term)) (seen : Term)
     (sL : mapLookup L (.atom "dynamic") = Option.none) (sR : mapLookup R (.atom "dynamic") = Option.none)
@@ -4253,16 +4339,18 @@ def CmpOk (Val : (Term → Bool) → Prop) (ok : Term → Prop) (a₁ a₂ type 
 def TypeOk (type : Term) : Prop := type = .atom "none" ∨ type = .atom "intersection" ∨ type = .atom "union"
 
 /-- What `bdd_difference/3` guarantees. -/
-def Diff3 (Val : (Term → Bool) → Prop) (ok : Term → Prop) (d : Dispatcher) (cmp a b : Term) : Prop :=
-  ∃ r, Elixir.Module.Types.Descr.«bdd_difference/3» d a b cmp = .ok r ∧ Bdd ok r ∧
+def Diff3F (Val : (Term → Bool) → Prop) (ok : Term → Prop) {ι : Type} (I : ι → Prop) (ds : ι → Dispatcher)
+    (cmp a b : Term) : Prop :=
+  ∃ r, (∀ i, I i → Elixir.Module.Types.Descr.«bdd_difference/3» (ds i) a b cmp = .ok r) ∧ Bdd ok r ∧
     ∀ ρ, Val ρ → eval ρ r = (eval ρ a && !eval ρ b)
 
-theorem diff3_plain {Val : (Term → Bool) → Prop} (resp : ∀ ρ, Val ρ → Resp ρ) {ok : Term → Prop} {d : Dispatcher}
-    {cmp a b : Term} (wa : Bdd ok a) (wb : Bdd ok b)
-    (run : Elixir.Module.Types.Descr.«bdd_difference/3» d a b cmp = Elixir.Module.Types.Descr.«bdd_difference/2» a b) :
-    Diff3 Val ok d cmp a b := by
+theorem diff3_plain {Val : (Term → Bool) → Prop} (resp : ∀ ρ, Val ρ → Resp ρ) {ok : Term → Prop} {ι : Type}
+    {I : ι → Prop} {ds : ι → Dispatcher} {cmp a b : Term} (wa : Bdd ok a) (wb : Bdd ok b)
+    (run : ∀ i, I i → Elixir.Module.Types.Descr.«bdd_difference/3» (ds i) a b cmp =
+      Elixir.Module.Types.Descr.«bdd_difference/2» a b) :
+    Diff3F Val ok I ds cmp a b := by
   obtain ⟨r, hr, okr, semr⟩ := diff_ok wa wb
-  exact ⟨r, by rw [run, hr], okr ok wa wb, fun ρ v => semr ρ (resp ρ v)⟩
+  exact ⟨r, fun i hi => by rw [run i hi, hr], okr ok wa wb, fun ρ v => semr ρ (resp ρ v)⟩
 
 theorem d3_top_left (d : Dispatcher) (b cmp : Term) :
     Elixir.Module.Types.Descr.«bdd_difference/3» d (.atom "bdd_top") b cmp =
@@ -4280,33 +4368,33 @@ theorem d3_atom_right {ok : Term → Prop} (d : Dispatcher) {a : Term} (wa : Bdd
   rcases wa.shape with rfl | rfl | ⟨k, x, y, rfl⟩ | ⟨h, lit, c, u, d', rfl⟩ <;>
     rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
 
-variable {Val : (Term → Bool) → Prop} {ok : Term → Prop} {d : Dispatcher} {cmp : Term}
+variable {Val : (Term → Bool) → Prop} {ok : Term → Prop} {ι : Type} {I : ι → Prop} {ds : ι → Dispatcher} {cmp : Term}
 
 /-- Leaves minus leaves. -/
 theorem diff3_leaves (resp : ∀ ρ, Val ρ → Resp ρ)
     (spec : ∀ a₁ a₂ type, TypeOk type → ok a₁ → ok a₂ →
-      ∃ res, d.pure cmp #[a₁, a₂, type] = .ok res ∧ CmpOk Val ok a₁ a₂ type res)
+      ∃ res, (∀ i, I i → (ds i).pure cmp #[a₁, a₂, type] = .ok res) ∧ CmpOk Val ok a₁ a₂ type res)
     (k₁ : Int) (x₁ y₁ : Term) (k₂ : Int) (x₂ y₂ : Term) (h₁ : ok (.tuple #[.integer k₁, x₁, y₁]))
     (h₂ : ok (.tuple #[.integer k₂, x₂, y₂])) :
-    Diff3 Val ok d cmp (.tuple #[.integer k₁, x₁, y₁]) (.tuple #[.integer k₂, x₂, y₂]) := by
+    Diff3F Val ok I ds cmp (.tuple #[.integer k₁, x₁, y₁]) (.tuple #[.integer k₂, x₂, y₂]) := by
   obtain ⟨res, run, cmpOk⟩ := spec _ _ (.atom "none") (Or.inl rfl) h₁ h₂
   have w₁ : Bdd ok (.tuple #[.integer k₁, x₁, y₁]) := Bdd.leaf_iff.mpr h₁
   have w₂ : Bdd ok (.tuple #[.integer k₂, x₂, y₂]) := Bdd.leaf_iff.mpr h₂
   rcases cmpOk with ⟨rfl, disj⟩ | ⟨rfl, sub⟩ | ⟨ad, at', rfl, had, -, sad, -, -, -⟩ | rfl
-  · refine ⟨_, ?_, w₁, fun ρ v => ?_⟩
-    · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]; simp only [run, Lynx.Except.ok_bind]; rfl
+  · refine ⟨_, fun i hi => ?_, w₁, fun ρ v => ?_⟩
+    · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]; simp only [run i hi, Lynx.Except.ok_bind]; rfl
     · have := disj ρ v
       simp only [eval_leaf] at this ⊢
       revert this; cases ρ (.tuple #[.integer k₁, x₁, y₁]) <;> cases ρ (.tuple #[.integer k₂, x₂, y₂]) <;> simp
-  · refine ⟨_, ?_, Bdd.bot, fun ρ v => ?_⟩
-    · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]; simp only [run, Lynx.Except.ok_bind]; rfl
+  · refine ⟨_, fun i hi => ?_, Bdd.bot, fun ρ v => ?_⟩
+    · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]; simp only [run i hi, Lynx.Except.ok_bind]; rfl
     · have := sub ρ v
       simp only [eval_leaf] at this ⊢
       revert this; cases ρ (.tuple #[.integer k₁, x₁, y₁]) <;> cases ρ (.tuple #[.integer k₂, x₂, y₂]) <;> simp
-  · refine ⟨ad, ?_, had.bdd, fun ρ v => by simp only [eval_leaf]; exact sad ρ v⟩
-    rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]; simp only [run, Lynx.Except.ok_bind]; rfl
-  · refine diff3_plain resp w₁ w₂ ?_
-    rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]; simp only [run, Lynx.Except.ok_bind]
+  · refine ⟨ad, fun i hi => ?_, had.bdd, fun ρ v => by simp only [eval_leaf]; exact sad ρ v⟩
+    rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]; simp only [run i hi, Lynx.Except.ok_bind]; rfl
+  · refine diff3_plain resp w₁ w₂ fun i hi => ?_
+    rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]; simp only [run i hi, Lynx.Except.ok_bind]
 
 theorem eq_bot_atom (x : Term) [Decidable (x = .atom "bdd_bot")] :
     Erlang.erlang.«==/2» x (.atom "bdd_bot") = .ok (.atom (if x = .atom "bdd_bot" then "true" else "false")) := by
@@ -4317,13 +4405,13 @@ theorem eq_bot_atom (x : Term) [Decidable (x = .atom "bdd_bot")] :
 /-- BDDs minus leaves. -/
 theorem diff3_left (resp : ∀ ρ, Val ρ → Resp ρ)
     (spec : ∀ a₁ a₂ type, TypeOk type → ok a₁ → ok a₂ →
-      ∃ res, d.pure cmp #[a₁, a₂, type] = .ok res ∧ CmpOk Val ok a₁ a₂ type res) :
+      ∃ res, (∀ i, I i → (ds i).pure cmp #[a₁, a₂, type] = .ok res) ∧ CmpOk Val ok a₁ a₂ type res) :
     ∀ ok₁ b₁, Bdd ok₁ b₁ → (∀ t, ok₁ t → ok t) → ∀ (k : Int) x y, ok (.tuple #[.integer k, x, y]) →
-      Diff3 Val ok d cmp b₁ (.tuple #[.integer k, x, y]) := by
+      Diff3F Val ok I ds cmp b₁ (.tuple #[.integer k, x, y]) := by
   refine Bdd.induction (P := fun ok₁ b₁ => (∀ t, ok₁ t → ok t) → ∀ (k : Int) x y, ok (.tuple #[.integer k, x, y]) →
-    Diff3 Val ok d cmp b₁ (.tuple #[.integer k, x, y])) ?_ ?_ ?_ ?_
-  · intro ok₁ _ k x y h; exact diff3_plain resp Bdd.top (Bdd.leaf_iff.mpr h) (d3_top_left _ _ _)
-  · intro ok₁ _ k x y h; exact diff3_plain resp Bdd.bot (Bdd.leaf_iff.mpr h) (d3_bot_left _ _ _)
+    Diff3F Val ok I ds cmp b₁ (.tuple #[.integer k, x, y])) ?_ ?_ ?_ ?_
+  · intro ok₁ _ k x y h; exact diff3_plain resp Bdd.top (Bdd.leaf_iff.mpr h) (fun _ _ => d3_top_left _ _ _)
+  · intro ok₁ _ k x y h; exact diff3_plain resp Bdd.bot (Bdd.leaf_iff.mpr h) (fun _ _ => d3_bot_left _ _ _)
   · intro ok₁ k₁ x₁ y₁ h₁ sub k x y h; exact diff3_leaves resp spec k₁ x₁ y₁ k x y (sub _ h₁) h
   · intro ok₁ hh a₁ c₁ u₁ d₁ isLeaf oka hc hu hd ic iu id sub k x y h₂
     have sub' : ∀ t, Above ok₁ a₁ t → ok t := fun t ht => sub t ht.1
@@ -4346,24 +4434,24 @@ theorem diff3_left (resp : ∀ ρ, Val ρ → Resp ρ)
         Bdd.node_iff.mpr ⟨⟨k₁, x₁, y₁, rfl⟩, sub _ oka, hc.mono lift, Bdd.bot, hd.mono lift⟩
       obtain ⟨r₂, hr₂, okr₂, semr₂⟩ := diff_ok wn w₂
       obtain ⟨r, hr, okr, semr⟩ := union_ok (okru) (okr₂ ok wn w₂)
-      refine ⟨r, ?_, okr ok okru (okr₂ ok wn w₂), fun ρ v => ?_⟩
+      refine ⟨r, fun i hi => ?_, okr ok okru (okr₂ ok wn w₂), fun ρ v => ?_⟩
       · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
         simp only [eq_bot_atom]
         by_cases e : d₁ = .atom "bdd_bot"
-        · simp only [ite_eq_left e, type] at run ⊢; simp [run, hru, runn, hr₂, hr]
-        · simp only [ite_eq_right e, type] at run ⊢; simp [run, hru, runn, hr₂, hr]
+        · simp only [ite_eq_left e, type] at run ⊢; simp [run i hi, hru i hi, runn, hr₂, hr]
+        · simp only [ite_eq_right e, type] at run ⊢; simp [run i hi, hru i hi, runn, hr₂, hr]
       · rw [semr ρ (resp ρ v), semru ρ v, semr₂ ρ (resp ρ v)]
         simp only [eval]
         cases ρ (.tuple #[.integer k₁, x₁, y₁]) <;> cases ρ (.tuple #[.integer k, x, y]) <;> cases eval ρ c₁ <;>
           cases eval ρ u₁ <;> cases eval ρ d₁ <;> rfl
     · obtain ⟨rd, hrd, okrd, semrd⟩ := id sub' k x y h₂
       obtain ⟨r, hr, okr, semr⟩ := union_ok okru okrd
-      refine ⟨r, ?_, okr ok okru okrd, fun ρ v => ?_⟩
+      refine ⟨r, fun i hi => ?_, okr ok okru okrd, fun ρ v => ?_⟩
       · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
         simp only [eq_bot_atom]
         by_cases e : d₁ = .atom "bdd_bot"
-        · simp only [ite_eq_left e, type] at run ⊢; simp [run, hru, hrd, hr]
-        · simp only [ite_eq_right e, type] at run ⊢; simp [run, hru, hrd, hr]
+        · simp only [ite_eq_left e, type] at run ⊢; simp [run i hi, hru i hi, hrd i hi, hr]
+        · simp only [ite_eq_right e, type] at run ⊢; simp [run i hi, hru i hi, hrd i hi, hr]
       · rw [semr ρ (resp ρ v), semru ρ v, semrd ρ v]
         have := sb ρ v
         simp only [eval_node, eval_leaf]
@@ -4372,19 +4460,19 @@ theorem diff3_left (resp : ∀ ρ, Val ρ → Resp ρ)
           cases eval ρ u₁ <;> cases eval ρ d₁ <;> simp
     · obtain ⟨ri, hri, okri, semri⟩ := inter_ok had.bdd wc
       obtain ⟨r₁, hr₁, okr₁, semr₁⟩ := union_ok (okri ok had.bdd wc) okru
-      obtain ⟨rd, hrd, okrd, semrd⟩ : Diff3 Val ok d cmp d₁ au := by
+      obtain ⟨rd, hrd, okrd, semrd⟩ : Diff3F Val ok I ds cmp d₁ au := by
         by_cases e : d₁ = .atom "bdd_bot"
-        · subst e; exact diff3_plain resp Bdd.bot hau.bdd (d3_bot_left _ _ _)
+        · subst e; exact diff3_plain resp Bdd.bot hau.bdd (fun _ _ => d3_bot_left _ _ _)
         · rcases hau with rfl | ⟨k', x', y', rfl, okau⟩
-          · exact diff3_plain resp wd Bdd.bot (d3_atom_right _ wd _ _)
+          · exact diff3_plain resp wd Bdd.bot (fun _ _ => d3_atom_right _ wd _ _)
           · exact id sub' k' x' y' okau
       obtain ⟨r, hr, okr, semr⟩ := union_ok (okr₁ ok (okri ok had.bdd wc) okru) okrd
-      refine ⟨r, ?_, okr ok (okr₁ ok (okri ok had.bdd wc) okru) okrd, fun ρ v => ?_⟩
+      refine ⟨r, fun i hi => ?_, okr ok (okr₁ ok (okri ok had.bdd wc) okru) okrd, fun ρ v => ?_⟩
       · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
         simp only [eq_bot_atom]
         by_cases e : d₁ = .atom "bdd_bot"
-        · simp only [ite_eq_left e, type] at run ⊢; simp [run, hri, hru, hr₁, hrd, hr]
-        · simp only [ite_eq_right e, type] at run ⊢; simp [run, hri, hru, hr₁, hrd, hr]
+        · simp only [ite_eq_left e, type] at run ⊢; simp [run i hi, hri, hru i hi, hr₁, hrd i hi, hr]
+        · simp only [ite_eq_right e, type] at run ⊢; simp [run i hi, hri, hru i hi, hr₁, hrd i hi, hr]
       · rw [semr ρ (resp ρ v), semr₁ ρ (resp ρ v), semri ρ (resp ρ v), semru ρ v, semrd ρ v, sad ρ v]
         simp only [eval_node, eval_leaf]
         by_cases e : d₁ = .atom "bdd_bot"
@@ -4396,12 +4484,12 @@ theorem diff3_left (resp : ∀ ρ, Val ρ → Resp ρ)
         · rw [sau (by simp [type, e]) ρ v]
           cases ρ (.tuple #[.integer k₁, x₁, y₁]) <;> cases ρ (.tuple #[.integer k, x, y]) <;> cases eval ρ c₁ <;>
             cases eval ρ u₁ <;> cases eval ρ d₁ <;> rfl
-    · refine diff3_plain resp w₁ w₂ ?_
+    · refine diff3_plain resp w₁ w₂ fun i hi => ?_
       rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
       simp only [eq_bot_atom]
       by_cases e : d₁ = .atom "bdd_bot"
-      · simp only [ite_eq_left e, type] at run ⊢; simp [run]
-      · simp only [ite_eq_right e, type] at run ⊢; simp [run]
+      · simp only [ite_eq_left e, type] at run ⊢; simp [run i hi]
+      · simp only [ite_eq_right e, type] at run ⊢; simp [run i hi]
 
 theorem eq_top_atom (x : Term) [Decidable (x = .atom "bdd_top")] :
     Erlang.erlang.«==/2» x (.atom "bdd_top") = .ok (.atom (if x = .atom "bdd_top" then "true" else "false")) := by
@@ -4410,14 +4498,14 @@ theorem eq_top_atom (x : Term) [Decidable (x = .atom "bdd_top")] :
   · simp [Erlang.erlang.«==/2», h]
 
 /-- `bdd_difference/3` subtracts BDDs exactly, for the valuations its leaf comparisons are right about. -/
-theorem diff3_ok (resp : ∀ ρ, Val ρ → Resp ρ)
+theorem diff3_okF (resp : ∀ ρ, Val ρ → Resp ρ)
     (spec : ∀ a₁ a₂ type, TypeOk type → ok a₁ → ok a₂ →
-      ∃ res, d.pure cmp #[a₁, a₂, type] = .ok res ∧ CmpOk Val ok a₁ a₂ type res) :
-    ∀ ok₂ b₂, Bdd ok₂ b₂ → (∀ t, ok₂ t → ok t) → ∀ b₁, Bdd ok b₁ → Diff3 Val ok d cmp b₁ b₂ := by
-  refine Bdd.induction (P := fun ok₂ b₂ => (∀ t, ok₂ t → ok t) → ∀ b₁, Bdd ok b₁ → Diff3 Val ok d cmp b₁ b₂)
+      ∃ res, (∀ i, I i → (ds i).pure cmp #[a₁, a₂, type] = .ok res) ∧ CmpOk Val ok a₁ a₂ type res) :
+    ∀ ok₂ b₂, Bdd ok₂ b₂ → (∀ t, ok₂ t → ok t) → ∀ b₁, Bdd ok b₁ → Diff3F Val ok I ds cmp b₁ b₂ := by
+  refine Bdd.induction (P := fun ok₂ b₂ => (∀ t, ok₂ t → ok t) → ∀ b₁, Bdd ok b₁ → Diff3F Val ok I ds cmp b₁ b₂)
     ?_ ?_ ?_ ?_
-  · intro ok₂ _ b₁ w₁; exact diff3_plain resp w₁ Bdd.top (d3_atom_right _ w₁ _ _)
-  · intro ok₂ _ b₁ w₁; exact diff3_plain resp w₁ Bdd.bot (d3_atom_right _ w₁ _ _)
+  · intro ok₂ _ b₁ w₁; exact diff3_plain resp w₁ Bdd.top (fun _ _ => d3_atom_right _ w₁ _ _)
+  · intro ok₂ _ b₁ w₁; exact diff3_plain resp w₁ Bdd.bot (fun _ _ => d3_atom_right _ w₁ _ _)
   · intro ok₂ k x y h sub b₁ w₁; exact diff3_left resp spec ok b₁ w₁ (fun _ h => h) k x y (sub _ h)
   · intro ok₂ hh a₂ c₂ u₂ d₂ isLeaf oka hc hu hd ic iu id sub b₁ w₁
     have sub' : ∀ t, Above ok₂ a₂ t → ok t := fun t ht => sub t ht.1
@@ -4426,10 +4514,10 @@ theorem diff3_ok (resp : ∀ ρ, Val ρ → Resp ρ)
       Bdd.node_iff.mpr ⟨isLeaf, sub _ oka, hc.mono lift, hu.mono lift, hd.mono lift⟩
     obtain ⟨k₂, x₂, y₂, rfl⟩ := isLeaf
     rcases w₁.shape with rfl | rfl | ⟨k₁, x₁, y₁, rfl⟩ | ⟨h₁, l₁, c₁, u₁, d₁, rfl⟩
-    · exact diff3_plain resp w₁ w₂ (d3_top_left _ _ _)
-    · exact diff3_plain resp w₁ w₂ (d3_bot_left _ _ _)
+    · exact diff3_plain resp w₁ w₂ (fun _ _ => d3_top_left _ _ _)
+    · exact diff3_plain resp w₁ w₂ (fun _ _ => d3_bot_left _ _ _)
     rotate_left
-    · exact diff3_plain resp w₁ w₂ (by rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def])
+    · exact diff3_plain resp w₁ w₂ (fun _ _ => by rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def])
     have h₁ : ok (.tuple #[.integer k₁, x₁, y₁]) := Bdd.leaf_iff.mp w₁
     classical
     let type : Term := .atom (if c₂ = .atom "bdd_top" then "none" else "intersection")
@@ -4437,12 +4525,12 @@ theorem diff3_ok (resp : ∀ ρ, Val ρ → Resp ρ)
     rcases cmpOk with ⟨rfl, dj⟩ | ⟨rfl, sb⟩ | ⟨ad, ai, rfl, had, hai, sad, sai, -, snone⟩ | rfl
     · obtain ⟨r₁, hr₁, okr₁, semr₁⟩ := id sub' _ w₁
       obtain ⟨r, hr, okr, semr⟩ := iu sub' _ okr₁
-      refine ⟨r, ?_, okr, fun ρ v => ?_⟩
+      refine ⟨r, fun i hi => ?_, okr, fun ρ v => ?_⟩
       · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
         simp only [eq_top_atom]
         by_cases e : c₂ = .atom "bdd_top"
-        · simp only [ite_eq_left e, type] at run ⊢; simp [run, hr₁, hr]
-        · simp only [ite_eq_right e, type] at run ⊢; simp [run, hr₁, hr]
+        · simp only [ite_eq_left e, type] at run ⊢; simp [run i hi, hr₁ i hi, hr i hi]
+        · simp only [ite_eq_right e, type] at run ⊢; simp [run i hi, hr₁ i hi, hr i hi]
       · rw [semr ρ v, semr₁ ρ v]
         have := dj ρ v
         simp only [eval_node, eval_leaf] at this ⊢
@@ -4451,12 +4539,12 @@ theorem diff3_ok (resp : ∀ ρ, Val ρ → Resp ρ)
           cases eval ρ u₂ <;> cases eval ρ d₂ <;> simp
     · obtain ⟨r₁, hr₁, okr₁, semr₁⟩ := ic sub' _ w₁
       obtain ⟨r, hr, okr, semr⟩ := iu sub' _ okr₁
-      refine ⟨r, ?_, okr, fun ρ v => ?_⟩
+      refine ⟨r, fun i hi => ?_, okr, fun ρ v => ?_⟩
       · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
         simp only [eq_top_atom]
         by_cases e : c₂ = .atom "bdd_top"
-        · simp only [ite_eq_left e, type] at run ⊢; simp [run, hr₁, hr]
-        · simp only [ite_eq_right e, type] at run ⊢; simp [run, hr₁, hr]
+        · simp only [ite_eq_left e, type] at run ⊢; simp [run i hi, hr₁ i hi, hr i hi]
+        · simp only [ite_eq_right e, type] at run ⊢; simp [run i hi, hr₁ i hi, hr i hi]
       · rw [semr ρ v, semr₁ ρ v]
         have := sb ρ v
         simp only [eval_node, eval_leaf] at this ⊢
@@ -4468,12 +4556,12 @@ theorem diff3_ok (resp : ∀ ρ, Val ρ → Resp ρ)
       obtain ⟨r₃, hr₃, okr₃, semr₃⟩ := ic sub' _ hai.bdd
       obtain ⟨r₄, hr₄, okr₄, semr₄⟩ := iu sub' _ okr₃
       obtain ⟨r, hr, okr, semr⟩ := union_ok okr₂ okr₄
-      refine ⟨r, ?_, okr ok okr₂ okr₄, fun ρ v => ?_⟩
+      refine ⟨r, fun i hi => ?_, okr ok okr₂ okr₄, fun ρ v => ?_⟩
       · rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
         simp only [eq_top_atom]
         by_cases e : c₂ = .atom "bdd_top"
-        · simp only [ite_eq_left e, type] at run ⊢; simp [run, hr₁, hr₂, hr₃, hr₄, hr]
-        · simp only [ite_eq_right e, type] at run ⊢; simp [run, hr₁, hr₂, hr₃, hr₄, hr]
+        · simp only [ite_eq_left e, type] at run ⊢; simp [run i hi, hr₁ i hi, hr₂ i hi, hr₃ i hi, hr₄ i hi, hr]
+        · simp only [ite_eq_right e, type] at run ⊢; simp [run i hi, hr₁ i hi, hr₂ i hi, hr₃ i hi, hr₄ i hi, hr]
       · rw [semr ρ (resp ρ v), semr₂ ρ v, semr₁ ρ v, semr₄ ρ v, semr₃ ρ v, sad ρ v]
         simp only [eval_node, eval_leaf]
         by_cases e : c₂ = .atom "bdd_top"
@@ -4485,12 +4573,27 @@ theorem diff3_ok (resp : ∀ ρ, Val ρ → Resp ρ)
         · rw [sai (by simp [type, e]) ρ v]
           cases ρ (.tuple #[.integer k₁, x₁, y₁]) <;> cases ρ (.tuple #[.integer k₂, x₂, y₂]) <;> cases eval ρ c₂ <;>
             cases eval ρ u₂ <;> cases eval ρ d₂ <;> rfl
-    · refine diff3_plain resp w₁ w₂ ?_
+    · refine diff3_plain resp w₁ w₂ fun i hi => ?_
       rw [Elixir.Module.Types.Descr.«bdd_difference/3».eq_def]
       simp only [eq_top_atom]
       by_cases e : c₂ = .atom "bdd_top"
-      · simp only [ite_eq_left e, type] at run ⊢; simp [run]
-      · simp only [ite_eq_right e, type] at run ⊢; simp [run]
+      · simp only [ite_eq_left e, type] at run ⊢; simp [run i hi]
+      · simp only [ite_eq_right e, type] at run ⊢; simp [run i hi]
+
+/-- What `bdd_difference/3` guarantees at a dispatcher. -/
+def Diff3 (Val : (Term → Bool) → Prop) (ok : Term → Prop) (d : Dispatcher) (cmp a b : Term) : Prop :=
+  ∃ r, Elixir.Module.Types.Descr.«bdd_difference/3» d a b cmp = .ok r ∧ Bdd ok r ∧
+    ∀ ρ, Val ρ → eval ρ r = (eval ρ a && !eval ρ b)
+
+theorem diff3_ok {d : Dispatcher} (resp : ∀ ρ, Val ρ → Resp ρ)
+    (spec : ∀ a₁ a₂ type, TypeOk type → ok a₁ → ok a₂ →
+      ∃ res, d.pure cmp #[a₁, a₂, type] = .ok res ∧ CmpOk Val ok a₁ a₂ type res) :
+    ∀ ok₂ b₂, Bdd ok₂ b₂ → (∀ t, ok₂ t → ok t) → ∀ b₁, Bdd ok b₁ → Diff3 Val ok d cmp b₁ b₂ :=
+  fun ok₂ b₂ w₂ sub b₁ w₁ =>
+    let ⟨r, run, rest⟩ := diff3_okF (I := fun _ : Unit => True) (ds := fun _ => d) resp
+      (fun a₁ a₂ type t h₁ h₂ => let ⟨res, run, c⟩ := spec a₁ a₂ type t h₁ h₂; ⟨res, fun _ _ => run, c⟩)
+      ok₂ b₂ w₂ sub b₁ w₁
+    ⟨r, run () trivial, rest⟩
 
 end Elixir.STTDescrProofsTest
 
@@ -5152,12 +5255,14 @@ structure EF (nd : Term) (E : Term → Prop) (V : Type) (den : Term → V → Pr
   diff : ∀ {a b}, E a → E b → ∃ c, E c ∧
     (∀ m, K ≤ m → Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c) ∧
     (∀ v, den c v ↔ den a v ∧ ¬den b v) ∧ ∀ N, lh a < N → lh b < N → lh c < N
-  opt_union : ∀ {a b} (S : List (Term × Term)) {m}, E a → E b → K ≤ m → ∃ c, E c ∧
-    Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∨ den b v
-  opt_inter : ∀ {a b} (S : List (Term × Term)) {m}, E a → E b → K ≤ m → ∃ c, E c ∧
-    Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∧ den b v
-  opt_diff : ∀ {a b} (S : List (Term × Term)) {m}, E a → E b → K ≤ m → ∃ c, E c ∧
-    Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∧ ¬den b v
+  opt_unionU : ∀ {a b} (S : List (Term × Term)), E a → E b → ∃ c, E c ∧
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c) ∧ ∀ v, den c v ↔ den a v ∨ den b v
+  opt_interU : ∀ {a b} (S : List (Term × Term)), E a → E b → ∃ c, E c ∧
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map S) = .ok c) ∧
+    ∀ v, den c v ↔ den a v ∧ den b v
+  opt_diffU : ∀ {a b} (S : List (Term × Term)), E a → E b → ∃ c, E c ∧
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c) ∧
+    ∀ v, den c v ↔ den a v ∧ ¬den b v
   empty : ∀ {a} (S : List (Term × Term)), E a → ∃ b : Bool,
     (∀ m, K ≤ m → Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map S) = .ok (boolAtom b)) ∧
     ∀ N, lh a < N → SafeN N S → (b = Bool.true ↔ ∀ v, ¬den a v)
@@ -5178,8 +5283,8 @@ structure EF (nd : Term) (E : Term → Prop) (V : Type) (den : Term → V → Pr
   gsub : ∀ {a b} (S : List (Term × Term)), E a → E b → ∃ s : Bool,
     (∀ m, K ≤ m → Elixir.Module.Types.Descr.«subtype?/3» (D m) a b (.map S) = .ok (boolAtom s)) ∧
     ∀ N, lh a < N → lh b < N → SafeN N S → (s = Bool.true ↔ ∀ v, den a v → den b v)
-  fuse : ∀ {a b} (n : Int) {m}, E a → E b → compareExact (fuel a b) a b ≠ .eq → K ≤ m → ∃ r,
-    Elixir.Module.Types.Descr.«opt_tuple_fuse_element/3» (D m) a b (.integer n) = .ok r ∧
+  fuseU : ∀ {a b} (n : Int), E a → E b → compareExact (fuel a b) a b ≠ .eq → ∃ r,
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_tuple_fuse_element/3» (D m) a b (.integer n) = .ok r) ∧
     (r = .atom "nil" ∨ (E r ∧ ∀ v, den r v ↔ den a v ∨ den b v))
   tail : ∀ {e}, E e → ∃ e', (∀ m, 1 ≤ m → Elixir.Module.Types.Descr.«list_tail_unfold/1» (D m) e = .ok e') ∧ E e' ∧
     (∀ v, den e' v ↔ den e v ∧ ¬tl v) ∧ lh e' ≤ lh e
@@ -5188,37 +5293,71 @@ structure EF (nd : Term) (E : Term → Prop) (V : Type) (den : Term → V → Pr
   pos : 1 ≤ K
 
 /-- The optimized operations of elements at the seen set `S`: on a first element of `A` and a second of `B`, they
-give elements of `E` of the values `den` says. -/
+give elements of `E` of the values `den` says, the same at every call depth from `K`. -/
 structure OptAt (A B E : Term → Prop) (V : Type) (den : Term → V → Prop) (K : Nat) (S : List (Term × Term)) : Prop where
-  opt_union : ∀ {a b m}, A a → B b → K ≤ m → ∃ c, E c ∧
-    Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∨ den b v
-  opt_inter : ∀ {a b m}, A a → B b → K ≤ m → ∃ c, E c ∧
-    Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∧ den b v
-  opt_diff : ∀ {a b m}, A a → B b → K ≤ m → ∃ c, E c ∧
-    Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∧ ¬den b v
+  opt_unionU : ∀ {a b}, A a → B b → ∃ c, E c ∧
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c) ∧ ∀ v, den c v ↔ den a v ∨ den b v
+  opt_interU : ∀ {a b}, A a → B b → ∃ c, E c ∧
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map S) = .ok c) ∧
+    ∀ v, den c v ↔ den a v ∧ den b v
+  opt_diffU : ∀ {a b}, A a → B b → ∃ c, E c ∧
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c) ∧
+    ∀ v, den c v ↔ den a v ∧ ¬den b v
 
 /-- The optimized intersections of elements at the seen set `S` (the part of `OptAt` intersections need). -/
 structure OptIAt (A B E : Term → Prop) (V : Type) (den : Term → V → Prop) (K : Nat) (S : List (Term × Term)) : Prop where
-  opt_inter : ∀ {a b m}, A a → B b → K ≤ m → ∃ c, E c ∧
-    Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∧ den b v
+  opt_interU : ∀ {a b}, A a → B b → ∃ c, E c ∧
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map S) = .ok c) ∧
+    ∀ v, den c v ↔ den a v ∧ den b v
 
 /-- The optimized unions of elements at the seen set `S` (the part of `OptAt` unions need). -/
 structure OptUAt (A B E : Term → Prop) (V : Type) (den : Term → V → Prop) (K : Nat) (S : List (Term × Term)) : Prop where
-  opt_union : ∀ {a b m}, A a → B b → K ≤ m → ∃ c, E c ∧
-    Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∨ den b v
-
-theorem OptAt.toI {A B E : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat} {S : List (Term × Term)}
-    (oa : OptAt A B E V den K S) : OptIAt A B E V den K S := ⟨oa.opt_inter⟩
-
-theorem OptAt.toU {A B E : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat} {S : List (Term × Term)}
-    (oa : OptAt A B E V den K S) : OptUAt A B E V den K S := ⟨oa.opt_union⟩
+  opt_unionU : ∀ {a b}, A a → B b → ∃ c, E c ∧
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c) ∧ ∀ v, den c v ↔ den a v ∨ den b v
 
 /-- Element fusions of tuple literals: of a first element of `Ein` and a second of `E`, which fuse into an element of
-`E` holding the values of both, or give up. -/
+`E` holding the values of both, or give up, the same at every call depth from `K`. -/
 structure FuseAt (Ein E : Term → Prop) (V : Type) (den : Term → V → Prop) (K : Nat) : Prop where
-  fuse : ∀ {a b} (n : Int) {m}, Ein a → E b → compareExact (fuel a b) a b ≠ .eq → K ≤ m → ∃ r,
-    Elixir.Module.Types.Descr.«opt_tuple_fuse_element/3» (D m) a b (.integer n) = .ok r ∧
+  fuseU : ∀ {a b} (n : Int), Ein a → E b → compareExact (fuel a b) a b ≠ .eq → ∃ r,
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_tuple_fuse_element/3» (D m) a b (.integer n) = .ok r) ∧
     (r = .atom "nil" ∨ (E r ∧ ∀ v, den r v ↔ den a v ∨ den b v))
+
+section
+variable {A B E Ein : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat} {S : List (Term × Term)}
+
+/-! The per-call-depth forms of the uniform operations. -/
+
+theorem OptAt.opt_union (oa : OptAt A B E V den K S) {a b m} (ha : A a) (hb : B b) (hm : K ≤ m) : ∃ c, E c ∧
+    Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∨ den b v :=
+  let ⟨c, hc, run, sem⟩ := oa.opt_unionU ha hb; ⟨c, hc, run m hm, sem⟩
+
+theorem OptAt.opt_inter (oa : OptAt A B E V den K S) {a b m} (ha : A a) (hb : B b) (hm : K ≤ m) : ∃ c, E c ∧
+    Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∧ den b v :=
+  let ⟨c, hc, run, sem⟩ := oa.opt_interU ha hb; ⟨c, hc, run m hm, sem⟩
+
+theorem OptAt.opt_diff (oa : OptAt A B E V den K S) {a b m} (ha : A a) (hb : B b) (hm : K ≤ m) : ∃ c, E c ∧
+    Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∧ ¬den b v :=
+  let ⟨c, hc, run, sem⟩ := oa.opt_diffU ha hb; ⟨c, hc, run m hm, sem⟩
+
+theorem OptIAt.opt_inter (oa : OptIAt A B E V den K S) {a b m} (ha : A a) (hb : B b) (hm : K ≤ m) : ∃ c, E c ∧
+    Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∧ den b v :=
+  let ⟨c, hc, run, sem⟩ := oa.opt_interU ha hb; ⟨c, hc, run m hm, sem⟩
+
+theorem OptUAt.opt_union (oa : OptUAt A B E V den K S) {a b m} (ha : A a) (hb : B b) (hm : K ≤ m) : ∃ c, E c ∧
+    Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∨ den b v :=
+  let ⟨c, hc, run, sem⟩ := oa.opt_unionU ha hb; ⟨c, hc, run m hm, sem⟩
+
+theorem FuseAt.fuse (fu : FuseAt Ein E V den K) {a b} (n : Int) {m} (ha : Ein a) (hb : E b)
+    (ne : compareExact (fuel a b) a b ≠ .eq) (hm : K ≤ m) : ∃ r,
+    Elixir.Module.Types.Descr.«opt_tuple_fuse_element/3» (D m) a b (.integer n) = .ok r ∧
+    (r = .atom "nil" ∨ (E r ∧ ∀ v, den r v ↔ den a v ∨ den b v)) :=
+  let ⟨r, run, out⟩ := fu.fuseU n ha hb ne; ⟨r, run m hm, out⟩
+
+theorem OptAt.toI (oa : OptAt A B E V den K S) : OptIAt A B E V den K S := ⟨oa.opt_interU⟩
+
+theorem OptAt.toU (oa : OptAt A B E V den K S) : OptUAt A B E V den K S := ⟨oa.opt_unionU⟩
+
+end
 
 /-- `F` holds at the seen sets a walk of the operation `op` puts its own key `{op, a, b}` in, from the seen set `S`,
 for `a` in `P` and `b` in `Q`. -/
@@ -5233,15 +5372,35 @@ theorem OptSeen.mono {F G : List (Term × Term) → Prop} {S : List (Term × Ter
 section
 variable {nd : Term} {E Ein : Term → Prop} {V : Type} {den : Term → V → Prop} {tl : V → Prop} {K : Nat}
 
+theorem EF.opt_union (ef : EF nd E V den tl K) {a b} (S : List (Term × Term)) {m} (ha : E a) (hb : E b) (hm : K ≤ m) :
+    ∃ c, E c ∧ Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c ∧
+      ∀ v, den c v ↔ den a v ∨ den b v :=
+  let ⟨c, hc, run, sem⟩ := ef.opt_unionU S ha hb; ⟨c, hc, run m hm, sem⟩
+
+theorem EF.opt_inter (ef : EF nd E V den tl K) {a b} (S : List (Term × Term)) {m} (ha : E a) (hb : E b) (hm : K ≤ m) :
+    ∃ c, E c ∧ Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map S) = .ok c ∧
+      ∀ v, den c v ↔ den a v ∧ den b v :=
+  let ⟨c, hc, run, sem⟩ := ef.opt_interU S ha hb; ⟨c, hc, run m hm, sem⟩
+
+theorem EF.opt_diff (ef : EF nd E V den tl K) {a b} (S : List (Term × Term)) {m} (ha : E a) (hb : E b) (hm : K ≤ m) :
+    ∃ c, E c ∧ Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c ∧
+      ∀ v, den c v ↔ den a v ∧ ¬den b v :=
+  let ⟨c, hc, run, sem⟩ := ef.opt_diffU S ha hb; ⟨c, hc, run m hm, sem⟩
+
+theorem EF.fuse (ef : EF nd E V den tl K) {a b} (n : Int) {m} (ha : E a) (hb : E b)
+    (ne : compareExact (fuel a b) a b ≠ .eq) (hm : K ≤ m) : ∃ r,
+    Elixir.Module.Types.Descr.«opt_tuple_fuse_element/3» (D m) a b (.integer n) = .ok r ∧
+    (r = .atom "nil" ∨ (E r ∧ ∀ v, den r v ↔ den a v ∨ den b v)) :=
+  let ⟨r, run, out⟩ := ef.fuseU n ha hb ne; ⟨r, run m hm, out⟩
+
 theorem EF.optAt (ef : EF nd E V den tl K) (S : List (Term × Term)) : OptAt E E E V den K S :=
-  ⟨fun ha hb hm => ef.opt_union S ha hb hm, fun ha hb hm => ef.opt_inter S ha hb hm,
-    fun ha hb hm => ef.opt_diff S ha hb hm⟩
+  ⟨fun ha hb => ef.opt_unionU S ha hb, fun ha hb => ef.opt_interU S ha hb, fun ha hb => ef.opt_diffU S ha hb⟩
 
 theorem EF.optSeen (ef : EF nd E V den tl K) (S : List (Term × Term)) (op : String) (P Q : Term → Prop) :
     OptSeen (OptAt E E E V den K) S op P Q :=
   fun _ _ S' _ _ _ => ef.optAt S'
 
-theorem EF.fuseAt (ef : EF nd E V den tl K) : FuseAt E E V den K := ⟨ef.fuse⟩
+theorem EF.fuseAt (ef : EF nd E V den tl K) : FuseAt E E V den K := ⟨ef.fuseU⟩
 
 theorem EF.optSeenI (ef : EF nd E V den tl K) (S : List (Term × Term)) (op : String) (P Q : Term → Prop) :
     OptSeen (OptIAt E E E V den K) S op P Q :=
@@ -5413,11 +5572,11 @@ theorem sub_bool (ef : OptBase E V den K) {m : Nat} (hm : K ≤ m) {a b : Term} 
   exact ⟨s, hs m hm, sound⟩
 
 /-- The walk of `opt_tuple_union_strategy_index/4` over the elements of two tuple literals. -/
-theorem walk (ef : OptBase E V den K) {m : Nat} (hm : K ≤ m) : ∀ (r₁ r₂ p₁ p₂ : List Term) (status : Term), (∀ e ∈ r₁, E e) →
+theorem walk (ef : OptBase E V den K) : ∀ (r₁ r₂ p₁ p₂ : List Term) (status : Term), (∀ e ∈ r₁, E e) →
     (∀ e ∈ r₂, E e) → (∀ e ∈ p₁, E e) → (∀ e ∈ p₂, E e) → p₁.length = p₂.length →
     StatusInv den status p₁ p₂ → ∃ res,
-      Elixir.Module.Types.Descr.«opt_tuple_union_strategy_index/4» (D m) (Term.list r₁) (Term.list r₂)
-        (.integer (p₁.length : Int)) status = .ok res ∧
+      (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_tuple_union_strategy_index/4» (D m) (Term.list r₁) (Term.list r₂)
+        (.integer (p₁.length : Int)) status = .ok res) ∧
       (res = Term.atom "none" ∨ ∃ c₁ s₁ c₂ s₂, r₁ = c₁ ++ s₁ ∧ r₂ = c₂ ++ s₂ ∧ List.length c₁ = List.length c₂ ∧
         (s₁ = [] ∨ s₂ = []) ∧ StatusInv den res (p₁ ++ c₁) (p₂ ++ c₂)) ∧
       (status = .atom "left_subtype_of_right" ∨ status = .atom "right_subtype_of_left" →
@@ -5426,14 +5585,14 @@ theorem walk (ef : OptBase E V den K) {m : Nat} (hm : K ≤ m) : ∀ (r₁ r₂ 
   induction r₁ with
   | nil =>
     intro r₂ p₁ p₂ status _ _ _ _ _ inv
-    refine ⟨endSt status, by simpa using index_nil_left (D m) r₂ _ status,
+    refine ⟨endSt status, fun m _ => by simpa using index_nil_left (D m) r₂ _ status,
       Or.inr ⟨[], [], [], r₂, rfl, rfl, rfl, Or.inl rfl, by simpa using inv.endSt⟩,
       fun h => Or.inl (endSt_of_ne (by rcases h with h | h <;> rw [h] <;> simp)), endSt_ne status⟩
   | cons x xs ih =>
     intro r₂ p₁ p₂ status h₁ h₂ hp₁ hp₂ len inv
     cases r₂ with
     | nil =>
-      refine ⟨endSt status, by simpa using index_nil_right (D m) (x :: xs) _ status,
+      refine ⟨endSt status, fun m _ => by simpa using index_nil_right (D m) (x :: xs) _ status,
         Or.inr ⟨[], x :: xs, [], [], rfl, rfl, rfl, Or.inr rfl, by simpa using inv.endSt⟩,
         fun h => Or.inl (endSt_of_ne (by rcases h with h | h <;> rw [h] <;> simp)), endSt_ne status⟩
     | cons y ys =>
@@ -5453,16 +5612,15 @@ theorem walk (ef : OptBase E V den K) {m : Nat} (hm : K ≤ m) : ∀ (r₁ r₂ 
       have lenS : ((p₁ ++ [x]).length : Int) = ((p₁.length + 1 : Nat) : Int) := by simp
       -- continuing the walk with a new status
       have cont : ∀ st, StatusInv den st (p₁ ++ [x]) (p₂ ++ [y]) → ∃ res,
-          Elixir.Module.Types.Descr.«opt_tuple_union_strategy_index/4» (D m) (Term.list xs) (Term.list ys)
-            (.integer ((p₁.length + 1 : Nat) : Int)) st = .ok res ∧
+          (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_tuple_union_strategy_index/4» (D m) (Term.list xs) (Term.list ys)
+            (.integer ((p₁.length + 1 : Nat) : Int)) st = .ok res) ∧
           (res = Term.atom "none" ∨ ∃ c₁ s₁ c₂ s₂, x :: xs = c₁ ++ s₁ ∧ y :: ys = c₂ ++ s₂ ∧ List.length c₁ = List.length c₂ ∧
             (s₁ = [] ∨ s₂ = []) ∧ StatusInv den res (p₁ ++ c₁) (p₂ ++ c₂)) ∧
           (st = .atom "left_subtype_of_right" ∨ st = .atom "right_subtype_of_left" →
             res = st ∨ res = .atom "none") ∧ res ≠ .atom "all_equal" := by
         intro st inv'
         obtain ⟨res, run, out, keep, ne⟩ := ih ys (p₁ ++ [x]) (p₂ ++ [y]) st h₁' h₂' hp₁' hp₂' len' inv'
-        rw [lenS] at run
-        refine ⟨res, run, ?_, keep, ne⟩
+        refine ⟨res, fun m hm => by rw [← lenS]; exact run m hm, ?_, keep, ne⟩
         rcases out with e | ⟨c₁, s₁, c₂, s₂, e₁, e₂, lc, sc, inv''⟩
         · exact Or.inl e
         · refine Or.inr ⟨x :: c₁, s₁, y :: c₂, s₂, by simp [e₁], by simp [e₂], by simp [lc], sc, ?_⟩
@@ -5476,24 +5634,24 @@ theorem walk (ef : OptBase E V den K) {m : Nat} (hm : K ≤ m) : ∀ (r₁ r₂ 
           · exact Or.inr (Or.inr (Or.inl ⟨e, pr.snoc fun v h => (sd v).mp h⟩))
           · exact Or.inr (Or.inr (Or.inr ⟨e, pr.snoc fun v h => (sd v).mpr h⟩))
         obtain ⟨res, run, out, keep, ne⟩ := cont status inv'
-        refine ⟨res, ?_, out, keep, ne⟩
+        refine ⟨res, fun m hm => ?_, out, keep, ne⟩
         rw [Elixir.Module.Types.Descr.«opt_tuple_union_strategy_index/4».eq_def]
         simp [Erlang.erlang.«=:=/2», same]
-        simpa [Term.list] using run
+        simpa [Term.list] using run m hm
       rcases inv with ⟨rfl, pr⟩ | ⟨j, d₁, d₂, a₁, b₁, a₂, b₂, rfl, rfl, rfl, lj, pa, pb, nd⟩ | ⟨rfl, pr⟩ | ⟨rfl, pr⟩
       · obtain ⟨res, run, out, -, ne⟩ := cont (.tuple #[.atom "one_index_difference", .integer (p₁.length : Int), x, y])
           (Or.inr (Or.inl ⟨p₁.length, x, y, p₁, [], p₂, [], rfl, rfl, rfl, rfl, pr, trivial,
             fun h => same (Lynx.Term.compareExact_eq_symm h)⟩))
-        refine ⟨res, ?_, out, fun h => by simp at h, ne⟩
+        refine ⟨res, fun m hm => ?_, out, fun h => by simp at h, ne⟩
         rw [Elixir.Module.Types.Descr.«opt_tuple_union_strategy_index/4».eq_def]
         simp [Erlang.erlang.«=:=/2», same]
-        simpa [Term.list] using run
+        simpa [Term.list] using run m hm
       · have hd₁ : E d₁ := hp₁ d₁ (by simp)
         have hd₂ : E d₂ := hp₂ d₂ (by simp)
-        obtain ⟨s₁, r₁, k₁⟩ := sub_bool ef hm hd₁ hd₂
-        obtain ⟨s₂, r₂, k₂⟩ := sub_bool ef hm hx hy
-        obtain ⟨s₃, r₃, k₃⟩ := sub_bool ef hm hd₂ hd₁
-        obtain ⟨s₄, r₄, k₄⟩ := sub_bool ef hm hy hx
+        obtain ⟨s₁, r₁, k₁⟩ := ef.sub hd₁ hd₂
+        obtain ⟨s₂, r₂, k₂⟩ := ef.sub hx hy
+        obtain ⟨s₃, r₃, k₃⟩ := ef.sub hd₂ hd₁
+        obtain ⟨s₄, r₄, k₄⟩ := ef.sub hy hx
         by_cases l : (s₁ && s₂) = Bool.true
         · simp only [Bool.and_eq_true] at l
           obtain ⟨rfl, rfl⟩ := l
@@ -5501,11 +5659,11 @@ theorem walk (ef : OptBase E V den K) {m : Nat} (hm : K ≤ m) : ∀ (r₁ r₂ 
             ((pa.mono fun _ _ h v => (h v).mp).append (show Pairs (SubD den) (d₁ :: b₁) (d₂ :: b₂) from
               ⟨k₁ rfl, pb.mono fun _ _ h v => (h v).mp⟩)).snoc (k₂ rfl)
           obtain ⟨res, run, out, -, ne⟩ := cont (.atom "left_subtype_of_right") (Or.inr (Or.inr (Or.inl ⟨rfl, pr⟩)))
-          refine ⟨res, ?_, out, fun h => by simp at h, ne⟩
+          refine ⟨res, fun m hm => ?_, out, fun h => by simp at h, ne⟩
           rw [Elixir.Module.Types.Descr.«opt_tuple_union_strategy_index/4».eq_def]
-          simp [Erlang.erlang.«=:=/2», same, r₁, r₂,
+          simp [Erlang.erlang.«=:=/2», same, r₁ m hm, r₂ m hm,
             Lynx.Except.andAlso, Erlang.erlang.«/=/2»]
-          simpa [Term.list] using run
+          simpa [Term.list] using run m hm
         by_cases rr : (s₃ && s₄) = Bool.true
         · simp only [Bool.and_eq_true] at rr
           obtain ⟨rfl, rfl⟩ := rr
@@ -5513,39 +5671,39 @@ theorem walk (ef : OptBase E V den K) {m : Nat} (hm : K ≤ m) : ∀ (r₁ r₂ 
             ((pa.swap fun _ _ h v => (h v).mpr).append (show Pairs (SubD den) (d₂ :: b₂) (d₁ :: b₁) from
               ⟨k₃ rfl, pb.swap fun _ _ h v => (h v).mpr⟩)).snoc (k₄ rfl)
           obtain ⟨res, run, out, -, ne⟩ := cont (.atom "right_subtype_of_left") (Or.inr (Or.inr (Or.inr ⟨rfl, pr⟩)))
-          refine ⟨res, ?_, out, fun h => by simp at h, ne⟩
+          refine ⟨res, fun m hm => ?_, out, fun h => by simp at h, ne⟩
           rw [Elixir.Module.Types.Descr.«opt_tuple_union_strategy_index/4».eq_def]
           cases s₁ <;> cases s₂ <;> simp at l <;>
-            simp [Erlang.erlang.«=:=/2», same, r₁, r₂,
-              r₃, r₄, Lynx.Except.andAlso, Erlang.erlang.«/=/2»] <;>
-            simpa [Term.list] using run
-        · refine ⟨.atom "none", ?_, Or.inl rfl, fun _ => Or.inr rfl, by simp⟩
+            simp [Erlang.erlang.«=:=/2», same, r₁ m hm, r₂ m hm,
+              r₃ m hm, r₄ m hm, Lynx.Except.andAlso, Erlang.erlang.«/=/2»] <;>
+            simpa [Term.list] using run m hm
+        · refine ⟨.atom "none", fun m hm => ?_, Or.inl rfl, fun _ => Or.inr rfl, by simp⟩
           rw [Elixir.Module.Types.Descr.«opt_tuple_union_strategy_index/4».eq_def]
           cases s₁ <;> cases s₂ <;> cases s₃ <;> cases s₄ <;> simp at l rr <;>
-            simp [Erlang.erlang.«=:=/2», same, r₁, r₂,
-              r₃, r₄, Lynx.Except.andAlso, Erlang.erlang.«/=/2»]
-      · obtain ⟨s₁, r₁, k₁⟩ := sub_bool ef hm hx hy
+            simp [Erlang.erlang.«=:=/2», same, r₁ m hm, r₂ m hm,
+              r₃ m hm, r₄ m hm, Lynx.Except.andAlso, Erlang.erlang.«/=/2»]
+      · obtain ⟨s₁, r₁, k₁⟩ := ef.sub hx hy
         cases s₁
-        · refine ⟨.atom "none", ?_, Or.inl rfl, fun _ => Or.inr rfl, by simp⟩
+        · refine ⟨.atom "none", fun m hm => ?_, Or.inl rfl, fun _ => Or.inr rfl, by simp⟩
           rw [Elixir.Module.Types.Descr.«opt_tuple_union_strategy_index/4».eq_def]
-          simp [Erlang.erlang.«=:=/2», same, r₁, isMember]
+          simp [Erlang.erlang.«=:=/2», same, r₁ m hm, isMember]
         · obtain ⟨res, run, out, keep, ne⟩ := cont (.atom "left_subtype_of_right")
             (Or.inr (Or.inr (Or.inl ⟨rfl, pr.snoc (k₁ rfl)⟩)))
-          refine ⟨res, ?_, out, fun _ => keep (Or.inl rfl), ne⟩
+          refine ⟨res, fun m hm => ?_, out, fun _ => keep (Or.inl rfl), ne⟩
           rw [Elixir.Module.Types.Descr.«opt_tuple_union_strategy_index/4».eq_def]
-          simp [Erlang.erlang.«=:=/2», same, r₁, isMember]
-          simpa [Term.list] using run
-      · obtain ⟨s₁, r₁, k₁⟩ := sub_bool ef hm hy hx
+          simp [Erlang.erlang.«=:=/2», same, r₁ m hm, isMember]
+          simpa [Term.list] using run m hm
+      · obtain ⟨s₁, r₁, k₁⟩ := ef.sub hy hx
         cases s₁
-        · refine ⟨.atom "none", ?_, Or.inl rfl, fun _ => Or.inr rfl, by simp⟩
+        · refine ⟨.atom "none", fun m hm => ?_, Or.inl rfl, fun _ => Or.inr rfl, by simp⟩
           rw [Elixir.Module.Types.Descr.«opt_tuple_union_strategy_index/4».eq_def]
-          simp [Erlang.erlang.«=:=/2», same, r₁, isMember]
+          simp [Erlang.erlang.«=:=/2», same, r₁ m hm, isMember]
         · obtain ⟨res, run, out, keep, ne⟩ := cont (.atom "right_subtype_of_left")
             (Or.inr (Or.inr (Or.inr ⟨rfl, pr.snoc (k₁ rfl)⟩)))
-          refine ⟨res, ?_, out, fun _ => keep (Or.inr rfl), ne⟩
+          refine ⟨res, fun m hm => ?_, out, fun _ => keep (Or.inr rfl), ne⟩
           rw [Elixir.Module.Types.Descr.«opt_tuple_union_strategy_index/4».eq_def]
-          simp [Erlang.erlang.«=:=/2», same, r₁, isMember]
-          simpa [Term.list] using run
+          simp [Erlang.erlang.«=:=/2», same, r₁ m hm, isMember]
+          simpa [Term.list] using run m hm
 
 theorem inT_sub {c : Bool} : ∀ {a b : List Term}, Pairs (SubD den) a b → ∀ {v : List V}, InT den c a v → InT den c b v
   | [], [], _, _, h => h
@@ -5577,17 +5735,17 @@ theorem stratOk_none (den : Term → V → Prop) (t₁ : String) (l₁ : List Te
   ⟨fun h => by simp at h, fun _ _ _ h => by simp at h, fun h => by simp at h, fun h => by simp at h⟩
 
 /-- `opt_tuple_union_strategy/4` answers soundly about two tuple literals of element types. -/
-theorem strategy_sem (ef : OptBase E V den K) {m : Nat} (hm : K ≤ m) (t₁ t₂ : String) (g₁ : t₁ = "open" ∨ t₁ = "closed")
+theorem strategy_sem (ef : OptBase E V den K) (t₁ t₂ : String) (g₁ : t₁ = "open" ∨ t₁ = "closed")
     (g₂ : t₂ = "open" ∨ t₂ = "closed") (l₁ l₂ : List Term) (h₁ : ∀ e ∈ l₁, E e) (h₂ : ∀ e ∈ l₂, E e) :
-    ∃ res, Elixir.Module.Types.Descr.«opt_tuple_union_strategy/4» (D m) (.atom t₁) (Term.list l₁) (.atom t₂)
-      (Term.list l₂) = .ok res ∧ StratOk den t₁ l₁ t₂ l₂ res := by
+    ∃ res, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_tuple_union_strategy/4» (D m) (.atom t₁) (Term.list l₁)
+      (.atom t₂) (Term.list l₂) = .ok res) ∧ StratOk den t₁ l₁ t₂ l₂ res := by
   have nil₁ : ∀ e ∈ ([] : List Term), E e := by simp
-  rw [strategy_start _ t₁ t₂ g₁ g₂]
+  simp only [strategy_start _ t₁ t₂ g₁ g₂]
   by_cases c₁ : t₁ = t₂ ∧ l₁.length = l₂.length
-  · rw [ite_eq_left c₁]
-    obtain ⟨res, run, out, -, ne⟩ := walk ef hm l₁ l₂ [] [] (.atom "all_equal") h₁ h₂ nil₁ nil₁ rfl
+  · simp only [ite_eq_left c₁]
+    obtain ⟨res, run, out, -, ne⟩ := walk ef l₁ l₂ [] [] (.atom "all_equal") h₁ h₂ nil₁ nil₁ rfl
       (Or.inl ⟨rfl, trivial⟩)
-    refine ⟨res, by simpa using run, ?_⟩
+    refine ⟨res, fun m hm => by simpa using run m hm, ?_⟩
     rcases out with rfl | ⟨c₁', s₁, c₂', s₂, rfl, rfl, lc, sc, inv⟩
     · exact stratOk_none den _ _ _ _
     have e₁ := split_full lc sc (Nat.le_of_eq c₁.2)
@@ -5609,12 +5767,12 @@ theorem strategy_sem (ef : OptBase E V den K) {m : Nat} (hm : K ≤ m) (t₁ t�
         fun h => by simp at h⟩
     · exact ⟨fun h => by simp at h, fun _ _ _ h => by simp at h, fun h => by simp at h,
         fun _ v hv => inT_sub pr hv⟩
-  rw [ite_eq_right c₁]
+  simp only [ite_eq_right c₁]
   by_cases c₂ : t₁ = "open" ∧ l₁.length ≤ l₂.length
-  · rw [ite_eq_left c₂]
-    obtain ⟨res, run, out, keep, -⟩ := walk ef hm l₁ l₂ [] [] (.atom "right_subtype_of_left") h₁ h₂ nil₁ nil₁ rfl
+  · simp only [ite_eq_left c₂]
+    obtain ⟨res, run, out, keep, -⟩ := walk ef l₁ l₂ [] [] (.atom "right_subtype_of_left") h₁ h₂ nil₁ nil₁ rfl
       (Or.inr (Or.inr (Or.inr ⟨rfl, trivial⟩)))
-    refine ⟨res, by simpa using run, ?_⟩
+    refine ⟨res, fun m hm => by simpa using run m hm, ?_⟩
     rcases keep (Or.inr rfl) with rfl | rfl
     · rcases out with h | ⟨c₁', s₁, c₂', s₂, rfl, rfl, lc, sc, inv⟩
       · simp at h
@@ -5626,12 +5784,12 @@ theorem strategy_sem (ef : OptBase E V den K) {m : Nat} (hm : K ≤ m) (t₁ t�
       exact ⟨fun h => by simp at h, fun _ _ _ h => by simp at h, fun h => by simp at h,
         fun _ v hv => by simpa using inT_sub_open pr hv⟩
     · exact stratOk_none den _ _ _ _
-  rw [ite_eq_right c₂]
+  simp only [ite_eq_right c₂]
   by_cases c₃ : t₂ = "open" ∧ l₂.length ≤ l₁.length
-  · rw [ite_eq_left c₃]
-    obtain ⟨res, run, out, keep, -⟩ := walk ef hm l₁ l₂ [] [] (.atom "left_subtype_of_right") h₁ h₂ nil₁ nil₁ rfl
+  · simp only [ite_eq_left c₃]
+    obtain ⟨res, run, out, keep, -⟩ := walk ef l₁ l₂ [] [] (.atom "left_subtype_of_right") h₁ h₂ nil₁ nil₁ rfl
       (Or.inr (Or.inr (Or.inl ⟨rfl, trivial⟩)))
-    refine ⟨res, by simpa using run, ?_⟩
+    refine ⟨res, fun m hm => by simpa using run m hm, ?_⟩
     rcases keep (Or.inl rfl) with rfl | rfl
     · rcases out with h | ⟨c₁', s₁, c₂', s₂, rfl, rfl, lc, sc, inv⟩
       · simp at h
@@ -5643,8 +5801,8 @@ theorem strategy_sem (ef : OptBase E V den K) {m : Nat} (hm : K ≤ m) (t₁ t�
       exact ⟨fun h => by simp at h, fun _ _ _ h => by simp at h, fun _ v hv => by simpa using inT_sub_open pr hv,
         fun h => by simp at h⟩
     · exact stratOk_none den _ _ _ _
-  · rw [ite_eq_right c₃]
-    exact ⟨_, rfl, stratOk_none den _ _ _ _⟩
+  · simp only [ite_eq_right c₃]
+    exact ⟨_, fun _ _ => rfl, stratOk_none den _ _ _ _⟩
 
 theorem StatusInv.form {res : Term} {p q : List Term} (h : StatusInv den res p q) : StatusForm res := by
   rcases h with ⟨rfl, -⟩ | ⟨j, d₁, d₂, -, -, -, -, rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩
@@ -5661,9 +5819,9 @@ theorem strategy_form (ef : OptBase E V den K) {m : Nat} (hm : K ≤ m) (t₁ t�
   have fromWalk : ∀ st, StatusInv den st [] [] → Elixir.Module.Types.Descr.«opt_tuple_union_strategy_index/4» (D m)
       (Term.list l₁) (Term.list l₂) (.integer 0) st = .ok res → StatusForm res := by
     intro st inv w
-    obtain ⟨res', run', out, -, -⟩ := walk ef hm l₁ l₂ [] [] st h₁ h₂ nil₁ nil₁ rfl inv
+    obtain ⟨res', run', out, -, -⟩ := walk ef l₁ l₂ [] [] st h₁ h₂ nil₁ nil₁ rfl inv
     have run'' : Elixir.Module.Types.Descr.«opt_tuple_union_strategy_index/4» (D m) (Term.list l₁) (Term.list l₂)
-        (.integer 0) st = .ok res' := by simpa using run'
+        (.integer 0) st = .ok res' := by simpa using run' m hm
     rw [w] at run''
     cases run''
     rcases out with rfl | ⟨_, _, _, _, -, -, -, -, inv'⟩
@@ -5788,12 +5946,12 @@ theorem exact_pairs (ef : OptBase E V den K) : ∀ {a b : List Term}, (∀ e ∈
       exact_pairs ef (fun e m => ha e (by simp [m])) (fun e m => hb e (by simp [m])) h.2⟩
 
 /-- `opt_tuple_fuse_elements/4` fuses elements that differ at most at one position, or gives up. -/
-theorem fuse_elements_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (fu : FuseAt Ein E V den K)
-    {m : Nat} (hm : K ≤ m) (n : Int) :
+theorem fuse_elements_semU (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (fu : FuseAt Ein E V den K)
+    (n : Int) :
     ∀ (e₁ e₂ acc : List Term), (∀ e ∈ e₁, Ein e) →
     (∀ e ∈ e₂, E e) → (∀ e ∈ acc, E e) → ∃ r,
-      Elixir.Module.Types.Descr.«opt_tuple_fuse_elements/4» (D m) (Term.list e₁) (Term.list e₂) (Term.list acc)
-        (.integer n) = .ok r ∧
+      (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_tuple_fuse_elements/4» (D m) (Term.list e₁) (Term.list e₂)
+        (Term.list acc) (.integer n) = .ok r) ∧
       (r = .atom "nil" ∨ ∃ l, r = Term.list l ∧ (∀ e ∈ l, E e) ∧ List.length l = acc.length + e₁.length ∧
         ∀ c v, InT den c l v ↔ InT den c (acc.reverse ++ e₁) v ∨ InT den c (acc.reverse ++ e₂) v) := by
   intro e₁
@@ -5802,19 +5960,19 @@ theorem fuse_elements_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a
     intro e₂ acc _ _ ha
     cases e₂ with
     | nil =>
-      refine ⟨Term.list acc.reverse, ?_, Or.inr ⟨acc.reverse, rfl, fun e m => ha e (by simpa using m),
+      refine ⟨Term.list acc.reverse, fun m _ => ?_, Or.inr ⟨acc.reverse, rfl, fun e m => ha e (by simpa using m),
         by simp, fun c v => by simp⟩⟩
       rw [Elixir.Module.Types.Descr.«opt_tuple_fuse_elements/4».eq_def]
       simpa [Term.list] using reverse1_list acc
     | cons y ys =>
-      refine ⟨_, ?_, Or.inl rfl⟩
+      refine ⟨_, fun m _ => ?_, Or.inl rfl⟩
       rw [Elixir.Module.Types.Descr.«opt_tuple_fuse_elements/4».eq_def]
       simp
   | cons x xs ih =>
     intro e₂ acc h₁ h₂ ha
     cases e₂ with
     | nil =>
-      refine ⟨_, ?_, Or.inl rfl⟩
+      refine ⟨_, fun m _ => ?_, Or.inl rfl⟩
       rw [Elixir.Module.Types.Descr.«opt_tuple_fuse_elements/4».eq_def]
       simp
     | cons y ys =>
@@ -5824,10 +5982,10 @@ theorem fuse_elements_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a
       by_cases same : compareExact (fuel y x) y x = .eq
       · obtain ⟨r, run, out⟩ := ih ys (x :: acc) (fun e m => h₁ e (by simp [m])) (fun e m => h₂ e (by simp [m]))
           (fun e m => by rcases List.mem_cons.mp m with rfl | m; exact hx; exact ha e m)
-        refine ⟨r, ?_, ?_⟩
+        refine ⟨r, fun m hm => ?_, ?_⟩
         · rw [Elixir.Module.Types.Descr.«opt_tuple_fuse_elements/4».eq_def]
           simp [Erlang.erlang.«=:=/2», same]
-          simpa [Term.list] using run
+          simpa [Term.list] using run m hm
         · rcases out with rfl | ⟨l, rfl, hl, ll, sl⟩
           · exact Or.inl rfl
           refine Or.inr ⟨l, rfl, hl, by simp [ll]; omega, fun c v => ?_⟩
@@ -5838,20 +5996,20 @@ theorem fuse_elements_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a
           simp only [List.reverse_cons, List.append_assoc, List.singleton_append]
           rw [inT_same pr]
       · by_cases tails : compareExact (fuel (Term.list ys) (Term.list xs)) (Term.list ys) (Term.list xs) = .eq
-        · obtain ⟨f, rf, ef'⟩ := fu.fuse n hx₀ hy (fun h => same (Lynx.Term.compareExact_eq_symm h)) hm
+        · obtain ⟨f, rf, ef'⟩ := fu.fuseU n hx₀ hy (fun h => same (Lynx.Term.compareExact_eq_symm h))
           rcases ef' with rfl | ⟨hu, su⟩
-          · refine ⟨_, ?_, Or.inl rfl⟩
+          · refine ⟨_, fun m hm => ?_, Or.inl rfl⟩
             rw [Elixir.Module.Types.Descr.«opt_tuple_fuse_elements/4».eq_def]
             simp [Erlang.erlang.«=:=/2», same]
-            simp [tails, rf]
+            simp [tails, rf m hm]
           · have rev := reverse_list acc (f :: xs)
-            refine ⟨_, ?_, Or.inr ⟨acc.reverse ++ f :: xs, rfl, fun e m => ?_, by simp, fun c v => ?_⟩⟩
+            refine ⟨_, fun m hm => ?_, Or.inr ⟨acc.reverse ++ f :: xs, rfl, fun e m => ?_, by simp, fun c v => ?_⟩⟩
             · rw [Elixir.Module.Types.Descr.«opt_tuple_fuse_elements/4».eq_def]
               simp [Erlang.erlang.«=:=/2», same]
               simp only [Term.list] at rev
               have nf : Term.compareExact (Term.fuel f (.atom "false")) f (.atom "false") ≠ .eq ∧ Term.compareExact (Term.fuel f (.atom "nil")) f (.atom "nil") ≠ .eq := by
                 rcases ef.static hu with rfl | ⟨X, rfl, -⟩ | ⟨r₀, x₀, st₀, rfl⟩ <;> simp
-              simp [tails, rf, nf.1, nf.2, rev]
+              simp [tails, rf m hm, nf.1, nf.2, rev]
             · simp only [List.mem_append, List.mem_reverse, List.mem_cons] at m
               rcases m with m | rfl | m
               · exact ha e m
@@ -5860,10 +6018,20 @@ theorem fuse_elements_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a
             · exact union_one_index (Pairs.refl sameD_refl _)
                 (exact_pairs ef (fun e m => inc (h₁ e (by simp [m]))) (fun e m => (h₂ e (by simp [m])))
                   tails) su v
-        · refine ⟨_, ?_, Or.inl rfl⟩
+        · refine ⟨_, fun m _ => ?_, Or.inl rfl⟩
           rw [Elixir.Module.Types.Descr.«opt_tuple_fuse_elements/4».eq_def]
           simp [Erlang.erlang.«=:=/2», same]
           simp [tails]
+
+theorem fuse_elements_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (fu : FuseAt Ein E V den K)
+    {m : Nat} (hm : K ≤ m) (n : Int) :
+    ∀ (e₁ e₂ acc : List Term), (∀ e ∈ e₁, Ein e) →
+    (∀ e ∈ e₂, E e) → (∀ e ∈ acc, E e) → ∃ r,
+      Elixir.Module.Types.Descr.«opt_tuple_fuse_elements/4» (D m) (Term.list e₁) (Term.list e₂) (Term.list acc)
+        (.integer n) = .ok r ∧
+      (r = .atom "nil" ∨ ∃ l, r = Term.list l ∧ (∀ e ∈ l, E e) ∧ List.length l = acc.length + e₁.length ∧
+        ∀ c v, InT den c l v ↔ InT den c (acc.reverse ++ e₁) v ∨ InT den c (acc.reverse ++ e₂) v) :=
+  fun e₁ e₂ acc h₁ h₂ ha => let ⟨r, run, out⟩ := fuse_elements_semU ef inc fu n e₁ e₂ acc h₁ h₂ ha; ⟨r, run m hm, out⟩
 
 /-- A fused leaf, holding the values of both leaves. -/
 def FusedLeaf (E : Term → Prop) (den : Term → V → Prop) (t₁ : String) (l₁ : List Term) (t₂ : String) (l₂ : List Term) (r : Term) : Prop :=
@@ -5871,31 +6039,33 @@ def FusedLeaf (E : Term → Prop) (den : Term → V → Prop) (t₁ : String) (l
     (∀ e ∈ l, E e) ∧ l.length = l₁.length ∧ KeyOk r ∧ ∀ v, InT den (t₁ == "closed") l v ↔
       InT den (t₁ == "closed") l₁ v ∨ InT den (t₂ == "closed") l₂ v
 
-theorem fuse_leaf_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (fu : FuseAt Ein E V den K) {m : Nat}
-    (hm : K ≤ m) (k₁ k₂ : Int) (t₁ t₂ : String) (g₁ : t₁ = "open" ∨ t₁ = "closed")
+theorem fuse_leaf_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (fu : FuseAt Ein E V den K)
+    (k₁ k₂ : Int) (t₁ t₂ : String) (g₁ : t₁ = "open" ∨ t₁ = "closed")
     (l₁ l₂ : List Term) (h₁ : ∀ e ∈ l₁, Ein e) (h₂ : ∀ e ∈ l₂, E e) :
-    ∃ r, Elixir.Module.Types.Descr.«opt_tuple_fuse_leaf/2» (D m) (.tuple #[.integer k₁, .atom t₁, Term.list l₁])
-      (.tuple #[.integer k₂, .atom t₂, Term.list l₂]) = .ok r ∧ FusedLeaf E den t₁ l₁ t₂ l₂ r := by
+    ∃ r, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_tuple_fuse_leaf/2» (D m)
+      (.tuple #[.integer k₁, .atom t₁, Term.list l₁]) (.tuple #[.integer k₂, .atom t₂, Term.list l₂]) = .ok r) ∧ FusedLeaf E den t₁ l₁ t₂ l₂ r := by
   by_cases same : t₂ = t₁ ∧ l₁.length = l₂.length
   · obtain ⟨rfl, len⟩ := same
-    obtain ⟨r, run, out⟩ := fuse_elements_sem ef inc fu hm 3 l₁ l₂ [] h₁ h₂ (by simp)
+    obtain ⟨r, run, out⟩ := fuse_elements_semU ef inc fu 3 l₁ l₂ [] h₁ h₂ (by simp)
     rcases out with rfl | ⟨l, rfl, hl, ll, sl⟩
-    · refine ⟨_, ?_, Or.inl rfl⟩
+    · refine ⟨_, fun m hm => ?_, Or.inl rfl⟩
       unfold Elixir.Module.Types.Descr.«opt_tuple_fuse_leaf/2»
       simp [Erlang.erlang.«=:=/2», length_list, Erlang.erlang.«==/2», len, Erlang.erlang.«and/2»,
         Term.true]
+      have run := run m hm
       simp only [Term.list] at run
       simp [run]
     · obtain ⟨k, hk, key⟩ := leaf_new_key t₂ g₁ l
       have nf : Term.compareExact (Term.fuel (Term.list l) (.atom "false")) (Term.list l) (.atom "false") ≠ .eq ∧ Term.compareExact (Term.fuel (Term.list l) (.atom "nil")) (Term.list l) (.atom "nil") ≠ .eq := by
         cases l <;> simp [Term.list]
-      refine ⟨_, ?_, Or.inr ⟨k, l, rfl, hl, by simpa using ll, key, fun v => by simpa using sl (t₂ == "closed") v⟩⟩
+      refine ⟨_, fun m hm => ?_, Or.inr ⟨k, l, rfl, hl, by simpa using ll, key, fun v => by simpa using sl (t₂ == "closed") v⟩⟩
       unfold Elixir.Module.Types.Descr.«opt_tuple_fuse_leaf/2»
       simp [Erlang.erlang.«=:=/2», length_list, Erlang.erlang.«==/2», len, Erlang.erlang.«and/2»,
         Term.true]
+      have run := run m hm
       simp only [Term.list] at run
       simp [run, nf.1, nf.2, hk]
-  · refine ⟨_, ?_, Or.inl rfl⟩
+  · refine ⟨_, fun m _ => ?_, Or.inl rfl⟩
     unfold Elixir.Module.Types.Descr.«opt_tuple_fuse_leaf/2»
     by_cases tags : t₂ = t₁
     · subst tags
@@ -5936,13 +6106,13 @@ def ChainOk (E : Term → Prop) (den : Term → V → Prop) (ok : Term → Prop)
   r = .atom "nil" ∨ ∃ fused rest, r = .tuple #[fused, rest] ∧ TLit E fused ∧ Bdd ok rest ∧
     bsize rest < bsize b ∧ ∀ v, (valT E den v fused || eval (valT E den v) rest) = (eval (valT E den v) b || valT E den v leaf)
 
-theorem fuse_current (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (fu : FuseAt Ein E V den K) {m : Nat}
-    (hm : K ≤ m) {kL : Int} {tL : String} {lL : List Term} (gL : tL = "open" ∨ tL = "closed")
+theorem fuse_current (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (fu : FuseAt Ein E V den K)
+    {kL : Int} {tL : String} {lL : List Term} (gL : tL = "open" ∨ tL = "closed")
     (hL : ∀ e ∈ lL, E e) {cur : Term} (hc : TLit Ein cur) :
-    ∃ r, Elixir.Module.Types.Descr.«opt_tuple_fuse_leaf/2» (D m) cur (.tuple #[.integer kL, .atom tL, Term.list lL]) =
-      .ok r ∧ (r = .atom "nil" ∨ (TLit E r ∧ ∀ v, valT E den v r = (valT E den v cur || valT E den v (.tuple #[.integer kL, .atom tL, Term.list lL])))) := by
+    ∃ r, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_tuple_fuse_leaf/2» (D m) cur
+      (.tuple #[.integer kL, .atom tL, Term.list lL]) = .ok r) ∧ (r = .atom "nil" ∨ (TLit E r ∧ ∀ v, valT E den v r = (valT E den v cur || valT E den v (.tuple #[.integer kL, .atom tL, Term.list lL])))) := by
   obtain ⟨⟨⟨k, t, l, rfl, g, hl⟩, nt⟩, kc⟩ := hc
-  obtain ⟨r, run, out⟩ := fuse_leaf_sem ef inc fu hm k kL t tL g l lL hl hL
+  obtain ⟨r, run, out⟩ := fuse_leaf_sem ef inc fu k kL t tL g l lL hl hL
   refine ⟨r, run, ?_⟩
   rcases out with rfl | ⟨k', l', rfl, hl', len, key, sem⟩
   · exact Or.inl rfl
@@ -5957,17 +6127,17 @@ theorem fuse_current (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (fu
     | nil => rfl
     | cons _ _ => simp at len
 
-theorem fuse_chain_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (fu : FuseAt Ein E V den K) {m : Nat}
-    (hm : K ≤ m) {kL : Int} {tL : String} {lL : List Term}
+theorem fuse_chain_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (fu : FuseAt Ein E V den K)
+    {kL : Int} {tL : String} {lL : List Term}
     (gL : tL = "open" ∨ tL = "closed") (hL : ∀ e ∈ lL, E e) :
     ∀ (limit : Nat) (ok : Term → Prop) (b : Term), Bdd ok b → (∀ t, ok t → TLit Ein t) → ∃ r,
-      Elixir.Module.Types.Descr.«opt_tuple_fuse_chain/3» (D m) b (.tuple #[.integer kL, .atom tL, Term.list lL])
-        (.integer (limit : Int)) = .ok r ∧ ChainOk E den ok b (.tuple #[.integer kL, .atom tL, Term.list lL]) r := by
+      (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_tuple_fuse_chain/3» (D m) b
+        (.tuple #[.integer kL, .atom tL, Term.list lL]) (.integer (limit : Int)) = .ok r) ∧ ChainOk E den ok b (.tuple #[.integer kL, .atom tL, Term.list lL]) r := by
   intro limit
   induction limit with
   | zero =>
     intro ok b _ _
-    refine ⟨_, ?_, Or.inl rfl⟩
+    refine ⟨_, fun m _ => ?_, Or.inl rfl⟩
     rw [Elixir.Module.Types.Descr.«opt_tuple_fuse_chain/3».eq_def]
     simp
   | succ n ih =>
@@ -5976,49 +6146,49 @@ theorem fuse_chain_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (
     have nz' : (n : Int) + 1 ≠ 0 := by omega
     have sub : Erlang.erlang.«-/2» (.integer ((n + 1 : Nat) : Int)) (.integer 1) = .ok (.integer (n : Int)) := by
       rw [Erlang.erlang.«-/2_integers»]; congr 2; omega
-    have atomCase : ∀ s : String, Elixir.Module.Types.Descr.«opt_tuple_fuse_chain/3» (D m) (.atom s)
+    have atomCase : ∀ m (s : String), Elixir.Module.Types.Descr.«opt_tuple_fuse_chain/3» (D m) (.atom s)
         (.tuple #[.integer kL, .atom tL, Term.list lL]) (.integer ((n + 1 : Nat) : Int)) = .ok (.atom "nil") := by
-      intro s
+      intro m s
       rw [Elixir.Module.Types.Descr.«opt_tuple_fuse_chain/3».eq_def]
       split <;> first | rfl | simp_all
     rcases wb.shape with rfl | rfl | ⟨k, x, y, rfl⟩ | ⟨h, lit, c, u, d, rfl⟩
-    · exact ⟨_, atomCase _, Or.inl rfl⟩
-    · exact ⟨_, atomCase _, Or.inl rfl⟩
+    · exact ⟨_, fun m _ => atomCase m _, Or.inl rfl⟩
+    · exact ⟨_, fun m _ => atomCase m _, Or.inl rfl⟩
     · have hc := lits _ (Bdd.leaf_iff.mp wb)
-      obtain ⟨r, run, out⟩ := fuse_current ef inc fu hm gL hL hc
-      have run' : Elixir.Module.Types.Descr.«opt_tuple_fuse_leaf/2» (D m) (.tuple ⟨[.integer k, x, y]⟩)
+      obtain ⟨r, run, out⟩ := fuse_current ef inc fu gL hL hc
+      have run' : ∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_tuple_fuse_leaf/2» (D m) (.tuple ⟨[.integer k, x, y]⟩)
           (.tuple #[.integer kL, .atom tL, Term.list lL]) = .ok r := run
       rcases out with rfl | ⟨okr, sr⟩
-      · refine ⟨_, ?_, Or.inl rfl⟩
+      · refine ⟨_, fun m hm => ?_, Or.inl rfl⟩
         rw [Elixir.Module.Types.Descr.«opt_tuple_fuse_chain/3».eq_def]
-        simp [nz', run', isMember]
+        simp [nz', run' m hm, isMember]
       · have nf : Term.compareExact (Term.fuel r (.atom "false")) r (.atom "false") ≠ .eq ∧ Term.compareExact (Term.fuel r (.atom "nil")) r (.atom "nil") ≠ .eq := by
           obtain ⟨⟨⟨_, _, _, rfl, -⟩, -⟩, -⟩ := okr
           simp
-        refine ⟨_, ?_, Or.inr ⟨r, .atom "bdd_bot", rfl, okr, Bdd.bot, by simp [bsize_atom, bsize_leaf],
+        refine ⟨_, fun m hm => ?_, Or.inr ⟨r, .atom "bdd_bot", rfl, okr, Bdd.bot, by simp [bsize_atom, bsize_leaf],
           fun v => by simp [sr v, eval]⟩⟩
         rw [Elixir.Module.Types.Descr.«opt_tuple_fuse_chain/3».eq_def]
-        simp [nz', run', isMember, nf.1, nf.2]
+        simp [nz', run' m hm, isMember, nf.1, nf.2]
     · obtain ⟨isLeaf, okl, hc, hu, hd⟩ := Bdd.node_iff.mp wb
       by_cases shape : c = .atom "bdd_top" ∧ d = .atom "bdd_bot"
       · obtain ⟨rfl, rfl⟩ := shape
         have hlit := lits _ okl
-        obtain ⟨r, run, out⟩ := fuse_current ef inc fu hm gL hL hlit
+        obtain ⟨r, run, out⟩ := fuse_current ef inc fu gL hL hlit
         rcases out with rfl | ⟨okr, sr⟩
         · obtain ⟨r', run', out'⟩ := ih (Above ok lit) u hu (fun t ht => lits t ht.1)
           rcases out' with rfl | ⟨fused, rest, rfl, okf, wrest, srest, semr⟩
-          · refine ⟨_, ?_, Or.inl rfl⟩
+          · refine ⟨_, fun m hm => ?_, Or.inl rfl⟩
             rw [Elixir.Module.Types.Descr.«opt_tuple_fuse_chain/3».eq_def]
             simp [nz']
-            rw [run]
-            simp [run']
+            rw [run m hm]
+            simp [run' m hm]
           · by_cases bot : rest = .atom "bdd_bot"
             · subst bot
-              refine ⟨_, ?_, Or.inr ⟨fused, lit, rfl, okf, ?_, ?_, fun v => ?_⟩⟩
+              refine ⟨_, fun m hm => ?_, Or.inr ⟨fused, lit, rfl, okf, ?_, ?_, fun v => ?_⟩⟩
               · rw [Elixir.Module.Types.Descr.«opt_tuple_fuse_chain/3».eq_def]
                 simp [nz']
-                rw [run]
-                simp [run']
+                rw [run m hm]
+                simp [run' m hm]
               · obtain ⟨k', x', y', rfl⟩ := isLeaf
                 exact Bdd.leaf_iff.mpr okl
               · obtain ⟨k', x', y', rfl⟩ := isLeaf
@@ -6032,12 +6202,12 @@ theorem fuse_chain_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (
                   cases valT E den v (.tuple #[.integer kL, .atom tL, Term.list lL]) <;> simp
             · obtain ⟨hn, runn⟩ := node_new lit (.atom "bdd_top") rest (.atom "bdd_bot") isLeaf (Bdd.top (ok := ok))
                 wrest (Bdd.bot (ok := ok))
-              refine ⟨_, ?_, Or.inr ⟨fused, .tuple #[.integer hn, lit, .atom "bdd_top", rest, .atom "bdd_bot"], rfl,
+              refine ⟨_, fun m hm => ?_, Or.inr ⟨fused, .tuple #[.integer hn, lit, .atom "bdd_top", rest, .atom "bdd_bot"], rfl,
                 okf, Bdd.node_iff.mpr ⟨isLeaf, okl, Bdd.top, wrest, Bdd.bot⟩, ?_, fun v => ?_⟩⟩
               · rw [Elixir.Module.Types.Descr.«opt_tuple_fuse_chain/3».eq_def]
                 simp [nz']
-                rw [run]
-                simp [run']
+                rw [run m hm]
+                simp [run' m hm]
                 rw [runn]
                 rfl
               · simp [bsize_node, bsize_atom] at srest ⊢; omega
@@ -6049,15 +6219,15 @@ theorem fuse_chain_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (
         · have nf : Term.compareExact (Term.fuel r (.atom "false")) r (.atom "false") ≠ .eq ∧ Term.compareExact (Term.fuel r (.atom "nil")) r (.atom "nil") ≠ .eq := by
             obtain ⟨⟨⟨_, _, _, rfl, -⟩, -⟩, -⟩ := okr
             simp
-          refine ⟨_, ?_, Or.inr ⟨r, u, rfl, okr, hu.mono fun t ht => ht.1, by simp [bsize_node, bsize_atom],
+          refine ⟨_, fun m hm => ?_, Or.inr ⟨r, u, rfl, okr, hu.mono fun t ht => ht.1, by simp [bsize_node, bsize_atom],
             fun v => ?_⟩⟩
           · rw [Elixir.Module.Types.Descr.«opt_tuple_fuse_chain/3».eq_def]
             simp [nz']
-            rw [run]
+            rw [run m hm]
             simp [nf.1, nf.2]
           · simp only [eval, sr v]
             cases valT E den v lit <;> cases eval (valT E den v) u <;> cases valT E den v (.tuple #[.integer kL, .atom tL, Term.list lL]) <;> rfl
-      · refine ⟨_, ?_, Or.inl rfl⟩
+      · refine ⟨_, fun m _ => ?_, Or.inl rfl⟩
         rw [Elixir.Module.Types.Descr.«opt_tuple_fuse_chain/3».eq_def]
         split
         · rename_i e; simp at e; omega
@@ -6122,58 +6292,58 @@ theorem leafT_of_ok {t : Term} (h : TLit E t) : LeafT E t := by
   obtain ⟨⟨⟨k, tag, l, rfl, g, hl⟩, -⟩, key⟩ := h
   exact ⟨k, tag, l, rfl, g, hl, key⟩
 
-theorem union_leaf_step (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (fu : FuseAt Ein E V den K) {m : Nat}
-    (hm : K ≤ m) (b leaf : Term) (wb : Bdd (TLit Ein) b)
+theorem union_leaf_step (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (fu : FuseAt Ein E V den K)
+    (b leaf : Term) (wb : Bdd (TLit Ein) b)
     (hleaf : LeafT E leaf)
     (ih : ∀ b' leaf', bsize b' < bsize b → Bdd (TLit Ein) b' → LeafT E leaf' → ∃ r,
-      Elixir.Module.Types.Descr.«opt_tuple_union_leaf/2» (D m) b' leaf' = .ok r ∧ TField E r ∧
+      (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_tuple_union_leaf/2» (D m) b' leaf' = .ok r) ∧ TField E r ∧
         ∀ v, denTF E den r v = (eval (valT E den v) b' || valT E den v leaf')) : ∃ r,
-      Elixir.Module.Types.Descr.«opt_tuple_union_leaf/2» (D m) b leaf = .ok r ∧ TField E r ∧
+      (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_tuple_union_leaf/2» (D m) b leaf = .ok r) ∧ TField E r ∧
         ∀ v, denTF E den r v = (eval (valT E den v) b || valT E den v leaf) := by
   have hleaf' := hleaf
   obtain ⟨k, t, l, rfl, g, hl, -⟩ := hleaf
-  obtain ⟨c, runc, okc⟩ := fuse_chain_sem ef inc fu hm g hl 64 (TLit Ein) b wb (fun _ h => h)
-  have runc' : Elixir.Module.Types.Descr.«opt_tuple_fuse_chain/3» (D m) b (.tuple #[.integer k, .atom t, Term.list l])
-      (.integer 64) = .ok c := by simpa using runc
+  obtain ⟨c, runc, okc⟩ := fuse_chain_sem ef inc fu g hl 64 (TLit Ein) b wb (fun _ h => h)
+  have runc' : ∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_tuple_fuse_chain/3» (D m) b
+      (.tuple #[.integer k, .atom t, Term.list l]) (.integer 64) = .ok c := fun m hm => by simpa using runc m hm
   rcases okc with rfl | ⟨fused, rest, rfl, okf, wrest, srest, semc⟩
   · have wbE : Bdd (TLit E) b := wb.mono fun _ => TLit.mono fun _ => inc
     obtain ⟨r, hr, fr, sr⟩ := tuple_union_field (Or.inr wbE) hleaf'.field
-    refine ⟨r, ?_, fr, fun v => by rw [sr v, denTF_bdd wbE, hleaf'.val]⟩
+    refine ⟨r, fun m hm => ?_, fr, fun v => by rw [sr v, denTF_bdd wbE, hleaf'.val]⟩
     rw [Elixir.Module.Types.Descr.«opt_tuple_union_leaf/2».eq_def]
-    simp [runc', hr]
+    simp [runc' m hm, hr]
   · by_cases bot : rest = .atom "bdd_bot"
     · subst bot
       have wf : Bdd (TLit E) fused := by
         obtain ⟨⟨⟨kf, tf, lf, rfl, gf, hlf⟩, nt⟩, key⟩ := okf
         exact Bdd.leaf_iff.mpr ⟨⟨⟨kf, tf, lf, rfl, gf, hlf⟩, nt⟩, key⟩
-      refine ⟨fused, ?_, Or.inr wf, fun v => ?_⟩
+      refine ⟨fused, fun m hm => ?_, Or.inr wf, fun v => ?_⟩
       · rw [Elixir.Module.Types.Descr.«opt_tuple_union_leaf/2».eq_def]
-        simp [runc']
+        simp [runc' m hm]
       · have := semc v
         rw [denTF_bdd wf]
         obtain ⟨⟨⟨kf, _, _, rfl, -⟩, -⟩, -⟩ := okf
         simpa [eval] using this
     · obtain ⟨r, hr, fr, sr⟩ := ih rest fused srest wrest (leafT_of_ok okf)
-      refine ⟨r, ?_, fr, fun v => ?_⟩
+      refine ⟨r, fun m hm => ?_, fr, fun v => ?_⟩
       · rw [Elixir.Module.Types.Descr.«opt_tuple_union_leaf/2».eq_def]
-        simp [runc', hr]
+        simp [runc' m hm, hr m hm]
       · rw [sr v, ← semc v]
         cases valT E den v fused <;> cases eval (valT E den v) rest <;> rfl
 
 /-- `opt_tuple_union_leaf/2` adds a leaf to a union, fusing it with the leaves it can. -/
-theorem union_leaf_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (fu : FuseAt Ein E V den K) {m : Nat}
-    (hm : K ≤ m) : ∀ (n : Nat) (b leaf : Term), bsize b ≤ n →
+theorem union_leaf_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (fu : FuseAt Ein E V den K) :
+    ∀ (n : Nat) (b leaf : Term), bsize b ≤ n →
     Bdd (TLit Ein) b → LeafT E leaf → ∃ r,
-      Elixir.Module.Types.Descr.«opt_tuple_union_leaf/2» (D m) b leaf = .ok r ∧ TField E r ∧
+      (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_tuple_union_leaf/2» (D m) b leaf = .ok r) ∧ TField E r ∧
         ∀ v, denTF E den r v = (eval (valT E den v) b || valT E den v leaf) := by
   intro n
   induction n with
   | zero =>
     intro b leaf sz wb hl
-    exact union_leaf_step ef inc fu hm b leaf wb hl fun b' _ lt => by omega
+    exact union_leaf_step ef inc fu b leaf wb hl fun b' _ lt => by omega
   | succ n ih =>
     intro b leaf sz wb hl
-    exact union_leaf_step ef inc fu hm b leaf wb hl fun b' leaf' lt wb' hl' => ih b' leaf' (by omega) wb' hl'
+    exact union_leaf_step ef inc fu b leaf wb hl fun b' leaf' lt wb' hl' => ih b' leaf' (by omega) wb' hl'
 
 theorem TField.shape {x : Term} (h : TField E x) :
     x = .atom "bdd_top" ∨ x = .atom "bdd_bot" ∨ LeafT E x ∨
@@ -6190,39 +6360,40 @@ theorem TField.shape {x : Term} (h : TField E x) :
   · exact Or.inr (Or.inr (Or.inl (leafT_of_ok (Bdd.leaf_iff.mp w))))
   · exact Or.inr (Or.inr (Or.inr ⟨hh, lit, c, u, d, rfl, w⟩))
 
-theorem via_tuple_union {m : Nat} {x y : Term} (hx : TField E x) (hy : TField E y)
-    (e : Elixir.Module.Types.Descr.«opt_tuple_union/2» (D m) x y = Elixir.Module.Types.Descr.«tuple_union/2» x y) :
-    ∃ r, Elixir.Module.Types.Descr.«opt_tuple_union/2» (D m) x y = .ok r ∧ TField E r ∧
+theorem via_tuple_union {x y : Term} (hx : TField E x) (hy : TField E y)
+    (e : ∀ m, Elixir.Module.Types.Descr.«opt_tuple_union/2» (D m) x y = Elixir.Module.Types.Descr.«tuple_union/2» x y) :
+    ∃ r, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_tuple_union/2» (D m) x y = .ok r) ∧ TField E r ∧
       ∀ v, denTF E den r v = (denTF E den x v || denTF E den y v) := by
   obtain ⟨r, hr, fr, sr⟩ := tuple_union_field hx hy
-  exact ⟨r, by rw [e, hr], fr, sr⟩
+  exact ⟨r, fun m _ => by rw [e, hr], fr, sr⟩
 
 /-- Optimized unions of tuple types of element types hold the tuples of either. -/
-theorem opt_tuple_union_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (fu : FuseAt Ein E V den K)
-    {m : Nat} (hm : K ≤ m) {x y : Term} (hx₀ : TField Ein x) (hy₀ : TField Ein y) :
-    ∃ r, Elixir.Module.Types.Descr.«opt_tuple_union/2» (D m) x y = .ok r ∧ TField E r ∧
+theorem opt_tuple_union_semU (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (fu : FuseAt Ein E V den K)
+    {x y : Term} (hx₀ : TField Ein x) (hy₀ : TField Ein y) :
+    ∃ r, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_tuple_union/2» (D m) x y = .ok r) ∧ TField E r ∧
       ∀ v, denTF E den r v = (denTF E den x v || denTF E den y v) := by
   have up : ∀ t, TLit Ein t → TLit E t := fun _ => TLit.mono fun _ => inc
   have hx : TField E x := OField.mono up hx₀
   have hy : TField E y := OField.mono up hy₀
   have leafNode : ∀ {a b : Term}, LeafT E a → Bdd (TLit Ein) b → ∃ r,
-      Elixir.Module.Types.Descr.«opt_tuple_union_leaf/2» (D m) b a = .ok r ∧ TField E r ∧
+      (∀ m, K ≤ m → Elixir.Module.Types.Descr.«opt_tuple_union_leaf/2» (D m) b a = .ok r) ∧ TField E r ∧
         ∀ v, denTF E den r v = (denTF E den b v || denTF E den a v) := by
     intro a b ha wb
-    obtain ⟨r, hr, fr, sr⟩ := union_leaf_sem ef inc fu (m := m) hm _ b a (Nat.le_refl _) wb ha
+    obtain ⟨r, hr, fr, sr⟩ := union_leaf_sem ef inc fu _ b a (Nat.le_refl _) wb ha
     exact ⟨r, hr, fr, fun v => by rw [sr v, denTF_bdd (wb.mono up), ha.val]⟩
   rcases hx₀.shape with rfl | rfl | ⟨k₁, t₁, l₁, rfl, g₁, h₁, key₁⟩ | ⟨h₁, a₁, c₁, u₁, d₁, rfl, w₁⟩ <;>
     rcases hy₀.shape with rfl | rfl | ⟨k₂, t₂, l₂, rfl, g₂, h₂, key₂⟩ | ⟨h₂, a₂, c₂, u₂, d₂, rfl, w₂⟩
   all_goals first
-    | exact via_tuple_union hx hy (by unfold Elixir.Module.Types.Descr.«opt_tuple_union/2»; rfl)
+    | exact via_tuple_union hx hy (fun _ => by unfold Elixir.Module.Types.Descr.«opt_tuple_union/2»; rfl)
     | (apply via_tuple_union hx hy
+       intro _
        unfold Elixir.Module.Types.Descr.«opt_tuple_union/2»
        simp only [leaf_guard, node_ne3, ite_false]
        done)
     | skip
   · by_cases same : compareExact (fuel (.tuple #[.integer k₂, .atom t₂, Term.list l₂]) (.tuple #[.integer k₁, .atom t₁, Term.list l₁])) (.tuple #[.integer k₂, .atom t₂, Term.list l₂])
         (.tuple #[.integer k₁, .atom t₁, Term.list l₁]) = .eq
-    · refine ⟨_, by unfold Elixir.Module.Types.Descr.«opt_tuple_union/2»; simp only [leaf_guard, ite_eq_left same]; rfl,
+    · refine ⟨_, fun _ _ => by unfold Elixir.Module.Types.Descr.«opt_tuple_union/2»; simp only [leaf_guard, ite_eq_left same]; rfl,
         hx, fun v => by rw [denTF_exact hx hy same, Bool.or_self]⟩
     have h₁E : ∀ e ∈ l₁, E e := fun e me => inc (h₁ e me)
     have h₂E : ∀ e ∈ l₂, E e := fun e me => inc (h₂ e me)
@@ -6230,15 +6401,15 @@ theorem opt_tuple_union_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E
     have ly : LeafT E (.tuple #[.integer k₂, .atom t₂, Term.list l₂]) := ⟨k₂, t₂, l₂, rfl, g₂, h₂E, key₂⟩
     have e₁ := fun v => vT_lit ef (v := v) (k := k₁) g₁ h₁E
     have e₂ := fun v => vT_lit ef (v := v) (k := k₂) g₂ h₂E
-    obtain ⟨res, run, sok⟩ := strategy_sem ef hm t₁ t₂ g₁ g₂ l₁ l₂ h₁E h₂E
-    have form := strategy_form ef hm t₁ t₂ g₁ g₂ l₁ l₂ h₁E h₂E run
+    obtain ⟨res, run, sok⟩ := strategy_sem ef t₁ t₂ g₁ g₂ l₁ l₂ h₁E h₂E
+    have form := strategy_form ef (Nat.le_refl K) t₁ t₂ g₁ g₂ l₁ l₂ h₁E h₂E (run K (Nat.le_refl K))
     rcases form with rfl | ⟨j, d₁, d₂, rfl⟩ | rfl | rfl | rfl
     · exact absurd rfl sok.1
     · obtain ⟨rfl, a₁, b₁, a₂, b₂, rfl, rfl, rfl, pa, pb, nd⟩ := sok.2.1 _ _ _ rfl
       have hd₁ : Ein d₁ := h₁ d₁ (by simp)
       have hd₂ : E d₂ := h₂E d₂ (by simp)
       obtain ⟨u₀, hu₀, ru₀, su₀⟩ := ef.union (inc hd₁) hd₂
-      obtain ⟨f, rf, out⟩ := fu.fuse 3 hd₁ hd₂ nd hm
+      obtain ⟨f, rf, out⟩ := fu.fuseU 3 hd₁ hd₂ nd
       -- the fused element, or the union when fusing fails
       obtain ⟨u, hu, su, hcase⟩ : ∃ u, E u ∧ (∀ v, den u v ↔ den d₁ v ∨ den d₂ v) ∧
           ((f = .atom "nil" ∧ u = u₀) ∨
@@ -6259,27 +6430,27 @@ theorem opt_tuple_union_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E
       rw [set_mid] at rep
       obtain ⟨k, hk, key⟩ := leaf_new_key t₁ g₁ (a₁ ++ u :: b₁)
       have hres : LeafT E (Term.tuple #[Term.integer k, Term.atom t₁, Term.list (a₁ ++ u :: b₁)]) := ⟨k, t₁, _, rfl, g₁, elems, key⟩
-      refine ⟨_, ?_, hres.field, fun v => ?_⟩
+      refine ⟨_, fun m hm => ?_, hres.field, fun v => ?_⟩
       · unfold Elixir.Module.Types.Descr.«opt_tuple_union/2»
-        simp only [run, Lynx.Except.ok_bind]
+        simp only [run m hm, Lynx.Except.ok_bind]
         rcases hcase with ⟨rfl, rfl⟩ | ⟨rfl, nf⟩
-        · simp [isMember, rf, ru₀ m hm, rep, hk, Erlang.erlang.«=:=/2», same]
-        · simp [isMember, rf, nf.1, nf.2, rep, hk, Erlang.erlang.«=:=/2», same]
+        · simp [isMember, rf m hm, ru₀ m hm, rep, hk, Erlang.erlang.«=:=/2», same]
+        · simp [isMember, rf m hm, nf.1, nf.2, rep, hk, Erlang.erlang.«=:=/2», same]
       · apply Bool.eq_iff_iff.mpr
         rw [hres.val, lx.val, ly.val, vT_lit ef g₁ elems, Bool.or_eq_true, e₁ v, e₂ v]
         exact union_one_index pa pb su v
-    · refine ⟨_, by unfold Elixir.Module.Types.Descr.«opt_tuple_union/2»; simp [Erlang.erlang.«=:=/2», same, run], ly.field, fun v => ?_⟩
+    · refine ⟨_, fun m hm => by unfold Elixir.Module.Types.Descr.«opt_tuple_union/2»; simp [Erlang.erlang.«=:=/2», same, run m hm], ly.field, fun v => ?_⟩
       rw [lx.val, ly.val]
       by_cases hx' : valT E den v (.tuple #[.integer k₁, .atom t₁, Term.list l₁]) = Bool.true
       · rw [hx', (e₂ v).mpr (sok.2.2.1 rfl v ((e₁ v).mp hx'))]; rfl
       · simp only [Bool.not_eq_true] at hx'; rw [hx']; rfl
-    · refine ⟨_, by unfold Elixir.Module.Types.Descr.«opt_tuple_union/2»; simp [Erlang.erlang.«=:=/2», same, run], lx.field, fun v => ?_⟩
+    · refine ⟨_, fun m hm => by unfold Elixir.Module.Types.Descr.«opt_tuple_union/2»; simp [Erlang.erlang.«=:=/2», same, run m hm], lx.field, fun v => ?_⟩
       rw [lx.val, ly.val]
       by_cases hy' : valT E den v (.tuple #[.integer k₂, .atom t₂, Term.list l₂]) = Bool.true
       · rw [hy', (e₁ v).mpr (sok.2.2.2 rfl v ((e₂ v).mp hy'))]; rfl
       · simp only [Bool.not_eq_true] at hy'; rw [hy', Bool.or_false]
-    · have o₁ : ¬(t₁ = "open" ∧ l₁ = []) := fun h => strategy_top_none (D m) t₁ t₂ g₁ g₂ l₁ l₂ (Or.inl h) run
-      have o₂ : ¬(t₂ = "open" ∧ l₂ = []) := fun h => strategy_top_none (D m) t₁ t₂ g₁ g₂ l₁ l₂ (Or.inr h) run
+    · have o₁ : ¬(t₁ = "open" ∧ l₁ = []) := fun h => strategy_top_none (D K) t₁ t₂ g₁ g₂ l₁ l₂ (Or.inl h) (run K (Nat.le_refl K))
+      have o₂ : ¬(t₂ = "open" ∧ l₂ = []) := fun h => strategy_top_none (D K) t₁ t₂ g₁ g₂ l₁ l₂ (Or.inr h) (run K (Nat.le_refl K))
       have notTop : ∀ {leaf : Term} {k : Int} {t : String} {l : List Term}, leaf = .tuple #[.integer k, .atom t, Term.list l] →
           ¬(t = "open" ∧ l = []) → LeafT E leaf → Bdd (TLit E) leaf := by
         intro leaf k t l e o hl
@@ -6292,20 +6463,27 @@ theorem opt_tuple_union_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E
       have w₁ := notTop rfl o₁ lx
       have w₂ := notTop rfl o₂ ly
       obtain ⟨r, hr, okr, semr⟩ := union_ok w₁ w₂
-      refine ⟨r, ?_, Or.inr (okr _ w₁ w₂), fun v => ?_⟩
+      refine ⟨r, fun m hm => ?_, Or.inr (okr _ w₁ w₂), fun v => ?_⟩
       · unfold Elixir.Module.Types.Descr.«opt_tuple_union/2»
-        simp [Erlang.erlang.«=:=/2», same, run, hr]
+        simp [Erlang.erlang.«=:=/2», same, run m hm, hr]
       · rw [denTF_bdd (okr _ w₁ w₂), denTF_bdd w₁, denTF_bdd w₂, semr _ (valT_resp v)]
   · obtain ⟨r, hr, fr, sr⟩ := leafNode ⟨k₁, t₁, l₁, rfl, g₁, fun e me => inc (h₁ e me), key₁⟩ w₂
-    refine ⟨r, ?_, fr, fun v => by rw [sr v, Bool.or_comm]⟩
+    refine ⟨r, fun m hm => ?_, fr, fun v => by rw [sr v, Bool.or_comm]⟩
     unfold Elixir.Module.Types.Descr.«opt_tuple_union/2»
     simp only [leaf_guard, node_ne3, ite_false]
-    exact hr
+    exact hr m hm
   · obtain ⟨r, hr, fr, sr⟩ := leafNode ⟨k₂, t₂, l₂, rfl, g₂, fun e me => inc (h₂ e me), key₂⟩ w₁
-    refine ⟨r, ?_, fr, sr⟩
+    refine ⟨r, fun m hm => ?_, fr, sr⟩
     unfold Elixir.Module.Types.Descr.«opt_tuple_union/2»
     simp only []
-    exact hr
+    exact hr m hm
+
+/-- Optimized unions of tuple types of element types hold the tuples of either, at a call depth. -/
+theorem opt_tuple_union_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (fu : FuseAt Ein E V den K)
+    {m : Nat} (hm : K ≤ m) {x y : Term} (hx₀ : TField Ein x) (hy₀ : TField Ein y) :
+    ∃ r, Elixir.Module.Types.Descr.«opt_tuple_union/2» (D m) x y = .ok r ∧ TField E r ∧
+      ∀ v, denTF E den r v = (denTF E den x v || denTF E den y v) :=
+  let ⟨r, run, rest⟩ := opt_tuple_union_semU ef inc fu hx₀ hy₀; ⟨r, run m hm, rest⟩
 
 end Elixir.STTDescrProofsTest.Nest
 
@@ -6333,59 +6511,60 @@ theorem EF.empty_pub (ef : EF nd E V den tl K) {a : Term} (ha : E a) :
     ∃ b : Bool, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«empty?/1» (D m) a = .ok (boolAtom b)) ∧
       (b = Bool.true ↔ ∀ v, ¬den a v) := ef.optBase.empty_pub ha
 
-theorem opt_tuple_funG {n : Nat} (hn : K ≤ n + 1) {a b : Term} (ha : Ein a) (hb : Ein b)
+theorem opt_tuple_funG {a b : Term} (ha : Ein a) (hb : Ein b)
     (S : List (Term × Term)) (oa : OptIAt Ein Ein E V den K S) :
     ∃ c, E c ∧ (∀ v, den c v ↔ den a v ∧ den b v) ∧
-      Lynx.Dispatcher.pure (D (n + 2)) (optTupleIFun (.map S)) #[a, b] = .ok c := by
-  obtain ⟨c, hc, run, sem⟩ := oa.opt_inter ha hb hn
-  refine ⟨c, hc, sem, ?_⟩
+      ∀ n, K ≤ n + 1 → Lynx.Dispatcher.pure (D (n + 2)) (optTupleIFun (.map S)) #[a, b] = .ok c := by
+  obtain ⟨c, hc, run, sem⟩ := oa.opt_interU ha hb
+  refine ⟨c, hc, sem, fun n hn => ?_⟩
   rw [optTupleIFun, Erlang.program.«Elixir.Module.Types.Descr:-opt_tuple_leaf_intersection/3-fun-0-/2».pure]
-  simpa [Elixir.Module.Types.Descr.«-opt_tuple_leaf_intersection/3-fun-0-/3»] using run
+  simpa [Elixir.Module.Types.Descr.«-opt_tuple_leaf_intersection/3-fun-0-/3»] using run (n + 1) hn
 
 /-- Element intersections that are never empty, or the `:empty` throw when one of them is. -/
-theorem zip_ne_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {n : Nat} (hn : K ≤ n + 1)
+theorem zip_ne_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a)
     (S : List (Term × Term)) (oa : OptIAt Ein Ein E V den K S) :
     ∀ (l₁ : List Term), (∀ e ∈ l₁, Ein e) → ∀ (l₂ : List Term), (∀ e ∈ l₂, Ein e) → ∀ acc : List Term,
-      (∃ r : List Term, Elixir.Module.Types.Descr.«zip_non_empty_intersection!/4» (D (n + 2)) (Term.list l₁)
-          (Term.list l₂) (Term.list acc) (optTupleIFun (Term.map S)) = .ok (Term.list (acc.reverse ++ r)) ∧
+      (∃ r : List Term, (∀ n, K ≤ n + 1 → Elixir.Module.Types.Descr.«zip_non_empty_intersection!/4» (D (n + 2))
+          (Term.list l₁) (Term.list l₂) (Term.list acc) (optTupleIFun (Term.map S)) = .ok (Term.list (acc.reverse ++ r))) ∧
         (∀ e ∈ r, E e) ∧ r.length = max l₁.length l₂.length ∧
         ∀ v, InT den Bool.false r v ↔ InT den Bool.false l₁ v ∧ InT den Bool.false l₂ v) ∨
-      (Elixir.Module.Types.Descr.«zip_non_empty_intersection!/4» (D (n + 2)) (Term.list l₁)
-          (Term.list l₂) (Term.list acc) (optTupleIFun (.map S)) = .error (.throw (.atom "empty")) ∧
+      ((∀ n, K ≤ n + 1 → Elixir.Module.Types.Descr.«zip_non_empty_intersection!/4» (D (n + 2)) (Term.list l₁)
+          (Term.list l₂) (Term.list acc) (optTupleIFun (.map S)) = .error (.throw (.atom "empty"))) ∧
         ∀ v, InT den Bool.false l₁ v → InT den Bool.false l₂ v → False) := by
   intro l₁
   induction l₁ with
   | nil =>
     intro _ l₂ h₂ acc
-    refine Or.inl ⟨l₂, ?_, fun e me => inc (h₂ e me), by simp, fun v => by simp [InT.open_nil]⟩
+    refine Or.inl ⟨l₂, fun n _ => ?_, fun e me => inc (h₂ e me), by simp, fun v => by simp [InT.open_nil]⟩
     unfold Elixir.Module.Types.Descr.«zip_non_empty_intersection!/4»
     exact reverse_list acc l₂
   | cons x xs ih =>
     intro h₁ l₂ h₂ acc
     cases l₂ with
     | nil =>
-      refine Or.inl ⟨x :: xs, ?_, fun e me => inc (h₁ e me), by simp, fun v => by simp [InT.open_nil]⟩
+      refine Or.inl ⟨x :: xs, fun n _ => ?_, fun e me => inc (h₁ e me), by simp, fun v => by simp [InT.open_nil]⟩
       unfold Elixir.Module.Types.Descr.«zip_non_empty_intersection!/4»
       exact reverse_list acc (x :: xs)
     | cons y ys =>
       have hx := h₁ x List.mem_cons_self
       have hy := h₂ y List.mem_cons_self
-      obtain ⟨e, he, sem, run⟩ := opt_tuple_funG hn hx hy S oa
+      obtain ⟨e, he, sem, run⟩ := opt_tuple_funG hx hy S oa
       obtain ⟨b, runb', iffb⟩ := ef.empty_pub he
-      have runb := runb' (n + 2) (by omega)
-      have step : Elixir.Module.Types.Descr.«zip_non_empty_intersection!/4» (D (n + 2)) (Term.list (x :: xs))
-          (Term.list (y :: ys)) (Term.list acc) (optTupleIFun (.map S)) =
+      have step : ∀ n, K ≤ n + 1 → Elixir.Module.Types.Descr.«zip_non_empty_intersection!/4» (D (n + 2))
+          (Term.list (x :: xs)) (Term.list (y :: ys)) (Term.list acc) (optTupleIFun (.map S)) =
           if b then .error (.throw (.atom "empty"))
           else Elixir.Module.Types.Descr.«zip_non_empty_intersection!/4» (D (n + 2)) (Term.list xs) (Term.list ys)
             (Term.list (e :: acc)) (optTupleIFun (.map S)) := by
+        intro n hn
+        have runb := runb' (n + 2) (by omega)
         rw [Elixir.Module.Types.Descr.«zip_non_empty_intersection!/4».eq_def]
-        cases b <;> simp [Term.list, Elixir.Module.Types.Descr.«non_empty_intersection!/3», run, runb, boolAtom,
+        cases b <;> simp [Term.list, Elixir.Module.Types.Descr.«non_empty_intersection!/3», run n hn, runb, boolAtom,
           isMember]
       cases b
-      · rw [step]; simp only [Bool.false_eq_true, ite_false]
-        rcases ih (fun e me => h₁ e (List.mem_cons_of_mem _ me)) ys (fun e me => h₂ e (List.mem_cons_of_mem _ me))
+      · rcases ih (fun e me => h₁ e (List.mem_cons_of_mem _ me)) ys (fun e me => h₂ e (List.mem_cons_of_mem _ me))
           (e :: acc) with ⟨r, runr, hr, len, semr⟩ | ⟨runr, empty⟩
-        · refine Or.inl ⟨e :: r, by simpa using runr, fun e' me => ?_, by simp [len], fun v => ?_⟩
+        · refine Or.inl ⟨e :: r, fun n hn => ?_, fun e' me => ?_, by simp [len], fun v => ?_⟩
+          · rw [step n hn]; simp only [Bool.false_eq_true, ite_false]; simpa using runr n hn
           · rcases List.mem_cons.mp me with rfl | me
             · exact he
             · exact hr e' me
@@ -6394,52 +6573,55 @@ theorem zip_ne_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {n : 
             | cons z v =>
               simp only [InT, semr v, sem z]
               exact ⟨fun ⟨⟨a, b⟩, c, d⟩ => ⟨⟨a, c⟩, b, d⟩, fun ⟨⟨a, c⟩, b, d⟩ => ⟨⟨a, b⟩, c, d⟩⟩
-        · refine Or.inr ⟨runr, fun v i₁ i₂ => ?_⟩
+        · refine Or.inr ⟨fun n hn => by rw [step n hn]; simp only [Bool.false_eq_true, ite_false]; exact runr n hn,
+            fun v i₁ i₂ => ?_⟩
           cases v with
           | nil => exact i₁
           | cons z v => exact empty v i₁.2 i₂.2
-      · rw [step]
-        refine Or.inr ⟨by simp, fun v i₁ i₂ => ?_⟩
+      · refine Or.inr ⟨fun n hn => by rw [step n hn]; simp, fun v i₁ i₂ => ?_⟩
         cases v with
         | nil => exact i₁
         | cons z v => exact (iffb.mp rfl) z ((sem z).mpr ⟨i₁.1, i₂.1⟩)
 
 /-- Literal intersections of tuples of values: `:empty` when no tuple is in both, otherwise the tuples of both. -/
-theorem tuple_lit_inter_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {n : Nat} (hn : K ≤ n + 1)
+theorem tuple_lit_inter_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a)
     {t₁ t₂ : String} (g₁ : t₁ = "open" ∨ t₁ = "closed")
     (g₂ : t₂ = "open" ∨ t₂ = "closed") {l₁ l₂ : List Term} (h₁ : ∀ e ∈ l₁, Ein e) (h₂ : ∀ e ∈ l₂, Ein e)
     (S : List (Term × Term)) (oa : OptIAt Ein Ein E V den K S) :
-    (Elixir.Module.Types.Descr.«tuple_literal_intersection/5» (D (n + 2)) (.atom t₁) (Term.list l₁) (.atom t₂)
-        (Term.list l₂) (optTupleIFun (.map S)) = .ok (.atom "empty") ∧
+    ((∀ n, K ≤ n + 1 → Elixir.Module.Types.Descr.«tuple_literal_intersection/5» (D (n + 2)) (.atom t₁) (Term.list l₁)
+        (.atom t₂) (Term.list l₂) (optTupleIFun (.map S)) = .ok (.atom "empty")) ∧
       ∀ v, InT den (t₁ == "closed") l₁ v → InT den (t₂ == "closed") l₂ v → False) ∨
-    ∃ (t : String) (l : List Term), Elixir.Module.Types.Descr.«tuple_literal_intersection/5» (D (n + 2)) (.atom t₁)
-        (Term.list l₁) (.atom t₂) (Term.list l₂) (optTupleIFun (.map S)) = .ok (.tuple #[.atom t, Term.list l]) ∧
+    ∃ (t : String) (l : List Term), (∀ n, K ≤ n + 1 → Elixir.Module.Types.Descr.«tuple_literal_intersection/5»
+        (D (n + 2)) (.atom t₁) (Term.list l₁) (.atom t₂) (Term.list l₂) (optTupleIFun (.map S)) =
+          .ok (.tuple #[.atom t, Term.list l])) ∧
       (t = "open" ↔ t₁ = "open" ∧ t₂ = "open") ∧ (t = "open" ∨ t = "closed") ∧ (∀ e ∈ l, E e) ∧
       l.length = max l₁.length l₂.length ∧ ¬Disj t₁ t₂ l₁.length l₂.length ∧
       ∀ v, InT den (t == "closed") l v ↔ InT den (t₁ == "closed") l₁ v ∧ InT den (t₂ == "closed") l₂ v := by
   obtain ⟨sv, hv, disj⟩ := strategy_spec t₁ t₂ g₁ g₂ l₁.length l₂.length
-  unfold Elixir.Module.Types.Descr.«tuple_literal_intersection/5»
-  simp only [length_list, Lynx.Except.ok_bind, hv]
   by_cases d : Disj t₁ t₂ l₁.length l₂.length
   · left
-    refine ⟨by rw [disj.mpr d]; rfl, fun w hw hlw => ?_⟩
+    refine ⟨fun n _ => ?_, fun w hw hlw => ?_⟩
+    · unfold Elixir.Module.Types.Descr.«tuple_literal_intersection/5»
+      simp only [length_list, Lynx.Except.ok_bind, hv]
+      rw [disj.mpr d]; rfl
     rw [InT.iff_open] at hw hlw
     rcases d with ⟨rfl, rfl, ne⟩ | ⟨rfl, rfl, lt⟩ | ⟨rfl, rfl, lt⟩
     · exact ne (by rw [← hw.2 rfl, hlw.2 rfl])
     · have := hlw.1.length_le; have := hw.2 rfl; omega
     · have := hw.1.length_le; have := hlw.2 rfl; omega
   have nv : sv ≠ .atom "disjoint" := fun e => d (disj.mp e)
-  rcases zip_ne_sem ef inc hn S oa l₁ h₁ l₂ h₂ [] with ⟨r, zip, hr, len, semr⟩ | ⟨zip, empty⟩
+  rcases zip_ne_sem ef inc S oa l₁ h₁ l₂ h₂ [] with ⟨r, zip, hr, len, semr⟩ | ⟨zip, empty⟩
   · right
-    simp only [List.reverse_nil, List.nil_append] at zip
     let tag : String := if t₁ = "open" ∧ t₂ = "open" then "open" else "closed"
-    refine ⟨tag, r, ?_, by simp only [tag]; split <;> simp_all, by simp only [tag]; split <;> simp, hr, len, d,
-      fun w => ?_⟩
-    · split
-      · exact absurd rfl nv
-      · simp only [Term.list] at zip
-        by_cases o₁ : t₁ = "open" <;> by_cases o₂ : t₂ = "open" <;>
-          simp [tag, o₁, o₂, Erlang.erlang.«==/2», Lynx.Except.andAlso, zip]
+    refine ⟨tag, r, fun n hn => ?_, by simp only [tag]; split <;> simp_all, by simp only [tag]; split <;> simp, hr, len,
+      d, fun w => ?_⟩
+    · have zip := zip n hn
+      simp only [List.reverse_nil, List.nil_append] at zip
+      unfold Elixir.Module.Types.Descr.«tuple_literal_intersection/5»
+      simp only [length_list, Lynx.Except.ok_bind, hv]
+      simp only [Term.list] at zip
+      by_cases o₁ : t₁ = "open" <;> by_cases o₂ : t₂ = "open" <;>
+        simp [tag, o₁, o₂, Erlang.erlang.«==/2», Lynx.Except.andAlso, zip]
     rw [InT.iff_open, InT.iff_open (l := l₁), InT.iff_open (l := l₂), semr w]
     have nd : ¬Disj t₁ t₂ l₁.length l₂.length := d
     simp only [Disj, not_or, not_and] at nd
@@ -6449,44 +6631,44 @@ theorem tuple_lit_inter_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E
       | (rw [Nat.max_eq_left nd]; exact ⟨fun ⟨⟨a, b⟩, c⟩ => ⟨⟨a, c⟩, b⟩, fun ⟨⟨a, c⟩, b⟩ => ⟨⟨a, b⟩, c⟩⟩)
       | (rw [nd, Nat.max_self]; exact ⟨fun ⟨⟨a, b⟩, c⟩ => ⟨⟨a, c⟩, b, c⟩, fun ⟨⟨a, c⟩, b, _⟩ => ⟨⟨a, b⟩, c⟩⟩)
   · left
-    refine ⟨?_, fun w hw hlw => empty w (InT.iff_open.mp hw).1 (InT.iff_open.mp hlw).1⟩
-    split
-    · exact absurd rfl nv
-    · simp [Term.list] at zip
-      simp [zip, Lynx.Except.tryWith, Lynx.Exception.classTerm, Lynx.Exception.reason]
+    refine ⟨fun n hn => ?_, fun w hw hlw => empty w (InT.iff_open.mp hw).1 (InT.iff_open.mp hlw).1⟩
+    have zip := zip n hn
+    unfold Elixir.Module.Types.Descr.«tuple_literal_intersection/5»
+    simp only [length_list, Lynx.Except.ok_bind, hv]
+    simp [Term.list] at zip
+    simp [zip, Lynx.Except.tryWith, Lynx.Exception.classTerm, Lynx.Exception.reason]
 
 /-- `tuple_closed_subtype_of_open?/2` only answers true when every tuple of the closed literal is in the open one. -/
-theorem tcso_val (ef : OptBase E V den K) {m : Nat} (hm : K ≤ m) : ∀ (cl l : List Term), (∀ e ∈ cl, E e) → (∀ e ∈ l, E e) →
-    ∃ c : Bool, Elixir.Module.Types.Descr.«tuple_closed_subtype_of_open?/2» (D m) (Term.list cl) (Term.list l) =
-        .ok (boolAtom c) ∧ (c = Bool.true → ∀ v, InT den Bool.true cl v → InT den Bool.false l v) := by
+theorem tcso_val (ef : OptBase E V den K) : ∀ (cl l : List Term), (∀ e ∈ cl, E e) → (∀ e ∈ l, E e) →
+    ∃ c : Bool, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«tuple_closed_subtype_of_open?/2» (D m) (Term.list cl)
+        (Term.list l) = .ok (boolAtom c)) ∧ (c = Bool.true → ∀ v, InT den Bool.true cl v → InT den Bool.false l v) := by
   intro cl
   induction cl with
   | nil =>
     intro l _ _
     cases l with
     | nil =>
-      refine ⟨Bool.true, ?_, fun _ v _ => InT.open_nil v⟩
+      refine ⟨Bool.true, fun _ _ => ?_, fun _ v _ => InT.open_nil v⟩
       rw [Elixir.Module.Types.Descr.«tuple_closed_subtype_of_open?/2».eq_def]; simp [boolAtom]
     | cons y ys =>
-      refine ⟨Bool.false, ?_, fun h => by cases h⟩
+      refine ⟨Bool.false, fun _ _ => ?_, fun h => by cases h⟩
       rw [Elixir.Module.Types.Descr.«tuple_closed_subtype_of_open?/2».eq_def]; simp [boolAtom]
   | cons x xs ih =>
     intro l h₁ h₂
     cases l with
     | nil =>
-      refine ⟨Bool.true, ?_, fun _ v _ => InT.open_nil v⟩
+      refine ⟨Bool.true, fun _ _ => ?_, fun _ v _ => InT.open_nil v⟩
       rw [Elixir.Module.Types.Descr.«tuple_closed_subtype_of_open?/2».eq_def]; simp [boolAtom]
     | cons y ys =>
       have hx := h₁ x List.mem_cons_self
       have hy := h₂ y List.mem_cons_self
       obtain ⟨bs, hbs', sound'⟩ := ef.sub hx hy
-      have hbs : Elixir.Module.Types.Descr.«subtype?/2» (D m) x y = .ok (boolAtom bs) := hbs' m hm
       obtain ⟨c, run, sound⟩ := ih ys (fun e me => h₁ e (List.mem_cons_of_mem _ me))
         (fun e me => h₂ e (List.mem_cons_of_mem _ me))
-      refine ⟨bs && c, ?_, fun h v hv => ?_⟩
+      refine ⟨bs && c, fun m hm => ?_, fun h v hv => ?_⟩
       · rw [Elixir.Module.Types.Descr.«tuple_closed_subtype_of_open?/2».eq_def, list_cons, list_cons]
         simp only
-        rw [hbs, run, andAlso_bool]
+        rw [hbs' m hm, run m hm, andAlso_bool]
       · simp only [Bool.and_eq_true] at h
         cases v with
         | nil => exact hv.elim
@@ -6642,15 +6824,15 @@ theorem tlit_closed_neg {k : Int} {cl : Term} (h : TLit E (.tuple #[.integer k, 
   exact (key _ _ _ rfl).1 rfl
 
 /-- Pushing an open literal below closed literals of negative keys keeps exactly the tuples of both. -/
-theorem push_open (ef : OptBase E V den K) {m : Nat} (hm : K + 1 ≤ m) {H : Int} (hH : 0 ≤ H) {l : List Term}
+theorem push_open (ef : OptBase E V den K) {H : Int} (hH : 0 ≤ H) {l : List Term}
     (hL : TLit E (.tuple #[.integer H, .atom "open", Term.list l])) {b : Term} (wb : Bdd (TLit E) b) :
-    ∃ r, Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3» (D m) b (.tuple #[.integer H, .atom "open", Term.list l])
-        (.function false "Elixir.Module.Types.Descr" "tuple_closed_subtype_of_open?" 2 #[]) = .ok r ∧
+    ∃ r, (∀ m, K + 1 ≤ m → Elixir.Module.Types.Descr.«bdd_open_leaf_intersection/3» (D m) b
+        (.tuple #[.integer H, .atom "open", Term.list l])
+        (.function false "Elixir.Module.Types.Descr" "tuple_closed_subtype_of_open?" 2 #[]) = .ok r) ∧
       TField E r ∧ ∀ v, denTF E den r v = (denTF E den b v && denTF E den (.tuple #[.integer H, .atom "open", Term.list l]) v) := by
-  obtain ⟨n, rfl, hn⟩ := succ_of_le hm
   have hl₀ : ∀ e ∈ l, E e := tupleLit_elems hL.1.1
-  obtain ⟨r, run, okr, semr⟩ := open_leaf_ok (Val := fun ρ => ∃ v, ρ = valT E den v) (fun ρ ⟨v, e⟩ => e ▸ valT_resp v)
-    (ok := TLit E) (d := D (n + 1)) hL
+  obtain ⟨r, run, okr, semr⟩ := open_leaf_okF (Val := fun ρ => ∃ v, ρ = valT E den v) (fun ρ ⟨v, e⟩ => e ▸ valT_resp v)
+    (ok := TLit E) (fun n => K ≤ n) (fun n => D (n + 1)) hL
     (fun k cl h => closed_lt_open' (tlit_closed_neg h) hH cl _)
     (fun k cl h => by
       have h₀ := h
@@ -6658,22 +6840,24 @@ theorem push_open (ef : OptBase E V den K) {m : Nat} (hm : K + 1 ≤ m) {H : Int
       obtain ⟨-, -, e₂⟩ := tuple3_inj e
       subst e₂
       have hcl := tupleLit_elems h₀.1.1
-      obtain ⟨c, hc, sound⟩ := tcso_val ef hn cls l hcl hl₀
-      refine ⟨c, by
+      obtain ⟨c, hc, sound⟩ := tcso_val ef cls l hcl hl₀
+      refine ⟨c, fun n hn => by
         rw [Erlang.program.«Elixir.Module.Types.Descr:tuple_closed_subtype_of_open?/2».pure (external := false)]
-        exact hc, fun ct ρ ⟨v, hv⟩ hρ => ?_⟩
+        exact hc n hn, fun ct ρ ⟨v, hv⟩ hρ => ?_⟩
       subst hv
       exact (vT_lit ef (Or.inl rfl) hl₀).mpr (sound ct v ((vT_lit ef (Or.inr rfl) hcl).mp hρ)))
     (TLit E) b wb (fun _ h => h)
   have wr : Bdd (TLit E) r := okr (TLit E) (fun _ h => h) hL
-  refine ⟨r, run, Or.inr wr, fun v => ?_⟩
+  refine ⟨r, fun m hm => ?_, Or.inr wr, fun v => ?_⟩
+  · obtain ⟨n, rfl, hn⟩ := succ_of_le hm
+    exact run n hn
   rw [denTF_bdd wr, semr _ ⟨v, rfl⟩, denTF_bdd wb, denTF_bdd (Bdd.leaf_iff.mpr hL), eval_leaf]
 
 /-- Optimized intersections of tuple literals hold the tuples of both. -/
-theorem opt_tuple_leaf_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {n : Nat} (hn : K ≤ n + 1)
+theorem opt_tuple_leaf_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a)
     {x y : Term} (hx : TLit Ein x) (hy : TLit Ein y) (S : List (Term × Term)) (oa : OptIAt Ein Ein E V den K S) :
-    ∃ r, Elixir.Module.Types.Descr.«opt_tuple_leaf_intersection/3» (D (n + 2)) x y (.map S) = .ok r ∧ Bdd (TLit E) r ∧
-      ∀ v, denTF E den r v = (denTF E den x v && denTF E den y v) := by
+    ∃ r, (∀ n, K ≤ n + 1 → Elixir.Module.Types.Descr.«opt_tuple_leaf_intersection/3» (D (n + 2)) x y (.map S) = .ok r) ∧
+      Bdd (TLit E) r ∧ ∀ v, denTF E den r v = (denTF E den x v && denTF E den y v) := by
   have hx₀ := TLit.mono (fun _ => inc) hx
   have hy₀ := TLit.mono (fun _ => inc) hy
   obtain ⟨⟨⟨k₁, t₁, l₁, rfl, g₁, h₁'⟩, nt₁⟩, key₁⟩ := hx
@@ -6688,9 +6872,10 @@ theorem opt_tuple_leaf_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E 
   have dy : ∀ v, denTF E den (.tuple #[.integer k₂, .atom t₂, Term.list l₂]) v = Bool.true ↔
       InT den (t₂ == "closed") l₂ v :=
     fun v => by rw [denTF_bdd wy, eval_leaf]; exact vT_lit ef g₂ h₂
-  rcases tuple_lit_inter_val ef inc hn g₁ g₂ h₁' h₂' S oa with ⟨run, empty⟩ | ⟨t, l, run, iff, g, hl, len, nd, sem⟩
-  · refine ⟨.atom "bdd_bot", ?_, Bdd.bot, fun v => ?_⟩
-    · unfold Elixir.Module.Types.Descr.«opt_tuple_leaf_intersection/3»
+  rcases tuple_lit_inter_val ef inc g₁ g₂ h₁' h₂' S oa with ⟨run, empty⟩ | ⟨t, l, run, iff, g, hl, len, nd, sem⟩
+  · refine ⟨.atom "bdd_bot", fun n hn => ?_, Bdd.bot, fun v => ?_⟩
+    · have run := run n hn
+      unfold Elixir.Module.Types.Descr.«opt_tuple_leaf_intersection/3»
       simp only [optTupleIFun] at run
       simp [run]
     · rw [denTF_bdd Bdd.bot]
@@ -6713,8 +6898,9 @@ theorem opt_tuple_leaf_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E 
         | cons a as => have := Nat.le_max_left (as.length + 1) l₂.length; simp at len; omega
         | nil => exact nt₁ ⟨_, rfl⟩
     have wr : Bdd (TLit E) (.tuple #[.integer k, .atom t, Term.list l]) := Bdd.leaf_iff.mpr okr
-    refine ⟨_, ?_, wr, fun v => ?_⟩
-    · unfold Elixir.Module.Types.Descr.«opt_tuple_leaf_intersection/3»
+    refine ⟨_, fun n hn => ?_, wr, fun v => ?_⟩
+    · have run := run n hn
+      unfold Elixir.Module.Types.Descr.«opt_tuple_leaf_intersection/3»
       simp only [optTupleIFun] at run
       simp [run, leaf]
     · apply Bool.eq_iff_iff.mpr
@@ -6732,10 +6918,11 @@ theorem tlit_leaf {k : Int} {a b : Term} (h : TLit E (.tuple #[.integer k, a, b]
 
 /-- Optimized intersections of tuple literals hold the tuples of both. -/
 theorem opt_tuple_leaves_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {P : Term → Prop}
-    (hP : ∀ {t}, P t → TLit Ein t) {m : Nat} (hm : K + 2 ≤ m)
+    (hP : ∀ {t}, P t → TLit Ein t)
     {x y : Term} (px : P x) (py : P y) (S : List (Term × Term))
     (oe : OptSeen (OptIAt Ein Ein E V den K) S "tuple_intersection" P P) :
-    ∃ r, Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D m) x y (.map S) = .ok r ∧ Bdd (TLit E) r ∧
+    ∃ r, (∀ m, K + 2 ≤ m → Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D m) x y (.map S) = .ok r) ∧
+      Bdd (TLit E) r ∧
       ∀ v, eval (valT E den v) r = (valT E den v x && valT E den v y) := by
   have ox₀ : TLit Ein x := hP px
   have oy₀ : TLit Ein y := hP py
@@ -6754,18 +6941,19 @@ theorem opt_tuple_leaves_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → 
   obtain ⟨⟨⟨k₁, t₁, l₁, rfl, -, -⟩, -⟩, -⟩ := ox₀
   obtain ⟨⟨⟨k₂, t₂, l₂, rfl, -, -⟩, -⟩, -⟩ := oy₀
   by_cases same : compareExact (fuel (.tuple #[.integer k₂, .atom t₂, Term.list l₂]) (.tuple #[.integer k₁, .atom t₁, Term.list l₁])) (.tuple #[.integer k₂, .atom t₂, Term.list l₂]) (.tuple #[.integer k₁, .atom t₁, Term.list l₁]) = .eq
-  · refine ⟨_, opt_tuple_inter_same ox.1.2 same, wx, fun v => ?_⟩
+  · refine ⟨_, fun _ _ => opt_tuple_inter_same ox.1.2 same, wx, fun v => ?_⟩
     rw [ex, valT_resp v _ _ (compare_eq_of_compareExact_eq _ _ same), Bool.and_self]
   rcases opt_bdd_seen_map S (.atom "tuple_intersection") (.tuple #[.integer k₁, .atom t₁, Term.list l₁])
     (.tuple #[.integer k₂, .atom t₂, Term.list l₂]) with seen | ⟨S', okS⟩
   · obtain ⟨r, hr, okr, semr⟩ := inter_ok wx wy
-    refine ⟨r, ?_, okr _ wx wy, fun v => by rw [semr _ (valT_resp v), ex, ey]⟩
+    refine ⟨r, fun _ _ => ?_, okr _ wx wy, fun v => by rw [semr _ (valT_resp v), ex, ey]⟩
     rw [(opt_tuple_inter_leaves ox.1 oy.1 same).1 seen,
       tuple_intersection_bdd (not_top_of_ok wx tlit_not) (not_top_of_ok wy tlit_not), hr]
-  · obtain ⟨n, rfl, hn⟩ := succ_of_le (show K + 1 + 1 ≤ m by omega)
-    obtain ⟨n', rfl, hn'⟩ := succ_of_le hn
-    obtain ⟨r, run, wr, sr⟩ := opt_tuple_leaf_val ef inc (n := n') (by omega) ox₀ oy₀ S' (oe _ _ S' px py okS)
-    refine ⟨r, by rw [(opt_tuple_inter_leaves ox.1 oy.1 same).2 _ okS, run], wr, fun v => ?_⟩
+  · obtain ⟨r, run, wr, sr⟩ := opt_tuple_leaf_val ef inc ox₀ oy₀ S' (oe _ _ S' px py okS)
+    refine ⟨r, fun m hm => ?_, wr, fun v => ?_⟩
+    · obtain ⟨n, rfl, hn⟩ := succ_of_le (show K + 1 + 1 ≤ m by omega)
+      obtain ⟨n', rfl, hn'⟩ := succ_of_le hn
+      rw [(opt_tuple_inter_leaves ox.1 oy.1 same).2 _ okS, run n' (by omega)]
     have := sr v
     rw [denTF_bdd wr, denTF_bdd wx, denTF_bdd wy] at this
     rw [this, ex, ey]
@@ -6773,39 +6961,41 @@ theorem opt_tuple_leaves_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → 
 /-- Optimized intersections of a BDD of tuple literals with a literal, intersecting literals eagerly, hold the tuples
 of both. -/
 theorem closed_tuple_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {P : Term → Prop}
-    (hP : ∀ {t}, P t → TLit Ein t) {m : Nat} (hm : K + 3 ≤ m)
+    (hP : ∀ {t}, P t → TLit Ein t)
     {leaf b : Term} (pl : P leaf)
     (wb : Bdd P b) (S : List (Term × Term)) (f : Term)
     (hpure : ∀ n a, (D (n + 1)).pure f #[a, leaf] =
       Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D n) a leaf (.map S))
     (oe : OptSeen (OptIAt Ein Ein E V den K) S "tuple_intersection" P P) :
-    ∃ r, Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3» (D m) b leaf f = .ok r ∧ Bdd (TLit E) r ∧
-      ∀ v, eval (valT E den v) r = (eval (valT E den v) b && valT E den v leaf) := by
-  obtain ⟨n, rfl, hn⟩ := succ_of_le (show K + 2 + 1 ≤ m by omega)
+    ∃ r, (∀ m, K + 3 ≤ m → Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3» (D m) b leaf f = .ok r) ∧
+      Bdd (TLit E) r ∧ ∀ v, eval (valT E den v) r = (eval (valT E den v) b && valT E den v leaf) := by
   have ol : TLit Ein leaf := hP pl
   have isl : IsLeaf leaf := by obtain ⟨⟨⟨k, t, l, rfl, -, -⟩, -⟩, -⟩ := ol; exact ⟨k, _, _, rfl⟩
-  obtain ⟨r, run, wr, sem⟩ := closed_leaf_semI (D (n + 1)) f leaf P (TLit E) (fun _ h => TLit.mono (fun _ => inc) (hP h))
+  obtain ⟨r, run, wr, sem⟩ := closed_leaf_semF (fun n => K + 2 ≤ n) (fun n => D (n + 1)) f leaf P (TLit E) (fun _ h => TLit.mono (fun _ => inc) (hP h))
     (fun ρ => ∃ v, ρ = valT E den v)
     (fun ρ ⟨v, e⟩ => e ▸ valT_resp v) (TLit.mono (fun _ => inc) ol) isl (fun a ha => by
-      obtain ⟨r, run, wr, sem⟩ := opt_tuple_leaves_val ef inc hP (m := n) (by omega) ha pl S oe
-      exact ⟨r, by rw [hpure]; exact run, wr, fun ρ ⟨v, e⟩ => by subst e; exact sem v⟩) P b wb (fun _ h => h)
-  exact ⟨r, run, wr, fun v => sem _ ⟨v, rfl⟩⟩
+      obtain ⟨r, run, wr, sem⟩ := opt_tuple_leaves_val ef inc hP ha pl S oe
+      exact ⟨r, fun n hn => by rw [hpure]; exact run n hn, wr, fun ρ ⟨v, e⟩ => by subst e; exact sem v⟩)
+    P b wb (fun _ h => h)
+  refine ⟨r, fun m hm => ?_, wr, fun v => sem _ ⟨v, rfl⟩⟩
+  obtain ⟨n, rfl, hn⟩ := succ_of_le (show K + 2 + 1 ≤ m by omega)
+  exact run n hn
 
 /-- Optimized intersections of tuple types hold the tuples of both. -/
-theorem opt_tuple_inter_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {P : Term → Prop}
-    (hP : ∀ {t}, P t → TLit Ein t) {m : Nat} (hm : K + 3 ≤ m)
+theorem opt_tuple_inter_valU (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {P : Term → Prop}
+    (hP : ∀ {t}, P t → TLit Ein t)
     {x y : Term} (fx₀ : OField P x) (fy₀ : OField P y) (S : List (Term × Term))
     (oe : OptSeen (OptIAt Ein Ein E V den K) S "tuple_intersection" P P) :
-    ∃ r, Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D m) x y (.map S) = .ok r ∧ TField E r ∧
+    ∃ r, (∀ m, K + 3 ≤ m → Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D m) x y (.map S) = .ok r) ∧ TField E r ∧
       ∀ v, denTF E den r v = (denTF E den x v && denTF E den y v) := by
   have up : ∀ t, TLit Ein t → TLit E t := fun _ => TLit.mono fun _ => inc
   have fx : TField Ein x := OField.mono (fun _ h => hP h) fx₀
   have fy : TField Ein y := OField.mono (fun _ h => hP h) fy₀
   rcases fx₀ with ⟨k, rfl⟩ | px
-  · exact ⟨y, by unfold Elixir.Module.Types.Descr.«opt_tuple_intersection/3»; rfl, OField.mono up fy,
+  · exact ⟨y, fun _ _ => by unfold Elixir.Module.Types.Descr.«opt_tuple_intersection/3»; rfl, OField.mono up fy,
       fun v => by rw [denTF_top]; rfl⟩
   rcases fy₀ with ⟨k, rfl⟩ | py
-  · exact ⟨x, opt_tuple_inter_top_eq (not_top_of_ok px fun t h => tlit_not t (hP h)), Or.inr ((px.mono fun _ h => hP h).mono up),
+  · exact ⟨x, fun _ _ => opt_tuple_inter_top_eq (not_top_of_ok px fun t h => tlit_not t (hP h)), Or.inr ((px.mono fun _ h => hP h).mono up),
       fun v => by rw [denTF_top]; simp⟩
   have wx : Bdd (TLit Ein) x := px.mono fun _ h => hP h
   have wy : Bdd (TLit Ein) y := py.mono fun _ h => hP h
@@ -6814,24 +7004,24 @@ theorem opt_tuple_inter_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E
   have wyE : Bdd (TLit E) y := wy.mono up
   have nx := not_top_of_ok wx tlit_not
   have ny := not_top_of_ok wy tlit_not
-  have plain : Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D m) x y (.map S) =
-      Elixir.Module.Types.Descr.«tuple_intersection/2» x y →
-      ∃ r, Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D m) x y (.map S) = .ok r ∧ TField E r ∧
-        ∀ v, denTF E den r v = (denTF E den x v && denTF E den y v) := by
+  have plain : (∀ m, Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D m) x y (.map S) =
+      Elixir.Module.Types.Descr.«tuple_intersection/2» x y) →
+      ∃ r, (∀ m, K + 3 ≤ m → Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D m) x y (.map S) = .ok r) ∧
+        TField E r ∧ ∀ v, denTF E den r v = (denTF E den x v && denTF E den y v) := by
     intro e
     obtain ⟨r, hr, okr, semr⟩ := inter_ok wxE wyE
     have wr := okr _ wxE wyE
-    refine ⟨r, by rw [e, tuple_intersection_bdd nx ny, hr], Or.inr wr, fun v => ?_⟩
+    refine ⟨r, fun m _ => by rw [e, tuple_intersection_bdd nx ny, hr], Or.inr wr, fun v => ?_⟩
     rw [denTF_bdd wr, denTF_bdd wxE, denTF_bdd wyE, semr _ (valT_resp v)]
-  have plainEq := fun h3 h4 h5 => plain (opt_tuple_inter_plain_eq (d := D m) (S := .map S) nx ny h3 h4 h5)
-  have xAtom : ∀ {s : String}, x = .atom s → ∃ r, Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D m) x y (.map S) =
-      .ok r ∧ TField E r ∧ ∀ v, denTF E den r v = (denTF E den x v && denTF E den y v) := fun e => by
+  have plainEq := fun h3 h4 h5 => plain (fun m => opt_tuple_inter_plain_eq (d := D m) (S := .map S) nx ny h3 h4 h5)
+  have xAtom : ∀ {s : String}, x = .atom s → ∃ r, (∀ m, K + 3 ≤ m →
+      Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D m) x y (.map S) = .ok r) ∧ TField E r ∧ ∀ v, denTF E den r v = (denTF E den x v && denTF E den y v) := fun e => by
     subst e
     exact plainEq (fun _ _ _ _ _ _ e _ => by cases e) (fun _ _ _ _ _ _ _ _ e _ => by cases e)
       (fun _ _ _ _ _ _ _ _ _ e => by cases e)
   have yAtom : ∀ {s : String}, y = .atom s →
-      ∃ r, Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D m) x y (.map S) =
-      .ok r ∧ TField E r ∧ ∀ v, denTF E den r v = (denTF E den x v && denTF E den y v) := fun e => by
+      ∃ r, (∀ m, K + 3 ≤ m → Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D m) x y (.map S) =
+      .ok r) ∧ TField E r ∧ ∀ v, denTF E den r v = (denTF E den x v && denTF E den y v) := fun e => by
     subst e
     exact plainEq (fun _ _ _ _ _ _ _ e => by cases e) (fun _ _ _ _ _ _ _ _ _ e => by cases e)
       (fun _ _ _ _ _ _ _ _ e _ => by cases e)
@@ -6841,37 +7031,46 @@ theorem opt_tuple_inter_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E
   all_goals rcases wy.shape with ey | ey | ⟨k₂, a₂, b₂, rfl⟩ | ⟨h₂, lit₂, c₂, u₂, d₂, rfl⟩
   all_goals try exact yAtom ey
   -- two leaves
-  · obtain ⟨r, run, wr, sr⟩ := opt_tuple_leaves_val ef inc hP (m := m) (by omega) ((Bdd.leaf_iff).mp px) ((Bdd.leaf_iff).mp py) S oe
-    refine ⟨r, run, Or.inr wr, fun v => ?_⟩
+  · obtain ⟨r, run, wr, sr⟩ := opt_tuple_leaves_val ef inc hP ((Bdd.leaf_iff).mp px) ((Bdd.leaf_iff).mp py) S oe
+    refine ⟨r, fun m hm => run m (by omega), Or.inr wr, fun v => ?_⟩
     rw [denTF_bdd wr, denTF_bdd wxE, denTF_bdd wyE, sr v, eval_leaf, eval_leaf]
   -- a leaf and a node
   · obtain ⟨t, l, rfl, rfl, g, -, op⟩ := tlit_leaf ((Bdd.leaf_iff).mp wx)
     rcases g with rfl | rfl
     · obtain ⟨hk, ne⟩ := op rfl
-      obtain ⟨r, hr, fr, sr⟩ := push_open ef (m := m) (by omega) hk ((Bdd.leaf_iff).mp wxE) wyE
-      refine ⟨r, ?_, fr, fun v => by rw [sr v, Bool.and_comm]⟩
+      obtain ⟨r, hr, fr, sr⟩ := push_open ef hk ((Bdd.leaf_iff).mp wxE) wyE
+      refine ⟨r, fun m hm => ?_, fr, fun v => by rw [sr v, Bool.and_comm]⟩
       rw [opt_tuple_inter_push_l (by cases l <;> simp_all [Term.list])]
-      exact hr
-    · obtain ⟨r, run, wr, sr⟩ := closed_tuple_val ef inc hP (m := m) (by omega) ((Bdd.leaf_iff).mp px) py S _
+      exact hr m (by omega)
+    · obtain ⟨r, run, wr, sr⟩ := closed_tuple_val ef inc hP ((Bdd.leaf_iff).mp px) py S _
         (fun n a => by
           rw [Erlang.program.«Elixir.Module.Types.Descr:-opt_tuple_intersection/3-fun-0-/2».pure]; rfl) oe
-      refine ⟨r, by rw [opt_tuple_inter_closed_l]; exact run, Or.inr wr, fun v => ?_⟩
+      refine ⟨r, fun m hm => by rw [opt_tuple_inter_closed_l]; exact run m hm, Or.inr wr, fun v => ?_⟩
       rw [denTF_bdd wr, denTF_bdd wxE, denTF_bdd wyE, sr v, eval_leaf, Bool.and_comm]
   -- a node and a leaf
   · obtain ⟨t, l, rfl, rfl, g, -, op⟩ := tlit_leaf ((Bdd.leaf_iff).mp wy)
     rcases g with rfl | rfl
     · obtain ⟨hk, ne⟩ := op rfl
-      obtain ⟨r, hr, fr, sr⟩ := push_open ef (m := m) (by omega) hk ((Bdd.leaf_iff).mp wyE) wxE
-      refine ⟨r, ?_, fr, sr⟩
+      obtain ⟨r, hr, fr, sr⟩ := push_open ef hk ((Bdd.leaf_iff).mp wyE) wxE
+      refine ⟨r, fun m hm => ?_, fr, sr⟩
       rw [opt_tuple_inter_push_r (by cases l <;> simp_all [Term.list])]
-      exact hr
-    · obtain ⟨r, run, wr, sr⟩ := closed_tuple_val ef inc hP (m := m) (by omega) ((Bdd.leaf_iff).mp py) px S _
+      exact hr m (by omega)
+    · obtain ⟨r, run, wr, sr⟩ := closed_tuple_val ef inc hP ((Bdd.leaf_iff).mp py) px S _
         (fun n a => by
           rw [Erlang.program.«Elixir.Module.Types.Descr:-opt_tuple_intersection/3-fun-1-/2».pure]; rfl) oe
-      refine ⟨r, by rw [opt_tuple_inter_closed_r]; exact run, Or.inr wr, fun v => ?_⟩
+      refine ⟨r, fun m hm => by rw [opt_tuple_inter_closed_r]; exact run m hm, Or.inr wr, fun v => ?_⟩
       rw [denTF_bdd wr, denTF_bdd wxE, denTF_bdd wyE, sr v, eval_leaf]
   -- two nodes
   · exact plainEq (fun _ _ _ _ _ _ e _ => by simp at e) (fun _ _ _ _ _ _ _ _ e _ => by simp at e)
       (fun _ _ _ _ _ _ _ _ e _ => by simp at e)
+
+/-- Optimized intersections of tuple types hold the tuples of both, at a call depth. -/
+theorem opt_tuple_inter_val (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) {P : Term → Prop}
+    (hP : ∀ {t}, P t → TLit Ein t) {m : Nat} (hm : K + 3 ≤ m)
+    {x y : Term} (fx₀ : OField P x) (fy₀ : OField P y) (S : List (Term × Term))
+    (oe : OptSeen (OptIAt Ein Ein E V den K) S "tuple_intersection" P P) :
+    ∃ r, Elixir.Module.Types.Descr.«opt_tuple_intersection/3» (D m) x y (.map S) = .ok r ∧ TField E r ∧
+      ∀ v, denTF E den r v = (denTF E den x v && denTF E den y v) :=
+  let ⟨r, run, rest⟩ := opt_tuple_inter_valU ef inc hP fx₀ fy₀ S oe; ⟨r, run m hm, rest⟩
 
 end Elixir.STTDescrProofsTest.Nest

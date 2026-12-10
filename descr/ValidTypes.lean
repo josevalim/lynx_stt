@@ -2747,11 +2747,12 @@ theorem diff_ok {oka okb : Term → Prop} {a b : Term} (wa : Bdd oka a) (wb : Bd
 
 /-- `bdd_closed_leaf_intersection/3` intersects a BDD with a leaf, when the given intersection of literals with the
 leaf does, for every valuation of `P`. -/
-theorem closed_leaf_semI (d : Dispatcher) (f leaf : Term) (okI okL : Term → Prop) (sub : ∀ t, okI t → okL t)
+theorem closed_leaf_semF {ι : Type} (I : ι → Prop) (ds : ι → Dispatcher) (f leaf : Term) (okI okL : Term → Prop) (sub : ∀ t, okI t → okL t)
     (P : (Term → Bool) → Prop) (resp : ∀ ρ, P ρ → Resp ρ) (hleaf : okL leaf) (lk : IsLeaf leaf)
-    (hf : ∀ a, okI a → ∃ r, d.pure f #[a, leaf] = .ok r ∧ Bdd okL r ∧ ∀ ρ, P ρ → eval ρ r = (ρ a && ρ leaf)) :
+    (hf : ∀ a, okI a → ∃ r, (∀ i, I i → (ds i).pure f #[a, leaf] = .ok r) ∧ Bdd okL r ∧
+      ∀ ρ, P ρ → eval ρ r = (ρ a && ρ leaf)) :
     ∀ (ok : Term → Prop) (b : Term), Bdd ok b → (∀ t, ok t → okI t) →
-      ∃ r, Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3» d b leaf f = .ok r ∧ Bdd okL r ∧
+      ∃ r, (∀ i, I i → Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3» (ds i) b leaf f = .ok r) ∧ Bdd okL r ∧
         ∀ ρ, P ρ → eval ρ r = (eval ρ b && ρ leaf) := by
   obtain ⟨lk, lx, ly, rfl⟩ := lk
   have wl : Bdd okL (.tuple #[.integer lk, lx, ly]) := Bdd.leaf_iff.mpr hleaf
@@ -2763,17 +2764,17 @@ theorem closed_leaf_semI (d : Dispatcher) (f leaf : Term) (okI okL : Term → Pr
     obtain ⟨r, run, keep, sem⟩ := inter_ok wb wl
     exact ⟨r, run, keep _ wb wl, fun ρ hρ => by rw [sem ρ (resp ρ hρ), eval_leaf]⟩
   refine Bdd.induction (P := fun ok b => (∀ t, ok t → okI t) →
-      ∃ r, Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3» d b (.tuple #[.integer lk, lx, ly]) f = .ok r ∧
-        Bdd okL r ∧ ∀ ρ, P ρ → eval ρ r = (eval ρ b && ρ (.tuple #[.integer lk, lx, ly]))) ?_ ?_ ?_ ?_
+      ∃ r, (∀ i, I i → Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3» (ds i) b (.tuple #[.integer lk, lx, ly]) f
+        = .ok r) ∧ Bdd okL r ∧ ∀ ρ, P ρ → eval ρ r = (eval ρ b && ρ (.tuple #[.integer lk, lx, ly]))) ?_ ?_ ?_ ?_
   · intro ok _
     obtain ⟨r, run, wr, sem⟩ := viaInter _ (Bdd.top)
-    exact ⟨r, by unfold Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3»; exact run, wr, sem⟩
+    exact ⟨r, fun _ _ => by unfold Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3»; exact run, wr, sem⟩
   · intro ok _
     obtain ⟨r, run, wr, sem⟩ := viaInter _ (Bdd.bot)
-    exact ⟨r, by unfold Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3»; exact run, wr, sem⟩
+    exact ⟨r, fun _ _ => by unfold Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3»; exact run, wr, sem⟩
   · intro ok k x y okl lits
     obtain ⟨r, run, wr, sem⟩ := hf _ (lits _ okl)
-    exact ⟨r, by unfold Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3»; exact run, wr,
+    exact ⟨r, fun i hi => by unfold Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3»; exact run i hi, wr,
       fun ρ hρ => by rw [sem ρ hρ, eval_leaf]⟩
   · intro ok h lit c u dd isl okl hc hu hd ic iu id lits
     have lits' : ∀ t, Above ok lit t → okI t := fun t ht => lits t ht.1
@@ -2783,7 +2784,7 @@ theorem closed_leaf_semI (d : Dispatcher) (f leaf : Term) (okI okL : Term → Pr
     have wlit : Bdd okL lit := by obtain ⟨k', x', y', rfl⟩ := isl; exact Bdd.leaf_iff.mpr (sub _ (lits _ okl))
     by_cases same : compareExact (fuel (.tuple #[.integer lk, lx, ly]) lit) (.tuple #[.integer lk, lx, ly]) lit = .eq
     · obtain ⟨r, run, keep, sem⟩ := inter_ok wb wlit
-      refine ⟨r, ?_, keep _ wb wlit, fun ρ hρ => ?_⟩
+      refine ⟨r, fun _ _ => ?_, keep _ wb wlit, fun ρ hρ => ?_⟩
       · unfold Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3»
         simp [Erlang.erlang.«=:=/2», same, Term.true, run]
       · rw [sem ρ (resp ρ hρ)]
@@ -2796,23 +2797,23 @@ theorem closed_leaf_semI (d : Dispatcher) (f leaf : Term) (okI okL : Term → Pr
       have nm : Term.isMember c [.atom "bdd_top", .atom "bdd_bot"] = Term.false := by
         simp only [not_or] at cb
         simp [Term.isMember, cb.1, cb.2, Term.false]
-      refine ⟨vr, ?_, vw, vsem⟩
+      refine ⟨vr, fun _ _ => ?_, vw, vsem⟩
       unfold Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3»
       simp [Erlang.erlang.«=:=/2», same, Term.false, nm, vrun]
     have cb : c = .atom "bdd_top" ∨ c = .atom "bdd_bot" := Classical.not_not.mp ncb
     obtain ⟨ru, runu, wu, semu⟩ := iu lits'
     -- What remains of the dual branch, outside the literal.
-    have dual : ∀ r9, Bdd okL r9 → dd ≠ .atom "bdd_bot" → ∃ r, (do
-          let x ← Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3» d dd (.tuple #[.integer lk, lx, ly]) f
+    have dual : ∀ r9, Bdd okL r9 → dd ≠ .atom "bdd_bot" → ∃ r, (∀ i, I i → (do
+          let x ← Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3» (ds i) dd (.tuple #[.integer lk, lx, ly]) f
           let y ← Elixir.Module.Types.Descr.«bdd_difference/2» x lit
-          Elixir.Module.Types.Descr.«bdd_union/2» y r9) = .ok r ∧ Bdd okL r ∧
+          Elixir.Module.Types.Descr.«bdd_union/2» y r9) = .ok r) ∧ Bdd okL r ∧
           ∀ ρ, P ρ → eval ρ r = ((eval ρ dd && ρ (.tuple #[.integer lk, lx, ly]) && !ρ lit) || eval ρ r9) := by
       intro r9 w9 _
       obtain ⟨rd, rund, wd, semd⟩ := id lits'
       obtain ⟨r12, run12, keep12, sem12⟩ := diff_ok wd wlit
       have w12 := keep12 _ wd wlit
       obtain ⟨r, run, keep, sem⟩ := union_ok w12 w9
-      refine ⟨r, by simp [rund, run12, run], keep _ w12 w9, fun ρ hρ => ?_⟩
+      refine ⟨r, fun i hi => by simp [rund i hi, run12, run], keep _ w12 w9, fun ρ hρ => ?_⟩
       rw [sem ρ (resp ρ hρ), sem12 ρ (resp ρ hρ), semd ρ hρ]
       obtain ⟨k', x', y', rfl⟩ := isl
       rw [eval_leaf]
@@ -2822,36 +2823,46 @@ theorem closed_leaf_semI (d : Dispatcher) (f leaf : Term) (okI okL : Term → Pr
       have w9 := keep9 _ wa wu
       by_cases db : dd = .atom "bdd_bot"
       · subst db
-        refine ⟨r9, ?_, w9, fun ρ hρ => ?_⟩
+        refine ⟨r9, fun i hi => ?_, w9, fun ρ hρ => ?_⟩
         · unfold Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3»
-          simp [Erlang.erlang.«=:=/2», same, Term.false, Term.true, runu, runa, run9,
+          simp [Erlang.erlang.«=:=/2», same, Term.false, Term.true, runu i hi, runa i hi, run9,
             Erlang.erlang.«==/2»]
         · rw [sem9 ρ (resp ρ hρ), sema ρ hρ, semu ρ hρ, eval_node]
           cases ρ lit <;> cases eval ρ u <;> cases ρ (.tuple #[.integer lk, lx, ly]) <;> simp
       · obtain ⟨r, run, w, sem⟩ := dual r9 w9 db
-        refine ⟨r, ?_, w, fun ρ hρ => ?_⟩
+        refine ⟨r, fun i hi => ?_, w, fun ρ hρ => ?_⟩
         · unfold Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3»
-          simp [Erlang.erlang.«=:=/2», same, Term.false, Term.true, runu, runa, run9,
+          simp [Erlang.erlang.«=:=/2», same, Term.false, Term.true, runu i hi, runa i hi, run9,
             Erlang.erlang.«==/2», db]
-          simpa using run
+          simpa using run i hi
         · rw [sem ρ hρ, sem9 ρ (resp ρ hρ), sema ρ hρ, semu ρ hρ, eval_node]
           cases ρ lit <;> cases eval ρ u <;> cases eval ρ dd <;> cases ρ (.tuple #[.integer lk, lx, ly]) <;> simp
     · by_cases db : dd = .atom "bdd_bot"
       · subst db
-        refine ⟨ru, ?_, wu, fun ρ hρ => ?_⟩
+        refine ⟨ru, fun i hi => ?_, wu, fun ρ hρ => ?_⟩
         · unfold Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3»
-          simp [Erlang.erlang.«=:=/2», same, Term.false, Term.true, runu,
+          simp [Erlang.erlang.«=:=/2», same, Term.false, Term.true, runu i hi,
             Erlang.erlang.«==/2»]
         · rw [semu ρ hρ, eval_node]
           cases ρ lit <;> cases eval ρ u <;> cases ρ (.tuple #[.integer lk, lx, ly]) <;> simp
       · obtain ⟨r, run, w, sem⟩ := dual ru wu db
-        refine ⟨r, ?_, w, fun ρ hρ => ?_⟩
+        refine ⟨r, fun i hi => ?_, w, fun ρ hρ => ?_⟩
         · unfold Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3»
-          simp [Erlang.erlang.«=:=/2», same, Term.false, Term.true, runu,
+          simp [Erlang.erlang.«=:=/2», same, Term.false, Term.true, runu i hi,
             Erlang.erlang.«==/2», db]
-          simpa using run
+          simpa using run i hi
         · rw [sem ρ hρ, semu ρ hρ, eval_node]
           cases ρ lit <;> cases eval ρ u <;> cases eval ρ dd <;> cases ρ (.tuple #[.integer lk, lx, ly]) <;> simp
+
+theorem closed_leaf_semI (d : Dispatcher) (f leaf : Term) (okI okL : Term → Prop) (sub : ∀ t, okI t → okL t)
+    (P : (Term → Bool) → Prop) (resp : ∀ ρ, P ρ → Resp ρ) (hleaf : okL leaf) (lk : IsLeaf leaf)
+    (hf : ∀ a, okI a → ∃ r, d.pure f #[a, leaf] = .ok r ∧ Bdd okL r ∧ ∀ ρ, P ρ → eval ρ r = (ρ a && ρ leaf)) :
+    ∀ (ok : Term → Prop) (b : Term), Bdd ok b → (∀ t, ok t → okI t) →
+      ∃ r, Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3» d b leaf f = .ok r ∧ Bdd okL r ∧
+        ∀ ρ, P ρ → eval ρ r = (eval ρ b && ρ leaf) := fun ok b wb lits =>
+  let ⟨r, run, rest⟩ := closed_leaf_semF (fun _ : Unit => True) (fun _ => d) f leaf okI okL sub P resp hleaf lk
+    (fun a ha => let ⟨r, run, rest⟩ := hf a ha; ⟨r, fun _ _ => run, rest⟩) ok b wb lits
+  ⟨r, run () trivial, rest⟩
 
 theorem closed_leaf_sem (d : Dispatcher) (f leaf : Term) (okL : Term → Prop) (P : (Term → Bool) → Prop)
     (resp : ∀ ρ, P ρ → Resp ρ) (hleaf : okL leaf) (lk : IsLeaf leaf)
