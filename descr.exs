@@ -6996,7 +6996,7 @@ defmodule STTDescrProofsTest do
     law(map_delete_gradual_upper(map, key, mode, depth, node),
       requires:
         arrows_gradual?(map, {depth + 1, node}) and arrows_gradual?(key, {depth, node}) and
-          (depth?(depth) and tuple_list_node?(node)) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           mode in [:force, :keep, :reject] and
           match?({_, _, _}, Descr.map_update(map, key, :delete, mode, true)) and
           match?(
@@ -7021,8 +7021,76 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.2
+      rotate_left
+      -- Any recursive node: the key's split reads as a static split selecting keys of its upper bound's split, and
+      -- the upper bound of the deletion unites the deletions of both parts, at map fields of the levels.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        have hG : ∃ B, ∀ m, B ≤ m → «arrows_gradual?/2» (Elixir.STTDescrProofsTest.D m) map
+            (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := ⟨bound, fun m hm => by
+          have r := requires m hm
+          simp only [Lynx.apply_eq, «map_delete_gradual_upper:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+            Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+          simpa using r.1.1.1.1.1⟩
+        have hGk : ∃ B, ∀ m, B ≤ m → «arrows_gradual?/2» (Elixir.STTDescrProofsTest.D m) key
+            (.tuple #[.integer (d : Int), node]) = .ok (.atom "true") := ⟨bound, fun m hm => by
+          have r := requires m hm
+          simp only [Lynx.apply_eq, «map_delete_gradual_upper:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+            Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+          simpa using r.1.1.1.1.2⟩
+        have ubM := Nest.ub_lawUK canonical_node rn canonical_map hG
+        have ubK := Nest.ub_lawUK canonical_node rn canonical_key hGk
+        obtain ⟨K, law⟩ := Nest.g_delete_gradual_upperUK canonical_node rn d canonical_map canonical_key hG hGk
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «map_delete_gradual_upper:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+        obtain ⟨⟨⟨-, hmode⟩, hupd⟩, hupdU⟩ := r
+        have mt : mode = .atom "force" ∨ mode = .atom "keep" ∨ mode = .atom "reject" := by
+          by_cases h : mode = .atom "force"
+          · exact Or.inl h
+          by_cases h' : mode = .atom "keep"
+          · exact Or.inr (Or.inl h')
+          by_cases h'' : mode = .atom "reject"
+          · exact Or.inr (Or.inr h'')
+          simp [Lynx.Term.isMember, h, h', h''] at hmode
+        obtain ⟨md, hmd, rfl⟩ : ∃ md, Nest.Mode md ∧ mode = .atom md := by
+          rcases mt with rfl | rfl | rfl
+          · exact ⟨"force", Or.inl rfl, rfl⟩
+          · exact ⟨"keep", Or.inr (Or.inl rfl), rfl⟩
+          · exact ⟨"reject", Or.inr (Or.inr rfl), rfl⟩
+        obtain ⟨T, R, er, run⟩ : ∃ T R er, Elixir.Module.Types.Descr.«map_update/5»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') map key (.atom "delete") (.atom md)
+              (.atom "true") = .ok (.tuple #[T, R, er]) := by
+          cases h : Elixir.Module.Types.Descr.«map_update/5» (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth')
+              map key (.atom "delete") (.atom md) (.atom "true") with
+          | error e => rw [h] at hupd; simp at hupd
+          | ok r =>
+            rw [h] at hupd
+            simp only [Lynx.Except.ok_bind] at hupd
+            split at hupd
+            · rename_i a b c; exact ⟨a, b, c, rfl⟩
+            · simp at hupd
+        rw [ubM, ubK] at hupdU
+        simp only [Lynx.Except.ok_bind] at hupdU
+        obtain ⟨T', R', er', runU⟩ : ∃ T' R' er', Elixir.Module.Types.Descr.«map_update/5»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') (Nest.upper map) (Nest.upper key)
+              (.atom "delete") (.atom md) (.atom "true") = .ok (.tuple #[T', R', er']) := by
+          cases h : Elixir.Module.Types.Descr.«map_update/5» (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth')
+              (Nest.upper map) (Nest.upper key) (.atom "delete") (.atom md) (.atom "true") with
+          | error e => rw [h] at hupdU; simp at hupdU
+          | ok r =>
+            rw [h] at hupdU
+            simp only [Lynx.Except.ok_bind] at hupdU
+            split at hupdU
+            · rename_i a b c; exact ⟨a, b, c, rfl⟩
+            · simp at hupdU
+        obtain ⟨u, hu, sub⟩ := law depth' hm md hmd run runU
+        simp only [Lynx.apply_eq, «map_delete_gradual_upper:ensures/5»]
+        simp [run, Erlang.erlang.«element/2», hu, ubM, ubK, runU, sub, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
