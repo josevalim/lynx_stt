@@ -8173,7 +8173,7 @@ defmodule STTDescrProofsTest do
     law(tuple_replace_fetch(tuple, index, value, depth, node),
       requires:
         arrows_static?(tuple, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          (depth?(depth) and tuple_list_node?(node)) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           is_integer(index) and not Descr.empty?(value) and
           is_map(Descr.tuple_replace_at(tuple, index, value)),
       ensures:
@@ -8193,8 +8193,52 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.2
+      rotate_left
+      -- Any recursive node: the replaced map is fixed at every call depth, so a second deep invariant covers it, where
+      -- the operations on it climb the leveled classes of the node's group.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        obtain ⟨⟨⟨⟨⟨ht, hel⟩, -⟩, hi⟩, -⟩, hmap₀⟩ := checked
+        have ht : «arrows_static?/2» tuple (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using ht
+        obtain ⟨z, rfl⟩ : ∃ z : Int, index = .integer z := by
+          cases index <;> simp [Erlang.erlang.«is_integer/1»] at hi
+          exact ⟨_, rfl⟩
+        by_cases neg : z < 0
+        · rw [Nest.replace_neg _ _ _ neg] at hmap₀; simp [Erlang.erlang.«is_map/1»] at hmap₀
+        obtain ⟨i, rfl⟩ : ∃ i : Nat, z = i := ⟨z.toNat, by omega⟩
+        obtain ⟨K, law⟩ := Nest.g_replace_fetch canonical_node rn d canonical_tuple canonical_value ht hel i
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «tuple_replace_fetch:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+        obtain ⟨⟨-, hne⟩, hmap⟩ := r
+        obtain ⟨eb, reb⟩ : ∃ eb, Elixir.Module.Types.Descr.«empty?/1»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') value = .ok eb := by
+          cases h : Elixir.Module.Types.Descr.«empty?/1» (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') value with
+          | error _ => rw [h] at hne; cases hne
+          | ok r => exact ⟨r, rfl⟩
+        rw [reb, Lynx.Except.ok_bind] at hne
+        have ef : eb = .atom "false" := by
+          revert hne
+          unfold Erlang.erlang.«not/1»
+          split <;> intro h <;> first | rfl | (simp at h)
+        subst ef
+        obtain ⟨Y₀, run₀⟩ : ∃ Y, Elixir.Module.Types.Descr.«tuple_replace_at/3»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') tuple (.integer i) value = .ok (.map Y) := by
+          cases h : Elixir.Module.Types.Descr.«tuple_replace_at/3»
+              (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') tuple (.integer i) value with
+          | error _ => rw [h] at hmap; cases hmap
+          | ok r =>
+            rw [h, Lynx.Except.ok_bind] at hmap
+            cases r <;> simp [Erlang.erlang.«is_map/1»] at hmap
+            exact ⟨_, rfl⟩
+        obtain ⟨Y, e, run, fetch, eq⟩ := law depth' hm reb ⟨Y₀, run₀⟩
+        simp only [Lynx.apply_eq, «tuple_replace_fetch:ensures/5», run, fetch, Lynx.Except.ok_bind]
+        simp [Erlang.erlang.«element/2», eq, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -8270,7 +8314,7 @@ defmodule STTDescrProofsTest do
     law(tuple_replace_other(tuple, index, other, value, depth, node),
       requires:
         arrows_static?(tuple, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          (depth?(depth) and tuple_list_node?(node)) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           is_integer(index) and is_integer(other) and other != index and not Descr.empty?(value) and
           is_map(Descr.tuple_replace_at(tuple, index, value)),
       ensures:
@@ -8289,8 +8333,76 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.1.1.2
+      rotate_left
+      -- Any recursive node: the replaced map is fixed at every call depth, so a second deep invariant covers it, where
+      -- the operations on it climb the leveled classes of the node's group.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        obtain ⟨⟨⟨⟨⟨⟨⟨ht, hel⟩, -⟩, hi⟩, ho⟩, hoi⟩, -⟩, hmap₀⟩ := checked
+        obtain ⟨q, rfl⟩ : ∃ q : Int, other = .integer q := by
+          cases other <;> simp [Erlang.erlang.«is_integer/1»] at ho
+          exact ⟨_, rfl⟩
+        have ht : «arrows_static?/2» tuple (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using ht
+        obtain ⟨z, rfl⟩ : ∃ z : Int, index = .integer z := by
+          cases index <;> simp [Erlang.erlang.«is_integer/1»] at hi
+          exact ⟨_, rfl⟩
+        by_cases neg : z < 0
+        · rw [Nest.replace_neg _ _ _ neg] at hmap₀; simp [Erlang.erlang.«is_map/1»] at hmap₀
+        obtain ⟨i, rfl⟩ : ∃ i : Nat, z = i := ⟨z.toNat, by omega⟩
+        have qi : q ≠ (i : Int) := by
+          intro e; subst e; simp [Erlang.erlang.«/=/2»] at hoi
+        by_cases qneg : q < 0
+        · refine ⟨bound, fun depth' deep => ?_⟩
+          have r := requires depth' deep
+          simp only [Lynx.apply_eq, «tuple_replace_other:requires/6», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+            Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+          have hmap := r.2
+          obtain ⟨Y₀, run₀⟩ : ∃ Y, Elixir.Module.Types.Descr.«tuple_replace_at/3»
+              (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') tuple (.integer i) value = .ok (.map Y) := by
+            cases h : Elixir.Module.Types.Descr.«tuple_replace_at/3»
+                (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') tuple (.integer i) value with
+            | error _ => rw [h] at hmap; cases hmap
+            | ok r =>
+              rw [h, Lynx.Except.ok_bind] at hmap
+              cases r <;> simp [Erlang.erlang.«is_map/1»] at hmap
+              exact ⟨_, rfl⟩
+          simp only [Lynx.apply_eq, «tuple_replace_other:ensures/6», run₀, Lynx.Except.ok_bind]
+          simp [Nest.fetch_neg _ _ qneg, «same_fetch?/2», Erlang.erlang.«==/2», Lynx.Term.true]
+        obtain ⟨o, rfl⟩ : ∃ o : Nat, q = o := ⟨q.toNat, by omega⟩
+        obtain ⟨K, law⟩ := Nest.g_replace_other canonical_node rn d canonical_tuple canonical_value ht hel i o
+          (by intro e; apply qi; rw [e])
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «tuple_replace_other:requires/6», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+        obtain ⟨⟨-, hne⟩, hmap⟩ := r
+        obtain ⟨eb, reb⟩ : ∃ eb, Elixir.Module.Types.Descr.«empty?/1»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') value = .ok eb := by
+          cases h : Elixir.Module.Types.Descr.«empty?/1» (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') value with
+          | error _ => rw [h] at hne; cases hne
+          | ok r => exact ⟨r, rfl⟩
+        rw [reb, Lynx.Except.ok_bind] at hne
+        have ef : eb = .atom "false" := by
+          revert hne
+          unfold Erlang.erlang.«not/1»
+          split <;> intro h <;> first | rfl | (simp at h)
+        subst ef
+        obtain ⟨Y₀, run₀⟩ : ∃ Y, Elixir.Module.Types.Descr.«tuple_replace_at/3»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') tuple (.integer i) value = .ok (.map Y) := by
+          cases h : Elixir.Module.Types.Descr.«tuple_replace_at/3»
+              (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') tuple (.integer i) value with
+          | error _ => rw [h] at hmap; cases hmap
+          | ok r =>
+            rw [h, Lynx.Except.ok_bind] at hmap
+            cases r <;> simp [Erlang.erlang.«is_map/1»] at hmap
+            exact ⟨_, rfl⟩
+        obtain ⟨Y, a, b, run, ra, rb, same⟩ := law depth' hm reb ⟨Y₀, run₀⟩
+        simp only [Lynx.apply_eq, «tuple_replace_other:ensures/6», run, Lynx.Except.ok_bind]
+        simp [ra, rb, same, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -8677,7 +8789,7 @@ defmodule STTDescrProofsTest do
     law(tuple_replace_idempotent(tuple, index, value, depth, node),
       requires:
         arrows_static?(tuple, {depth + 1, node}) and arrows_static?(value, {depth, node}) and
-          (depth?(depth) and tuple_list_node?(node)) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           is_integer(index) and not Descr.empty?(value) and
           is_map(Descr.tuple_replace_at(tuple, index, value)),
       ensures:
@@ -8696,8 +8808,53 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.2
+      rotate_left
+      -- Any recursive node: the replaced map is fixed at every call depth, so a second deep invariant covers it, where
+      -- the operations on it climb the leveled classes of the node's group.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        obtain ⟨⟨⟨⟨⟨ht, hel⟩, -⟩, hi⟩, -⟩, hmap₀⟩ := checked
+        have ht : «arrows_static?/2» tuple (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using ht
+        obtain ⟨z, rfl⟩ : ∃ z : Int, index = .integer z := by
+          cases index <;> simp [Erlang.erlang.«is_integer/1»] at hi
+          exact ⟨_, rfl⟩
+        by_cases neg : z < 0
+        · rw [Nest.replace_neg _ _ _ neg] at hmap₀; simp [Erlang.erlang.«is_map/1»] at hmap₀
+        obtain ⟨i, rfl⟩ : ∃ i : Nat, z = i := ⟨z.toNat, by omega⟩
+        obtain ⟨K, law⟩ := Nest.g_replace_idempotent canonical_node rn d canonical_tuple canonical_value ht hel i
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «tuple_replace_idempotent:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+        obtain ⟨⟨-, hne⟩, hmap⟩ := r
+        obtain ⟨eb, reb⟩ : ∃ eb, Elixir.Module.Types.Descr.«empty?/1»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') value = .ok eb := by
+          cases h : Elixir.Module.Types.Descr.«empty?/1» (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') value with
+          | error _ => rw [h] at hne; cases hne
+          | ok r => exact ⟨r, rfl⟩
+        rw [reb, Lynx.Except.ok_bind] at hne
+        have ef : eb = .atom "false" := by
+          revert hne
+          unfold Erlang.erlang.«not/1»
+          split <;> intro h <;> first | rfl | (simp at h)
+        subst ef
+        obtain ⟨Y₀, run₀⟩ : ∃ Y, Elixir.Module.Types.Descr.«tuple_replace_at/3»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') tuple (.integer i) value = .ok (.map Y) := by
+          cases h : Elixir.Module.Types.Descr.«tuple_replace_at/3»
+              (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') tuple (.integer i) value with
+          | error _ => rw [h] at hmap; cases hmap
+          | ok r =>
+            rw [h, Lynx.Except.ok_bind] at hmap
+            cases r <;> simp [Erlang.erlang.«is_map/1»] at hmap
+            exact ⟨_, rfl⟩
+        obtain ⟨Y, Y₂, run, run₂, eq⟩ := law depth' hm reb ⟨Y₀, run₀⟩
+        simp only [Lynx.apply_eq, «tuple_replace_idempotent:ensures/5», run, run₂, Lynx.Except.ok_bind]
+        rw [eq]
+        rfl
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -9030,7 +9187,8 @@ defmodule STTDescrProofsTest do
 
     law(tuple_delete_fetch(tuple, index, other, depth, node),
       requires:
-        arrows_static?(tuple, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and is_integer(index) and
+        arrows_static?(tuple, {depth, node}) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and is_integer(index) and
           is_integer(other) and
           is_map(Descr.tuple_delete_at(tuple, index)),
       ensures:
@@ -9043,8 +9201,61 @@ defmodule STTDescrProofsTest do
       -- own bound.
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
-      simp only [Lynx.apply_eq, «tuple_delete_fetch:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
+      simp only [Lynx.apply_eq, «tuple_delete_fetch:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+        Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.2
+      rotate_left
+      -- Any recursive node: the deletion is fixed at every call depth, so a second deep invariant covers it, and both
+      -- fetches climb the leveled classes of the node's group.
+      · obtain ⟨⟨⟨⟨hs, -⟩, hi⟩, ho⟩, -⟩ := checked
+        obtain ⟨z, rfl⟩ : ∃ z : Int, index = .integer z := by
+          cases index <;> simp [Erlang.erlang.«is_integer/1»] at hi
+          exact ⟨_, rfl⟩
+        obtain ⟨q, rfl⟩ : ∃ q : Int, other = .integer q := by
+          cases other <;> simp [Erlang.erlang.«is_integer/1»] at ho
+          exact ⟨_, rfl⟩
+        -- The deletion gives a map, at every call depth from the bound on.
+        have hmapAt : ∀ depth', bound ≤ depth' → ∃ Z, Elixir.Module.Types.Descr.«tuple_delete_at/2»
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') tuple (.integer z) = .ok (.map Z) := by
+          intro depth' hb
+          have r := requires depth' hb
+          simp only [Lynx.apply_eq, «tuple_delete_fetch:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at r
+          have hmap := r.2
+          cases h : Elixir.Module.Types.Descr.«tuple_delete_at/2»
+              (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth') tuple (.integer z) with
+          | error _ => rw [h] at hmap; cases hmap
+          | ok r =>
+            rw [h, Lynx.Except.ok_bind] at hmap
+            cases r <;> simp [Erlang.erlang.«is_map/1»] at hmap
+            exact ⟨_, rfl⟩
+        by_cases neg : z < 0
+        · exfalso
+          exact Nest.g_delete_neg canonical_node rn d canonical_tuple (by simpa using hs) neg
+            (Lynx.Dispatcher.ofTable Erlang.program.fun_table bound) (hmapAt bound (Nat.le_refl _))
+        obtain ⟨i, rfl⟩ : ∃ i : Nat, z = i := ⟨z.toNat, by omega⟩
+        by_cases qneg : q < 0
+        · refine ⟨bound, fun depth' deep => ?_⟩
+          obtain ⟨Z, run⟩ := hmapAt depth' deep
+          have lt : q < (i : Int) := by omega
+          simp only [Lynx.apply_eq, «tuple_delete_fetch:ensures/5», run, Lynx.Except.ok_bind]
+          simp [Nest.fetch_neg _ _ qneg, Erlang.erlang.«</2», Int.compare_eq_lt, lt, pure, Except.pure,
+            «same_fetch?/2», Erlang.erlang.«==/2», Lynx.Term.true]
+        obtain ⟨o, rfl⟩ : ∃ o : Nat, q = o := ⟨q.toNat, by omega⟩
+        obtain ⟨K, law⟩ := Nest.g_delete_fetch canonical_node rn d canonical_tuple (by simpa using hs) i o
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        obtain ⟨Z, a, b, run, ra, rb, same⟩ := law depth' hm (hmapAt depth' hb)
+        simp only [Lynx.apply_eq, «tuple_delete_fetch:ensures/5», run, Lynx.Except.ok_bind]
+        by_cases hoi : o < i
+        · have lt : (o : Int) < (i : Int) := by omega
+          simp only [hoi, ite_true] at rb
+          simp [ra, rb, Erlang.erlang.«</2», Int.compare_eq_lt, lt, pure, Except.pure, same, Lynx.Term.true]
+        · have nlt : ¬(o : Int) < (i : Int) := by omega
+          simp only [hoi, ite_false] at rb
+          have rb' : Elixir.Module.Types.Descr.«tuple_fetch/2» (Lynx.Dispatcher.ofTable Erlang.program.fun_table depth')
+              tuple (.integer ((o : Int) + 1)) = .ok b := by simpa using rb
+          simp [ra, rb', Erlang.erlang.«</2», Int.compare_eq_lt, nlt, Erlang.erlang.«+/2_integers», same,
+            Lynx.Term.true]
       refine ⟨max bound (100 + 24 * d), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
