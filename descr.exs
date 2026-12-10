@@ -3930,7 +3930,7 @@ defmodule STTDescrProofsTest do
         arrows_static?(left, {depth + 1, node}) and arrows_static?(right, {depth + 1, node}) and
           arrows_static?(small_key, {depth, node}) and arrows_static?(large_key, {depth, node}) and
           arrows_static?(small, {depth, node}) and arrows_static?(large, {depth, node}) and
-          (depth?(depth) and tuple_list_node?(node)) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           Descr.subtype?(left, right) and Descr.subtype?(small_key, large_key) and
           Descr.subtype?(small, large) and
           match?({:ok, _}, Descr.map_put(left, small_key, small)) and
@@ -3950,8 +3950,31 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.1.1.2
+      rotate_left
+      -- Any recursive node: the puts at the splits of the key types over the leveled classes of the node's group
+      -- are monotone in the maps, the keys and the values.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hl, hr⟩, hsk⟩, hlk⟩, hs⟩, hg⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := checked
+        have hl : «arrows_static?/2» left (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using hl
+        have hr : «arrows_static?/2» right (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using hr
+        obtain ⟨K, law⟩ := Nest.g_dput_domain_subtype canonical_node rn d canonical_left canonical_right
+          canonical_small_key canonical_large_key canonical_small canonical_large hl hr hsk hlk hs hg
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «map_put_domain_subtype:requires/8», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+        obtain ⟨⟨⟨⟨⟨-, hsub⟩, hsubk⟩, hsubv⟩, hputL⟩, hputR⟩ := r
+        obtain ⟨resL, resR, runL, runR, rfl | rfl | ⟨YL, YR, rfl, rfl, sub⟩⟩ := law depth' hm hsub hsubk hsubv
+        · rw [runL] at hputL; simp at hputL
+        · rw [runR] at hputR; simp at hputR
+        simp only [Lynx.apply_eq, «map_put_domain_subtype:ensures/8»]
+        simp [runL, runR, Erlang.erlang.«element/2», sub, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -4028,7 +4051,8 @@ defmodule STTDescrProofsTest do
     law(map_put_within(map, atom, key, value, depth, node),
       requires:
         arrows_static?(map, {depth + 1, node}) and arrows_static?(key, {depth, node}) and
-          arrows_static?(value, {depth, node}) and (depth?(depth) and tuple_list_node?(node)) and is_atom(atom) and
+          arrows_static?(value, {depth, node}) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and is_atom(atom) and
           Descr.subtype?(Descr.atom([atom]), key) and
           match?({:ok, _}, Descr.map_put_key(map, atom, value)) and
           match?({:ok, _}, Descr.map_put(map, key, value)),
@@ -4047,8 +4071,32 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.1.2
+      rotate_left
+      -- Any recursive node: the put at the atom is the put at the split of its single key, whose keys the split of
+      -- the key type selects.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        obtain ⟨⟨⟨⟨⟨⟨⟨hmp, hk⟩, hv⟩, -⟩, ha⟩, -⟩, -⟩, -⟩ := checked
+        have hmp : «arrows_static?/2» map (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using hmp
+        obtain ⟨s, rfl⟩ : ∃ s, atom = .atom s := by
+          cases atom <;> simp [Erlang.erlang.«is_atom/1»] at ha
+          exact ⟨_, rfl⟩
+        obtain ⟨K, law⟩ := Nest.g_dput_within canonical_node rn d canonical_map canonical_key canonical_value hmp hk hv s
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «map_put_within:requires/6», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+        obtain ⟨⟨⟨-, hsub⟩, hputK⟩, hput⟩ := r
+        rw [Nest.atom_one, Lynx.Except.ok_bind] at hsub
+        obtain ⟨res₁, res₂, run₁, run₂, rfl | rfl | ⟨Y₁, Y₂, rfl, rfl, sub⟩⟩ := law depth' hm hsub
+        · rw [run₁] at hputK; simp at hputK
+        · rw [run₂] at hput; simp at hput
+        simp only [Lynx.apply_eq, «map_put_within:ensures/6»]
+        simp [run₁, run₂, Erlang.erlang.«element/2», sub, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 1)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
