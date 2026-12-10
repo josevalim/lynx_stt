@@ -12100,7 +12100,8 @@ defmodule STTDescrProofsTest do
 
     law(map_to_list_atom(map, key, depth, node),
       requires:
-        arrows_static?(map, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)) and is_atom(key) and
+        arrows_static?(map, {depth + 1, node}) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and is_atom(key) and
           match?({:ok, _}, Descr.map_to_list(map)) and
           match?({:ok, _}, Descr.map_get(map, Descr.atom([key]))),
       ensures:
@@ -12121,8 +12122,34 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.2
+      rotate_left
+      -- Any recursive node: the pairs of the maps climb the leveled classes of the node's group.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        have hs : «arrows_static?/2» map (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using checked.1.1.1.1
+        obtain ⟨a, rfl⟩ : ∃ a : String, key = .atom a := by
+          have hi := checked.1.1.2
+          cases key <;> simp [Erlang.erlang.«is_atom/1»] at hi
+          exact ⟨_, rfl⟩
+        obtain ⟨K, law⟩ := Nest.g_tolist_atom canonical_node rn (d + 1) canonical_map hs a
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «map_to_list_atom:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+        obtain ⟨⟨-, hl⟩, hg⟩ := r
+        have one := Nest.atom_one a
+        simp only [Lynx.Term.list] at one
+        rw [one, Lynx.Except.ok_bind] at hg
+        obtain ⟨res, run, rfl | ⟨T, rfl, res', run', rfl | rfl | ⟨G, P, Lq, rfl, rP, rL, sub⟩⟩⟩ := law depth' hm
+        · rw [run] at hl; simp at hl
+        · rw [run'] at hg; simp at hg
+        · rw [run'] at hg; simp at hg
+        simp only [Lynx.apply_eq, «map_to_list_atom:ensures/4»]
+        simp [one, run', Erlang.erlang.«element/2», rP, rL, run, sub, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 2)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -12190,7 +12217,8 @@ defmodule STTDescrProofsTest do
 
     law(map_to_list_kind(map, kind, depth, node),
       requires:
-        arrows_static?(map, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)) and keys?([], [kind]) and
+        arrows_static?(map, {depth + 1, node}) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and keys?([], [kind]) and
           kind != :atom and
           match?({:ok, _}, Descr.map_to_list(map)) and
           match?({:ok, _}, Descr.map_get(map, key_type([], [kind]))),
@@ -12212,8 +12240,38 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.1.1.2
+      rotate_left
+      -- Any recursive node: the pairs of the maps climb the leveled classes of the node's group.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        have hs : «arrows_static?/2» map (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using checked.1.1.1.1.1
+        obtain ⟨as, ks, eas, eks, -, hks⟩ := Nest.keys_ok checked.1.1.1.2
+        have eas := list_inj (l := []) eas
+        subst eas
+        have eks := list_inj eks
+        subst eks
+        obtain ⟨kd, mkd, rfl⟩ := hks _ List.mem_cons_self
+        have nkd : kd ≠ "atom" := fun e => by subst e; simp [Erlang.erlang.«/=/2»] at checked
+        obtain ⟨kk, rfl⟩ := Nest.domKind_of mkd nkd
+        obtain ⟨K, law⟩ := Nest.g_tolist_kind canonical_node rn (d + 1) canonical_map hs kk
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «map_to_list_kind:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+        obtain ⟨⟨-, hl⟩, hg⟩ := r
+        obtain ⟨res, Y, rY, run, rest⟩ := law depth' hm
+        have rY : «key_type/2» (D depth') .nil (Lynx.Term.list [.atom (Nest.domKind kk)]) = .ok (.map Y) := by
+          simpa [Lynx.Term.list] using rY
+        rcases rest with rfl | ⟨T, rfl, res', run', rfl | rfl | ⟨G, P, Lq, rfl, rP, rL, sub⟩⟩
+        · rw [run] at hl; simp at hl
+        · rw [rY, Lynx.Except.ok_bind, run'] at hg; simp at hg
+        · rw [rY, Lynx.Except.ok_bind, run'] at hg; simp at hg
+        simp only [Lynx.apply_eq, «map_to_list_kind:ensures/4»]
+        simp [rY, run', Erlang.erlang.«element/2», rP, rL, run, sub, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 2)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -12291,7 +12349,8 @@ defmodule STTDescrProofsTest do
 
     law(map_to_list_values(map, depth, node),
       requires:
-        arrows_static?(map, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)) and
+        arrows_static?(map, {depth + 1, node}) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           match?({:ok, _}, Descr.map_to_list(map)) and
           match?({:ok, _}, Descr.map_get(map, Descr.term())),
       ensures:
@@ -12310,8 +12369,29 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.1.2
+      rotate_left
+      -- Any recursive node: the pairs of the maps climb the leveled classes of the node's group.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        have hs : «arrows_static?/2» map (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using checked.1.1.1
+        obtain ⟨K, law⟩ := Nest.g_tolist_values canonical_node rn (d + 1) canonical_map hs
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «map_to_list_values:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+        obtain ⟨⟨-, hl⟩, hg⟩ := r
+        have tm : Elixir.Module.Types.Descr.«term/0» = .ok (.atom "term") := rfl
+        rw [tm, Lynx.Except.ok_bind] at hg
+        obtain ⟨res, run, rfl | ⟨T, rfl, res', run', rfl | rfl | ⟨G, P, Lq, rfl, rP, rL, sub⟩⟩⟩ := law depth' hm
+        · rw [run] at hl; simp at hl
+        · rw [run'] at hg; simp at hg
+        · rw [run'] at hg; simp at hg
+        simp only [Lynx.apply_eq, «map_to_list_values:ensures/3»]
+        simp [run, Erlang.erlang.«element/2», tm, run', rP, rL, sub, Lynx.Term.true]
       refine ⟨max bound (100 + 24 * (d + 2)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -12364,7 +12444,8 @@ defmodule STTDescrProofsTest do
 
     law(map_to_list_empty(map, depth, node),
       requires:
-        arrows_static?(map, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)) and
+        arrows_static?(map, {depth + 1, node}) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           match?({:ok, _}, Descr.map_to_list(map)),
       ensures:
         Descr.subtype?(elem(Descr.map_to_list(map), 1), Descr.empty_list()) ==
@@ -12380,8 +12461,27 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.2
+      rotate_left
+      -- Any recursive node: the pairs of the maps climb the leveled classes of the node's group.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        have hs : «arrows_static?/2» map (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using checked.1.1
+        obtain ⟨K, law⟩ := Nest.g_tolist_empty canonical_node rn (d + 1) canonical_map hs
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «map_to_list_empty:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+        obtain ⟨-, hl⟩ := r
+        obtain ⟨res, run, rfl | ⟨T, s, rfl, s₁, s₂⟩⟩ := law depth' hm
+        · rw [run] at hl; simp at hl
+        simp only [Lynx.apply_eq, «map_to_list_empty:ensures/3»]
+        have el : Elixir.Module.Types.Descr.«empty_list/0» = .ok Nest.nilT := rfl
+        cases s <;> simp [run, Erlang.erlang.«element/2», el, s₁, Nest.emptyMap_run, s₂, Erlang.erlang.«==/2»,
+          Erlang.erlang.«not/1», Lynx.Term.true, boolAtom]
       refine ⟨max bound (100 + 24 * (d + 2)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -12432,7 +12532,8 @@ defmodule STTDescrProofsTest do
 
     law(map_to_list_nil(map, depth, node),
       requires:
-        arrows_static?(map, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)) and
+        arrows_static?(map, {depth + 1, node}) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))) and
           match?({:ok, _}, Descr.map_to_list(map)),
       ensures:
         Descr.subtype?(Descr.empty_list(), elem(Descr.map_to_list(map), 1)) ==
@@ -12448,8 +12549,27 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true] at checked
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl checked.1.2
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any checked.1.2
+      rotate_left
+      -- Any recursive node: the pairs of the maps climb the leveled classes of the node's group.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        have hs : «arrows_static?/2» map (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using checked.1.1
+        obtain ⟨K, law⟩ := Nest.g_tolist_nil canonical_node rn (d + 1) canonical_map hs
+        refine ⟨max bound K, fun depth' deep => ?_⟩
+        obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
+        have r := requires depth' hb
+        simp only [Lynx.apply_eq, «map_to_list_nil:requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
+          Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+        obtain ⟨-, hl⟩ := r
+        obtain ⟨res, run, rfl | ⟨T, s, rfl, s₁, s₂⟩⟩ := law depth' hm
+        · rw [run] at hl; simp at hl
+        simp only [Lynx.apply_eq, «map_to_list_nil:ensures/3»]
+        have el : Elixir.Module.Types.Descr.«empty_list/0» = .ok Nest.nilT := rfl
+        cases s <;> simp [run, Erlang.erlang.«element/2», el, s₁, Nest.emptyMap_run, s₂, Erlang.erlang.«==/2»,
+          Erlang.erlang.«not/1», Lynx.Term.true, boolAtom]
       refine ⟨max bound (100 + 24 * (d + 2)), fun depth deep => ?_⟩
       obtain ⟨hb, hd⟩ := Nat.max_le.mp deep
       obtain ⟨δ, rfl⟩ : ∃ δ, depth = δ + 100 := ⟨depth - 100, by omega⟩
@@ -12511,7 +12631,9 @@ defmodule STTDescrProofsTest do
     )
 
     law(map_to_list_badmap(map, depth, node),
-      requires: arrows_static?(map, {depth + 1, node}) and (depth?(depth) and tuple_list_node?(node)),
+      requires:
+        arrows_static?(map, {depth + 1, node}) and
+          (depth?(depth) and (tuple_list_node?(node) or recursive_node?(node))),
       ensures:
         Descr.map_to_list(map) == :badmap ==
           not (Descr.subtype?(map, Descr.open_map()) and not Descr.empty?(map)),
@@ -12524,7 +12646,22 @@ defmodule STTDescrProofsTest do
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind, Lynx.Except.andAlso_eq_true] at requires
       obtain ⟨hs, hd⟩ := requires
-      obtain ⟨d, rfl, tn⟩ := Nest.depth_tl ((Lynx.Except.andAlso_eq_true _ _ _).mp hd)
+      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at hd
+      obtain ⟨d, rfl, tn | rn⟩ := Nest.depth_any hd
+      rotate_left
+      -- Any recursive node: the pairs of the maps climb the leveled classes of the node's group.
+      · simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
+        subst hp
+        have hs : «arrows_static?/2» map (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
+          simpa using hs
+        obtain ⟨K, law⟩ := Nest.g_tolist_badmap canonical_node rn (d + 1) canonical_map hs
+        refine ⟨K, fun depth' hm => ?_⟩
+        obtain ⟨res, s, e, run, sub, emp, ⟨rfl, h⟩ | ⟨⟨T, rfl⟩, rfl, rfl⟩⟩ := law depth' hm
+        all_goals simp only [Lynx.apply_eq, «map_to_list_badmap:ensures/3»]
+        · cases s <;> cases e <;> simp_all [run, Erlang.erlang.«==/2», sub, emp, Erlang.erlang.«not/1»,
+            Lynx.Term.true, boolAtom, show Elixir.Module.Types.Descr.«open_map/0» = .ok Nest.gMapTop from rfl]
+        · simp [run, Erlang.erlang.«==/2», sub, emp, Erlang.erlang.«not/1», Lynx.Term.true, boolAtom,
+            show Elixir.Module.Types.Descr.«open_map/0» = .ok Nest.gMapTop from rfl]
       simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
       subst hp
       have hs : «arrows_static?/2» map (.tuple #[.integer ((d + 1 : Nat) : Int), node]) = .ok (.atom "true") := by
