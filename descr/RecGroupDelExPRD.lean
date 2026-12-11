@@ -296,10 +296,10 @@ theorem dnf_neg_exPR (m : Nat) (bdd dnf : Term) (rk : List String) (N : List (Te
     first
       | (obtain ⟨n₁, hn₁, rel₁⟩ := nk_exPR (m + 2) (m + 1) rfl dnf _ (.atom "true") (.atom "true") (boolAtom st)
             (.atom "true") (Or.inl rfl) (by cases st <;> simp [boolAtom]) rk (fun a _ => hk _ a)
-            (x := .tuple #[a₂, _, E₁, .atom "true"]) ⟨_, _, _, _, _, Bool.true, rfl, rfl⟩ (by assumption)
+            (x := .tuple #[a₂, _, E₁, .atom "true"]) ⟨_, _, _, _, _, Bool.true, rfl, rfl⟩ (by with_reducible assumption)
          rw [hn₁]
          obtain ⟨n₂, hn₂, rel₂⟩ := nk_exPR (m + 2) (m + 1) rfl dnf _ (.atom "false") (.atom "false") (boolAtom st) _
-           (Or.inr rfl) (by cases st <;> simp [boolAtom]) k1 (fun a _ => hk _ a) rel₁ (by assumption)
+           (Or.inr rfl) (by cases st <;> simp [boolAtom]) k1 (fun a _ => hk _ a) rel₁ (by with_reducible assumption)
          obtain ⟨x1, x2, e, e', f', fl, rfl, he⟩ := rel₂
          simp only [hn₂]
          simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at he
@@ -308,10 +308,10 @@ theorem dnf_neg_exPR (m : Nat) (bdd dnf : Term) (rk : List String) (N : List (Te
          first | exact ⟨_, _, _, _, rfl⟩ | simp)
       | (obtain ⟨n₁, hn₁, rel₁⟩ := nk_exPR (m + 2) (m + 1) rfl dnf _ (.atom "true") (.atom "true") (boolAtom st)
             (.atom "true") (Or.inl rfl) (by cases st <;> simp [boolAtom]) rk (fun a _ => hk _ a)
-            (x := .tuple #[a₂, _, E₁, .atom "false"]) ⟨_, _, _, _, _, Bool.false, rfl, rfl⟩ (by assumption)
+            (x := .tuple #[a₂, _, E₁, .atom "false"]) ⟨_, _, _, _, _, Bool.false, rfl, rfl⟩ (by with_reducible assumption)
          rw [hn₁]
          obtain ⟨n₂, hn₂, rel₂⟩ := nk_exPR (m + 2) (m + 1) rfl dnf _ (.atom "false") (.atom "false") (boolAtom st) _
-           (Or.inr rfl) (by cases st <;> simp [boolAtom]) k1 (fun a _ => hk _ a) rel₁ (by assumption)
+           (Or.inr rfl) (by cases st <;> simp [boolAtom]) k1 (fun a _ => hk _ a) rel₁ (by with_reducible assumption)
          obtain ⟨x1, x2, e, e', f', fl, rfl, he⟩ := rel₂
          simp only [hn₂]
          simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at he
@@ -442,28 +442,28 @@ theorem dnf_nil_exPR (m : Nat) (bdd dnf : Term) (rs os : List String) (Dr Do : L
     repeat' (split at h₂ <;> (try (cases h₂; done)))
   all_goals
     first
-      | (obtain ⟨p, hp₁, hp₂⟩ := nk_splitPR m _ dnf _ _ _ _ _ _ _ (by assumption)
+      | (obtain ⟨p, hp₁, hp₂⟩ := nk_splitPR m _ dnf _ _ _ _ _ _ _ (by with_reducible assumption)
          obtain ⟨n₁, hn₁, rel₁⟩ := nk_exPR (m + 2) (m + 1) rfl dnf _ (.atom "true") (.atom "true") (boolAtom st)
             (.atom "true") (Or.inl rfl) (by cases st <;> simp [boolAtom]) rs (fun a _ => hk _ a)
             (x := .tuple #[a₂, _, E₁, .atom "true"]) ⟨_, _, _, _, _, Bool.true, rfl, rfl⟩ hp₁
          rw [hn₁]
          obtain ⟨n₂, hn₂, rel₂⟩ := nk_exPR (m + 2) (m + 1) rfl dnf _ (.atom "false") (.atom "true") (boolAtom st) _
            (Or.inr rfl) (by cases st <;> simp [boolAtom]) os (fun a _ => hk _ a) rel₁ hp₂
-         try (have hv := nk_nilPR m _ dnf _ _ _ _ _ _ (by assumption); subst hv)
+         try (have hv := nk_nilPR m _ dnf _ _ _ _ _ _ (by with_reducible assumption); subst hv)
          obtain ⟨x1, x2, e, e', f', fl, rfl, he⟩ := rel₂
          simp only [hn₂]
          simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at he
          obtain ⟨rfl, rfl, rfl, rfl⟩ := he
          simp only [*]
          first | exact ⟨_, _, _, _, rfl⟩ | simp)
-      | (obtain ⟨p, hp₁, hp₂⟩ := nk_splitPR m _ dnf _ _ _ _ _ _ _ (by assumption)
+      | (obtain ⟨p, hp₁, hp₂⟩ := nk_splitPR m _ dnf _ _ _ _ _ _ _ (by with_reducible assumption)
          obtain ⟨n₁, hn₁, rel₁⟩ := nk_exPR (m + 2) (m + 1) rfl dnf _ (.atom "true") (.atom "true") (boolAtom st)
             (.atom "true") (Or.inl rfl) (by cases st <;> simp [boolAtom]) rs (fun a _ => hk _ a)
             (x := .tuple #[a₂, _, E₁, .atom "false"]) ⟨_, _, _, _, _, Bool.false, rfl, rfl⟩ hp₁
          rw [hn₁]
          obtain ⟨n₂, hn₂, rel₂⟩ := nk_exPR (m + 2) (m + 1) rfl dnf _ (.atom "false") (.atom "true") (boolAtom st) _
            (Or.inr rfl) (by cases st <;> simp [boolAtom]) os (fun a _ => hk _ a) rel₁ hp₂
-         try (have hv := nk_nilPR m _ dnf _ _ _ _ _ _ (by assumption); subst hv)
+         try (have hv := nk_nilPR m _ dnf _ _ _ _ _ _ (by with_reducible assumption); subst hv)
          obtain ⟨x1, x2, e, e', f', fl, rfl, he⟩ := rel₂
          simp only [hn₂]
          simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at he
