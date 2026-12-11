@@ -520,7 +520,7 @@ theorem g_values_badtuple {node : Term} (cn : Canonical node) (rn : «recursive_
       obtain ⟨u, rfl⟩ := gw_tuple ((gden_tupTop pk w).mp (h₂ w hw))
       exact ⟨u, hw⟩
   · refine ⟨_, _, _, run, g_empty1 pk tT (by omega), g_sub2 pk tT tTop (by omega),
-      Or.inr ⟨staticFA sp.gc (sub hres), ?_, ?_⟩⟩
+      Or.inr ⟨class_static sp.gc (sub hres), ?_, ?_⟩⟩
     · obtain ⟨-, u, hu⟩ := only
       exact bp_false.mpr fun h => h _ hu
     · refine bp_true.mpr fun w hw => (gden_tupTop pk w).mpr ?_
@@ -598,7 +598,7 @@ theorem g_closed_tuples {v : Term} (hv : Ty v) :
   | s :: ns => by
     obtain ⟨C', tC, rC, sC⟩ := g_closed_tuples hv ns
     have hl : ∀ e ∈ List.replicate s v, Ty e := fun e me => by rw [List.eq_of_mem_replicate me]; exact hv
-    obtain ⟨k, rt, key⟩ := tuple_run (List.replicate s v) fun e me => staticFA gcT (hl e me)
+    obtain ⟨k, rt, key⟩ := tuple_run (List.replicate s v) fun e me => class_static gcT (hl e me)
     have tT : Tp (.map [(.atom "tuple", .tuple #[.integer k, .atom "closed", Term.list (List.replicate s v)])]) :=
       mapC ⟨_, rfl, descrC_leaf (Or.inr rfl) hl key⟩
     obtain ⟨c, tc, rc, sc⟩ := eld_union gcP tT tC
@@ -765,7 +765,7 @@ theorem g_values_sound {node : Term} (cn : Canonical node) (rn : «recursive_nod
     · rw [List.eq_of_mem_replicate mx]; exact sp.gc.ops.term
     · simp at mx; subst mx; exact sub hres
   obtain ⟨k₂, rot₂, key₂⟩ := open_tuple_run (List.replicate i (.atom "term") ++ [res])
-    fun x mx => staticFA sp.gc (hl₂ x mx)
+    fun x mx => class_static sp.gc (hl₂ x mx)
   have tO₂ := mapC ⟨_, rfl, descrC_leaf (Or.inl rfl) hl₂ key₂⟩
   refine ⟨res, _, c, _, run, rot₁, by simpa [Elixir.Module.Types.Descr.«opt_intersection/2»] using rc, rot₂, ?_⟩
   have incl : TSub Nd Tp c
@@ -2030,7 +2030,7 @@ theorem g_fetch_sound {node : Term} (cn : Canonical node) (rn : «recursive_node
     rcases List.mem_append.mp mx with mx | mx
     · rw [List.eq_of_mem_replicate mx]; exact sp.gc.ops.term
     · simp at mx; subst mx; exact sub he
-  obtain ⟨k, rot, key⟩ := open_tuple_run (List.replicate i (.atom "term") ++ [e]) fun x mx => staticFA sp.gc (hl x mx)
+  obtain ⟨k, rot, key⟩ := open_tuple_run (List.replicate i (.atom "term") ++ [e]) fun x mx => class_static sp.gc (hl x mx)
   have tO := mapC ⟨_, rfl, descrC_leaf (Or.inl rfl) hl key⟩
   refine ⟨_, run, Or.inr (Or.inr ⟨e, _, rfl, rot, ?_⟩)⟩
   have tyX : Ty (.map X) := sub (inF tT)
@@ -2073,7 +2073,7 @@ theorem g_fetch_least {node : Term} (cn : Canonical node) (rn : «recursive_node
     · rw [List.eq_of_mem_replicate mx]; exact sp.gc.ops.term
     · simp at mx; subst mx; exact tyE
   obtain ⟨k, rot, key⟩ := open_tuple_run (List.replicate i (.atom "term") ++ [element])
-    fun x mx => staticFA sp.gc (hl x mx)
+    fun x mx => class_static sp.gc (hl x mx)
   have tO := mapC ⟨_, rfl, descrC_leaf (Or.inl rfl) hl key⟩
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + 4, fun m hm => ?_⟩
   obtain ⟨res, run, ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨e, rfl, he, -, -, -, s₂⟩⟩ :=

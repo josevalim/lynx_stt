@@ -418,7 +418,7 @@ theorem box_fieldsL {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
         rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_box/6-fun-4-/2».pure]
       have mem := member_atoms s ks
       by_cases sk : s ∈ ks
-      · obtain ⟨F, rF, hF, sF⟩ := update_field_forceC (lcF obT mono sub fT fN ops (i := fcost lines) (by omega)) (m := n + 3) (by omega)
+      · obtain ⟨F, rF, hF, sF⟩ := update_field_force (lcF obT mono sub fT fN ops (i := fcost lines) (by omega)) (m := n + 3) (by omega)
           (lvl_le mono (Nat.zero_le _) (inB hv)) hold0
         obtain ⟨ft, fo, rfl, hft⟩ := hF
         refine ⟨_, ⟨(.atom s, old) :: P, .tuple #[.atom s, old, .tuple #[ft, boolAtom fo]] :: Q, rfl, by simp [hP],
@@ -615,7 +615,7 @@ theorem box_runDL {n : Nat} (hn : K + 4 ≤ n) (lines : List Term) (bdd : Term)
       cases U with
       | nil => exact absurd rfl hU
       | cons u us => cases Q' <;> simp [Term.list, eqq_val, boolAtom]
-    obtain ⟨bp, rbp, sbp⟩ := present_anyB (lbF obT sub fT fN (boxLvl lines)) (m := n + 3) (by omega) (.tuple #[.atom "constant", .tuple #[v, .atom "false"]]) "force" (Or.inl rfl)
+    obtain ⟨bp, rbp, sbp⟩ := present_any (lbF obT sub fT fN (boxLvl lines)) (m := n + 3) (by omega) (.tuple #[.atom "constant", .tuple #[v, .atom "false"]]) "force" (Or.inl rfl)
       (Term.list lines) (Q'.map keyPair ++ U.map domPair) fun p mp => by
         rcases List.mem_append.mp mp with mp | mp
         · obtain ⟨q, mq, rfl⟩ := List.mem_map.mp mp

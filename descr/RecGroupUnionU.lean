@@ -380,7 +380,7 @@ theorem g_insert_upper {node : Term} (cn : Canonical node) (rn : «recursive_nod
         refine Or.inr ⟨_, upper (.map R₁), rfl, lw, ?_, sub uR₁, fun w h => ?_, shU₁⟩
         · rw [e0]; exact sp.gc.ops.none
         · rw [e0] at h; exact absurd h (gdw_none sp.gc w)
-      obtain ⟨c, rc, gc, ⟨-, uc⟩, -, up⟩ := ggR_opt_union sp mono sub (ops 1 (by omega)) (cg 2) (fT 2) ga gR₂'
+      obtain ⟨c, rc, gc, ⟨-, uc⟩, -, up⟩ := ggR_opt_union sp mono sub (ops 1 (by omega)).toU (cg 2) (fT 2) ga gR₂'
         (by rw [show lower (.map [(Term.atom "dynamic", upper (.map R₁))]) = .map [] by simp [lower, e0]]; exact fN 1)
         (by rw [upper_dyn lw]; exact uR₁) lR₂' uR₂' (m := m) (by omega)
       have ec : c = .map R := Except.ok.inj (rc.symm.trans (by simpa [Elixir.Module.Types.Descr.«opt_union/2»] using ru))
@@ -452,7 +452,7 @@ theorem static_callsU {A B : List (Term × Term)} (hA : E (.map A)) (hB : E (.ma
   have at_k : ∀ k, Ke ≤ k + 1 → ∃ u, Elixir.Module.Types.Descr.«opt_union/4» (D k) q x y (.map []) = .ok u ∧
       ∃ U, c = .map U ∧ mapLookup U q = some u := by
     intro k hk
-    obtain ⟨Us, -, -, -, calls⟩ := static_unionT sp eR rT oa hA hB sA sB hk
+    obtain ⟨Us, -, -, -, calls⟩ := static_unionT sp eR rT oa.toU hA hB sA sB hk
     obtain ⟨u, ru⟩ := calls q x y hx hy
     obtain ⟨U, rU, lU⟩ := merge_gen (D (k + 1)) "Elixir.Module.Types.Descr" "-opt_union/3-anonymous-0-" #[.map []]
       (fun q x y => Elixir.Module.Types.Descr.«opt_union/4» (D k) q x y (.map [])) (fun q x y => ouF_callGO k _ q x y)
@@ -525,7 +525,7 @@ theorem ggR_opt_unionU {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela :
       (R (lower c) ∧ R (upper c)) ∧
       (∀ w, TDen Nd Ty (lower c) w ↔ TDen Nd Ty (lower a) w ∨ TDen Nd Ty (lower b) w) ∧
       (∀ w, TDen Nd Ty (upper c) w ↔ TDen Nd Ty (upper a) w ∨ TDen Nd Ty (upper b) w) := by
-  obtain ⟨c, rc, gc, rr, lo, up⟩ := ggR_opt_union sp eR rT oa rcong rt ga gb ela eua elb eub (m := Ke + 2)
+  obtain ⟨c, rc, gc, rr, lo, up⟩ := ggR_opt_union sp eR rT oa.toU rcong rt ga gb ela eua elb eub (m := Ke + 2)
     (Nat.le_refl _)
   exact ⟨c, fun m hm => (ggR_opt_union_same sp eR rT oa ga gb ela eua elb eub hm).trans rc, gc, rr, lo, up⟩
 

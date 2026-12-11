@@ -450,7 +450,7 @@ theorem g_ins_upper_core {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL
         refine Or.inr ⟨_, upper (.map R₁), rfl, lw, ?_, sub uR₁, fun w h => ?_, shU₁⟩
         · rw [e0]; exact sp.gc.ops.none
         · rw [e0] at h; exact absurd h (gdw_none sp.gc w)
-      obtain ⟨c, rc, gc, ⟨-, uc⟩, -, up⟩ := ggR_opt_union sp mono sub (ops 1 (by omega)) (cg 2) (fT 2) ga gR₂'
+      obtain ⟨c, rc, gc, ⟨-, uc⟩, -, up⟩ := ggR_opt_union sp mono sub (ops 1 (by omega)).toU (cg 2) (fT 2) ga gR₂'
         (by rw [show lower (.map [(Term.atom "dynamic", upper (.map R₁))]) = .map [] by simp [lower, e0]]; exact fN 1)
         (by rw [upper_dyn lw]; exact uR₁) lR₂' uR₂' (m := m) (by omega)
       have ec : c = .map R :=

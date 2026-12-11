@@ -285,7 +285,7 @@ theorem g_dyn_unionGT {c₁ r₂ : Term} (hc₁ : F M c₁)
       · rwa [rmDyn_alignT, rmDyn_static sA] at h
       · simp only [Elixir.Module.Types.Descr.«opt_union/2»]
         exact opt_union_dyn_node (D m) (c := c₁) (by simp [mapLookup]) sA ⟨_, _, _, rfl⟩ (uA m (by omega)) _
-  obtain ⟨c, rc, gc, ⟨lc, uc⟩, lo, up⟩ := ggR_opt_union sp mono sub (ops M (by omega)) (cg (M + 1)) (fT (M + 1))
+  obtain ⟨c, rc, gc, ⟨lc, uc⟩, lo, up⟩ := ggR_opt_union sp mono sub (ops M (by omega)).toU (cg (M + 1)) (fT (M + 1))
     ga gb (by rw [loA]; exact fN M) (by rw [upA]; exact hc₁) elb eub (m := m) (by omega)
   refine ⟨c, by rw [eq]; simpa [Elixir.Module.Types.Descr.«opt_union/2»] using rc, gc, lc, uc, fun y => ?_,
     fun y => ?_⟩

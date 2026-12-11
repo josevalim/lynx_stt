@@ -12,60 +12,9 @@ open Lynx Lynx.Term BddProofs
 `map_update_box/6` and `map_update_widen/3` (`MapPutDomain`) over leveled classes. Every optimized operation climbs
 one class of a family `F`, whose values are given by a semantic class `Ty` above all of them.
 
-* `LB E Ty`: a class `E` inside a semantic class `Ty` with the facts of `OptBase`, holding `term()` and `none()`;
-  `LC E E' Ty`: the optimized operations of `E` give elements of `E'`. Their projections have the names of the `LEF`
-  ones, so the phase-1 proofs port with the class of each result named.
-* `update_field_forceC`, `get_domain1L`, `replace_domainB`, `replace_domain_anyB`, `box_domainsL`: the tag of the box.
+* `lbF`, `lcF`: the levels as classes `LB` and `LC` (`Levels`).
+* `get_domain1L`, `replace_domainB`, `replace_domain_anyB`, `box_domainsL`: the tag of the box.
 -/
-
-/-- A class `E` inside a semantic class `Ty`, with the facts of `OptBase` of `Ty`. -/
-structure LB (E Ty : Term → Prop) (V : Type) (den : Term → V → Prop) (K : Nat) : Prop where
-  ob : OptBase Ty V den K
-  up : ∀ {a}, E a → Ty a
-  term : E (.atom "term")
-  none : E (.map [])
-
-/-- Optimized operations of `E` giving elements of `E'`. -/
-structure LC (E E' Ty : Term → Prop) (V : Type) (den : Term → V → Prop) (K : Nat) : Prop where
-  lb : LB E Ty V den K
-  lb' : LB E' Ty V den K
-  inc : ∀ {a}, E a → E' a
-  opt : ∀ S, OptAt E E E' V den K S
-
-section
-variable {E E' Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat}
-
-theorem LB.den_term (ef : LB E Ty V den K) (v : V) : den (.atom "term") v := ef.ob.den_term v
-theorem LB.den_none (ef : LB E Ty V den K) (v : V) : ¬den (.map []) v := ef.ob.den_none v
-theorem LB.resp (ef : LB E Ty V den K) {e e' : Term} {v : V} (he : E e) (he' : E e')
-    (c : compare (fuel e e') e e' = .eq) (d : den e' v) : den e v := ef.ob.resp (ef.up he) (ef.up he') c d
-theorem LB.empty1 (ef : LB E Ty V den K) {m : Nat} (hm : K ≤ m) {c : Term} (hc : E c) :
-    ∃ b : Bool, Elixir.Module.Types.Descr.«empty?/1» (D m) c = .ok (boolAtom b) ∧ (b = Bool.true ↔ ∀ v, ¬den c v) :=
-  ef.ob.empty1 hm (ef.up hc)
-theorem LB.sub (ef : LB E Ty V den K) {a b : Term} (ha : E a) (hb : E b) : ∃ s : Bool,
-    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (boolAtom s)) ∧
-    (s = Bool.true → ∀ v, den a v → den b v) := ef.ob.sub (ef.up ha) (ef.up hb)
-theorem LB.mono (ef : LB E Ty V den K) {E₂ : Term → Prop} (h : ∀ {a}, E₂ a → E a) (t : E₂ (.atom "term"))
-    (n : E₂ (.map [])) : LB E₂ Ty V den K := ⟨ef.ob, fun ha => ef.up (h ha), t, n⟩
-
-theorem LC.term (ef : LC E E' Ty V den K) : E (.atom "term") := ef.lb.term
-theorem LC.none (ef : LC E E' Ty V den K) : E (.map []) := ef.lb.none
-theorem LC.den_term (ef : LC E E' Ty V den K) (v : V) : den (.atom "term") v := ef.lb.den_term v
-theorem LC.den_none (ef : LC E E' Ty V den K) (v : V) : ¬den (.map []) v := ef.lb.den_none v
-theorem LC.empty1 (ef : LC E E' Ty V den K) {m : Nat} (hm : K ≤ m) {c : Term} (hc : E c) :
-    ∃ b : Bool, Elixir.Module.Types.Descr.«empty?/1» (D m) c = .ok (boolAtom b) ∧ (b = Bool.true ↔ ∀ v, ¬den c v) :=
-  ef.lb.empty1 hm hc
-theorem LC.optAt (ef : LC E E' Ty V den K) (S : List (Term × Term)) : OptAt E E E' V den K S := ef.opt S
-theorem LC.opt_union (ef : LC E E' Ty V den K) {a b : Term} (S : List (Term × Term)) {m : Nat} (ha : E a) (hb : E b)
-    (hm : K ≤ m) : ∃ c, E' c ∧
-    Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∨ den b v :=
-  (ef.opt S).opt_union ha hb hm
-theorem LC.opt_diff (ef : LC E E' Ty V den K) {a b : Term} (S : List (Term × Term)) {m : Nat} (ha : E a) (hb : E b)
-    (hm : K ≤ m) : ∃ c, E' c ∧
-    Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∧ ¬den b v :=
-  (ef.opt S).opt_diff ha hb hm
-
-end
 
 /-! The leveled family as classes with climbing operations. -/
 
@@ -87,91 +36,6 @@ include obT mono sub fT fN ops in
 theorem lcF_le {i j : Nat} (hij : i < j) (hj : j ≤ M) : LC (F i) (F j) Ty V den K :=
   ⟨lbF obT sub fT fN i, lbF obT sub fT fN j, fun h => lvl_le mono (by omega) h,
     fun S => (ops S i (by omega)).restrict id id (fun h => lvl_le mono (by omega) h) (Nat.le_refl _)⟩
-
-end
-
-/-! `map_update_present?/3` and `map_update_field/2` over the classes. -/
-
-section
-variable {E E' Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat}
-
-theorem present_anyB (ef : LB E Ty V den K) {m : Nat} (hm : K ≤ m) (c : Term) (md : String)
-    (hmd : md = "force" ∨ md = "reject") (dnf : Term) (ups : List Term)
-    (hu : ∀ p ∈ ups, ∃ o n, p = .tuple #[o, n] ∧ E n) :
-    ∃ b : Bool, Elixir.Module.Types.Descr.«map_update_present?/3» (D (m + 1)) (.tuple #[c, .atom md]) dnf
-        (Term.list ups) = .ok (boolAtom b) ∧ (b = Bool.true ↔ ∃ p ∈ ups, ∃ o n, p = .tuple #[o, n] ∧ ∃ x, den n x) := by
-  obtain ⟨b, rb, sb⟩ := any_sem (m := m + 1) "Elixir.Module.Types.Descr" "-map_update_present?/3-fun-5-" #[]
-    (fun p => ∃ o n, p = .tuple #[o, n] ∧ ∃ x, den n x) ups (fun p mp => by
-      obtain ⟨o, n, rfl, hn⟩ := hu p mp
-      obtain ⟨e, re, se⟩ := ef.empty1 (m := m) hm hn
-      refine ⟨!e, ?_, ?_⟩
-      · rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_present?/3-fun-5-/1».pure]
-        cases e <;> simp [Elixir.Module.Types.Descr.«-map_update_present?/3-fun-5-/1», re, Erlang.erlang.«not/1»,
-          boolAtom]
-      · constructor
-        · intro h
-          cases e
-          · exact ⟨o, n, rfl, Classical.byContradiction fun nx => by
-              have := se.mpr fun y hy => nx ⟨y, hy⟩; cases this⟩
-          · cases h
-        · rintro ⟨o', n', e', x, hx⟩
-          obtain ⟨-, rfl⟩ : o' = o ∧ n' = n := by simp at e'; exact ⟨e'.1.symm, e'.2.symm⟩
-          cases e
-          · rfl
-          · exact absurd hx (se.mp rfl x))
-  refine ⟨b, ?_, sb⟩
-  rcases hmd with rfl | rfl <;> simpa [Elixir.Module.Types.Descr.«map_update_present?/3»] using rb
-
-/-- `map_update_field/2` forcing a constant: the value, when the old field holds a value or may be absent. -/
-theorem update_field_forceC (ef : LC E E' Ty V den K) {m : Nat} (hm : K ≤ m) {v : Term} (hv : E v) {old : Term}
-    (ho : FieldValue E old) :
-    ∃ F, Elixir.Module.Types.Descr.«map_update_field/2» (D m) old (forceOp v) = .ok F ∧ FieldValue E' F ∧
-      ∀ o, FieldSem den F o ↔ (∃ x, o = some x ∧ den v x) ∧ ∃ o', FieldSem den old o' := by
-  obtain ⟨t, opt, rfl, ht⟩ := ho
-  obtain ⟨e, re, se⟩ := ef.empty1 (m := m) hm ht
-  -- The present part and the absent part.
-  let pt : Term := if e then .map [] else v
-  let at' : Term := if opt then v else .map []
-  have hpt : E pt := by by_cases h : e = Bool.true <;> simp [pt, h, ef.none, hv]
-  have hat : E at' := by by_cases h : opt = Bool.true <;> simp [at', h, ef.none, hv]
-  obtain ⟨F, hF, rF, sF⟩ := field_opt_union_val (den := den) (oa := ef.optAt _) (m := m) hm (f₁ := .tuple #[pt, boolAtom Bool.false])
-    (f₂ := .tuple #[at', boolAtom Bool.false]) rfl rfl hpt hat []
-  refine ⟨_, ?_, ⟨F, Bool.false || Bool.false, rfl, hF⟩, fun o => ?_⟩
-  · unfold Elixir.Module.Types.Descr.«map_update_field/2»
-    simp only [Elixir.Module.Types.Descr.«map_update_apply_callback/3», re, Lynx.Except.ok_bind]
-    cases e <;> cases opt <;>
-      simp [Lynx.Term.isMember, boolAtom, Erlang.program.«Elixir.Module.Types.Descr:-map_update_field/2-fun-0-/2».pure,
-        Elixir.Module.Types.Descr.«-map_update_field/2-fun-0-/3», pt, at'] at rF ⊢ <;> exact rF
-  · rw [sF]; simp only [fieldSem_mk]
-    have nn : ∀ x, ¬den (.map []) x := fun x h => ef.den_none x h
-    constructor
-    · rintro ((⟨-, h⟩ | ⟨x, rfl, hx⟩) | (⟨-, h⟩ | ⟨x, rfl, hx⟩))
-      · cases h
-      · by_cases h : e = Bool.true
-        · simp [pt, h] at hx; exact absurd hx (nn x)
-        · simp only [pt, h, Bool.false_eq_true, ↓reduceIte] at hx
-          obtain ⟨y, hy⟩ : ∃ y, den t y := Classical.byContradiction fun ne =>
-            h (se.mpr fun y hy => ne ⟨y, hy⟩)
-          exact ⟨⟨x, rfl, hx⟩, some y, Or.inr ⟨y, rfl, hy⟩⟩
-      · cases h
-      · by_cases h : opt = Bool.true
-        · simp only [at', h, ↓reduceIte] at hx
-          exact ⟨⟨x, rfl, hx⟩, none, Or.inl ⟨rfl, h⟩⟩
-        · simp [at', h] at hx; exact absurd hx (nn x)
-    · rintro ⟨⟨x, rfl, hx⟩, o', ⟨rfl, ho⟩ | ⟨y, rfl, hy⟩⟩
-      · exact Or.inr (Or.inr ⟨x, rfl, by simp [at', ho, hx]⟩)
-      · refine Or.inl (Or.inr ⟨x, rfl, ?_⟩)
-        have : e = Bool.false := by
-          cases e
-          · rfl
-          · exact absurd hy (se.mp rfl y)
-        simp [pt, this, hx]
-
-theorem field_empty_valB (ef : LB E Ty V den K) {m : Nat} (hm : K ≤ m) {f : Term} (hf : FieldValue E f) :
-    ∃ b : Bool, Elixir.Module.Types.Descr.«field_empty?/1» (D m) f = .ok (boolAtom b) ∧
-      (b = Bool.true ↔ ∀ o, ¬FieldSem den f o) := by
-  obtain ⟨t, o, rfl, ht⟩ := hf
-  exact field_empty1_val ef.ob hm (ef.up ht) o
 
 end
 
@@ -457,7 +321,7 @@ theorem box_domainsL {n : Nat} (hn : K + 3 ≤ n) (lines : List Term)
       have mem := member_atoms d Ds
       by_cases up : d ∈ Ds
       · simp only [up, ↓reduceIte] at mem
-        obtain ⟨F, rF, hF, sF⟩ := update_field_forceC (lcF obT mono sub fT fN ops (i := lines.length) (by omega)) (m := n) (by omega)
+        obtain ⟨F, rF, hF, sF⟩ := update_field_force (lcF obT mono sub fT fN ops (i := lines.length) (by omega)) (m := n) (by omega)
           (lvl_le mono (Nat.zero_le _) (inB hv)) (old := .tuple #[old, .atom "true"])
           ⟨old, Bool.true, rfl, hold⟩
         obtain ⟨nt, no, rfl, hnt⟩ := hF

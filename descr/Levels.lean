@@ -254,6 +254,73 @@ end Elixir.STTDescrProofsTest.Nest
 namespace Elixir.STTDescrProofsTest.Nest
 open Lynx Lynx.Term BddProofs
 
+/-! Classes inside a semantic class (the leveled classes of recursive groups, and `LEF` classes as their own
+semantic class): `LB E Ty`, a class `E` inside `Ty` with the facts of `OptBase` of `Ty`, holding `term()` and
+`none()`; `LC E E' Ty`, whose optimized operations of `E` give elements of `E'`. -/
+
+/-- A class `E` inside a semantic class `Ty`, with the facts of `OptBase` of `Ty`. -/
+structure LB (E Ty : Term → Prop) (V : Type) (den : Term → V → Prop) (K : Nat) : Prop where
+  ob : OptBase Ty V den K
+  up : ∀ {a}, E a → Ty a
+  term : E (.atom "term")
+  none : E (.map [])
+
+/-- Optimized operations of `E` giving elements of `E'`. -/
+structure LC (E E' Ty : Term → Prop) (V : Type) (den : Term → V → Prop) (K : Nat) : Prop where
+  lb : LB E Ty V den K
+  lb' : LB E' Ty V den K
+  inc : ∀ {a}, E a → E' a
+  opt : ∀ S, OptAt E E E' V den K S
+
+section
+variable {E E' Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat}
+
+theorem LB.den_term (ef : LB E Ty V den K) (v : V) : den (.atom "term") v := ef.ob.den_term v
+theorem LB.den_none (ef : LB E Ty V den K) (v : V) : ¬den (.map []) v := ef.ob.den_none v
+theorem LB.resp (ef : LB E Ty V den K) {e e' : Term} {v : V} (he : E e) (he' : E e')
+    (c : compare (fuel e e') e e' = .eq) (d : den e' v) : den e v := ef.ob.resp (ef.up he) (ef.up he') c d
+theorem LB.empty1 (ef : LB E Ty V den K) {m : Nat} (hm : K ≤ m) {c : Term} (hc : E c) :
+    ∃ b : Bool, Elixir.Module.Types.Descr.«empty?/1» (D m) c = .ok (boolAtom b) ∧ (b = Bool.true ↔ ∀ v, ¬den c v) :=
+  ef.ob.empty1 hm (ef.up hc)
+theorem LB.sub (ef : LB E Ty V den K) {a b : Term} (ha : E a) (hb : E b) : ∃ s : Bool,
+    (∀ m, K ≤ m → Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (boolAtom s)) ∧
+    (s = Bool.true → ∀ v, den a v → den b v) := ef.ob.sub (ef.up ha) (ef.up hb)
+theorem LB.mono (ef : LB E Ty V den K) {E₂ : Term → Prop} (h : ∀ {a}, E₂ a → E a) (t : E₂ (.atom "term"))
+    (n : E₂ (.map [])) : LB E₂ Ty V den K := ⟨ef.ob, fun ha => ef.up (h ha), t, n⟩
+
+theorem LC.term (ef : LC E E' Ty V den K) : E (.atom "term") := ef.lb.term
+theorem LC.none (ef : LC E E' Ty V den K) : E (.map []) := ef.lb.none
+theorem LC.den_term (ef : LC E E' Ty V den K) (v : V) : den (.atom "term") v := ef.lb.den_term v
+theorem LC.den_none (ef : LC E E' Ty V den K) (v : V) : ¬den (.map []) v := ef.lb.den_none v
+theorem LC.empty1 (ef : LC E E' Ty V den K) {m : Nat} (hm : K ≤ m) {c : Term} (hc : E c) :
+    ∃ b : Bool, Elixir.Module.Types.Descr.«empty?/1» (D m) c = .ok (boolAtom b) ∧ (b = Bool.true ↔ ∀ v, ¬den c v) :=
+  ef.lb.empty1 hm hc
+theorem LC.optAt (ef : LC E E' Ty V den K) (S : List (Term × Term)) : OptAt E E E' V den K S := ef.opt S
+theorem LC.opt_union (ef : LC E E' Ty V den K) {a b : Term} (S : List (Term × Term)) {m : Nat} (ha : E a) (hb : E b)
+    (hm : K ≤ m) : ∃ c, E' c ∧
+    Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∨ den b v :=
+  (ef.opt S).opt_union ha hb hm
+theorem LC.opt_diff (ef : LC E E' Ty V den K) {a b : Term} (S : List (Term × Term)) {m : Nat} (ha : E a) (hb : E b)
+    (hm : K ≤ m) : ∃ c, E' c ∧
+    Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∧ ¬den b v :=
+  (ef.opt S).opt_diff ha hb hm
+
+theorem field_empty_valB (ef : LB E Ty V den K) {m : Nat} (hm : K ≤ m) {f : Term} (hf : FieldValue E f) :
+    ∃ b : Bool, Elixir.Module.Types.Descr.«field_empty?/1» (D m) f = .ok (boolAtom b) ∧
+      (b = Bool.true ↔ ∀ o, ¬FieldSem den f o) := by
+  obtain ⟨t, o, rfl, ht⟩ := hf
+  exact field_empty1_val ef.ob hm (ef.up ht) o
+
+theorem LEF.lb {tl : V → Prop} (ef : LEF E V den tl K) : LB E E V den K := ⟨ef.optBase, id, ef.term, ef.none⟩
+theorem LEF.lc {tl : V → Prop} (ef : LEF E V den tl K) : LC E E E V den K := ⟨ef.lb, ef.lb, id, ef.opt⟩
+
+end
+
+end Elixir.STTDescrProofsTest.Nest
+
+namespace Elixir.STTDescrProofsTest.Nest
+open Lynx Lynx.Term BddProofs
+
 /-- Element types and the nodes `isNd`. -/
 def DEN (isNd : Term → Prop) (E : Term → Prop) (a : Term) : Prop := E a ∨ isNd a
 

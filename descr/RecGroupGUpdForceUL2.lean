@@ -191,7 +191,7 @@ theorem g_gupd_upper2_rtUL {X : List (Term × Term)} {Dy value rS Sd fs rd rd₂
     · rw [e0] at h; exact absurd h (gdw_none sp.gc w)
   have loB : lower (.map [(.atom "dynamic", .map Yd')]) = .map [] := by simp [lower, rmDyn]
   have upB : upper (.map [(.atom "dynamic", .map Yd')]) = .map Yd' := by simp [upper, mapLookup]
-  obtain ⟨c, rc, gc, ⟨-, uc⟩, -, up⟩ := ggR_opt_union sp mono sub (ops [] 0 (by omega)) (cg 1) (fT 1) ga gb
+  obtain ⟨c, rc, gc, ⟨-, uc⟩, -, up⟩ := ggR_opt_union sp mono sub (ops [] 0 (by omega)).toU (cg 1) (fT 1) ga gb
     (by rw [lower_static sS]; exact inF tSd) (by rw [upper_static sS]; exact inF tSd)
     (by rw [loB]; exact fN 0) (by rw [upB]; exact inF tYd) (m := k + 2) (by omega)
   have rc' : Elixir.Module.Types.Descr.«opt_union/2» (D (k + 2)) (.map S) (.map [(.atom "dynamic", .map Yd')]) =

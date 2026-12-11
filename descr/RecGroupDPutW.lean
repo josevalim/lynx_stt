@@ -17,18 +17,11 @@ union, which is tracked through the folds (`OField (· ∈ Us)`).
 
 * `widen_runL`, `widen_run_emptyL`: `map_update_widen/3`, the maps of the widened lines, at level `wlev lines`.
 * `mapsD_unionL`, `mapsD_casesL`: unions and cases of types holding only maps over a level.
-* `wlines_domcW`, `wline_witnessW`, `wline_of_agreeW`, `msem_widenW`, `tagSem_iffW`: semantic lemmas over
+* `wlines_domcW`, `wline_witnessW`, `wline_of_agreeW`, `msem_widenW`: semantic lemmas over
   an `OptBase` of the semantic class. -/
 
 section
 variable {E Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat}
-
-/-- What a tag allows at a kind, from the values its type holds. -/
-theorem tagSem_iffW (obT : OptBase Ty V den K) {tag : Term} (g : TagV Ty tag) (kind : String) (o : Option V) :
-    TagSem den tag kind o ↔ o = none ∨ ∃ x, o = some x ∧ den (tagType tag kind) x := by
-  cases o with
-  | none => simp [tagSem_none]
-  | some x => simp [tagSem_some obT g]
 
 /-- `map_new/2` makes a map field of the maps of a literal, a leaf. -/
 theorem map_new_leafW (obT : OptBase Ty V den K) (subE : ∀ {a}, E a → Ty a) {tag : Term} (g : TagV E tag)
@@ -100,12 +93,12 @@ theorem msem_widenW (obT : OptBase Ty V den K) {tag r : Term} (g : TagV Ty tag) 
       if kind ∈ Ds then den (tagType tag kind) x ∨ den v x else den (tagType tag kind) x)
     (l : List (Term × Term)) (w : MW V) : MSem den r l w ↔ WMSem den tag l Ds v w := by
   have atomT : ∀ o, TagSem den r "atom" o ↔ TagSem den tag "atom" o := fun o => by
-    rw [tagSem_iffW obT gr, tagSem_iffW obT g]
+    rw [tagSem_iff obT gr, tagSem_iff obT g]
     have := sr "atom" (by simp [domainKinds])
     simp only [hA, ↓reduceIte] at this
     simp [this]
   have domT : ∀ k o, TagSem den r (domKind k) o ↔ WTag den tag Ds v (domKind k) o := fun k o => by
-    rw [tagSem_iffW obT gr, WTag]
+    rw [tagSem_iff obT gr, WTag]
     have := sr (domKind k) (domKind_mem k)
     by_cases dk : domKind k ∈ Ds
     · simp only [dk, ↓reduceIte, true_and] at this ⊢; simp [this]
@@ -180,7 +173,7 @@ theorem wline_witnessW (obT : OptBase Ty V den K) (subE : ∀ {a}, E a → Ty a)
   -- Every value of the witness at a domain key is allowed by the tag.
   have allowed : ∀ k i, TagSem den tag (domKind k) (u (.dom k i)) := by
     intro k i
-    rw [tagSem_iffW obT (TagV.mono (fun _ h => subE h) g)]
+    rw [tagSem_iff obT (TagV.mono (fun _ h => subE h) g)]
     by_cases dk : domKind k ∈ Ds
     · by_cases mF : MKey.dom k i ∈ F
       · rw [uF k i mF dk]
@@ -226,7 +219,7 @@ theorem wline_witnessW (obT : OptBase Ty V den K) (subE : ∀ {a}, E a → Ty a)
         · exact Or.inr ⟨x, e, Or.inl (sub _ dk x h)⟩
         · exact Or.inr ⟨x, e, Or.inr ⟨dk, h⟩⟩
       · have := hm.doms k i
-        rw [uN k i dk, tagSem_iffW obT (TagV.mono (fun _ h => subE h) gN)] at this
+        rw [uN k i dk, tagSem_iff obT (TagV.mono (fun _ h => subE h) gN)] at this
         rcases this with h | ⟨x, e, h⟩
         · exact Or.inl h
         · exact Or.inr ⟨x, e, Or.inl h⟩
@@ -241,7 +234,7 @@ theorem wline_witnessW (obT : OptBase Ty V den K) (subE : ∀ {a}, E a → Ty a)
       have uq : u (.dom q.1 (J + idx)) = some q.2 := by
         simp [u, dq, fresh, hidx, hq]
       have := hm.doms q.1 (J + idx)
-      rw [uq, tagSem_iffW obT (TagV.mono (fun _ h => subE h) gN)] at this
+      rw [uq, tagSem_iff obT (TagV.mono (fun _ h => subE h) gN)] at this
       rcases this with h | ⟨x, e, h⟩
       · cases h
       · cases e; exact nq kN nt nl rfl h
@@ -261,7 +254,7 @@ theorem wline_of_agreeW (obT : OptBase Ty V den K) (subE : ∀ {a}, E a → Ty a
   refine ⟨tag, l, negs, rfl, ⟨fun s => by rw [a₀.1 s]; exact m₀.atoms s, fun k i => ?_⟩, fun N mN kept hN => ?_⟩
   · obtain ⟨u, hu, a⟩ := h [.dom k i]
     have t := (inMLine_iff.mp hu).1.doms k i
-    rw [tagSem_iffW obT (TagV.mono (fun _ h => subE h) g)] at t
+    rw [tagSem_iff obT (TagV.mono (fun _ h => subE h) g)] at t
     by_cases dk : domKind k ∈ Ds
     · rcases a.2.2 k i (List.mem_singleton_self _) dk with e | e | ⟨x, e, hx⟩
       · exact Or.inl e
@@ -282,10 +275,10 @@ theorem wline_of_agreeW (obT : OptBase Ty V den K) (subE : ∀ {a}, E a → Ty a
     obtain ⟨kN'', nt'', nl'', e'', gN, -⟩ := lits _ mN
     obtain ⟨-, rfl, -⟩ := tuple3_inj e''
     refine n₀ _ mN ⟨kN, nt, nl, rfl, fun s => by rw [← a₀.1 s]; exact hw.1 s, fun k i => ?_⟩
-    rw [tagSem_iffW obT (TagV.mono (fun _ h => subE h) gN)]
+    rw [tagSem_iff obT (TagV.mono (fun _ h => subE h) gN)]
     by_cases dk : domKind k ∈ Ds
     · have t := m₀.doms k i
-      rw [tagSem_iffW obT (TagV.mono (fun _ h => subE h) g)] at t
+      rw [tagSem_iff obT (TagV.mono (fun _ h => subE h) g)] at t
       rcases t with t | ⟨x, t, hx⟩
       · exact Or.inl t
       · exact Or.inr ⟨x, t, sub _ dk x hx⟩
@@ -625,7 +618,7 @@ theorem widen_updateL (h0 : 0 < M) {m : Nat} (hm : K ≤ m) {v : Term} (hv : B v
     {tag : Term} (g : TagV B tag) (d : String) :
     ∃ nt, Elixir.Module.Types.Descr.«-map_update_widen/3-fun-0-/3» (D m) (forceOp v) tag (.atom d) =
         .ok (Term.list [.tuple #[.atom d, tagType tag d, nt]]) ∧ F 1 nt ∧ ∀ x, den nt x ↔ den v x := by
-  obtain ⟨Fv, rF, hF, sF⟩ := update_field_forceC (lcF obT mono sub fT fN ops (i := 0) h0) hm (inB hv) (old := .tuple #[tagType tag d, .atom "true"])
+  obtain ⟨Fv, rF, hF, sF⟩ := update_field_force (lcF obT mono sub fT fN ops (i := 0) h0) hm (inB hv) (old := .tuple #[tagType tag d, .atom "true"])
     ⟨_, Bool.true, rfl, tagType_valueP (fT 0) (fN 0) (TagV.mono (fun _ h => inB h) g) d⟩
   obtain ⟨nt, no, rfl, hnt⟩ := hF
   have hn : FieldSem den (.tuple #[tagType tag d, .atom "true"]) none := by
@@ -818,7 +811,7 @@ omit ob subcB in
 theorem widen_update_emptyL (h0 : 0 < M) {m : Nat} (hm : K ≤ m) {v : Term} (hv : B v)
     (nv : ¬∃ x, den v x) {tag : Term} (g : TagV B tag) (d : String) :
     Elixir.Module.Types.Descr.«-map_update_widen/3-fun-0-/3» (D m) (forceOp v) tag (.atom d) = .ok .nil := by
-  obtain ⟨Fv, rF, hF, sF⟩ := update_field_forceC (lcF obT mono sub fT fN ops (i := 0) h0) hm (inB hv) (old := .tuple #[tagType tag d, .atom "true"])
+  obtain ⟨Fv, rF, hF, sF⟩ := update_field_force (lcF obT mono sub fT fN ops (i := 0) h0) hm (inB hv) (old := .tuple #[tagType tag d, .atom "true"])
     ⟨_, Bool.true, rfl, tagType_valueP (fT 0) (fN 0) (TagV.mono (fun _ h => inB h) g) d⟩
   obtain ⟨nt, no, rfl, hnt⟩ := hF
   obtain ⟨b, rb, sb⟩ := field_empty_valB (lbF obT sub fT fN 1) hm ⟨nt, no, rfl, hnt⟩
@@ -979,7 +972,7 @@ theorem widen_lineL (h1 : 1 < M) {n : Nat} (hn : K ≤ n) {v : Term} (hv : B v) 
       exact ⟨_, nt, eu, hnt, snt⟩
   have rWP := widenPair_eval (n + 4) U fun u mu => by
     obtain ⟨d, nt, e, -⟩ := shapeU u mu; exact ⟨_, _, _, e⟩
-  obtain ⟨bp, rbp, sbp⟩ := present_anyB (lbF obT sub fT fN 1) (m := n + 3) (by omega)
+  obtain ⟨bp, rbp, sbp⟩ := present_any (lbF obT sub fT fN 1) (m := n + 3) (by omega)
     (.tuple #[.atom "constant", .tuple #[v, .atom "false"]]) "force" (Or.inl rfl)
     (Term.list [.tuple #[tag, fieldsTerm l, Term.list negs]]) (U.map domPair) fun p mp => by
       obtain ⟨u, mu, rfl⟩ := List.mem_map.mp mp

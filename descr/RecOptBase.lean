@@ -480,7 +480,8 @@ theorem class_sub2 {a b : Term} (ha : Ty a) (hb : Ty b) {m : Nat} (hm : K + 15 �
 end
 
 section
-variable {Nd : List Term} {exp : Term → Term} {Ty : Term → Prop} {K : Nat} (gc : GClass FunTop Nd Ty exp K)
+variable {Fn : Term → Prop} {Nd : List Term} {exp : Term → Term} {Ty : Term → Prop} {K : Nat}
+  (gc : GClass Fn Nd Ty exp K)
   (tyT : ∀ T, Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T) → Ty (.map T))
 include gc tyT
 
@@ -511,6 +512,13 @@ theorem class_elemFun : ElemFun Ty (K + 3) := by
   refine elemFun_of (fun ha => (class_static gc ha).g) gc.union gc.ops gc.jops fun {a} ha nt => ?_
   obtain ⟨A, uA, sA, -⟩ := eld_unf gc ha nt
   exact ⟨A, fun m hm => uA m (by omega), unf_in gc tyT ha uA, sA.static⟩
+
+end
+
+section
+variable {Nd : List Term} {exp : Term → Term} {Ty : Term → Prop} {K : Nat} (gc : GClass FunTop Nd Ty exp K)
+  (tyT : ∀ T, Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T) → Ty (.map T))
+include gc tyT
 
 variable (cov : GroupCovers Nd)
 include cov

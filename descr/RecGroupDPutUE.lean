@@ -61,7 +61,7 @@ theorem present_anyPK (ef : LB E Ty V den K) (c : Term) (md : String)
     (hu : ∀ p ∈ ups, ∃ o n, p = .tuple #[o, n] ∧ E n) :
     ∃ b : Bool, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«map_update_present?/3» (D (m + 1)) (.tuple #[c, .atom md]) dnf
         (Term.list ups) = .ok (boolAtom b)) ∧ (b = Bool.true ↔ ∃ p ∈ ups, ∃ o n, p = .tuple #[o, n] ∧ ∃ x, den n x) :=
-  bool_unifPK fun _m hm => present_anyB ef hm c md hmd dnf ups hu
+  bool_unifPK fun _m hm => present_any ef hm c md hmd dnf ups hu
 
 /-- `map_update_field/2` forcing a constant, the same at every call depth from `K`. -/
 theorem update_field_forcePK (ef : LC E E' Ty V den K) {v : Term} (hv : E v) {old : Term}
@@ -1369,7 +1369,7 @@ theorem box_runDPK (lines : List Term) (bdd : Term)
       cases U with
       | nil => exact absurd rfl hU
       | cons u us => cases Q' <;> simp [Term.list, eqq_val, boolAtom]
-    obtain ⟨bp, rbp, sbp⟩ := present_anyB (lbF obT sub fT fN (boxLvl lines)) (m := n + 3) (by omega) (.tuple #[.atom "constant", .tuple #[v, .atom "false"]]) "force" (Or.inl rfl)
+    obtain ⟨bp, rbp, sbp⟩ := present_any (lbF obT sub fT fN (boxLvl lines)) (m := n + 3) (by omega) (.tuple #[.atom "constant", .tuple #[v, .atom "false"]]) "force" (Or.inl rfl)
       (Term.list lines) (Q'.map keyPair ++ U.map domPair) fun p mp => by
         rcases List.mem_append.mp mp with mp | mp
         · obtain ⟨q, mq, rfl⟩ := List.mem_map.mp mp
@@ -2049,7 +2049,7 @@ theorem widen_linePK (h1 : 1 < M) {v : Term} (hv : B v) (vne : ∃ x, den v x)
     intro n hn res ra
     have rWP := widenPair_eval (n + 4) U fun u mu => by
       obtain ⟨d, nt, e, -⟩ := shapeU u mu; exact ⟨_, _, _, e⟩
-    obtain ⟨bp, rbp, sbp⟩ := present_anyB (lbF obT sub fT fN 1) (m := n + 3) (by omega)
+    obtain ⟨bp, rbp, sbp⟩ := present_any (lbF obT sub fT fN 1) (m := n + 3) (by omega)
       (.tuple #[.atom "constant", .tuple #[v, .atom "false"]]) "force" (Or.inl rfl)
       (Term.list [.tuple #[tag, fieldsTerm l, Term.list negs]]) (U.map domPair) fun p mp => by
         obtain ⟨u, mu, rfl⟩ := List.mem_map.mp mp
@@ -2588,7 +2588,7 @@ theorem box_runAllPK (lines : List Term) (bdd : Term)
     have rDP := domPair_eval (n + 4) U fun u mu => by
       obtain ⟨d, o, nt, rfl, -⟩ := duU u mu; exact ⟨d, o, nt, rfl⟩
     have rAp := append_list (Q'.map keyPair) (U.map domPair)
-    obtain ⟨bp, rbp, sbp⟩ := present_anyB (lbF obT sub fT fN (boxLvl lines)) (m := n + 3) (by omega)
+    obtain ⟨bp, rbp, sbp⟩ := present_any (lbF obT sub fT fN (boxLvl lines)) (m := n + 3) (by omega)
       (.tuple #[.atom "constant", .tuple #[v, .atom "false"]]) "force" (Or.inl rfl)
       (Term.list lines) (Q'.map keyPair ++ U.map domPair) fun p mp => by
         rcases List.mem_append.mp mp with mp | mp

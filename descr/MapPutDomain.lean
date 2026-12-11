@@ -58,7 +58,7 @@ theorem widenPair_eval (m : Nat) (U : List Term) (hU : ∀ u ∈ U, ∃ d o n, u
     simp [Elixir.Module.Types.Descr.«-map_update_widen/3-fun-2-/1», domPair]
 
 /-- `map_update_present?/3` when not keeping: whether some update has a non-empty new type. -/
-theorem present_any (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) (c : Term) (md : String)
+theorem present_any {Ty : Term → Prop} (ef : LB E Ty V den K) {m : Nat} (hm : K ≤ m) (c : Term) (md : String)
     (hmd : md = "force" ∨ md = "reject") (dnf : Term) (ups : List Term)
     (hu : ∀ p ∈ ups, ∃ o n, p = .tuple #[o, n] ∧ E n) :
     ∃ b : Bool, Elixir.Module.Types.Descr.«map_update_present?/3» (D (m + 1)) (.tuple #[c, .atom md]) dnf
@@ -86,9 +86,9 @@ theorem present_any (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) (c : Term) 
   rcases hmd with rfl | rfl <;> simpa [Elixir.Module.Types.Descr.«map_update_present?/3»] using rb
 
 /-- `map_update_field/2` forcing a constant: the value, when the old field holds a value or may be absent. -/
-theorem update_field_force (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {v : Term} (hv : E v) {old : Term}
-    (ho : FieldValue E old) :
-    ∃ F, Elixir.Module.Types.Descr.«map_update_field/2» (D m) old (forceOp v) = .ok F ∧ FieldValue E F ∧
+theorem update_field_force {E' Ty : Term → Prop} (ef : LC E E' Ty V den K) {m : Nat} (hm : K ≤ m) {v : Term} (hv : E v)
+    {old : Term} (ho : FieldValue E old) :
+    ∃ F, Elixir.Module.Types.Descr.«map_update_field/2» (D m) old (forceOp v) = .ok F ∧ FieldValue E' F ∧
       ∀ o, FieldSem den F o ↔ (∃ x, o = some x ∧ den v x) ∧ ∃ o', FieldSem den old o' := by
   obtain ⟨t, opt, rfl, ht⟩ := ho
   obtain ⟨e, re, se⟩ := ef.empty1 (m := m) hm ht
@@ -525,7 +525,7 @@ theorem box_domainsD (ef : LEF E V den tl K) {n : Nat} (hn : K + 3 ≤ n) (lines
       have mem := member_atoms d Ds
       by_cases up : d ∈ Ds
       · simp only [up, ↓reduceIte] at mem
-        obtain ⟨F, rF, hF, sF⟩ := update_field_force ef (m := n) (by omega) hv (old := .tuple #[old, .atom "true"])
+        obtain ⟨F, rF, hF, sF⟩ := update_field_force ef.lc (m := n) (by omega) hv (old := .tuple #[old, .atom "true"])
           ⟨old, Bool.true, rfl, hold⟩
         obtain ⟨nt, no, rfl, hnt⟩ := hF
         have snt : ∀ x, den nt x ↔ den v x := fun x => by
@@ -637,7 +637,7 @@ theorem box_fields (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat
         rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_box/6-fun-4-/2».pure]
       have mem := member_atoms s ks
       by_cases sk : s ∈ ks
-      · obtain ⟨F, rF, hF, sF⟩ := update_field_force ef (m := n + 3) (by omega) hv hold
+      · obtain ⟨F, rF, hF, sF⟩ := update_field_force ef.lc (m := n + 3) (by omega) hv hold
         obtain ⟨ft, fo, rfl, hft⟩ := hF
         refine ⟨_, ⟨(.atom s, old) :: P, .tuple #[.atom s, old, .tuple #[ft, boolAtom fo]] :: Q, rfl, by simp [hP],
           fun e me => ?_, fun q mq => ?_, fun s' ms' hs' => ?_, fun q mq => ?_, ?_⟩, ?_⟩
@@ -1236,11 +1236,11 @@ theorem unset_fields (ef : LEF E V den tl K) (m : Nat) (ks : List String) {nt : 
 
 
 /-- What a tag allows at a kind, from the values its type holds. -/
-theorem tagSem_iff (ef : LEF E V den tl K) {tag : Term} (g : TagV E tag) (kind : String) (o : Option V) :
+theorem tagSem_iff (ob : OptBase E V den K) {tag : Term} (g : TagV E tag) (kind : String) (o : Option V) :
     TagSem den tag kind o ↔ o = none ∨ ∃ x, o = some x ∧ den (tagType tag kind) x := by
   cases o with
   | none => simp [tagSem_none]
-  | some x => simp [tagSem_some ef.optBase g]
+  | some x => simp [tagSem_some ob g]
 
 /-- The maps of `map_update_box_unset/4` with the domains `Ds`: the updated named keys, the atoms that are not named
 when the atom domain is updated, and the keys of the other domains, are absent or hold a value outside the type. -/
@@ -1315,12 +1315,12 @@ theorem box_unsetD (ef : LEF E V den tl K) {m : Nat} (hm : K + 2 ≤ m) (ks AK D
             rcases hs with hs | ⟨hu, -⟩
             · exact absurd ((inR s).mpr (Or.inl hs)) r
             · exact hu
-          rcases (tagSem_iff ef gT "atom" _).mp this with h | ⟨x, h, hx⟩
+          rcases (tagSem_iff ef.optBase gT "atom" _).mp this with h | ⟨x, h, hx⟩
           · exact Or.inl h
           · exact Or.inr ⟨x, h, (snt x).mp ((sT "atom" (by simp [domainKinds]) x).mp hx ua)⟩
       · have := h (.dom k i)
         simp only [KeyAllow] at this
-        rcases (tagSem_iff ef gT _ _).mp this with h | ⟨x, h, hx⟩
+        rcases (tagSem_iff ef.optBase gT _ _).mp this with h | ⟨x, h, hx⟩
         · exact Or.inl h
         · exact Or.inr ⟨x, h, (snt x).mp ((sT _ (domKind_mem k) x).mp hx dk)⟩
     · intro ⟨h, hd⟩ q
@@ -1344,7 +1344,7 @@ theorem box_unsetD (ef : LEF E V den tl K) {m : Nat} (hm : K + 2 ≤ m) (ks AK D
             | some x => exact Or.inr ⟨x, rfl, ef.den_term x⟩
         · rw [(look s).2 r]
           simp only
-          rw [tagSem_iff ef gT]
+          rw [tagSem_iff ef.optBase gT]
           cases o : w (.atom s) with
           | none => exact Or.inl rfl
           | some x =>
@@ -1356,7 +1356,7 @@ theorem box_unsetD (ef : LEF E V den tl K) {m : Nat} (hm : K + 2 ≤ m) (ks AK D
             · rw [o] at h; cases h; exact (snt x).mpr hy
       | dom k i =>
         simp only [KeyAllow]
-        rw [tagSem_iff ef gT]
+        rw [tagSem_iff ef.optBase gT]
         cases o : w (.dom k i) with
         | none => exact Or.inl rfl
         | some x =>
@@ -1523,12 +1523,12 @@ theorem box_runD (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} 
       · have := h (.atom s)
         simp only [KeyAllow, FSem] at this
         rw [(keysP2 s).mpr (noneP s ns)] at this
-        rcases (tagSem_iff ef gT2 _ _).mp this with h' | ⟨x, h', hx⟩
+        rcases (tagSem_iff ef.optBase gT2 _ _).mp this with h' | ⟨x, h', hx⟩
         · exact Or.inl h'
         · exact Or.inr ⟨x, h', (semT2 "atom" (by simp [domainKinds]) x).mp hx⟩
       · have := h (.dom k i)
         simp only [KeyAllow] at this
-        rcases (tagSem_iff ef gT2 _ _).mp this with h' | ⟨x, h', hx⟩
+        rcases (tagSem_iff ef.optBase gT2 _ _).mp this with h' | ⟨x, h', hx⟩
         · exact Or.inl h'
         · exact Or.inr ⟨x, h', (semT2 _ (domKind_mem k) x).mp hx⟩
     · rintro ⟨hn, hu, hd⟩ q
@@ -1546,13 +1546,13 @@ theorem box_runD (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} 
           rw [l2]; exact h2
         · rw [(keysP2 s).mpr (noneP s ms)]
           simp only
-          rw [tagSem_iff ef gT2]
+          rw [tagSem_iff ef.optBase gT2]
           rcases hu s ms with h' | ⟨x, h', hx⟩
           · exact Or.inl h'
           · exact Or.inr ⟨x, h', (semT2 "atom" (by simp [domainKinds]) x).mpr hx⟩
       | dom k i =>
         simp only [KeyAllow]
-        rw [tagSem_iff ef gT2]
+        rw [tagSem_iff ef.optBase gT2]
         rcases hd k i with h' | ⟨x, h', hx⟩
         · exact Or.inl h'
         · exact Or.inr ⟨x, h', (semT2 _ (domKind_mem k) x).mpr hx⟩
@@ -1576,7 +1576,7 @@ theorem box_runD (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} 
       cases U with
       | nil => exact absurd rfl hU
       | cons u us => cases Q' <;> simp [Term.list, eqq_val, boolAtom]
-    obtain ⟨bp, rbp, sbp⟩ := present_any (den := den) ef (m := n + 3) (by omega) (.tuple #[.atom "constant", .tuple #[v, .atom "false"]]) "force" (Or.inl rfl)
+    obtain ⟨bp, rbp, sbp⟩ := present_any (den := den) ef.lb (m := n + 3) (by omega) (.tuple #[.atom "constant", .tuple #[v, .atom "false"]]) "force" (Or.inl rfl)
       (Term.list lines) (Q'.map keyPair ++ U.map domPair) fun p mp => by
         rcases List.mem_append.mp mp with mp | mp
         · obtain ⟨q, mq, rfl⟩ := List.mem_map.mp mp
@@ -2202,7 +2202,7 @@ theorem widen_update (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {v : Term}
     {tag : Term} (g : TagV E tag) (d : String) :
     ∃ nt, Elixir.Module.Types.Descr.«-map_update_widen/3-fun-0-/3» (D m) (forceOp v) tag (.atom d) =
         .ok (Term.list [.tuple #[.atom d, tagType tag d, nt]]) ∧ E nt ∧ ∀ x, den nt x ↔ den v x := by
-  obtain ⟨F, rF, hF, sF⟩ := update_field_force ef hm hv (old := .tuple #[tagType tag d, .atom "true"])
+  obtain ⟨F, rF, hF, sF⟩ := update_field_force ef.lc hm hv (old := .tuple #[tagType tag d, .atom "true"])
     ⟨_, Bool.true, rfl, tagType_value ef.mopsE g d⟩
   obtain ⟨nt, no, rfl, hnt⟩ := hF
   have hn : FieldSem den (.tuple #[tagType tag d, .atom "true"]) none := by
@@ -2450,12 +2450,12 @@ theorem msem_widen (ef : LEF E V den tl K) {tag r : Term} (g : TagV E tag) (gr :
       if kind ∈ Ds then den (tagType tag kind) x ∨ den v x else den (tagType tag kind) x)
     (l : List (Term × Term)) (w : MW V) : MSem den r l w ↔ WMSem den tag l Ds v w := by
   have atomT : ∀ o, TagSem den r "atom" o ↔ TagSem den tag "atom" o := fun o => by
-    rw [tagSem_iff ef gr, tagSem_iff ef g]
+    rw [tagSem_iff ef.optBase gr, tagSem_iff ef.optBase g]
     have := sr "atom" (by simp [domainKinds])
     simp only [hA, ↓reduceIte] at this
     simp [this]
   have domT : ∀ k o, TagSem den r (domKind k) o ↔ WTag den tag Ds v (domKind k) o := fun k o => by
-    rw [tagSem_iff ef gr, WTag]
+    rw [tagSem_iff ef.optBase gr, WTag]
     have := sr (domKind k) (domKind_mem k)
     by_cases dk : domKind k ∈ Ds
     · simp only [dk, ↓reduceIte, true_and] at this ⊢; simp [this]
@@ -2646,7 +2646,7 @@ theorem widen_line (ef : LEF E V den tl K) {n : Nat} (hn : K ≤ n) {v : Term} (
       exact ⟨_, nt, eu, hnt, snt⟩
   have rWP := widenPair_eval (n + 4) U fun u mu => by
     obtain ⟨d, nt, e, -⟩ := shapeU u mu; exact ⟨_, _, _, e⟩
-  obtain ⟨bp, rbp, sbp⟩ := present_any (den := den) ef (m := n + 3) (by omega)
+  obtain ⟨bp, rbp, sbp⟩ := present_any (den := den) ef.lb (m := n + 3) (by omega)
     (.tuple #[.atom "constant", .tuple #[v, .atom "false"]]) "force" (Or.inl rfl)
     (Term.list [.tuple #[tag, fieldsTerm l, Term.list negs]]) (U.map domPair) fun p mp => by
       obtain ⟨u, mu, rfl⟩ := List.mem_map.mp mp
@@ -2955,7 +2955,7 @@ theorem widen_run (ef : LEF E V den tl K) {n : Nat} (hn : K ≤ n) {v : Term} (h
 theorem widen_update_empty (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {v : Term} (hv : E v)
     (nv : ¬∃ x, den v x) {tag : Term} (g : TagV E tag) (d : String) :
     Elixir.Module.Types.Descr.«-map_update_widen/3-fun-0-/3» (D m) (forceOp v) tag (.atom d) = .ok .nil := by
-  obtain ⟨F, rF, hF, sF⟩ := update_field_force ef hm hv (old := .tuple #[tagType tag d, .atom "true"])
+  obtain ⟨F, rF, hF, sF⟩ := update_field_force ef.lc hm hv (old := .tuple #[tagType tag d, .atom "true"])
     ⟨_, Bool.true, rfl, tagType_value ef.mopsE g d⟩
   obtain ⟨nt, no, rfl, hnt⟩ := hF
   obtain ⟨b, rb, sb⟩ := field_empty_val (den := den) ef.optBase hm ⟨nt, no, rfl, hnt⟩
@@ -3107,7 +3107,7 @@ theorem wline_witness (ef : LEF E V den tl K) {L : Term} (hL : MLine E L) {Ds : 
   -- Every value of the witness at a domain key is allowed by the tag.
   have allowed : ∀ k i, TagSem den tag (domKind k) (u (.dom k i)) := by
     intro k i
-    rw [tagSem_iff ef g]
+    rw [tagSem_iff ef.optBase g]
     by_cases dk : domKind k ∈ Ds
     · by_cases mF : MKey.dom k i ∈ F
       · rw [uF k i mF dk]
@@ -3153,7 +3153,7 @@ theorem wline_witness (ef : LEF E V den tl K) {L : Term} (hL : MLine E L) {Ds : 
         · exact Or.inr ⟨x, e, Or.inl (sub _ dk x h)⟩
         · exact Or.inr ⟨x, e, Or.inr ⟨dk, h⟩⟩
       · have := hm.doms k i
-        rw [uN k i dk, tagSem_iff ef gN] at this
+        rw [uN k i dk, tagSem_iff ef.optBase gN] at this
         rcases this with h | ⟨x, e, h⟩
         · exact Or.inl h
         · exact Or.inr ⟨x, e, Or.inl h⟩
@@ -3168,7 +3168,7 @@ theorem wline_witness (ef : LEF E V den tl K) {L : Term} (hL : MLine E L) {Ds : 
       have uq : u (.dom q.1 (J + idx)) = some q.2 := by
         simp [u, dq, fresh, hidx, hq]
       have := hm.doms q.1 (J + idx)
-      rw [uq, tagSem_iff ef gN] at this
+      rw [uq, tagSem_iff ef.optBase gN] at this
       rcases this with h | ⟨x, e, h⟩
       · cases h
       · cases e; exact nq kN nt nl rfl h
@@ -3189,7 +3189,7 @@ theorem wline_of_agree (ef : LEF E V den tl K) {L : Term} (hL : MLine E L) {Ds :
   refine ⟨tag, l, negs, rfl, ⟨fun s => by rw [a₀.1 s]; exact m₀.atoms s, fun k i => ?_⟩, fun N mN kept hN => ?_⟩
   · obtain ⟨u, hu, a⟩ := h [.dom k i]
     have t := (inMLine_iff.mp hu).1.doms k i
-    rw [tagSem_iff ef g] at t
+    rw [tagSem_iff ef.optBase g] at t
     by_cases dk : domKind k ∈ Ds
     · rcases a.2.2 k i (List.mem_singleton_self _) dk with e | e | ⟨x, e, hx⟩
       · exact Or.inl e
@@ -3210,10 +3210,10 @@ theorem wline_of_agree (ef : LEF E V den tl K) {L : Term} (hL : MLine E L) {Ds :
     obtain ⟨kN'', nt'', nl'', e'', gN, -⟩ := lits _ mN
     obtain ⟨-, rfl, -⟩ := tuple3_inj e''
     refine n₀ _ mN ⟨kN, nt, nl, rfl, fun s => by rw [← a₀.1 s]; exact hw.1 s, fun k i => ?_⟩
-    rw [tagSem_iff ef gN]
+    rw [tagSem_iff ef.optBase gN]
     by_cases dk : domKind k ∈ Ds
     · have t := m₀.doms k i
-      rw [tagSem_iff ef g] at t
+      rw [tagSem_iff ef.optBase g] at t
       rcases t with t | ⟨x, t, hx⟩
       · exact Or.inl t
       · exact Or.inr ⟨x, t, sub _ dk x hx⟩
@@ -3374,12 +3374,12 @@ theorem box_runAll (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat
       · have := h (.atom s)
         simp only [KeyAllow, FSem] at this
         rw [(keysP2 s).mpr (noneP s ns)] at this
-        rcases (tagSem_iff ef gT2 _ _).mp this with h' | ⟨x, h', hx⟩
+        rcases (tagSem_iff ef.optBase gT2 _ _).mp this with h' | ⟨x, h', hx⟩
         · exact Or.inl h'
         · exact Or.inr ⟨x, h', (semT2 "atom" (by simp [domainKinds]) x).mp hx⟩
       · have := h (.dom k i)
         simp only [KeyAllow] at this
-        rcases (tagSem_iff ef gT2 _ _).mp this with h' | ⟨x, h', hx⟩
+        rcases (tagSem_iff ef.optBase gT2 _ _).mp this with h' | ⟨x, h', hx⟩
         · exact Or.inl h'
         · exact Or.inr ⟨x, h', (semT2 _ (domKind_mem k) x).mp hx⟩
     · rintro ⟨hn, hu, hd⟩ q
@@ -3397,13 +3397,13 @@ theorem box_runAll (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat
           rw [l2]; exact h2
         · rw [(keysP2 s).mpr (noneP s ms)]
           simp only
-          rw [tagSem_iff ef gT2]
+          rw [tagSem_iff ef.optBase gT2]
           rcases hu s ms with h' | ⟨x, h', hx⟩
           · exact Or.inl h'
           · exact Or.inr ⟨x, h', (semT2 "atom" (by simp [domainKinds]) x).mpr hx⟩
       | dom k i =>
         simp only [KeyAllow]
-        rw [tagSem_iff ef gT2]
+        rw [tagSem_iff ef.optBase gT2]
         rcases hd k i with h' | ⟨x, h', hx⟩
         · exact Or.inl h'
         · exact Or.inr ⟨x, h', (semT2 _ (domKind_mem k) x).mpr hx⟩
@@ -3425,7 +3425,7 @@ theorem box_runAll (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat
     have rDP := domPair_eval (n + 4) U fun u mu => by
       obtain ⟨d, o, nt, rfl, -⟩ := duU u mu; exact ⟨d, o, nt, rfl⟩
     have rAp := append_list (Q'.map keyPair) (U.map domPair)
-    obtain ⟨bp, rbp, sbp⟩ := present_any (den := den) ef (m := n + 3) (by omega)
+    obtain ⟨bp, rbp, sbp⟩ := present_any (den := den) ef.lb (m := n + 3) (by omega)
       (.tuple #[.atom "constant", .tuple #[v, .atom "false"]]) "force" (Or.inl rfl)
       (Term.list lines) (Q'.map keyPair ++ U.map domPair) fun p mp => by
         rcases List.mem_append.mp mp with mp | mp

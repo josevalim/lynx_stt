@@ -654,10 +654,10 @@ theorem upd_dnf_nil_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
       constructor
       · rintro ⟨s, ms, e, h⟩
         cases e
-        exact ⟨ms, Or.inr ((kind_held_neBW ob hl (hDs d ms) (fun e => hna (e ▸ ms))).mpr h)⟩
+        exact ⟨ms, Or.inr ((kind_held_ne ob hl (hDs d ms) (fun e => hna (e ▸ ms))).mpr h)⟩
       · rintro ⟨ms, (h | h)⟩
         · exact absurd rfl h
-        · exact ⟨d, ms, rfl, (kind_held_neBW ob hl (hDs d ms) (fun e => hna (e ▸ ms))).mp h⟩
+        · exact ⟨d, ms, rfl, (kind_held_ne ob hl (hDs d ms) (fun e => hna (e ▸ ms))).mp h⟩
     by_cases v0 : val₁ = []
     · subst v0
       have Ks0 : Ks = [] := by
@@ -686,7 +686,7 @@ theorem upd_dnf_nil_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
       have KsNe : Ks ≠ [] := fun e => by have := (mKs s0).mpr md0; rw [e] at this; cases this
       have hA' : "atom" ∉ Ks := fun m => hna ((memKs _).mp m).1
       obtain ⟨R, rW, mR⟩ := widen_run_genBW obT mono sub fT fN ops inB ob subcB (n := n + 1) (by omega) ob.none Bool.true hmd Ks hA' subKs lines hl' (by unfold updLvlBW updMapsLvlBW at hM; omega)
-      have sW := wlg_semBW ob hl' (nt := .map []) Bool.true (Or.inl rfl) hmd hA' subKs KsNe
+      have sW := wlg_sem ob hl' (nt := .map []) Bool.true (Or.inl rfl) hmd hA' subKs KsNe
       have vne' : Term.list val₁ ≠ .nil := by
         cases val₁ with
         | nil => exact absurd rfl v0
@@ -766,7 +766,7 @@ theorem upd_dnf_nil_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
           have := (memKs d).mpr md; rw [e] at this; cases this
         have hA' : "atom" ∉ Ks := fun m => hna ((memKs _).mp m)
         obtain ⟨R, rW, mR⟩ := widen_run_genBW obT mono sub fT fN ops inB ob subcB (n := n + 1) (by omega) ob.none Bool.true hmd Ks hA' subKs lines hl' (by unfold updLvlBW updMapsLvlBW at hM; omega)
-        have sW := wlg_semBW ob hl' (nt := .map []) Bool.true (Or.inl rfl) hmd hA' subKs KsNe
+        have sW := wlg_sem ob hl' (nt := .map []) Bool.true (Or.inl rfl) hmd hA' subKs KsNe
         have dne' : Term.list (Ds.map Term.atom) ≠ .nil := by
           cases Ds with
           | nil => exact absurd rfl d0
@@ -839,7 +839,7 @@ theorem upd_dnf_nil_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
           have := (memKs d).mpr md; rw [e] at this; cases this
         have hA' : "atom" ∉ Ks := fun m => hna ((memKs _).mp m)
         obtain ⟨R, rW, mR⟩ := widen_run_genBW obT mono sub fT fN ops inB ob subcB (n := n + 1) (by omega) ob.none Bool.true hmd Ks hA' subKs lines hl' (by unfold updLvlBW updMapsLvlBW at hM; omega)
-        have sW := wlg_semBW ob hl' (nt := .map []) Bool.true (Or.inl rfl) hmd hA' subKs KsNe
+        have sW := wlg_sem ob hl' (nt := .map []) Bool.true (Or.inl rfl) hmd hA' subKs KsNe
         have dne' : Term.list (Ds.map Term.atom) ≠ .nil := by
           cases Ds with
           | nil => exact absurd rfl d0
@@ -1306,11 +1306,11 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
       constructor
       · rintro ⟨s, ms, e, h⟩
         cases e
-        exact ⟨ms, (kind_heldBW ob hl hne lnNK (hDs d ms)).mpr h⟩
+        exact ⟨ms, (kind_held ob hl hne lnNK (hDs d ms)).mpr h⟩
       · rintro ⟨ms, h⟩
-        exact ⟨d, ms, rfl, (kind_heldBW ob hl hne lnNK (hDs d ms)).mp h⟩
+        exact ⟨d, ms, rfl, (kind_held ob hl hne lnNK (hDs d ms)).mp h⟩
     have noAtom : "atom" ∉ Ks → ∀ L ∈ lines, ∀ x, ¬LineTag den L "atom" x := fun na L mL x hx =>
-      na ((memKs _).mpr ⟨hat, (kind_heldBW ob hl hne lnNK (hDs _ hat)).mpr ⟨L, mL, x, hx⟩⟩)
+      na ((memKs _).mpr ⟨hat, (kind_held ob hl hne lnNK (hDs _ hat)).mpr ⟨L, mL, x, hx⟩⟩)
     by_cases v0 : val₁ = []
     · subst v0
       have Ks0 : Ks = [] := by
@@ -1966,11 +1966,11 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
       constructor
       · rintro ⟨s, ms, e, h⟩
         cases e
-        exact ⟨ms, (kind_heldBW ob hl hne lnNK (hDs d ms)).mpr h⟩
+        exact ⟨ms, (kind_held ob hl hne lnNK (hDs d ms)).mpr h⟩
       · rintro ⟨ms, h⟩
-        exact ⟨d, ms, rfl, (kind_heldBW ob hl hne lnNK (hDs d ms)).mp h⟩
+        exact ⟨d, ms, rfl, (kind_held ob hl hne lnNK (hDs d ms)).mp h⟩
     have noAtom : "atom" ∉ Ks → ∀ L ∈ lines, ∀ x, ¬LineTag den L "atom" x := fun na L mL x hx =>
-      na ((memKs _).mpr ⟨hat, (kind_heldBW ob hl hne lnNK (hDs _ hat)).mpr ⟨L, mL, x, hx⟩⟩)
+      na ((memKs _).mpr ⟨hat, (kind_held ob hl hne lnNK (hDs _ hat)).mpr ⟨L, mL, x, hx⟩⟩)
     by_cases v0 : val₁ = []
     · subst v0
       have Ks0 : Ks = [] := by

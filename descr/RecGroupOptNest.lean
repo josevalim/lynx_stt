@@ -800,7 +800,7 @@ theorem keysT {A : List (Term × Term)} (h : Ty (.map A)) : ∀ q, (mapLookup A 
   · cases e; obtain ⟨n, -, e⟩ := sM.keys q hq; exact ⟨n, e⟩
 
 variable {E R : Term → Prop} {Ke : Nat} (eR : ∀ {a}, E a → R a) (rT : ∀ {a}, R a → Ty a)
-  (oa : OptAt E E R GW (gdw Ty Nd nodeExp) Ke [])
+  (oa : OptUAt E E R GW (gdw Ty Nd nodeExp) Ke [])
   (rcong : ∀ {A B : List (Term × Term)}, R (.map B) → (∀ q, mapLookup A q = mapLookup B q) → R (.map A))
   (rt : R (.atom "term"))
 include eR rT oa
@@ -960,7 +960,7 @@ theorem ggT_opt_union {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : 
     ∃ c, Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map []) = .ok c ∧ GGT Nd Ty c ∧
       (∀ w, TDen Nd Ty (lower c) w ↔ TDen Nd Ty (lower a) w ∨ TDen Nd Ty (lower b) w) ∧
       (∀ w, TDen Nd Ty (upper c) w ↔ TDen Nd Ty (upper a) w ∨ TDen Nd Ty (upper b) w) :=
-  let ⟨c, run, gc, _, lo, up⟩ := ggR_opt_union sp eT (fun h => h) oa tcong sp.gc.ops.term ga gb ela eua elb eub hm
+  let ⟨c, run, gc, _, lo, up⟩ := ggR_opt_union sp eT (fun h => h) oa.toU tcong sp.gc.ops.term ga gb ela eua elb eub hm
   ⟨c, run, gc, lo, up⟩
 
 end
@@ -1502,7 +1502,7 @@ theorem group_opt_union_neg_law (a : Term) (ca : Canonical a) : ∃ B, ∀ m, B 
   obtain ⟨ta, -, -⟩ := gg_liftGO lift ga
   obtain ⟨x, rx, gx, ⟨lx₁, ux₁⟩, -, ux⟩ := ggR_opt_neg sp mono sub (oa 0 (by omega)) (fT 1) (fN 1) ta
     (inF ga.lo) (inF ga.up) (fT 0) (m := m) (by omega)
-  obtain ⟨u, ru, gu, -, -, uu⟩ := ggR_opt_union sp mono sub (oa 1 (by omega)) (cg 2) (fT 2) ta gx
+  obtain ⟨u, ru, gu, -, -, uu⟩ := ggR_opt_union sp mono sub (oa 1 (by omega)).toU (cg 2) (fT 2) ta gx
     (mono (inF ga.lo)) (mono (inF ga.up)) lx₁ ux₁ (m := m) (by omega)
   refine ⟨x, u, rx, by simpa [Elixir.Module.Types.Descr.«opt_union/2»] using ru, upper_bound_run gu.ubGN, ?_⟩
   obtain ⟨gU, lU, uU⟩ := ggT_upperGN sp gu
@@ -1531,7 +1531,7 @@ theorem group_opt_de_morgan_union_law (l r : Term) (cl : Canonical l) (cr : Cano
   obtain ⟨tb, -, -⟩ := gg_liftGO lift gb
   have o0 := oa 0 (by omega)
   have o1 := oa 1 (by omega)
-  obtain ⟨u, ru, gu, ⟨lu₁, uu₁⟩, lu, uu⟩ := ggR_opt_union sp mono sub o0 (cg 1) (fT 1) ta tb
+  obtain ⟨u, ru, gu, ⟨lu₁, uu₁⟩, lu, uu⟩ := ggR_opt_union sp mono sub o0.toU (cg 1) (fT 1) ta tb
     (inF ga.lo) (inF ga.up) (inF gb.lo) (inF gb.up) (m := m) (by omega)
   obtain ⟨x, rx, gx, -, lx, ux⟩ := ggR_opt_neg sp mono sub o1 (fT 2) (fN 2) gu lu₁ uu₁ (fT 1) (m := m) (by omega)
   obtain ⟨nl, rl, gl, ⟨ll₁, ul₁⟩, ll, ul⟩ := ggR_opt_neg sp mono sub o0 (fT 1) (fN 1) ta
@@ -1570,7 +1570,7 @@ theorem group_opt_de_morgan_inter_law (l r : Term) (cl : Canonical l) (cr : Cano
     (inF ga.lo) (inF ga.up) (fT 0) (m := m) (by omega)
   obtain ⟨nr, rr, gr, ⟨lr₁, ur₁⟩, lr, ur⟩ := ggR_opt_neg sp mono sub o0 (fT 1) (fN 1) tb
     (inF gb.lo) (inF gb.up) (fT 0) (m := m) (by omega)
-  obtain ⟨y, ry, gy, -, ly, uy⟩ := ggR_opt_union sp mono sub o1 (cg 2) (fT 2) gl gr ll₁ ul₁ lr₁ ur₁
+  obtain ⟨y, ry, gy, -, ly, uy⟩ := ggR_opt_union sp mono sub o1.toU (cg 2) (fT 2) gl gr ll₁ ul₁ lr₁ ur₁
     (m := m) (by omega)
   refine ⟨i, x, nl, nr, y, by simpa [Elixir.Module.Types.Descr.«opt_intersection/2»] using ri, rx, rl, rr,
     by simpa [Elixir.Module.Types.Descr.«opt_union/2»] using ry,

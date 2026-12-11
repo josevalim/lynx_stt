@@ -346,7 +346,7 @@ include sp sp' mapC up tr trH
 /-- Pairs of key and value types, as the pair function of `map_to_list/1` builds them, over a class. -/
 theorem mtl_pairG {a b : Term} (ha : Ty a) (hb : Ty b) (m : Nat) :
     ∃ P, (D m).pure mtlF #[a, b] = .ok P ∧ Tp P ∧ ∀ w, TDen Nd TyH P w ↔ PairTL Nd Ty a b w := by
-  obtain ⟨k, run, key⟩ := tuple_run [a, b] (by simp [staticFA sp.gc ha, staticFA sp.gc hb])
+  obtain ⟨k, run, key⟩ := tuple_run [a, b] (by simp [class_static sp.gc ha, class_static sp.gc hb])
   have hl : ∀ e ∈ [a, b], Ty e := by simp [ha, hb]
   have tP : Tp (.map [(.atom "tuple", .tuple #[.integer k, .atom "closed", Term.list [a, b]])]) :=
     mapC ⟨_, rfl, descrC_leaf (Or.inr rfl) hl key⟩
@@ -1191,7 +1191,7 @@ theorem g_tolist {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
           · have := gdw_resp spH.gc (subH hN) (subH di) (Lynx.Term.compare_eq_symm ce) w hw
             exact gdw_none spH.gc w this
         · obtain ⟨hb', rh, sh⟩ := has_empty (den := TDen Nd Ty) (L₀ :: rest) (fun L m => (hl L m).1) (Mc + 2)
-          obtain ⟨k, rlist, rnel⟩ := list_run (staticFA spH.gc (subH di)) (Mc + 5)
+          obtain ⟨k, rlist, rnel⟩ := list_run (class_static spH.gc (subH di)) (Mc + 5)
           refine ⟨_, ?_, Or.inr ⟨ok, b, inner, lTy hb' k inner, rfl, rfl, ne₀, di, si, Or.inr ⟨hb', k, rfl, ?_⟩⟩⟩
           · cases hb' <;> simp [boolAtom, Lynx.Term.isMember, Elixir.Module.Types.Descr.«map_to_list_static/2»,
               getMapKeys_single, hb, rl, ri, Erlang.erlang.«==/2», ce, rh, rlist, rnel, lTy]
@@ -1958,7 +1958,7 @@ theorem tuple_pairTL {a b : Term} (ha : Ty a) (hb : Ty b) :
     ∃ P, Elixir.Module.Types.Descr.«tuple/1» (Term.list [a, b]) = .ok P ∧ Tp P ∧ Static P ∧
       ∀ w, TDen Nd TyH P w ↔ PairTL Nd Ty a b w := by
   obtain ⟨P, rP, tP, sP⟩ := mtl_pairG sp sp' mapC up tr trH ha hb 0
-  obtain ⟨k, run, -⟩ := tuple_run [a, b] (by simp [staticFA sp.gc ha, staticFA sp.gc hb])
+  obtain ⟨k, run, -⟩ := tuple_run [a, b] (by simp [class_static sp.gc ha, class_static sp.gc hb])
   have e : P = .map [(.atom "tuple", .tuple #[.integer k, .atom "closed", Term.list [a, b]])] := by
     rw [mtlF, Erlang.program.«Elixir.Module.Types.Descr:-map_to_list/1-fun-0-/2».pure] at rP
     simp [Elixir.Module.Types.Descr.«-map_to_list/1-fun-0-/2», run] at rP

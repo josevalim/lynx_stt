@@ -324,7 +324,7 @@ theorem box_runAllL {n : Nat} (hn : K + 4 ≤ n) (lines : List Term) (bdd : Term
     have rDP := domPair_eval (n + 4) U fun u mu => by
       obtain ⟨d, o, nt, rfl, -⟩ := duU u mu; exact ⟨d, o, nt, rfl⟩
     have rAp := append_list (Q'.map keyPair) (U.map domPair)
-    obtain ⟨bp, rbp, sbp⟩ := present_anyB (lbF obT sub fT fN (boxLvl lines)) (m := n + 3) (by omega)
+    obtain ⟨bp, rbp, sbp⟩ := present_any (lbF obT sub fT fN (boxLvl lines)) (m := n + 3) (by omega)
       (.tuple #[.atom "constant", .tuple #[v, .atom "false"]]) "force" (Or.inl rfl)
       (Term.list lines) (Q'.map keyPair ++ U.map domPair) fun p mp => by
         rcases List.mem_append.mp mp with mp | mp

@@ -74,7 +74,7 @@ theorem atoms_holdG {v : Term} (tv : Ty v) : ∀ (atoms : List Term), (∀ a ∈
       fun w' => by simp⟩
   | a :: rest, ha, acc, la, h => by
     obtain ⟨s, rfl⟩ := ha _ List.mem_cons_self
-    obtain ⟨k, rk, key⟩ := open_map_optU s (staticFA sp.gc tv)
+    obtain ⟨k, rk, key⟩ := open_map_optU s (class_static sp.gc tv)
     have sl : FieldsV Ty [(.atom s, .tuple #[v, .atom "true"])] :=
       ⟨fun x mx => by simp at mx; subst mx; exact ⟨⟨s, rfl⟩, ⟨v, Bool.true, rfl, tv⟩⟩, by simp⟩
     have fl := mleaf_field (Or.inl rfl) sl key
@@ -104,7 +104,7 @@ theorem kinds_holdG {v : Term} (tv : Ty v) : ∀ (kinds : List Term), (∀ d ∈
       fun w' => by simp⟩
   | a :: rest, hk, acc, la, h => by
     obtain ⟨d, md, rfl⟩ := hk _ List.mem_cons_self
-    obtain ⟨k, rk, key⟩ := open_map_domU sp.gc.ops.term md (staticFA sp.gc tv) tv
+    obtain ⟨k, rk, key⟩ := open_map_domU sp.gc.ops.term md (class_static sp.gc tv) tv
     have g : TagV Ty (fieldsTerm (domL d v)) := Or.inr (Or.inr ⟨_, rfl, domsV_domLG sp.gc.ops.term d tv⟩)
     have sl : FieldsV Ty [] := ⟨by simp, by simp⟩
     have fl : MField Ty (.tuple #[.integer k, fieldsTerm (domL d v), .nil]) := mleaf_field (l := []) g sl key

@@ -860,7 +860,7 @@ theorem g_fetch_key_sound {node : Term} (cn : Canonical node) (rn : «recursive_
   · exact ⟨_, run, Or.inl rfl⟩
   · exact ⟨_, run, Or.inr (Or.inl rfl)⟩
   have tyE : Ty e := sub he
-  obtain ⟨k, rom, keyk⟩ := open_map_runU a (staticFA sp.gc tyE)
+  obtain ⟨k, rom, keyk⟩ := open_map_runU a (class_static sp.gc tyE)
   have sl := fieldsV_req1 (a := a) tyE
   have flf := mleaf_field (Or.inl rfl) sl keyk
   have tO : Tp (.map [(.atom "map", .tuple #[.integer k, .atom "open", fieldsTerm [(.atom a, .tuple #[e, .atom "false"])]])]) :=
@@ -910,7 +910,7 @@ theorem g_fetch_key_least {node : Term} (cn : Canonical node) (rn : «recursive_
   have subB : ∀ {a}, TDA Nd L N (n + 1) a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ _) h))
   have tyX : Tp (.map X) := up (sub (inF tT))
   have tyV : Ty value := subB tV
-  obtain ⟨k, rom, keyk⟩ := open_map_runU a (staticFA sp.gc tyV)
+  obtain ⟨k, rom, keyk⟩ := open_map_runU a (class_static sp.gc tyV)
   have sl := fieldsV_req1 (a := a) tyV
   have flf := mleaf_field (Or.inl rfl) sl keyk
   have tO : Tp (.map [(.atom "map", .tuple #[.integer k, .atom "open",

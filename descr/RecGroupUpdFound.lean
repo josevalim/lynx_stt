@@ -13,46 +13,6 @@ group, and the domains it reports missing (the phase-1 `upd_found`, `named_flag`
 `dnf_flag_sem`, `flag_static`, `flag_update` over leveled classes). -/
 
 section
-variable {E : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat}
-
-/-- Keys of kinds other than atoms hold what the tags of the lines allow at their kind. -/
-theorem dom_valUG (ob : OptBase E V den K) {lines : List Term}
-    (hl : ∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w) (k : Fin 11) (x : V) :
-    (∃ L ∈ lines, LineTag den L (domKind k) x) ↔ KindVal (fun u => ∃ L ∈ lines, InMLine den L u) (domKind k) x := by
-  constructor
-  · rintro ⟨L, mL, hx⟩
-    obtain ⟨u, hu, κ, hκ, e⟩ := tag_witness ob (hl L mL).1 (hl L mL).2 (domKind_mem k) hx []
-    rcases hκ with ⟨h, -⟩ | ⟨k', j, ek, rfl⟩
-    · exact absurd h (domKind_ne_atom k)
-    · exact ⟨u, k', j, ⟨L, mL, hu⟩, ek.symm, e⟩
-  · rintro ⟨u, k', j, ⟨L, mL, hu⟩, ek, e⟩
-    obtain rfl : k' = k := domKind_inj ek
-    obtain ⟨tag, l, negs, rfl, g, -, -⟩ := (hl L mL).1
-    have := (inMLine_iff.mp hu).1.doms k' j
-    rw [e] at this
-    exact ⟨_, mL, tag, l, negs, rfl, (tagSem_some ob g _ x).mp this⟩
-
-/-- The kinds other than atoms whose keys the maps hold are those some line's tag allows. -/
-theorem kind_held_neUG (ob : OptBase E V den K) {lines : List Term}
-    (hl : ∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w) {d : String} (hd : d ∈ domainKinds) (da : d ≠ "atom") :
-    KindHeld (fun u => ∃ L ∈ lines, InMLine den L u) d ↔ ∃ L ∈ lines, ∃ y, LineTag den L d y := by
-  obtain ⟨k, rfl⟩ := domKind_of hd da
-  constructor
-  · intro h
-    obtain ⟨u, hu, k', i, ek, hi⟩ := h.2 da
-    cases e : u (.dom k' i) with
-    | none => exact absurd e hi
-    | some x =>
-      obtain rfl : k' = k := domKind_inj ek
-      obtain ⟨L, mL, hL⟩ := (dom_valUG ob hl k' x).mpr ⟨u, k', i, hu, rfl, e⟩
-      exact ⟨L, mL, x, hL⟩
-  · rintro ⟨L, mL, y, hy⟩
-    obtain ⟨u, k', j, hu, ek, e⟩ := (dom_valUG ob hl k y).mp ⟨L, mL, hy⟩
-    exact ⟨fun h => absurd h da, fun _ => ⟨u, hu, k', j, ek, by rw [e]; simp⟩⟩
-
-end
-
-section
 variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Nat} {F : Nat → Term → Prop}
   (obT : OptBase Ty V den K) (mono : ∀ {i a}, F i a → F (i + 1) a) (sub : ∀ {i a}, F i a → Ty a)
   (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
@@ -563,7 +523,7 @@ theorem dnf_flag_semUG {n : Nat} (hn : K + 4 ≤ n) (fld : Term) {md : String} (
     (by simp at hMR; omega) (hkL lines hl (by simp at hMR; omega)) r h
   have heldE : ∀ s ∈ Ds, s ≠ "atom" → ((∃ L ∈ lines, ∃ x, LineTag den L s x) ↔
       ∃ w, denMF B den b w = Bool.true ∧ HasKind w s) := fun s ms sa => by
-    rw [← kind_held_neUG ob hl (hDs s ms) sa]
+    rw [← kind_held_ne ob hl (hDs s ms) sa]
     exact ⟨fun h => let ⟨u, hu, hk⟩ := h.2 sa; ⟨u, (sl u).mpr hu, hk⟩,
       fun ⟨u, hu, hk⟩ => ⟨fun e => absurd e sa, fun _ => ⟨u, (sl u).mp hu, hk⟩⟩⟩
   refine ⟨T, Y, extra, mis, f, rfl, hx, fun d md' => ?_, fun s ms sa => ?_, fun nf rk0 => ?_⟩

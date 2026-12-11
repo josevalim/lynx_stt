@@ -1177,10 +1177,10 @@ theorem upd_dnf_nil_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
       constructor
       · rintro ⟨s, ms, e, h⟩
         cases e
-        exact ⟨ms, Or.inr ((kind_held_ne ef hl (hDs d ms) (fun e => hna (e ▸ ms))).mpr h)⟩
+        exact ⟨ms, Or.inr ((kind_held_ne ef.optBase hl (hDs d ms) (fun e => hna (e ▸ ms))).mpr h)⟩
       · rintro ⟨ms, (h | h)⟩
         · exact absurd rfl h
-        · exact ⟨d, ms, rfl, (kind_held_ne ef hl (hDs d ms) (fun e => hna (e ▸ ms))).mp h⟩
+        · exact ⟨d, ms, rfl, (kind_held_ne ef.optBase hl (hDs d ms) (fun e => hna (e ▸ ms))).mp h⟩
     by_cases v0 : val₁ = []
     · subst v0
       have Ks0 : Ks = [] := by
@@ -1209,7 +1209,7 @@ theorem upd_dnf_nil_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
       have KsNe : Ks ≠ [] := fun e => by have := (mKs s0).mpr md0; rw [e] at this; cases this
       have hA' : "atom" ∉ Ks := fun m => hna ((memKs _).mp m).1
       obtain ⟨R, rW, mR⟩ := widen_run_gen ef (n := n + 1) (by omega) ef.none Bool.true hmd Ks hA' subKs lines hl'
-      have sW := wlg_sem ef hl' (nt := .map []) Bool.true (Or.inl rfl) hmd hA' subKs KsNe
+      have sW := wlg_sem ef.optBase hl' (nt := .map []) Bool.true (Or.inl rfl) hmd hA' subKs KsNe
       have vne' : Term.list val₁ ≠ .nil := by
         cases val₁ with
         | nil => exact absurd rfl v0
@@ -1289,7 +1289,7 @@ theorem upd_dnf_nil_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
           have := (memKs d).mpr md; rw [e] at this; cases this
         have hA' : "atom" ∉ Ks := fun m => hna ((memKs _).mp m)
         obtain ⟨R, rW, mR⟩ := widen_run_gen ef (n := n + 1) (by omega) ef.none Bool.true hmd Ks hA' subKs lines hl'
-        have sW := wlg_sem ef hl' (nt := .map []) Bool.true (Or.inl rfl) hmd hA' subKs KsNe
+        have sW := wlg_sem ef.optBase hl' (nt := .map []) Bool.true (Or.inl rfl) hmd hA' subKs KsNe
         have dne' : Term.list (Ds.map Term.atom) ≠ .nil := by
           cases Ds with
           | nil => exact absurd rfl d0
@@ -1362,7 +1362,7 @@ theorem upd_dnf_nil_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
           have := (memKs d).mpr md; rw [e] at this; cases this
         have hA' : "atom" ∉ Ks := fun m => hna ((memKs _).mp m)
         obtain ⟨R, rW, mR⟩ := widen_run_gen ef (n := n + 1) (by omega) ef.none Bool.true hmd Ks hA' subKs lines hl'
-        have sW := wlg_sem ef hl' (nt := .map []) Bool.true (Or.inl rfl) hmd hA' subKs KsNe
+        have sW := wlg_sem ef.optBase hl' (nt := .map []) Bool.true (Or.inl rfl) hmd hA' subKs KsNe
         have dne' : Term.list (Ds.map Term.atom) ≠ .nil := by
           cases Ds with
           | nil => exact absurd rfl d0
@@ -1827,11 +1827,11 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
       constructor
       · rintro ⟨s, ms, e, h⟩
         cases e
-        exact ⟨ms, (kind_held ef hl hne lnNK (hDs d ms)).mpr h⟩
+        exact ⟨ms, (kind_held ef.optBase hl hne lnNK (hDs d ms)).mpr h⟩
       · rintro ⟨ms, h⟩
-        exact ⟨d, ms, rfl, (kind_held ef hl hne lnNK (hDs d ms)).mp h⟩
+        exact ⟨d, ms, rfl, (kind_held ef.optBase hl hne lnNK (hDs d ms)).mp h⟩
     have noAtom : "atom" ∉ Ks → ∀ L ∈ lines, ∀ x, ¬LineTag den L "atom" x := fun na L mL x hx =>
-      na ((memKs _).mpr ⟨hat, (kind_held ef hl hne lnNK (hDs _ hat)).mpr ⟨L, mL, x, hx⟩⟩)
+      na ((memKs _).mpr ⟨hat, (kind_held ef.optBase hl hne lnNK (hDs _ hat)).mpr ⟨L, mL, x, hx⟩⟩)
     by_cases v0 : val₁ = []
     · subst v0
       have Ks0 : Ks = [] := by
@@ -3142,7 +3142,7 @@ theorem dnf_found (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat}
     have heldE : ∀ s ∈ Ds, ((∃ L ∈ lines, ∃ x, LineTag den L s x) ↔
         ∃ w, denMF E den b w = Bool.true ∧ HasKind w s) := fun s ms => by
       have sa : s ≠ "atom" := fun e => na (e ▸ ms)
-      rw [← kind_held_ne ef hl (hDs s ms) sa]
+      rw [← kind_held_ne ef.optBase hl (hDs s ms) sa]
       exact ⟨fun h => let ⟨u, hu, hk⟩ := h.2 sa; ⟨u, (sl u).mpr hu, hk⟩,
         fun ⟨u, hu, hk⟩ => ⟨fun e => absurd e sa, fun _ => ⟨u, (sl u).mp hu, hk⟩⟩⟩
     have lm := fun a o => longM_iff (E := E) (den := den) sl a o

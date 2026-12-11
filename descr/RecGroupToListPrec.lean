@@ -332,7 +332,7 @@ theorem g_tlsTP {Z : List (Term × Term)} (hZ : TDA Nd L N (n + 1) (.map Z))
         simp [Elixir.Module.Types.Descr.«map_to_list_static/2», getMapKeys_single, hb,
           rl, ri, Erlang.erlang.«==/2», ce, Elixir.Module.Types.Descr.«empty_list/0», nilT]
       · obtain ⟨hb', rh, sh⟩ := has_empty (den := TDen Nd Ty) (L₀ :: rest) (fun L m => (hl L m).1) (Mc + 2)
-        obtain ⟨k, rlist, rnel⟩ := list_run (staticFA spH.gc (subH di)) (Mc + 5)
+        obtain ⟨k, rlist, rnel⟩ := list_run (class_static spH.gc (subH di)) (Mc + 5)
         refine ⟨_, ?_, Or.inr ⟨ex, lTy hb' k inner, rfl, Or.inr ⟨hb', k, inner, rfl, subH di, sx, ?_⟩⟩⟩
         · cases hb' <;> simp [Elixir.Module.Types.Descr.«map_to_list_static/2»,
             getMapKeys_single, hb, rl, ri, Erlang.erlang.«==/2», ce, rh, rlist, rnel, lTy]
@@ -354,7 +354,7 @@ theorem g_tls_termTP (B : Term → Prop) (m : Nat) :
         .ok (.tuple #[.atom "ok", Lt]) ∧ ListXTP Nd Ty TyH (MTTP B Nd Ty (.atom "term")) Lt := by
   have tt := fun w => (tyBase sp.gc).den_term w
   obtain ⟨P, rP, tP, sP⟩ := mtl_pairG sp sp' mapC up tr trH sp.gc.ops.term sp.gc.ops.term (m + 1)
-  obtain ⟨k, rlist, -⟩ := list_run (staticFA spH.gc (subH tP)) (m + 1)
+  obtain ⟨k, rlist, -⟩ := list_run (class_static spH.gc (subH tP)) (m + 1)
   refine ⟨lTy Bool.true k P, ?_, Or.inr ⟨Bool.true, k, P, rfl, subH tP, fun v => ?_,
     ⟨fun _ => Or.inl rfl, fun _ => rfl⟩⟩⟩
   · rw [Elixir.Module.Types.Descr.«map_to_list_static/2».eq_def]
@@ -396,160 +396,6 @@ theorem listXTP_sub {M₁ M₂ : MW GW → Prop} (hM : ∀ u, M₁ u → M₂ u)
     rw [← trH d₁] at hy
     rw [← trH d₂]
     exact (s₂ y).mpr (innerXTP_mono hM ((s₁ y).mp hy))
-
-end
-
-/-! Optimized unions of gradual types over a class with optimized unions only (as `ggR_opt_union`). -/
-
-section
-variable {Fn : Term → Prop} {Nd : List Term} {Ty : Term → Prop} {K : Nat} (sp : SPkg Fn Nd Ty nodeExp K)
-include sp
-
-variable {E R : Term → Prop} {Ke : Nat} (eR : ∀ {a}, E a → R a) (rT : ∀ {a}, R a → Ty a)
-  (oa : OptUAt E E R GW (gdw Ty Nd nodeExp) Ke [])
-  (rcong : ∀ {A B : List (Term × Term)}, R (.map B) → (∀ q, mapLookup A q = mapLookup B q) → R (.map A))
-  (rt : R (.atom "term"))
-include eR rT oa
-
-/-- The merge of static maps of `E` with the optimized unions of their fields, from call depth `Ke`: its lookups
-are those of a type of `R` holding the union of their values. -/
-theorem static_unionTP {A B : List (Term × Term)} (hA : E (.map A)) (hB : E (.map B))
-    (sA : mapLookup A (.atom "dynamic") = none) (sB : mapLookup B (.atom "dynamic") = none) {k : Nat}
-    (hk : Ke ≤ k + 1) :
-    ∃ Us, MergeR (fun q x y => Elixir.Module.Types.Descr.«opt_union/4» (D k) q x y (.map [])) A B Us ∧
-      R (.map Us) ∧ (∀ w, TDen Nd Ty (.map Us) w ↔ TDen Nd Ty (.map A) w ∨ TDen Nd Ty (.map B) w) ∧
-      ∀ q x y, mapLookup A q = some x → mapLookup B q = some y →
-        ∃ u, Elixir.Module.Types.Descr.«opt_union/4» (D k) q x y (.map []) = .ok u := by
-  have nn := fun w => gdw_none sp.gc w
-  by_cases nA : A = []
-  · subst nA
-    exact ⟨B, mergeR_nil_lGO B, eR hB, fun w => ⟨Or.inr, fun h => h.elim (fun h => absurd h (nn w)) id⟩,
-      fun q x y h => by simp [mapLookup] at h⟩
-  by_cases nB : B = []
-  · subst nB
-    exact ⟨A, mergeR_nil_rGO A, eR hA, fun w => ⟨Or.inl, fun h => h.elim id (fun h => absurd h (nn w))⟩,
-      fun q x y _ h => by simp [mapLookup] at h⟩
-  obtain ⟨c, hc, run, sem⟩ := oa.opt_union hA hB (m := k + 1) hk
-  rw [opt_union_static_runGO _ _ nA nB sA sB] at run
-  have calls₁ := merge_callsGO run (keysT sp (rT <| eR hB))
-  have calls : ∀ q x y, mapLookup A q = some x → mapLookup B q = some y →
-      ∃ u, Elixir.Module.Types.Descr.«opt_union/4» (D k) q x y (.map []) = .ok u := fun q x y hx hy => by
-    obtain ⟨u, hu⟩ := calls₁ q x y hx hy
-    exact ⟨u, by rw [← ouF_callGO]; exact hu⟩
-  obtain ⟨U, rU, lU⟩ := merge_gen (D (k + 1)) "Elixir.Module.Types.Descr" "-opt_union/3-anonymous-0-" #[.map []]
-    (fun q x y => Elixir.Module.Types.Descr.«opt_union/4» (D k) q x y (.map [])) (fun q x y => ouF_callGO k _ q x y)
-    A B (keysT sp (rT <| eR hB)) calls
-  have e := run.symm.trans rU
-  cases e
-  exact ⟨U, lU, hc, sem, calls⟩
-
-include rcong rt in
-/-- Unions of the dynamic parts, as `opt_union/4` takes them. -/
-theorem dyn_unionTP {x y : Term} (hx : E x) (hy : E y) (sx : x = .atom "term" ∨ ∃ X, x = .map X)
-    (sy : y = .atom "term" ∨ ∃ Y, y = .map Y) {k : Nat} (hk : Ke ≤ k + 1) :
-    ∃ u, Elixir.Module.Types.Descr.«dynamic_union/3» (D (k + 1)) x y (ouDGO (.map [])) = .ok u ∧ R u ∧
-      (u = .atom "term" ∨ ∃ U, u = .map U) ∧ ∀ w, TDen Nd Ty u w ↔ TDen Nd Ty x w ∨ TDen Nd Ty y w := by
-  have tt := fun w => (tyBase sp.gc).den_term w
-  rcases sx with rfl | ⟨X, rfl⟩
-  · exact ⟨_, dyn_union_term_l _ _ _, rt, Or.inl rfl, fun w => ⟨fun _ => Or.inl (tt w), fun _ => tt w⟩⟩
-  rcases sy with rfl | ⟨Y, rfl⟩
-  · exact ⟨_, dyn_union_term_r _ _ _, rt, Or.inl rfl, fun w => ⟨fun _ => Or.inr (tt w), fun _ => tt w⟩⟩
-  have sX := g_staticT sp (rT <| eR hx) X rfl
-  have sY := g_staticT sp (rT <| eR hy) Y rfl
-  obtain ⟨Us, mU, tU, semU, calls⟩ := static_unionTP sp eR rT oa hx hy sX sY (k := k) hk
-  obtain ⟨V, rV, lV⟩ := merge_gen (D (k + 1)) "Elixir.Module.Types.Descr" "-opt_union/4-fun-0-" #[.map []]
-    (fun q x y => Elixir.Module.Types.Descr.«opt_union/4» (D k) q x y (.map [])) (fun q x y => ouD_callGO k _ q x y)
-    X Y (keysT sp (rT <| eR hy)) calls
-  have look : ∀ q, mapLookup V q = mapLookup Us q := mergeR_lookup lV mU calls
-  refine ⟨_, by rw [dyn_union_maps]; exact rV, rcong tU look, Or.inr ⟨V, rfl⟩, fun w => ?_⟩
-  exact (gdw_lookup_congr sp.gc look w).trans (semU w)
-
-include rcong rt in
-/-- Optimized unions of gradual types over a class unite both bounds; with the bounds of the inputs in `E`, the bounds
-of the result are in the result class `R` of the operations of `E`. -/
-theorem ggR_opt_unionTP {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) (ela : E (lower a)) (eua : E (upper a))
-    (elb : E (lower b)) (eub : E (upper b)) {m : Nat} (hm : Ke + 2 ≤ m) :
-    ∃ c, Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map []) = .ok c ∧ GGT Nd Ty c ∧
-      (R (lower c) ∧ R (upper c)) ∧
-      (∀ w, TDen Nd Ty (lower c) w ↔ TDen Nd Ty (lower a) w ∨ TDen Nd Ty (lower b) w) ∧
-      (∀ w, TDen Nd Ty (upper c) w ↔ TDen Nd Ty (upper a) w ∨ TDen Nd Ty (upper b) w) := by
-  obtain ⟨k, rfl⟩ : ∃ k, m = k + 2 := ⟨m - 2, by omega⟩
-  have tt := fun w => (tyBase sp.gc).den_term w
-  have nn := fun w => gdw_none sp.gc w
-  rcases ga.shape with rfl | ⟨X, rfl⟩
-  · exact ⟨_, opt_union_term_left _ _ _, ggT_term sp, ⟨rt, rt⟩, fun w => ⟨fun _ => Or.inl (tt w), fun _ => tt w⟩,
-      fun w => ⟨fun _ => Or.inl (tt w), fun _ => tt w⟩⟩
-  rcases gb.shape with rfl | ⟨Y, rfl⟩
-  · exact ⟨_, opt_union_term_r _ _ _, ggT_term sp, ⟨rt, rt⟩, fun w => ⟨fun _ => Or.inr (tt w), fun _ => tt w⟩,
-      fun w => ⟨fun _ => Or.inr (tt w), fun _ => tt w⟩⟩
-  by_cases nX : X = []
-  · subst nX
-    exact ⟨_, opt_union_nil_l _ _ _, gb, ⟨eR elb, eR eub⟩, fun w => ⟨Or.inr, fun h => h.elim (fun h => absurd h (nn w)) id⟩,
-      fun w => ⟨Or.inr, fun h => h.elim (fun h => absurd h (nn w)) id⟩⟩
-  by_cases nY : Y = []
-  · subst nY
-    exact ⟨_, opt_union_nil_r _ _ _, ga, ⟨eR ela, eR eua⟩, fun w => ⟨Or.inl, fun h => h.elim id (fun h => absurd h (nn w))⟩,
-      fun w => ⟨Or.inl, fun h => h.elim id (fun h => absurd h (nn w))⟩⟩
-  by_cases st : mapLookup X (.atom "dynamic") = none ∧ mapLookup Y (.atom "dynamic") = none
-  · have eX : E (.map X) := by rw [← lower_static st.1]; exact ela
-    have eY : E (.map Y) := by rw [← lower_static st.2]; exact elb
-    obtain ⟨Us, -, tU, semU, calls⟩ := static_unionTP sp eR rT oa eX eY st.1 st.2 (k := k + 1) (by omega)
-    obtain ⟨c, hc, run, sem⟩ := oa.opt_union eX eY (m := k + 2) (by omega)
-    obtain ⟨U, rU, -⟩ := merge_gen (D (k + 2)) "Elixir.Module.Types.Descr" "-opt_union/3-anonymous-0-" #[.map []]
-      (fun q x y => Elixir.Module.Types.Descr.«opt_union/4» (D (k + 1)) q x y (.map []))
-      (fun q x y => ouF_callGO (k + 1) _ q x y) X Y (keysT sp (rT <| eR eY)) calls
-    rw [opt_union_static_runGO _ _ nX nY st.1 st.2] at run
-    have e := run.symm.trans rU
-    cases e
-    have sU := g_staticT sp (rT hc) U rfl
-    rw [lower_static st.1, lower_static st.2, upper_static st.1, upper_static st.2]
-    exact ⟨_, by rw [opt_union_static_runGO _ _ nX nY st.1 st.2]; exact rU, Or.inl ⟨rT hc, Or.inr ⟨U, rfl, sU⟩⟩,
-      by rw [lower_static sU, upper_static sU]; exact ⟨hc, hc⟩,
-      by rw [lower_static sU]; exact sem, by rw [upper_static sU]; exact sem⟩
-  have g : (mapLookup X (.atom "dynamic")).isSome ∨ (mapLookup Y (.atom "dynamic")).isSome := by
-    cases hX : mapLookup X (.atom "dynamic") <;> cases hY : mapLookup Y (.atom "dynamic") <;> simp_all
-  have hlX : E (.map (rmDyn X)) := ela
-  have hlY : E (.map (rmDyn Y)) := elb
-  obtain ⟨Us, mU, tU, semU, calls⟩ := static_unionTP sp eR rT oa hlX hlY (rmDyn_staticGO X) (rmDyn_staticGO Y)
-    (k := k + 1) (by omega)
-  obtain ⟨Du, rDu, tDu, shDu, semDu⟩ := dyn_unionTP sp eR rT oa rcong rt eua eub (GGT.up_shape ga) (GGT.up_shape gb)
-    (k := k) (by omega)
-  have callsA : ∀ q x y, mapLookup (alignT X) q = some x → mapLookup (alignT Y) q = some y →
-      ∃ u, Elixir.Module.Types.Descr.«opt_union/4» (D (k + 1)) q x y (.map []) = .ok u := by
-    intro q x y hx hy
-    by_cases e : compareExact (fuel q (.atom "dynamic")) q (.atom "dynamic") = .eq
-    · obtain rfl := (compareExact_eq_atom q _).mp e
-      rw [align_dyn] at hx hy; cases hx; cases hy
-      exact ⟨Du, by rw [opt_union_dyn]; exact rDu⟩
-    · rw [align_lookup X e] at hx; rw [align_lookup Y e] at hy
-      exact calls q x y hx hy
-  have keysY : ∀ q, (mapLookup (alignT Y) q).isSome → ∃ n, q = .atom n := by
-    intro q h
-    by_cases e : compareExact (fuel q (.atom "dynamic")) q (.atom "dynamic") = .eq
-    · exact ⟨"dynamic", (compareExact_eq_atom q _).mp e⟩
-    · rw [align_lookup Y e] at h; exact keysT sp (rT <| eR hlY) q h
-  obtain ⟨U, rU, lU⟩ := merge_gen (D (k + 2)) "Elixir.Module.Types.Descr" "-opt_union/3-anonymous-0-" #[.map []]
-    (fun q x y => Elixir.Module.Types.Descr.«opt_union/4» (D (k + 1)) q x y (.map []))
-    (fun q x y => ouF_callGO (k + 1) _ q x y) (alignT X) (alignT Y) keysY callsA
-  have run : Elixir.Module.Types.Descr.«opt_union/3» (D (k + 2)) (.map X) (.map Y) (.map []) = .ok (.map U) :=
-    (opt_union_run_grad _ _ nX nY g).trans rU
-  have lookL : ∀ q, mapLookup (rmDyn U) q = mapLookup Us q := by
-    have m₁ := mergeR_rmDyn lU
-    rw [rmDyn_alignT, rmDyn_alignT] at m₁
-    exact mergeR_lookup m₁ mU calls
-  have tL := rcong tU lookL
-  have eL : ∀ w, TDen Nd Ty (.map (rmDyn U)) w ↔ TDen Nd Ty (.map Us) w := gdw_lookup_congr sp.gc lookL
-  have dU : mapLookup U (.atom "dynamic") = some Du :=
-    (lU _).2.2 _ _ _ (align_dyn X) (align_dyn Y) (by rw [opt_union_dyn]; exact rDu)
-  have lo : ∀ w, TDen Nd Ty (lower (.map U)) w ↔
-      TDen Nd Ty (lower (.map X)) w ∨ TDen Nd Ty (lower (.map Y)) w := fun w => (eL w).trans (semU w)
-  have up : ∀ w, TDen Nd Ty (upper (.map U)) w ↔
-      TDen Nd Ty (upper (.map X)) w ∨ TDen Nd Ty (upper (.map Y)) w := fun w => by
-    rw [upper_dyn dU]; exact semDu w
-  refine ⟨_, run, Or.inr ⟨U, Du, rfl, dU, rT tL, rT tDu, fun w h => ?_, shDu⟩, ⟨tL, by rw [upper_dyn dU]; exact tDu⟩,
-    lo, up⟩
-  have := (up w).mpr (((lo w).mp h).imp (ga.inv w) (gb.inv w))
-  rwa [upper_dyn dU] at this
 
 end
 
@@ -872,7 +718,7 @@ theorem g_tl_semTP {a : Term} (ga : GG Nd L N (n + 1) a) (bl : BndTP M J (lower 
       refine Or.inr ⟨_, .map Yl, rfl, by simp [mapLookup], ?_, upR tDl, fun w h => ?_, Or.inr ⟨Yl, rfl⟩⟩
       · rw [rmDyn_cons_dyn]; exact spR.gc.ops.none
       · rw [rmDyn_cons_dyn] at h; exact absurd h (gdw_none spR.gc w)
-    obtain ⟨c, rc, gc, ⟨lc, uc⟩, slo, sup⟩ := ggR_opt_unionTP spR upR (fun h => h) ou rcong rT ga' gb'
+    obtain ⟨c, rc, gc, ⟨lc, uc⟩, slo, sup⟩ := ggR_opt_union spR upR (fun h => h) ou rcong rT ga' gb'
       (by rw [lower_static sYs]; exact tYs) (by rw [upper_static sYs]; exact tYs)
       (by rw [lo0]; exact spH'.gc.ops.none) (by rw [up0]; exact tDl) (m := k + 1) (by omega)
     have rc' : Elixir.Module.Types.Descr.«opt_union/2» (D (k + 1)) (.map Ys)

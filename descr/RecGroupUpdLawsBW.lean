@@ -388,7 +388,7 @@ theorem box_partBW (lines : List Term) (hM : boxGLvlBW lines ≤ M) {n : Nat} (h
       MapsDL (F (boxGLvlBW lines)) Ty den X (BoxSem den (fun u => ∃ L ∈ lines, InMLine den L u) S nt nopt md Bx) := by
   obtain ⟨NK, R, res, run, akNK, lnNK, orNK, hR, X, rfl, mX⟩ := box_runGBW ob mz obT mono sub fT fN ops inB hn lines bdd
     hl fbd sbd hnt snt nopt hmd ks AK Bx hBx hM
-  exact ⟨X, run, mX.1, mX.2.1, fun w => (mX.2.2 w).trans (box_sem_iffBW ob hl hne S ks AK NK Bx hBx hks hAK akNK lnNK
+  exact ⟨X, run, mX.1, mX.2.1, fun w => (mX.2.2 w).trans (box_sem_iff ob hl hne S ks AK NK Bx hBx hks hAK akNK lnNK
     orNK lnKS hAt hlen hR w)⟩
 
 omit mz cv in
@@ -400,7 +400,7 @@ theorem widen_partBW (lines : List Term) (hM : wlev lines ≤ M) {n : Nat} (hn :
         (cOp nt nopt md) = .ok (.map R) ∧
       MapsDL (F (wlev lines)) Ty den R (WRes den (fun u => ∃ L ∈ lines, InMLine den L u) nt md Ws) := by
   obtain ⟨R, rW, mR⟩ := widen_run_genBW obT mono sub fT fN ops inB ob subcB hn hnt nopt hmd Ws hA hD lines hl hM
-  exact ⟨R, rW, mR.1, mR.2.1, fun w => (mR.2.2 w).trans (wlg_semBW ob hl nopt hne hmd hA hD neW w)⟩
+  exact ⟨R, rW, mR.1, mR.2.1, fun w => (mR.2.2 w).trans (wlg_sem ob hl nopt hne hmd hA hD neW w)⟩
 
 omit subcB in
 /-- The named keys of `map_update_static_dnf/6` for `:keep` and `:reject` of a value, asking for the old values, over
@@ -553,10 +553,10 @@ theorem upd_dnf_nilBW {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
       constructor
       · rintro ⟨s, ms, e, h⟩
         cases e
-        exact ⟨ms, Or.inr ((kind_held_neBW ob hl (hDs d ms) (fun e => hna (e ▸ ms))).mpr h)⟩
+        exact ⟨ms, Or.inr ((kind_held_ne ob hl (hDs d ms) (fun e => hna (e ▸ ms))).mpr h)⟩
       · rintro ⟨ms, (h | h)⟩
         · cases h
-        · exact ⟨d, ms, rfl, (kind_held_neBW ob hl (hDs d ms) (fun e => hna (e ▸ ms))).mp h⟩
+        · exact ⟨d, ms, rfl, (kind_held_ne ob hl (hDs d ms) (fun e => hna (e ▸ ms))).mp h⟩
     by_cases v0 : val₁ = []
     · subst v0
       have Ks0 : Ks = [] := by
@@ -588,7 +588,7 @@ theorem upd_dnf_nilBW {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
       obtain ⟨R, rW, mR⟩ := widen_run_genBW obT mono sub fT fN ops inB ob subcB (n := n + 1) (by omega) hv Bool.false (mode_modeS Bool.false) Ks hA'
         subKs lines hl' (by unfold updLvlBW updMapsLvlBW at hM; omega)
       rw [← keepOp_cOp] at rW
-      have sW := wlg_semBW ob hl' Bool.false (Or.inr vne) (mode_modeS Bool.false) hA' subKs KsNe
+      have sW := wlg_sem ob hl' Bool.false (Or.inr vne) (mode_modeS Bool.false) hA' subKs KsNe
       have vne' : Term.list val₁ ≠ .nil := by
         cases val₁ with
         | nil => exact absurd rfl v0
@@ -669,7 +669,7 @@ theorem upd_dnf_nilBW {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
       obtain ⟨R, rW, mR⟩ := widen_run_genBW obT mono sub fT fN ops inB ob subcB (n := n + 1) (by omega) hv Bool.false (mode_modeS Bool.true) Ks hA'
         subKs lines hl' (by unfold updLvlBW updMapsLvlBW at hM; omega)
       rw [← keepOp_cOp] at rW
-      have sW := wlg_semBW ob hl' Bool.false (Or.inr vne) (mode_modeS Bool.true) hA' subKs KsNe
+      have sW := wlg_sem ob hl' Bool.false (Or.inr vne) (mode_modeS Bool.true) hA' subKs KsNe
       have dne' : Term.list (Ds.map Term.atom) ≠ .nil := by
         cases Ds with
         | nil => exact absurd rfl d0
@@ -797,11 +797,11 @@ theorem upd_dnf_negBW {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
       constructor
       · rintro ⟨s, ms, e, h⟩
         cases e
-        exact ⟨ms, (kind_heldBW ob hl hne lnNK (hDs d ms)).mpr h⟩
+        exact ⟨ms, (kind_held ob hl hne lnNK (hDs d ms)).mpr h⟩
       · rintro ⟨ms, h⟩
-        exact ⟨d, ms, rfl, (kind_heldBW ob hl hne lnNK (hDs d ms)).mp h⟩
+        exact ⟨d, ms, rfl, (kind_held ob hl hne lnNK (hDs d ms)).mp h⟩
     have noAtom : "atom" ∉ Ks → ∀ L ∈ lines, ∀ x, ¬LineTag den L "atom" x := fun na L mL x hx =>
-      na ((memKs _).mpr ⟨hat, (kind_heldBW ob hl hne lnNK (hDs _ hat)).mpr ⟨L, mL, x, hx⟩⟩)
+      na ((memKs _).mpr ⟨hat, (kind_held ob hl hne lnNK (hDs _ hat)).mpr ⟨L, mL, x, hx⟩⟩)
     have rmode : keepOp v Bool.false = cOp v Bool.false "reject" := keepOp_cOp v Bool.false
     by_cases v0 : val₁ = []
     · subst v0
@@ -1277,11 +1277,11 @@ theorem upd_dnf_negreqBW {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
       constructor
       · rintro ⟨s, ms, e, h⟩
         cases e
-        exact ⟨ms, (kind_heldBW ob hl hne lnNK (hDs d ms)).mpr h⟩
+        exact ⟨ms, (kind_held ob hl hne lnNK (hDs d ms)).mpr h⟩
       · rintro ⟨ms, h⟩
-        exact ⟨d, ms, rfl, (kind_heldBW ob hl hne lnNK (hDs d ms)).mp h⟩
+        exact ⟨d, ms, rfl, (kind_held ob hl hne lnNK (hDs d ms)).mp h⟩
     have noAtom : "atom" ∉ Ks → ∀ L ∈ lines, ∀ x, ¬LineTag den L "atom" x := fun na L mL x hx =>
-      na ((memKs _).mpr ⟨hat, (kind_heldBW ob hl hne lnNK (hDs _ hat)).mpr ⟨L, mL, x, hx⟩⟩)
+      na ((memKs _).mpr ⟨hat, (kind_held ob hl hne lnNK (hDs _ hat)).mpr ⟨L, mL, x, hx⟩⟩)
     have rmode : keepOp v Bool.false = cOp v Bool.false "reject" := keepOp_cOp v Bool.false
     by_cases v0 : val₁ = []
     · subst v0

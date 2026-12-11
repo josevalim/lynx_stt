@@ -544,7 +544,7 @@ theorem g_old_unionUO {j : Nat} (hj : j < M) {sv T₀ : Term} (hsv : F j sv) (hT
       · rwa [rmDyn_alignT, rmDyn_static sA] at h
       · simp only [Elixir.Module.Types.Descr.«opt_union/2»]
         exact opt_union_node_dynUO (D m) (c := c₁) (by simp [mapLookup]) sA ⟨_, _, _, rfl⟩ (uA m (by omega)) _
-  obtain ⟨c, rc, gc, -, lo, up⟩ := ggR_opt_union sp mono sub (ops [] j hj) (cg (j + 1)) (fT (j + 1))
+  obtain ⟨c, rc, gc, -, lo, up⟩ := ggR_opt_union sp mono sub (ops [] j hj).toU (cg (j + 1)) (fT (j + 1))
     ga gb elb eub (by rw [loB]; exact fN j) (by rw [upB]; exact hc₁) (m := m) (by omega)
   refine ⟨.map [(.atom "dynamic", c₁)], c, ?_, by rw [eq]; simpa [Elixir.Module.Types.Descr.«opt_union/2»] using rc,
     gc, fun y => ?_, fun y => ?_⟩

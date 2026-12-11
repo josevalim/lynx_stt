@@ -349,41 +349,6 @@ def ACov (Nd : List Term) (exp : Term → Term) : Prop :=
     ∀ t ∈ extra, HashD N (· ∈ L) t
 
 section
-variable {Fn : Term → Prop} {Nd : List Term} {Ty : Term → Prop} {exp : Term → Term} {K : Nat}
-  (gc : GClass Fn Nd Ty exp K)
-include gc
-
-theorem staticFA {a : Term} (ha : Ty a) : Static a := by
-  rcases gc.cases ha with rfl | mn | ⟨M, rfl, sM⟩
-  · exact Or.inl rfl
-  · exact Or.inr (Or.inr (gc.shape a mn))
-  · exact Or.inr (Or.inl ⟨M, rfl, sM.static⟩)
-
-variable (tyT : ∀ T, Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T) → Ty (.map T))
-include tyT
-
-theorem unf_inFA {a : Term} {A : List (Term × Term)} (ha : Ty a) (uA : ∀ m, 3 ≤ m → Unf (D m) a A) : Ty (.map A) := by
-  rcases uA 3 (Nat.le_refl _) with ⟨-, t⟩ | rfl | ⟨⟨x, y, z, rfl⟩, r, ra, rr⟩
-  · exact tyT _ t
-  · exact ha
-  · rcases rr with ⟨-, t⟩ | rfl
-    · exact tyT _ t
-    · rcases gc.cases ha with h | mn | ⟨M, h, -⟩
-      · cases h
-      · rw [gc.run _ mn 3 (Nat.le_refl _)] at ra
-        rw [← Except.ok.inj ra]
-        exact (gc.expd _ mn).1
-      · cases h
-
-theorem elemFunFA : ElemFun Ty (K + 3) := by
-  have hK := gc.hK
-  refine elemFun_of (fun ha => (staticFA gc ha).g) gc.union gc.ops gc.jops fun {a} ha nt => ?_
-  obtain ⟨A, uA, sA, -⟩ := eld_unf gc ha nt
-  exact ⟨A, fun m hm => uA m (by omega), unf_inFA gc tyT ha uA, sA.static⟩
-
-end
-
-section
 variable {Nd L : List Term} {N : Nat} {exp : Term → Term} (acov : ACov Nd exp) {dA C : Nat} {Ty : Term → Prop}
   {K : Nat} (gc : GClass (FA Nd L N dA) Nd Ty exp K) (hT : ∀ {x}, Ty x → TD (FA Nd L N dA) Nd L N C x)
   (hB : ∀ {x}, TD (FA Nd L N dA) Nd L N (dA + 1) x → Ty x)
@@ -466,14 +431,14 @@ theorem disj2FA {a b : Term} (ha : Ty a) (hb : Ty b) {m : Nat} (hm : K + 15 ≤ 
   obtain ⟨B, uB, sB, eB⟩ := eld_unf gc hb tb
   have stat : ∀ {c}, Ty c → ∀ Y, c = .map Y → mapLookup Y (.atom "dynamic") = Option.none := by
     intro c hc Y e
-    rcases staticFA gc hc with rfl | ⟨Z, rfl, sZ⟩ | ⟨k, x, S, rfl⟩
+    rcases class_static gc hc with rfl | ⟨Z, rfl, sZ⟩ | ⟨k, x, S, rfl⟩
     · cases e
     · cases e; exact sZ
     · cases e
   rw [disj2_unf _ (uA m (by omega)) (uB m (by omega)) ta tb (stat ha) (stat hb) sA.static sB.static,
     disj2_maps _ sA.static sB.static] at run
-  have hA := unf_inFA gc tyT ha uA
-  have hB' := unf_inFA gc tyT hb uB
+  have hA := unf_in gc tyT ha uA
+  have hB' := unf_in gc tyT hb uB
   obtain ⟨L', N', K', hx, ex⟩ := exactAt_FA acov gc hT hB [.map A, .map B] (by simp [hA, hB'])
   obtain ⟨tA, trA⟩ := hx (.map A) (by simp)
   obtain ⟨tB, trB⟩ := hx (.map B) (by simp)
@@ -493,7 +458,7 @@ theorem disj2FA {a b : Term} (ha : Ty a) (hb : Ty b) {m : Nat} (hm : K + 15 ≤ 
 theorem optBaseFA : OptBase Ty GW (gdw Ty Nd exp) (K + 15) where
   term := gc.ops.term
   den_term := fun w => gden_term (term_notin gc) w.1
-  static := fun ha => staticFA gc ha
+  static := fun ha => class_static gc ha
   inhabited := ⟨⟨GVal.atm .nil, wf_atm _⟩⟩
   resp := fun he he' c d => gdw_resp gc he he' c _ d
   union := fun ha hb => let ⟨c, hc, run, sem⟩ := eld_union gc ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩
@@ -504,11 +469,11 @@ theorem optBaseFA : OptBase Ty GW (gdw Ty Nd exp) (K + 15) where
     exact ⟨b, fun m hm => run m (by omega), fun hS => by
       subst hS; exact empty_nilFA acov gc hT hB ha (Nat.le_refl _) (run _ (Nat.le_refl _))⟩
   sub := fun {a b} ha hb => by
-    obtain ⟨s, run⟩ := (elemFunFA gc tyT).sub ha hb
+    obtain ⟨s, run⟩ := (class_elemFun gc tyT).sub ha hb
     exact ⟨s, fun m hm => run m (by omega),
       fun h => (sub2FA acov gc hT hB ha hb (m := K + 15) (by omega) (run _ (by omega))).mp h⟩
   disj := fun {a b} ha hb => by
-    obtain ⟨s, run⟩ := (elemFunFA gc tyT).disj ha hb
+    obtain ⟨s, run⟩ := (class_elemFun gc tyT).disj ha hb
     exact ⟨s, fun m hm => run m (by omega),
       fun h => (disj2FA acov gc hT hB tyT ha hb (Nat.le_refl _) (run _ (by omega))).mp h⟩
   esub := fun S ha hb => let ⟨s, run⟩ := gc.ops.sub ha hb S; ⟨s, fun m hm => run m (by omega)⟩
