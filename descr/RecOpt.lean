@@ -1102,7 +1102,7 @@ include g no mfx
 
 theorem om_unf {a : Term} (ha : OM Nd L N a) :
     ∃ A, (∀ m, 3 ≤ m → Unf (D m) a A) ∧ OMap Nd L N A ∧ HashD N (· ∈ L) (.map A) := by
-  obtain ⟨T, term, sT, -⟩ := termC (FV := fun _ _ => True) (expOps (e0_term g) (e0_shape no)) (Fn := FunTop)
+  obtain ⟨T, term, sT, -⟩ := termC (FV := fun _ _ => True) (expOps e0_term (e0_shape no)) (Fn := FunTop)
     (funTop_class (E := E0 Nd L N)).top
   rcases ha.2 with rfl | mn | ⟨M, rfl, sM⟩
   · exact ⟨T, fun m _ => Or.inl ⟨rfl, term⟩, sT, g.term T term⟩

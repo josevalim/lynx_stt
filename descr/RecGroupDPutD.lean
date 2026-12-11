@@ -368,6 +368,7 @@ variable (subcB : ∀ {a b}, B a → B b → (∀ v, den a v → den b v) → �
   (cv : ∀ {x}, MField B x → ∀ w, denMF B den x w = denMF Ty den x w)
 include subcB cv
 
+omit cv in
 /-- `map_update_static_dnf/6` putting a non-empty static value at the atoms outside a negated set and some kinds. -/
 theorem neg_static_dnfL {n : Nat} (hn : K + 4 ≤ n) (bdd : Term) (lines : List Term)
     (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) (hne : lines ≠ []) {v : Term} (hv : B v)
@@ -497,7 +498,7 @@ theorem neg_static_dnfL {n : Nat} (hn : K + 4 ≤ n) (bdd : Term) (lines : List 
       have hA' : "atom" ∉ Ws := fun m => ((mWs _).mp m).2 rfl
       obtain ⟨R₂, rW, m₂⟩ := widen_runL obT mono sub fT fN ops inB ob subcB (n := n + 1) (by omega) hv vne Ws hA' hD' wn lines
         (fun L mL => (hl L mL).1) (by unfold negLvl at hM; omega)
-      obtain ⟨U, rU, MM⟩ := mapsD_unionL obT mono sub fT fN ops (j := boxLvl lines + mapClimb 1 1 + wlev lines)
+      obtain ⟨U, rU, MM⟩ := mapsD_unionL obT mono sub ops (j := boxLvl lines + mapClimb 1 1 + wlev lines)
         (by unfold negLvl at hM; omega) (m := n + 5) (by omega) (m₁.mono fun h => lvl_le mono (by omega) h)
         (m₂.mono fun h => lvl_le mono (by omega) h)
       have wsCmp : Term.compare ((Term.list (Ws.map Term.atom)).fuel .nil) (Term.list (Ws.map Term.atom)) .nil ≠ .eq := by
@@ -566,7 +567,7 @@ theorem fin_static_dnfL {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
       (Term.list bs) = .ok r ∧ MField Ty r ∧ ∀ w, denMF Ty den r w = Bool.true ↔ ∃ b ∈ bs, denMF Ty den b w = Bool.true :=
     fun bs lb fb => by
       obtain ⟨r, rr, fr, -, sr⟩ := munion_allLU obT mono sub (fun S i hi => (ops S i hi).toU) (ok := fun _ => True)
-        (mergeOk_true obT) (A.length + 1) (fcost lines + wlev lines) bs lb (by unfold finLvl at hM; omega)
+        mergeOk_true (A.length + 1) (fcost lines + wlev lines) bs lb (by unfold finLvl at hM; omega)
         (fun b mb => ⟨fb b mb, OField.mono (fun _ _ => trivial) (fb b mb)⟩)
       exact ⟨r, rr (n + 6) (by omega), fty fr, sr⟩
   -- The puts at the atoms.
@@ -685,6 +686,7 @@ theorem fin_static_dnfL {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
         · exact absurd rfl bot
         · rfl
 
+omit cv subcB in
 /-- `map_update_static_dnf/6` putting an empty value at the atoms outside a negated set: no map. -/
 theorem neg_static_dnf_emptyL {n : Nat} (hn : K + 4 ≤ n) (bdd : Term) (lines : List Term)
     (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) {v : Term} (hv : B v) (nv : ¬∃ x, den v x)
@@ -753,9 +755,9 @@ theorem neg_static_dnf_emptyL {n : Nat} (hn : K + 4 ≤ n) (bdd : Term) (lines :
       have MM : MapsDL (F 0) Ty den [] (fun _ => False) := mapsDL_nil fun _ h => h
       simp [hL', part, rb, wn', Erlang.erlang.«element/2»]
       exact ⟨.map [], by simp [none0, runs, Elixir.Module.Types.Descr.«map_union_all/1», Term.list], Or.inl rfl⟩
-    · obtain ⟨R₂, rW, m₂⟩ := widen_run_emptyL obT mono sub fT fN ops inB ob subcB (n := n + 1) (by omega) hv nv Ws lines
+    · obtain ⟨R₂, rW, m₂⟩ := widen_run_emptyL obT mono sub fT fN ops inB (n := n + 1) (by omega) hv nv Ws lines
         (fun L mL => (hl L mL).1) (by unfold negLvl at hM; omega)
-      obtain ⟨U, rU, MM'⟩ := mapsD_unionL obT mono sub fT fN ops (j := wlev lines) (by unfold negLvl at hM; omega) (m := n + 5) (by omega)
+      obtain ⟨U, rU, MM'⟩ := mapsD_unionL obT mono sub ops (j := wlev lines) (by unfold negLvl at hM; omega) (m := n + 5) (by omega)
         (mapsDL_nil (S := fun _ => False) fun _ h => h) m₂
       have MM : MapsDL (F (wlev lines + 1)) Ty den U (fun _ => False) := ⟨MM'.1, MM'.2.1, fun w => (MM'.2.2 w).trans (by simp)⟩
       have wsCmp : Term.compare ((Term.list (Ws.map Term.atom)).fuel .nil) (Term.list (Ws.map Term.atom)) .nil ≠ .eq := by
@@ -774,6 +776,7 @@ theorem neg_static_dnf_emptyL {n : Nat} (hn : K + 4 ≤ n) (bdd : Term) (lines :
         · refine ⟨.map [(.atom "map", c)], ?_, Or.inr ⟨c, rfl, fty fc, fun w => Bool.eq_false_iff.mpr fun h => (sc w).mp h⟩⟩
           simp [ne, getMapKeys_single, lc, none0, runs, Elixir.Module.Types.Descr.«map_union_all/1», Term.list]
 
+omit subcB in
 /-- `map_update_static_dnf/6` putting an empty value at a finite set of atoms and some kinds: no map. -/
 theorem fin_static_dnf_emptyL {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
     (nv : ¬∃ x, den v x) (A : List String) (bdd : Term)
@@ -802,7 +805,7 @@ theorem fin_static_dnf_emptyL {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
       (Term.list bs) = .ok r ∧ MField Ty r ∧ ∀ w, denMF Ty den r w = Bool.true ↔ ∃ b ∈ bs, denMF Ty den b w = Bool.true :=
     fun bs lb fb => by
       obtain ⟨r, rr, fr, -, sr⟩ := munion_allLU obT mono sub (fun S i hi => (ops S i hi).toU) (ok := fun _ => True)
-        (mergeOk_true obT) (A.length + 1) (fcost lines + wlev lines) bs lb (by unfold finLvl at hM; omega)
+        mergeOk_true (A.length + 1) (fcost lines + wlev lines) bs lb (by unfold finLvl at hM; omega)
         (fun b mb => ⟨fb b mb, OField.mono (fun _ _ => trivial) (fb b mb)⟩)
       exact ⟨r, rr (n + 6) (by omega), fty fr, sr⟩
   have appDs : Erlang.erlang.«++/2» (Term.list ds) .nil = .ok (Term.list ds) := by simpa using append_list ds []
@@ -829,7 +832,7 @@ theorem fin_static_dnf_emptyL {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
       · exact absurd rfl bot
       · rfl
   · obtain ⟨Ks, rKs, -, -, -, -⟩ := kinds_usort ds hds
-    obtain ⟨R, rW, mR⟩ := widen_run_emptyL obT mono sub fT fN ops inB ob subcB (n := n + 1) (by omega) hv nv Ks lines
+    obtain ⟨R, rW, mR⟩ := widen_run_emptyL obT mono sub fT fN ops inB (n := n + 1) (by omega) hv nv Ks lines
       (fun L mL => (hl L mL).1) (by unfold finLvl at hM; omega)
     have dsCmp : Term.compare ((Term.list ds).fuel .nil) (Term.list ds) .nil ≠ .eq := by
       cases ds with
@@ -910,7 +913,7 @@ theorem dnf_putL {n : Nat} (hn : K + 4 ≤ n) (bdd : Term) (lines : List Term)
       rcases h with ⟨rfl, emp⟩ | ⟨r, rfl, fr, sr⟩
       · exact Or.inl ⟨rfl, fun w h => emp w ((putSem_fin vne w).mp h)⟩
       · exact Or.inr ⟨r, rfl, fr, fun w => (sr w).trans (putSem_fin vne w).symm⟩
-    · obtain ⟨Y, f, run, h⟩ := fin_static_dnf_emptyL ob mz obT mono sub fT fN ops inB subcB cv hn hv vne A bdd lines hl ds ok.hds
+    · obtain ⟨Y, f, run, h⟩ := fin_static_dnf_emptyL ob mz obT mono sub fT fN ops inB cv hn hv vne A bdd lines hl ds ok.hds
         (by unfold dputLvl negLvl at hM; unfold finLvl; simp at hM; omega)
       refine ⟨Y, f, run, Or.inr (putSem_empty vne), ?_⟩
       rcases h with rfl | ⟨r, rfl, fr, sr⟩
@@ -920,13 +923,13 @@ theorem dnf_putL {n : Nat} (hn : K + 4 ≤ n) (bdd : Term) (lines : List Term)
     have hat : .atom "atom" ∈ ds := ok.hatom.mpr ⟨N, rfl⟩
     obtain ⟨hNa, ks, hR, hks, lnKS⟩ := hneg N rfl
     by_cases vne : ∃ x, den v x
-    · obtain ⟨Y, run, h⟩ := neg_static_dnfL ob mz obT mono sub fT fN ops inB subcB cv hn bdd lines hl hne hv sv vne N hNa ks hR hks lnKS ds
+    · obtain ⟨Y, run, h⟩ := neg_static_dnfL ob mz obT mono sub fT fN ops inB subcB hn bdd lines hl hne hv sv vne N hNa ks hR hks lnKS ds
         ok.hds hat (by unfold dputLvl at hM; omega)
       refine ⟨Y, _, run, Or.inl rfl, ?_⟩
       rcases h with ⟨rfl, emp⟩ | ⟨r, rfl, fr, sr⟩
       · exact Or.inl ⟨rfl, fun w h => emp w ((putSem_neg vne w).mp h)⟩
       · exact Or.inr ⟨r, rfl, fr, fun w => (sr w).trans (putSem_neg vne w).symm⟩
-    · obtain ⟨Y, run, h⟩ := neg_static_dnf_emptyL ob mz obT mono sub fT fN ops inB subcB cv hn bdd lines hl hv vne N hNa ks hR ds ok.hds
+    · obtain ⟨Y, run, h⟩ := neg_static_dnf_emptyL ob mz obT mono sub fT fN ops inB hn bdd lines hl hv vne N hNa ks hR ds ok.hds
         hat (by unfold dputLvl at hM; omega)
       refine ⟨Y, _, run, Or.inl rfl, ?_⟩
       rcases h with rfl | ⟨r, rfl, fr, sr⟩

@@ -551,7 +551,7 @@ theorem dyn_infoKG {Dy : Term} (tD : TDA Nd L N (d + 1) Dy) (shD : Dy = .atom "t
         exact List.mem_map_of_mem (gvKind_memKG w.1)
     · rw [tA] at h
       injection h with h
-      simp only [List.cons.injEq, Term.tuple.injEq, Term.atom.injEq, Term.map.injEq] at h
+      simp only [Term.tuple.injEq] at h
       obtain ⟨⟨-, rfl⟩, -⟩ := h
       intro e me
       simp at me
@@ -807,10 +807,10 @@ end
 
 theorem foldl1_eqKG (d : Dispatcher) (f : Term) : ∀ (l : List Term) (acc : Term),
     Erlang.lists.«foldl_1/3» d f acc (Term.list l) = l.foldlM (fun a x => d.pure f #[x, a]) acc
-  | [], acc => by simp [Erlang.lists.«foldl_1/3», Term.list]
+  | [], acc => by simp [Erlang.lists.«foldl_1/3»]
   | x :: xs, acc => by
     rw [Erlang.lists.«foldl_1/3».eq_def]
-    simp only [Term.list, List.foldlM_cons]
+    simp only [List.foldlM_cons]
     congr 1
     funext r
     exact foldl1_eqKG d f xs r
@@ -819,10 +819,10 @@ theorem foldl_eqKG (d : Dispatcher) (mo nm : String) (caps : Array Term) (acc : 
     Erlang.lists.«foldl/3» d (.function false mo nm 2 caps) acc (Term.list l) =
       l.foldlM (fun a x => d.pure (.function false mo nm 2 caps) #[x, a]) acc := by
   cases l with
-  | nil => simp [Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2», Term.list]
+  | nil => simp [Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2»]
   | cons x xs =>
     have := foldl1_eqKG d (.function false mo nm 2 caps) xs
-    simp [Erlang.lists.«foldl/3», Lynx.Except.guard, Erlang.erlang.«is_function/2», Term.list, List.foldlM_cons]
+    simp [Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2», List.foldlM_cons]
     congr 1
     funext r
     simpa [Term.list] using this r
@@ -850,9 +850,9 @@ theorem dnf_flatKG (m : Nat) (b l : Term) (Rs Os : List Term) (neg : Term) (Ds D
     rfl
   have nilL : Term.nil = Term.list [] := rfl
   simp only [Elixir.Module.Types.Descr.«map_get_static_dnf/3», splitT, Elixir.Module.Types.Descr.«map_get_keys/3»,
-    nilL, foldl_eqKG, List.foldlM_append, List.foldlM_nil, bind_pure_comp, bind_assoc, pure_bind, f10]
+    nilL, foldl_eqKG, List.foldlM_append, bind_assoc, pure_bind, f10]
   simp [Elixir.Module.Types.Descr.«-map_get_static_dnf/3-fun-0-/3»,
-    Elixir.Module.Types.Descr.«-map_get_static_dnf/3-fun-1-/3», foldl_list_nilKG, foldl_nilKG, except_bind_okKG]
+    foldl_nilKG, except_bind_okKG]
 
 /-- `map_get_static/2` on the top type or a map type reads a split of five lists as the static split of the
 concatenated keys and domains. -/

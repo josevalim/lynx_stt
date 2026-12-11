@@ -241,7 +241,7 @@ theorem mpd_run (ob : OptBase E V den K) {v : Term} (hv : E v) :
     obtain ⟨dl', run, hd', keys, sem⟩ := ih dl (.atom s2 :: ks) (by simp at len ⊢; omega) hdt sk ka
     refine ⟨(.atom s1, v1) :: dl', fun m hm => ?_, ⟨skl_cons.2 ⟨fun y hy => ?_, hd'.1⟩, ?_⟩, ?_, fun s => ?_⟩
     · rw [Elixir.Module.Types.Descr.«map_put_domain/4».eq_def]; simp only [fieldsTerm_cons, USort.lt_ok, exact_ok, USort.g_if]; simp only [l, ↓reduceIte]
-      simp [run m hm, fieldsTerm_cons]
+      simp [run m hm]
     · rcases keys y hy with h | h
       · obtain ⟨e, he, hey⟩ := List.mem_map.mp h; rw [← hey]; exact tail_gt e he
       · simp only [List.mem_cons] at h
@@ -280,7 +280,7 @@ theorem mpd_run (ob : OptBase E V den K) {v : Term} (hv : E v) :
     obtain ⟨dl', run, hd', keys, sem⟩ := ih dl ks (by simp at len ⊢; omega) hdt sk'.2 ka'
     refine ⟨(.atom s1, c) :: dl', fun m hm => ?_, ⟨skl_cons.2 ⟨fun y hy => ?_, hd'.1⟩, ?_⟩, ?_, fun s => ?_⟩
     · rw [Elixir.Module.Types.Descr.«map_put_domain/4».eq_def]; simp only [fieldsTerm_cons, USort.lt_ok, exact_ok, USort.g_if]; simp only [l, Bool.false_eq_true, ↓reduceIte]; simp only [q, ↓reduceIte]
-      simp [rc m hm, run m hm, fieldsTerm_cons]
+      simp [rc m hm, run m hm]
     · rcases keys y hy with h | h
       · obtain ⟨e, he, hey⟩ := List.mem_map.mp h; rw [← hey]; exact tail_gt e he
       · exact sk'.1 _ h

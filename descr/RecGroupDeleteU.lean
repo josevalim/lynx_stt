@@ -76,6 +76,7 @@ variable {B : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Nat} 
   (resp : ∀ {i j e e' v}, F i e → F j e' → compare (fuel e e') e e' = .eq → den e' v → den e v)
 include ob tz mono inB ops emp resp
 
+omit ob tz mono inB resp in
 /-- `prepend_tuple_pair_unless_empty_diff/4` keeps the pair of the difference, unless it is empty. -/
 theorem prepend_pairLU {j : Nat} (hj : j < M) {f nv b : Term} (hf : F j f) (hnv : F j nv)
     (hb : TField B b) (nb : ∃ w, denTF B den b w = Bool.true) :
@@ -103,6 +104,7 @@ theorem prepend_pairLU {j : Nat} (hj : j < M) {f nv b : Term} (hf : F j f) (hnv 
       exact se.mp rfl y ((sd y).mpr h₁)
 
 
+omit inB resp in
 /-- One step of `tuple_project_negative_pairs/3`: a pair minus a negated pair, as pairs of non-empty tuple types. -/
 theorem project_stepLU {j : Nat} (hj : j < M) {nv nb x : Term} (hnv : F j nv)
     (hnb : TField B nb) (hx : QOkL (F j) B den [x]) :
@@ -117,7 +119,7 @@ theorem project_stepLU {j : Nat} (hj : j < M) {nv nb x : Term} (hnv : F j nv)
   obtain ⟨e1, re1, se1⟩ := emp hif
   obtain ⟨db, rdb, tdb, sdb, -⟩ := tuple_diff_lh ob.litOk hb hnb
   obtain ⟨e2, re2, se2⟩ := tz tdb
-  obtain ⟨pnew, rp, qp, sp, fp, lp⟩ := prepend_pairLU ob tz mono inB ops emp resp hj hf hnv hb nbw
+  obtain ⟨pnew, rp, qp, sp, fp, lp⟩ := prepend_pairLU ops emp hj hf hnv hb nbw
   have keepSem : ∀ y w, InPairs B den [.tuple #[f, b]] y w ↔ PairIn B den (.tuple #[f, b]) y w := fun y w => by
     simp [InPairs]
   by_cases keep : (∃ k r, nb = .tuple #[k, .atom "closed", r]) ∧ eib = Bool.true
@@ -225,6 +227,7 @@ theorem project_stepLU {j : Nat} (hj : j < M) {nv nb x : Term} (hnv : F j nv)
     · rw [keepSem, pairIn_iff]
       refine ⟨fun h => ⟨h, fun h' => (se1.mp rfl) y ((sif y).mpr ⟨h.1, h'.1⟩)⟩, fun h => h.1⟩
 
+omit resp in
 theorem project_pairsLU (P : List Term) (hP : ∀ p ∈ P, PairOk B p) (hPM : P.length ≤ M)
     {value rest : Term} (hv : F 0 value) (hr : TField B rest) (nr : ∃ w, denTF B den rest w = Bool.true) :
     ∃ Q, (∀ n, K + 1 ≤ n → Elixir.Module.Types.Descr.«tuple_project_negative_pairs/3» (D (n + 2)) (Term.list P) value
@@ -246,7 +249,7 @@ theorem project_pairsLU (P : List Term) (hP : ∀ p ∈ P, PairOk B p) (hPM : P.
           (D n) nb nv p (Term.list A) = .ok (Term.list (new ++ A))) ∧ QOkL (F (pre.length + 1)) B den new ∧
           (∀ y w, InPairs B den new y w ↔ PairIn B den p y w ∧ ¬(den nv y ∧ denTF B den nb w = Bool.true)) ∧
           (QF den [p] → QF den new) ∧ new.length ≤ 2 :=
-        fun p mp => project_stepLU ob tz mono inB ops emp resp hj (lvl_le mono (Nat.zero_le _) (inB hnv)) hnb
+        fun p mp => project_stepLU ob tz mono ops emp hj (lvl_le mono (Nat.zero_le _) (inB hnv)) hnb
           fun p' mp' => by rw [List.mem_singleton] at mp'; rw [mp']; exact qQ p mp
       classical
       let h : Term → List Term := fun p => if hp : p ∈ Q then Classical.choose (each p hp) else []
@@ -379,13 +382,12 @@ theorem keeps_sndLU (P : List Term) (hP : ∀ p ∈ P, PairOk B p) (hPM : P.leng
       ∀ n, K ≤ n → Elixir.Module.Types.Descr.«tuple_pair_projection_keeps_full_snd?/2» (D (n + 1)) (Term.list P) value =
         .ok (boolAtom s) :=
   bool_unif (f := fun n => Elixir.Module.Types.Descr.«tuple_pair_projection_keeps_full_snd?/2» (D (n + 1))
-    (Term.list P) value) fun n hn => keeps_sndL ob mono inB ops emp hn P hP hPM hv
+    (Term.list P) value) fun _n hn => keeps_sndL ob mono inB ops emp hn P hP hPM hv
 
 end
 
 section
-include ob gmono gB gob gfu tB
-omit ob gB tB in
+include gmono gob gfu
 /-- One union of the fold, one level up. -/
 theorem union_stepGU {j : Nat} (hj : j < U) {x y : Term} (hx : TField (G j) x)
     (hy : TField (G j) y) :
@@ -407,6 +409,7 @@ end
 section
 include ob tz mono inB ops emp resp gmono gB gob gfu tB
 
+omit resp in
 /-- One step of `tuple_delete_static/2`: a line without the element at an index, united with an accumulator of a union
 level, as many levels up as the pieces of the line. -/
 theorem delete_stepLU (i : Nat) {L : Term} (hL : TLine B L)
@@ -466,7 +469,7 @@ theorem delete_stepLU (i : Nat) {L : Term} (hL : TLine B L)
       rw [inLine_iff, sem v₁ y v₂ l₁, pairIn_iff, ← semP v₁ y v₂ l₁]
       simp only [not_exists, not_and]
     cases s
-    · obtain ⟨Q, rQ, qQ, sQ, fQ, lQ⟩ := project_pairsLU ob tz mono inB ops emp resp P okP (by omega) (inB hv) hr
+    · obtain ⟨Q, rQ, qQ, sQ, fQ, lQ⟩ := project_pairsLU ob tz mono inB ops emp P okP (by omega) (inB hv) hr
         ⟨w₀, hw₀⟩
       have fQ := fQ ⟨y₀, hy₀⟩
       obtain ⟨u, ⟨tu, su⟩, ru⟩ := foldl_rel_atBU (K := K + 1) "Elixir.Module.Types.Descr" "-tuple_delete_static/2-fun-0-" #[]
@@ -529,6 +532,7 @@ theorem delete_stepLU (i : Nat) {L : Term} (hL : TLine B L)
         · subst e
           exact ((line v₁ y' v₂ l₁).mp h').1.2
 
+omit resp in
 /-- `tuple_delete_static/2` removes the element at an index from every tuple of a tuple field with long tuples, in the
 top union level, once the levels cover the lines of the field. -/
 theorem delete_staticLU {Y : List (Term × Term)} {b : Term}
@@ -555,7 +559,7 @@ theorem delete_staticLU {Y : List (Term × Term)} {b : Term}
         omega
       have hLM : lineCost L ≤ M := Nat.le_trans (le_sum_nat _ _ (List.mem_map.mpr ⟨L, mL, rfl⟩)) cM
       obtain ⟨hL, v, hv⟩ := tl' L mL
-      obtain ⟨c, rc, tc, sc⟩ := delete_stepLU ob tz mono inB ops emp resp gmono gB gob gfu tB i hL
+      obtain ⟨c, rc, tc, sc⟩ := delete_stepLU ob tz mono inB ops emp gmono gB gob gfu tB i hL
         ⟨v, hv, long v ((inB' v).mpr ⟨L, mL, hv⟩)⟩ hLM hc ta
       refine ⟨c, ⟨by rw [dsum_append, dsum_single]; exact tc, fun w => ?_⟩, ?_⟩
       · rw [sc, sa]
@@ -617,7 +621,7 @@ theorem g_deleteU {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
         TField (G U) r) := by
   have pk := pl.pk
   have sX : DescrT Nd L N n X := tda_succ_fields pk.gc.shape hX
-  obtain ⟨ob, tz, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC mono inF sub ops lift
+  obtain ⟨ob, tz, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC inF sub ops lift
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have key : ∀ b, mapLookup X (.atom "tuple") = some b →
       Elixir.Module.Types.Descr.«descr_key?/2» (.map X) (.atom "tuple") = .ok (.atom "true") := fun b hb => by
@@ -632,7 +636,7 @@ theorem g_deleteU {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
   | some b =>
     have fb : TField (TDA Nd L N n) b := fieldC_tuple (sX.fields "tuple" b hb)
     have tt : ∀ u, GDen Nd L N (n + 1) (.map X) (gwTup u) ↔ denTF (TDA Nd L N n) (TDen Nd Ty) b u = Bool.true :=
-      fun u => by rw [gden_tup pk hb fb u, denTF_congrE (fun e he w => lift_down pl lift he w)]
+      fun u => by rw [gden_tup pk hb fb u, denTF_congrE (fun e he w => lift_down lift he w)]
     -- The checks before the deletion, at a call depth.
     have pre : ∀ k, K₀ + K₀ + 3 + Kp + Kl + K + Kg + 2 ≤ k → ∃ c sz : Bool,
         Elixir.Module.Types.Descr.«non_empty_tuple_only?/1» (D (k + 3)) (.map X) = .ok (boolAtom c) ∧
@@ -670,7 +674,7 @@ theorem g_deleteU {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
           (den' := TDen Nd (G U)) (ob.mono (by omega)) (tz.mono (by omega)) mono inB
           (fun j hj => ⟨fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops' j hj).opt_unionU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩),
             fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops' j hj).opt_interU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩), fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops' j hj).opt_diffU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩)⟩)
-          (fun ha => let ⟨e, re, se⟩ := emp ha; ⟨e, fun m hm => re m (by omega), se⟩) resp gmono
+          (fun ha => let ⟨e, re, se⟩ := emp ha; ⟨e, fun m hm => re m (by omega), se⟩) gmono
           (fun h => gTy (sub (inB h))) (fun j hj => (gob j hj).mono (by omega))
           (fun j hj => (gfu j hj).restrict id (by omega)) (fun e he w => tG (sub (inB he)) w)
           hb wb i long (fun lines r => hM b hb wb lines fun m hm => r m (by omega))
@@ -727,7 +731,7 @@ theorem insert_singleU (ob : OptBase E V den K) (tz : TupEx E V den (K + 1)) {r 
   subst e_false
   have key : Elixir.Module.Types.Descr.«descr_key?/2» (.map [(.atom "tuple", r)]) (.atom "tuple") =
       .ok (.atom "true") := by
-    simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Term.true]
+    simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», Term.true]
   have size : Lynx.Except.orElse (Erlang.erlang.«==/2» (.integer i) (.integer 0))
       (Elixir.Module.Types.Descr.«tuple_of_size_at_least_static?/2» (D (k + 3)) (.map [(.atom "tuple", r)])
         (.integer i)) = .ok (boolAtom Bool.true) := by
@@ -800,7 +804,7 @@ theorem g_replaceU {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
     have obU : OptBase (G U) GW (TDen Nd (G U)) (Kg + Kz) := (gob U (Nat.le_refl _)).mono (by omega)
     have tzU : TupEx (G U) GW (TDen Nd (G U)) (Kg + Kz + 1) :=
       TupEx.mono (tupEx_up spZ mapZ zU trZ (E := G U) id) (by omega)
-    obtain ⟨gx, -⟩ := g_top_down pl sp mono inF sub lift gmono gTy tG hx
+    obtain ⟨gx, -⟩ := g_top_down inF sub lift gmono gTy tG hx
     obtain ⟨r', rI, -, -⟩ := insert_singleU obU tzU tr' ne gx i (fun w hw => by
       obtain ⟨v₁, y, v₂, rfl, l₁, -⟩ := (sr w).mp hw
       simp; omega)

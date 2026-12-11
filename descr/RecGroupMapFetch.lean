@@ -92,7 +92,7 @@ theorem field_empty_valO (ob : OptBase E V den K) {m : Nat} (hm : K ≤ m) {f : 
 
 /-- `map_pair_projection_keeps_full_fst?/2` checks for a remaining map outside every negated pair, first by finding a
 key every negated pair requires and the remaining literal may lack. -/
-theorem mkeeps_fullO (ob : OptBase E V den K) (mz : MapEx E V den (K + 4)) {m : Nat} (hm : K + 4 ≤ m) (P : List Term) (hP : ∀ p ∈ P, MPairOk E p)
+theorem mkeeps_fullO (_ob : OptBase E V den K) (mz : MapEx E V den (K + 4)) {m : Nat} (hm : K + 4 ≤ m) (P : List Term) (hP : ∀ p ∈ P, MPairOk E p)
     (hPr : ∀ p ∈ P, MRestLit E den p) {k : Int} {tag : Term} {l : List (Term × Term)} (sl : FieldsV E l)
     (hb : MField E (.tuple #[.integer k, tag, fieldsTerm l]))
     (sb : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w)
@@ -752,14 +752,14 @@ theorem mline_stepL {n : Nat} (hn : K + 4 ≤ n) (a : String) {L : Term} (hL : M
               Erlang.erlang.«==/2», eq, Term.list]
         · cases P with
           | nil => simp [run, Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr, rfull,
-              Erlang.erlang.«==/2», ne, rk, Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
+              Erlang.erlang.«==/2», ne, rk, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
           | cons p P => simp [run, Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr, rfull,
-              Erlang.erlang.«==/2», ne, rk, Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
+              Erlang.erlang.«==/2», ne, rk, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
         · cases P with
           | nil => simp [run, Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr, rfull,
-              Erlang.erlang.«==/2», ne, rk, rQ, rf, Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
+              Erlang.erlang.«==/2», ne, rk, rQ, rf, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
           | cons p P => simp [run, Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr, rfull,
-              Erlang.erlang.«==/2», ne, rk, rQ, rf, Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
+              Erlang.erlang.«==/2», ne, rk, rQ, rf, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
     · rw [sacc]
       refine or_congr Iff.rfl ⟨fun ⟨w', hf', hr', out⟩ => long_of_restO ob a g hP sP hf' ((rest w').mp hr') out, ?_⟩
       rintro ⟨w, hw, rfl⟩
@@ -1117,7 +1117,7 @@ include sp' up tr subE noneE hK opsE dopsE
 
 omit sp' up hK opsE dopsE in
 theorem valM_up (w : MW GW) (t : Term) : valM E (TDen Nd Ty) w t = valM E (gdw Tp Nd nodeExp) w t :=
-  valM_congrOn noneE (fun e he x => tr (subE he) x) w t
+  valM_congrOn noneE (fun _e he x => tr (subE he) x) w t
 
 /-- The maps of values a map point of the class one up holds, as maps of values of the fields over `E`. -/
 theorem pt_up {w : GW} (hn : (gptW Tp Nd nodeExp w).1.1 = "map") : ∃ w' : MW GW, ∀ x, MField E x →
@@ -1238,7 +1238,7 @@ theorem g_fetch_key {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
           (∀ w, denMF (TDA Nd L N n) (TDen Nd Ty) b w = Bool.true → ∃ x, w (.atom a) = some x ∧ TDen Nd Ty e x) ∧
           (∀ x, TDen Nd Ty e x → ∃ w, denMF (TDA Nd L N n) (TDen Nd Ty) b w = Bool.true ∧ w (.atom a) = some x)) := by
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 7 := ⟨m - 7, by omega⟩
-  obtain ⟨ob, -, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC mono inF sub ops lift
+  obtain ⟨ob, -, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC inF sub ops lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -1257,10 +1257,10 @@ theorem g_fetch_key {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K) := pl.gc.jops.mono (by omega)
   have sX : DescrT Nd L N n X := tda_succ_fields pl.pk.gc.shape hX
   have tyX : Tp (.map X) := up (sub (inF hX))

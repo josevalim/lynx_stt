@@ -52,7 +52,7 @@ theorem g_dupdGP {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.atom "
     ∃ res, (∀ m, K₀ + K₀ + 3 + Kp + Kl + K + Kb + 11 ≤ m → ∀ st, Elixir.Module.Types.Descr.«map_update_static/5» (D m)
         (.map X) (splitT rs neg ds) (forceOp v) (.atom "false") (boolAtom st) = .ok res) ∧
       UpdGP Nd Ty b rs neg ds v res := by
-  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift
+  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -71,10 +71,10 @@ theorem g_dupdGP {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.atom "
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
   have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
   have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)
@@ -1185,6 +1185,7 @@ variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Na
   (cv : ∀ {x}, MField B x → ∀ w, denMF B den x w = denMF Ty den x w)
 include ob mz obT mono sub fT fN ops inB subcB cv
 
+omit fT fN subcB in
 /-- The puts at required atoms after the box of a negated set, whose map field is `oc`: the union of the map fields
 of the puts at the atoms with the box. -/
 theorem negreq_finGK {v : Term} (hv : B v) (lines : List Term) (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w)
@@ -1212,7 +1213,7 @@ theorem negreq_finGK {v : Term} (hv : B v) (lines : List Term) (hl : ∀ L ∈ l
   have lo : (bs ++ oc.toList).length ≤ A.length + 1 := by
     cases oc <;> simp <;> omega
   obtain ⟨r, rr, fr, -, sr⟩ := munion_allLU obT mono sub (fun S i hi => (ops S i hi).toU) (ok := fun _ => True)
-    (mergeOk_true obT) (A.length + 1) (j + fcost lines) (bs ++ oc.toList) lo (by omega)
+    mergeOk_true (A.length + 1) (j + fcost lines) (bs ++ oc.toList) lo (by omega)
     (fun b mb => by
       have fb : MField (F (j + fcost lines)) b := by
         rcases List.mem_append.mp mb with mb | mb
@@ -1351,7 +1352,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
             UnionS den (fun u => ∃ L ∈ lines, InMLine den L u) (fun a => a ∈ A) v w ∨
             NegSem den (fun u => ∃ L ∈ lines, InMLine den L u) (setStrs N) ds v w) := by
     intro j oc S hj ⟨R₀, m₀, l₀⟩ hS hrun
-    refine negreq_finGK ob mz obT mono sub fT fN ops inB subcB cv hv lines hl A (negLvl lines) hM' oc
+    refine negreq_finGK ob mz obT mono sub ops inB cv hv lines hl A (negLvl lines) hM' oc
       (fun c e => mfield_lvl mono hj (m₀.2.1 c (l₀.trans e))) _ (fun w => ?_) bdd _ hrun
     rw [← hS w, ← m₀.2.2 w, l₀]
   by_cases full : FullDs ds
@@ -1464,7 +1465,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
       have j₂ : ∀ y, oW = some y → MField (F (boxLvl lines + mapClimb 1 1 + wlev lines)) y := fun y e => by
         obtain ⟨R, -, mR, lR⟩ := hW K (Nat.le_refl _)
         exact (mR.mono fun h => lvl_le mono (by omega) h).2.1 y (lR.trans e)
-      obtain ⟨oU, hU⟩ := mapsD_unionPK obT mono sub fT fN ops (j := boxLvl lines + mapClimb 1 1 + wlev lines)
+      obtain ⟨oU, hU⟩ := mapsD_unionPK obT mono sub ops (j := boxLvl lines + mapClimb 1 1 + wlev lines)
         (by unfold negLvl at hM'; omega) _ oW j₁ j₂
       have wsCmp : Term.compare ((Term.list (Ws.map Term.atom)).fuel .nil) (Term.list (Ws.map Term.atom)) .nil ≠ .eq := by
         cases h : Ws with
@@ -1536,6 +1537,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
             split
             · exact absurd rfl bot
             · rfl
+omit subcB in
 /-- `negreq_static_dnfGK` for an empty value: the result holds no map. -/
 theorem negreq_static_dnf_emptyGK (bdd : Term) (lines : List Term)
     (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) {v : Term} (hv : B v) (nv : ¬∃ x, den v x)
@@ -1622,7 +1624,7 @@ theorem negreq_static_dnf_emptyGK (bdd : Term) (lines : List Term)
           (.atom "true") = .ok (.tuple #[.map [], Y, .nil, .atom "true"])) ∧
         (Y = .map [] ∨ ∃ r, Y = .map [(.atom "map", r)] ∧ MField Ty r ∧ ∀ w, denMF Ty den r w = Bool.false) := by
     intro j oc hj ⟨R₀, m₀, l₀⟩ hrun
-    obtain ⟨Y, run, h⟩ := negreq_finGK ob mz obT mono sub fT fN ops inB subcB cv hv lines hl A (negLvl lines) hM' oc
+    obtain ⟨Y, run, h⟩ := negreq_finGK ob mz obT mono sub ops inB cv hv lines hl A (negLvl lines) hM' oc
       (fun c e => mfield_lvl mono hj (m₀.2.1 c (l₀.trans e))) (fun _ => False)
       (fun w => by rw [← l₀]; exact m₀.2.2 w) bdd _ hrun
     refine ⟨Y, run, ?_⟩
@@ -1676,9 +1678,9 @@ theorem negreq_static_dnf_emptyGK (bdd : Term) (lines : List Term)
         split
         · exact absurd rfl bot
         · rfl
-    · obtain ⟨oW, hW⟩ := widen_run_emptyPK obT mono sub fT fN ops inB ob subcB hv nv Ws lines
+    · obtain ⟨oW, hW⟩ := widen_run_emptyPK obT mono sub fT fN ops inB hv nv Ws lines
         (fun L mL => (hl L mL).1) (by unfold negLvl at hM'; omega)
-      obtain ⟨oU, hU⟩ := mapsD_unionPK obT mono sub fT fN ops (j := wlev lines) (by unfold negLvl at hM'; omega) none oW
+      obtain ⟨oU, hU⟩ := mapsD_unionPK obT mono sub ops (j := wlev lines) (by unfold negLvl at hM'; omega) none oW
         (fun x e => by cases e) (fun y e => by
           obtain ⟨R, -, mR, lR⟩ := hW K (Nat.le_refl _)
           exact mR.2.1 y (lR.trans e))
@@ -1868,7 +1870,7 @@ theorem gdnf_req {A : List String} {N : List (Term × Term)} {ds ods : List Term
       rcases h with ⟨rfl, emp⟩ | ⟨r, rfl, fr, sr⟩
       · exact Or.inl ⟨rfl, fun w hw => emp w ((conv w).mp hw)⟩
       · exact Or.inr ⟨r, rfl, fr, fun w => (sr w).trans (conv w).symm⟩
-    · obtain ⟨Y, run, h⟩ := negreq_static_dnf_emptyGK ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hv vne
+    · obtain ⟨Y, run, h⟩ := negreq_static_dnf_emptyGK ob mz obT mono sub fT fN ops inB cv bdd lines hl hv vne
         N hNa ks hR hks (ds ++ ods) hds hat A hA hM'
       have none : ∀ w, ¬(PutSem den (fun u => ∃ L ∈ lines, InMLine den L u) (A.map Term.atom) (.atom "nil") [] v w ∨
           PutSem den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) (ds ++ ods) v w) := fun w h =>
@@ -2150,6 +2152,7 @@ theorem gsplitXGK {X : List (Term × Term)} {Dy : Term} (hD : mapLookup X (.atom
           · exact Or.inl (Or.inr (by simp [h, hs]))
 
 
+omit pk in
 /-- A split of five lists from a gradual key type, as static splits whose puts its runs give. -/
 theorem five_ssGK {Rs Os : List Term} {neg : Term} {Ds Ds' : List Term}
     (ex : neg = .atom "nil" ∨ ∃ Nn, neg = .map Nn ∧ Os = [] ∧ ASet Nn ∧
@@ -2251,7 +2254,7 @@ theorem key_splitGK {key : Term} (gk : GG Nd L N (d + 1) key)
   · obtain ⟨Yd, Rs, Os, neg, Ds, Ds', unf, tYd, sYd, run, ex, ok, sk⟩ := gsplitXGK pk hD tS tD shD incl
       (fun tag S h ht => hA X (Or.inl rfl) tag S h ht)
       (fun Y e tag S h ht => hA Y (Or.inr ⟨X, rfl, by rw [hD, e]⟩) tag S h ht)
-    obtain ⟨Ss, r, g, na, oks, skS⟩ := five_ssGK pk ex ok
+    obtain ⟨Ss, r, g, na, oks, skS⟩ := five_ssGK ex ok
     rw [upper_dyn hD]
     rcases unf with ⟨rfl, ut⟩ | rfl
     · obtain ⟨T, rs, neg', ds, ut', run', ok', nr', nn', sk'⟩ := split_termKG pk
@@ -2321,7 +2324,7 @@ theorem g_dupdGK {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.atom "
     ∃ res, (∀ m, K₀ + K₀ + 3 + Kp + Kl + K + Kb + 11 ≤ m → ∀ st, Elixir.Module.Types.Descr.«map_update_static/5» (D m)
         (.map X) s (forceOp v) (.atom "false") (boolAtom st) = .ok res) ∧
       UpdGK Nd Ty b P v res := by
-  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift
+  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -2340,10 +2343,10 @@ theorem g_dupdGK {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.atom "
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
   have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
   have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)
@@ -2724,11 +2727,13 @@ variable {Nd L : List Term} {N J KJ : Nat} (plJ : GPkgL Nd L N J KJ) {Fn Ty : Te
   (lift : ∀ {x}, TDA Nd L N (J + 1) x → ∀ w, GDen Nd L N (J + 1) x w ↔ TDen Nd Ty x w)
 include plJ sp mono fT fN inF sub cg ops lift
 
+omit plJ mono fT fN inF sub cg ops lift in
 theorem subT_trueGK {a b : Term} (ha : Ty a) (hb : Ty b) {m : Nat} (hm : K ≤ m) (h : TSub Nd Ty a b) :
     Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (.atom "true") := by
   rw [sub2_eq, g_sub3T sp ha hb hm, bp_true.mpr h]
   rfl
 
+omit sp mono fT fN inF sub cg ops lift in
 /-- The static update of the dynamic part at a second split: `:badmap`, an error with no value, or the put. -/
 theorem g_supd2GK {B : List (Term × Term)} (tD : TDA Nd L N (J + 1) (.map B))
     (sB : mapLookup B (.atom "dynamic") = none) {value rd s : Term} {m : Nat} (hm : KJ + Kl + K + 2 ≤ m)
@@ -2810,7 +2815,7 @@ theorem g_gupd_upper2GK {X : List (Term × Term)} {Dy value rS Sd fs rd rd₂ Sd
       rcases shD with e | ⟨B', e, h⟩
       · cases e
       · cases e; exact h
-    exact g_supd2GK plJ sp mono fT fN inF sub cg ops lift tD sB hm
+    exact g_supd2GK plJ tD sB hm
       (dd₂.imp id (Or.imp id fun ⟨Yd, fd, e, t, sY, em, _⟩ => ⟨Yd, fd, e, t, sY, em, trivial⟩)) hd₂
   have tYd : TDA Nd L N (J + 1) (.map Yd) := by
     rcases dd with e | nb | ⟨Yd', fd', e, tY, -⟩
@@ -2830,10 +2835,10 @@ theorem g_gupd_upper2GK {X : List (Term × Term)} {Dy value rS Sd fs rd rd₂ Sd
     refine ⟨r, rr, ?_⟩
     rcases h with rfl | ⟨Yd₂, fd₂, e₂, tY₂, -, ⟨⟨-, emp⟩, rfl⟩ | rfl⟩
     · exact Or.inl rfl
-    · refine Or.inr ⟨.map [], by simp [putRes, pure, Except.pure], subT_trueGK plJ sp mono fT fN inF sub cg ops lift
+    · refine Or.inr ⟨.map [], by simp [putRes, pure, Except.pure], subT_trueGK sp
         tu tyN (by omega) fun w hw => ?_⟩
       exact absurd (inD Yd fd Yd₂ fd₂ erd e₂ w (hu w hw)) (emp w)
-    · refine Or.inr ⟨.map Yd₂, by simp [putRes, pure, Except.pure], subT_trueGK plJ sp mono fT fN inF sub cg ops lift
+    · refine Or.inr ⟨.map Yd₂, by simp [putRes, pure, Except.pure], subT_trueGK sp
         tu (sub (inF tY₂)) (by omega) fun w hw => ?_⟩
       exact (lift tY₂ w).mp (inD Yd fd Yd₂ fd₂ erd e₂ w (hu w hw))
   rcases hres with ⟨fe, rfl⟩ | ⟨fe, c, rfl, gc, lc, uc, slo, sup⟩
@@ -2992,9 +2997,9 @@ theorem g_supd_upper2GK {node : Term} (cn : Canonical node) (rn : «recursive_no
       ((fd = .atom "false" ∨ fd = .atom "nil") → ∀ w, ¬GDen Nd L N (J + 1) (.map Yd) w) ∧ True) :=
     fun h => h.imp id (Or.imp id fun ⟨Yd, fd, e, t, sY, em, _⟩ => ⟨Yd, fd, e, t, sY, em, trivial⟩)
   refine ⟨B₀ + KJ + Kl + K + 2, fun m hm => ?_⟩
-  obtain ⟨q₁, rq₁, h₁⟩ := g_supd2GK plJ sp mono fT fN inF sub cg ops lift po.one.tD sB (m := m) (by omega)
+  obtain ⟨q₁, rq₁, h₁⟩ := g_supd2GK plJ po.one.tD sB (Kl := Kl) (K := K) (m := m) (by omega)
     (weak po.one.dd) (runD₁ m (by omega))
-  obtain ⟨q₂, rq₂, h₂⟩ := g_supd2GK plJ sp mono fT fN inF sub cg ops lift po.one.tD sB (m := m) (by omega)
+  obtain ⟨q₂, rq₂, h₂⟩ := g_supd2GK plJ po.one.tD sB (Kl := Kl) (K := K) (m := m) (by omega)
     (weak po.two.dd) (runD₂ m (by omega))
   refine ⟨q₁, rq₁, ?_⟩
   rcases h₁ with rfl | ⟨Yd₁, fd₁, e₁, tY₁, sY₁, h₁⟩
@@ -3009,10 +3014,10 @@ theorem g_supd_upper2GK {node : Term} (cn : Canonical node) (rn : «recursive_no
   refine Or.inr ⟨.map Y₁, .map Y₁, hY₁, ub_staticGP (Or.inr ⟨Y₁, rfl, sY₁'⟩) _, q₂, rq₂, ?_⟩
   rcases h₂ with rfl | ⟨Yd₂, fd₂, e₂, tY₂, sY₂, ⟨⟨-, emp⟩, rfl⟩ | rfl⟩
   · exact Or.inl rfl
-  · refine Or.inr ⟨.map [], by simp [putRes, pure, Except.pure], subT_trueGK plJ sp mono fT fN inF sub cg ops lift
+  · refine Or.inr ⟨.map [], by simp [putRes, pure, Except.pure], subT_trueGK sp
       (sub (inF tY₁')) sp.gc.ops.none (by omega) fun w hw => ?_⟩
     exact absurd (po.inD Yd₁ fd₁ Yd₂ fd₂ e₁ e₂ w (sem₁ w ((lift tY₁' w).mpr hw))) (emp w)
-  · refine Or.inr ⟨.map Yd₂, by simp [putRes, pure, Except.pure], subT_trueGK plJ sp mono fT fN inF sub cg ops lift
+  · refine Or.inr ⟨.map Yd₂, by simp [putRes, pure, Except.pure], subT_trueGK sp
       (sub (inF tY₁')) (sub (inF tY₂)) (by omega) fun w hw => ?_⟩
     exact (lift tY₂ w).mp (po.inD Yd₁ fd₁ Yd₂ fd₂ e₁ e₂ w (sem₁ w ((lift tY₁' w).mpr hw)))
 
@@ -3249,6 +3254,7 @@ theorem g_gupd_run2GK {X : List (Term × Term)} {Dy value rS Sd fs rd : Term}
   · rw [up w, upB, upper_static sS]
     exact ⟨fun h => h.elim (fun h => (lift tYd w).mp (incl w ((lift tSd w).mpr h))) id, Or.inr⟩
 
+omit sp mono fT fN inF sub cg ops lift in
 /-- The static update of a static map type at a split, with the reasons for `:badmap`. -/
 theorem g_supd3GK {B : List (Term × Term)} (tD : TDA Nd L N (J + 1) (.map B))
     (sB : mapLookup B (.atom "dynamic") = none) {value rd s : Term} {m : Nat} (hm : KJ + Kl + K + 2 ≤ m)
@@ -3407,6 +3413,7 @@ theorem g_gupd_sub2GK {X : List (Term × Term)} {Dy value rS₁ Sd₁ fs₁ rd�
       (fun w h => (slo₂ w).mpr ((lift tSd₂ w).mp (inS w ((lift tSd₁ w).mpr ((slo₁ w).mp h)))))
       (fun w h => (sup₂ w).mpr ((lift tY₂ w).mp (i12 w ((lift tY₁ w).mpr ((sup₁ w).mp h)))))⟩
 
+omit mono fT fN cg ops in
 /-- Static updates at two splits of a static map type of a group. -/
 theorem g_supd_sub2GK {B : List (Term × Term)} (tD : TDA Nd L N (J + 1) (.map B))
     (sB : mapLookup B (.atom "dynamic") = none) {value rd₁ rd₂ s₁ s₂ : Term} {m : Nat} (hm : KJ + Kl + K + 2 ≤ m)
@@ -3430,8 +3437,8 @@ theorem g_supd_sub2GK {B : List (Term × Term)} (tD : TDA Nd L N (J + 1) (.map B
       (r₁ = .atom "badmap" ∨ ∃ R₁ R₂, putRes r₁ = .ok (.tuple #[.atom "ok", R₁]) ∧
         putRes r₂ = .ok (.tuple #[.atom "ok", R₂]) ∧
         Elixir.Module.Types.Descr.«subtype?/2» (D m) R₁ R₂ = .ok (.atom "true")) := by
-  obtain ⟨r₁, rr₁, h₁⟩ := g_supd3GK plJ sp mono fT fN inF sub cg ops lift tD sB hm dd₁ hd₁
-  obtain ⟨r₂, rr₂, h₂⟩ := g_supd3GK plJ sp mono fT fN inF sub cg ops lift tD sB hm dd₂ hd₂
+  obtain ⟨r₁, rr₁, h₁⟩ := g_supd3GK plJ tD sB hm dd₁ hd₁
+  obtain ⟨r₂, rr₂, h₂⟩ := g_supd3GK plJ tD sB hm dd₂ hd₂
   refine ⟨r₁, r₂, rr₁, rr₂, ?_⟩
   rcases h₁ with ⟨rfl, -⟩ | ⟨mo, ⟨b, hb⟩, Yd₁, fd₁, e₁, tY₁, sY₁, h₁⟩
   · exact Or.inl rfl
@@ -3451,11 +3458,11 @@ theorem g_supd_sub2GK {B : List (Term × Term)} (tD : TDA Nd L N (J + 1) (.map B
     · exact ⟨[], by simp [putRes, pure, Except.pure], tN, fun w h => absurd h (nn w)⟩
     · exact ⟨Yd₁, by simp [putRes, pure, Except.pure], tY₁, fun w h => h⟩
   rcases h₂ with ⟨⟨-, emp⟩, rfl⟩ | rfl
-  · refine Or.inr ⟨_, .map [], p₁, by simp [putRes, pure, Except.pure], subT_trueGK plJ sp mono fT fN inF sub cg ops
-      lift (sub (inF t₁)) sp.gc.ops.none hmK fun w h => ?_⟩
+  · refine Or.inr ⟨_, .map [], p₁, by simp [putRes, pure, Except.pure], subT_trueGK sp
+      (sub (inF t₁)) sp.gc.ops.none hmK fun w h => ?_⟩
     exact absurd (i12 w (s₁' w ((lift t₁ w).mpr h))) (emp w)
-  · exact Or.inr ⟨_, .map Yd₂, p₁, by simp [putRes, pure, Except.pure], subT_trueGK plJ sp mono fT fN inF sub cg ops
-      lift (sub (inF t₁)) (sub (inF tY₂)) hmK fun w h => (lift tY₂ w).mp (i12 w (s₁' w ((lift t₁ w).mpr h)))⟩
+  · exact Or.inr ⟨_, .map Yd₂, p₁, by simp [putRes, pure, Except.pure], subT_trueGK sp
+      (sub (inF t₁)) (sub (inF tY₂)) hmK fun w h => (lift tY₂ w).mp (i12 w (s₁' w ((lift t₁ w).mpr h)))⟩
 
 end
 
@@ -3550,7 +3557,7 @@ theorem g_supd_sub2_runGK {node : Term} (cn : Canonical node) (rn : «recursive_
       ((fd = .atom "false" ∨ fd = .atom "nil") → ∀ w, ¬GDen Nd L N (J + 1) (.map Yd) w) ∧ True) :=
     fun h => h.imp id (Or.imp id fun ⟨Yd, fd, e, t, sY, em, _⟩ => ⟨Yd, fd, e, t, sY, em, trivial⟩)
   refine ⟨B₀ + KJ + Kl + K + 2, fun m hm => ?_⟩
-  exact g_supd_sub2GK plJ sp mono fT fN inF sub cg ops lift po.one.tD sB (m := m) (by omega) (weak po.one.dd)
+  exact g_supd_sub2GK plJ sp inF sub lift po.one.tD sB (Kl := Kl) (K := K) (m := m) (by omega) (weak po.one.dd)
     (weak po.two.dd) po.inD po.badD (runD₁ m (by omega)) (runD₂ m (by omega))
 
 /-- On gradual types of a group, putting at a key type is a subtype of putting at its upper bound. -/

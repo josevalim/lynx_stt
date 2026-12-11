@@ -44,7 +44,7 @@ theorem g_static_del_exactUO {X : List (Term × Term)} {b : Term} (hb : mapLooku
         ∃ T Y er f, res = .tuple #[T, Y, er, f] ∧ (∃ w, denMF Ty (TDen Nd Ty) b w = Bool.true) ∧
           MapsYL (F M') Ty (TDen Nd Ty) Y (DelSemUK (TDen Nd Ty) (fun u => denMF Ty (TDen Nd Ty) b u = Bool.true)
             (SplitKey (rk.map Term.atom) neg (Ds.map Term.atom)) md)) := by
-  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift
+  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -63,10 +63,10 @@ theorem g_static_del_exactUO {X : List (Term × Term)} {b : Term} (hb : mapLooku
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
   have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
   have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)
@@ -145,6 +145,7 @@ theorem g_static_del_exactUO {X : List (Term × Term)} {b : Term} (hb : mapLooku
     rwa [cv fb w] at this
   · exact Or.inr ⟨T', Y', er', f', e, by rw [← cvF] at ex ⊢; exact ex, hQ⟩
 
+omit fT fN in
 /-- `map_update_static/5` deleting at the split of a gradual key type, on a map whose map field is a field of the group,
 for either flag: `:badmap`, or the old values at the keys, at level `M`, and the found flag `FoundG` of the maps of the
 field. -/
@@ -164,7 +165,7 @@ theorem g_static_old_delUO {X : List (Term × Term)} {b : Term} (hb : mapLookup 
         w κ = some x) ∧
       (f = Bool.true ↔ FoundG (fun u => denMF Ty (TDen Nd Ty) b u = Bool.true) rk Os neg Ds Do md st) := by
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 10 := ⟨m - 10, by omega⟩
-  obtain ⟨ob, -, -, -, resp⟩ := fetch_base pl sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift
+  obtain ⟨ob, -, -, -, resp⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -183,10 +184,10 @@ theorem g_static_old_delUO {X : List (Term × Term)} {b : Term} (hb : mapLookup 
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
   have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
   have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)
@@ -221,6 +222,7 @@ def OldDelUO (Nd : List Term) (Ty : Term → Prop) (E : Term → Prop) (Z : Term
     (∀ x, TDen Nd Ty T x ↔ ∃ w, MOfUK Nd Ty Z w ∧ ∃ κ, GKey rk Os neg Ds Do κ ∧ w κ = some x) ∧
     (f = Bool.true ↔ FoundG (MOfUK Nd Ty Z) rk Os neg Ds Do md st)
 
+omit fT fN in
 /-- `g_static_old_delUO` on the top type or a static map type of the group. -/
 theorem g_type_old_delUO {Z : Term} (hZ : TDA Nd L N (n + 1) Z)
     (shZ : Z = .atom "term" ∨ ∃ B, Z = .map B ∧ mapLookup B (.atom "dynamic") = none)
@@ -242,7 +244,7 @@ theorem g_type_old_delUO {Z : Term} (hZ : TDA Nd L N (n + 1) Z)
     subst e
     unfold OldDelUO
     rw [mOf_fieldUK hZb]
-    rcases g_static_old_delUO pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hb fb gs hmd st
+    rcases g_static_old_delUO pl sp sp' up tr mapC mono inF sub ops lift obT hb fb gs hmd st
         (fun R hR => hM b R hb hR) hm h with ⟨rfl, nm⟩ | ⟨T, Y, el, f, e, ex, hT, sT, fT'⟩
     · exact Or.inl ⟨Or.inl rfl, fun u h => by have := nm u; simp only at h; rw [this] at h; cases h⟩
     · exact Or.inr ⟨T, Y, el, f, e, ex, hT, sT, fT'⟩
@@ -367,11 +369,11 @@ theorem gupd_runUO {m : Nat} {X : List (Term × Term)} {Dy : Term} (hD : mapLook
     simpa [mapLookup] using sY
   cases fd
   · rcases sS with ⟨rfl, rfl, rfl, rfl⟩ | ⟨fs, rfl⟩ <;>
-      simp [boolAtom, Lynx.Term.isMember, append_list, app_nil_l, Term.list]
+      simp [boolAtom, Lynx.Term.isMember, append_list, app_nil_l]
   rcases hTd with ⟨sh, rfl⟩ | ⟨x, y, z, A, rfl, uA, sA, rfl⟩
   · rcases sh with rfl | ⟨Z, rfl, sZ⟩
     · rcases sS with ⟨rfl, rfl, rfl, rfl⟩ | ⟨fs, rfl⟩ <;>
-        simp [boolAtom, Lynx.Term.isMember, getMapKeys, getMapKeys_single, fY, rT, rR, append_list, app_nil_l]
+        simp [boolAtom, Lynx.Term.isMember, getMapKeys, fY, rT, rR, append_list, app_nil_l]
     · rcases sS with ⟨rfl, rfl, rfl, rfl⟩ | ⟨fs, rfl⟩ <;>
         simp [boolAtom, Lynx.Term.isMember, getMapKeys_single, sZ, sY, rT, rR, append_list, app_nil_l]
   · have dA : Elixir.Module.Types.Descr.«dynamic/1» (D m) (.map A) = .ok (.map [(.atom "dynamic", .map A)]) := by
@@ -637,7 +639,7 @@ theorem g_part_delUO {Z : Term} (hZ : TDA Nd L N (n + 1) Z)
     (fun κ => Iff.rfl)
   obtain rfl : rk' = rk₂ := (map_atom_injUO erk).symm
   obtain rfl : Ds' = Ds₂ := (map_atom_injUO eDs).symm
-  refine ⟨g_type_old_delUO pl sp sp' up tr mapC mono inF sub opsJ lift obT fT fN hZ shZ gs hmd st
+  refine ⟨g_type_old_delUO pl sp sp' up tr mapC mono inF sub opsJ lift obT hZ shZ gs hmd st
       (fun b R hb hR => (hB b R hb).2.2.1 hR) hm h₁,
     fun T Y er f e => ?_, ?_⟩
   · subst e
@@ -645,7 +647,7 @@ theorem g_part_delUO {Z : Term} (hZ : TDA Nd L N (n + 1) Z)
       (fun b R hb hR => (hB b R hb).1 hR) HR hm (boolAtom st) h₁
   · obtain ⟨r₂, rr, hr⟩ := g_type_del_exactUO pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hZ shZ ok₂ nr₂ na₂
       hmd hJ (fun b R hb hR => (hB b R hb).2.1 hR) hm st
-    refine ⟨r₂, rr, g_type_old_delUO pl sp sp' up tr mapC mono inF sub opsJ lift obT fT fN hZ shZ gs₂ hmd st
+    refine ⟨r₂, rr, g_type_old_delUO pl sp sp' up tr mapC mono inF sub opsJ lift obT hZ shZ gs₂ hmd st
       (fun b R hb hR => (hB b R hb).2.2.2 hR) hm (by rw [← e₂]; exact rr), fun T Y er f e ex => ?_⟩
     rcases hr with ⟨-, nm⟩ | ⟨T', Y', er', f', e', -, hY⟩
     · exact absurd ex fun ⟨u, hu⟩ => nm u hu
@@ -844,6 +846,7 @@ variable {Fn : Term → Prop} {Nd : List Term} {Ty Tp : Term → Prop} {K Kp Kl 
   (obT : OptBase Ty GW (gdw Ty Nd nodeExp) Kl)
 include sp sp' up tr mapC mono sub fT fN ops obT
 
+omit fT fN in
 /-- `opt_union/2` of a static map type with a single map field of a level and a dynamic one: a gradual type over the
 class one up, whose lower bound holds the maps of the first and whose upper bound those of both. -/
 theorem g_map_unionUO {j : Nat} (hj : j < M) {A B : List (Term × Term)} {S₁ S₂ : MW GW → Prop}
@@ -870,7 +873,7 @@ theorem g_map_unionUO {j : Nat} (hj : j < M) {A B : List (Term × Term)} {S₁ S
         by_cases e : compareExact (fuel q (.atom "dynamic")) q (.atom "dynamic") = .eq
         · exact ⟨"dynamic", (compareExact_eq_atom q _).mp e⟩
         · simp [mapLookup, equalExact_eq_decide, e] at h
-      obtain ⟨U', rU', -⟩ := dyn_unionUK obT mono sub fT fN ops hj (k := k) (by omega) hA hB
+      obtain ⟨U', rU', -⟩ := dyn_unionUK obT mono sub ops hj (k := k) (by omega) hA hB
       have sA : mapLookup A (.atom "dynamic") = none := mapsDL_static hA
       have aA : mapLookup (alignT A) (.atom "dynamic") = some (.map A) := by
         rw [align_dyn, upper_static sA]
@@ -886,7 +889,7 @@ theorem g_map_unionUO {j : Nat} (hj : j < M) {A B : List (Term × Term)} {S₁ S
           simp [mapLookup] at hy; subst hy
           exact ⟨_, by rw [opt_union_dyn]; exact rU'⟩)
       exact ⟨_, rU⟩
-  obtain ⟨U, U', rfl, lU, mU⟩ := opt_union_dynUK obT mono sub fT fN ops hj (k := k) (by omega) hA hB run
+  obtain ⟨U, U', rfl, lU, mU⟩ := opt_union_dynUK obT mono sub ops hj (k := k) (by omega) hA hB run
   obtain ⟨U₀, e₀, look⟩ := opt_union_dyn_lookGU (D (k + 2)) (mapsDL_static hA) _ run
   cases e₀
   have dA : DescrC Fn (TField Ty) (LF Ty) (MField Ty) A := descrC_mapsDLUK hA sub
@@ -1036,7 +1039,7 @@ theorem g_del_grad_coreUO {X : List (Term × Term)} {Dy : Term} (hD : mapLookup 
   -- The run from the parts.
   obtain ⟨dT, T', shT, rT, gT, loT, upT⟩ := g_old_unionUO pl.pk sp mono fT fN inF sub cg ops lift unf hJ hsv hTd
     (m := k' + 1 + 1) (by omega)
-  obtain ⟨R', rR, gR, loR, upR⟩ := g_map_unionUO sp sp' up tr mapC mono sub fT fN opsW obW hJ mS mD
+  obtain ⟨R', rR, gR, loR, upR⟩ := g_map_unionUO sp sp' up tr mapC mono sub opsW obW hJ mS mD
     (m := k' + 1 + 1) (by omega)
   have run' := gupd_runUO hD kD' mo' hres sS hdy (mapsDL_static mD) shT rT rR
   rw [run] at run'
@@ -1057,7 +1060,7 @@ theorem g_del_grad_coreUO {X : List (Term × Term)} {Dy : Term} (hD : mapLookup 
   obtain ⟨Ydl₂, rfl, mD₂⟩ := mapsDL_of_ylUO (yd₂ _ _ _ _ rfl exD)
   obtain ⟨dT₂, T₂, shT₂, rT₂, gT₂, loT₂, upT₂⟩ := g_old_unionUO pl.pk sp mono fT fN inF sub cg ops lift unf hJ hsv₂
     hTd₂ (m := k' + 1 + 1) (by omega)
-  obtain ⟨R₂, rR₂, gR₂, loR₂, upR₂⟩ := g_map_unionUO sp sp' up tr mapC mono sub fT fN opsW obW hJ mS₂ mD₂
+  obtain ⟨R₂, rR₂, gR₂, loR₂, upR₂⟩ := g_map_unionUO sp sp' up tr mapC mono sub opsW obW hJ mS₂ mD₂
     (m := k' + 1 + 1) (by omega)
   have run₂ := gupd_runUO hD kD' mo' rr₂s sS₂ rr₂d (mapsDL_static mD₂) shT₂ rT₂ rR₂
   simp only [↓reduceIte] at run₂

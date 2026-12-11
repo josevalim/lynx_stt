@@ -257,7 +257,7 @@ theorem g_tlsTP {Z : List (Term × Term)} (hZ : TDA Nd L N (n + 1) (.map Z))
         (∃ w, MTTP (TDA Nd L N n) Nd Ty (.map Z) w) ∧ ∃ Lt, res = .tuple #[.atom "ok", Lt] ∧
           ListXTP Nd Ty TyH (MTTP (TDA Nd L N n) Nd Ty (.map Z)) Lt) := by
   obtain ⟨Mc, rfl⟩ : ∃ Mc, m = Mc + 5 := ⟨m - 5, by omega⟩
-  obtain ⟨ob, -, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC mono inF sub ops lift
+  obtain ⟨ob, -, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC inF sub ops lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -276,10 +276,10 @@ theorem g_tlsTP {Z : List (Term × Term)} (hZ : TDA Nd L N (n + 1) (.map Z))
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K) := pl.gc.jops.mono (by omega)
   have sX : DescrT Nd L N n Z := tda_succ_fields pl.pk.gc.shape hZ
   have hN : H 0 (.map []) := inH (mapC ⟨[], rfl, descrC_nil⟩)
@@ -614,7 +614,7 @@ theorem group_tolist_setupTP {node : Term} (cn : Canonical node) (rn : «recursi
     spH, spH', hmono, inH, subH, opsH, fun hx w => gdw_transferA sp'.gc spH.gc upH hx w, upH',
     fun hx w => gdw_transferA spH.gc spH'.gc upH' hx w, fun h => Or.inr h,
     fun dk hd => td_monoNA (show 1 ≤ d + 1 + C by omega) (Or.inr (dkdT_mapC funA_top (td_termFA 0) hd)),
-    fun s => td_monoNA (show 1 ≤ d + 1 + C by omega) (Or.inr (atomT_mapC funA_top (td_termFA 0) s)),
+    fun s => td_monoNA (show 1 ≤ d + 1 + C by omega) (Or.inr (atomT_mapC s)),
     td_monoNA (show 1 ≤ cJ by omega) (Or.inr ⟨_, rfl, descrC_singleTL (by simp [names])
       (Or.inl ⟨rfl, 4, rfl, by omega, by omega⟩)⟩),
     spR, upR, fun hx w => gdw_transferA spH'.gc spR.gc upR hx w, ou [], rcong, td_termFA B⟩
@@ -649,8 +649,8 @@ theorem listXTP_runs {Nd : List Term} {Ty TyH : Term → Prop} {M : MW GW → Pr
       ∃ Y, Lt = .map Y ∧ mapLookup Y (.atom "dynamic") = none := by
   obtain ⟨Y, rfl, sY⟩ : ∃ Y, Lt = .map Y ∧ mapLookup Y (.atom "dynamic") = none := by
     rcases h with ⟨rfl, -⟩ | ⟨nil, k, inner, rfl, -⟩
-    · exact ⟨_, rfl, by simp [nilT, mapLookup]⟩
-    · cases nil <;> exact ⟨_, rfl, by simp [lTy, mapLookup]⟩
+    · exact ⟨_, rfl, by simp [mapLookup]⟩
+    · cases nil <;> exact ⟨_, rfl, by simp [mapLookup]⟩
   refine ⟨?_, ?_, Y, rfl, sY⟩
   · rw [lower_bound_run (Or.inr ⟨Y, rfl⟩), lower_static sY]
   · rw [upper_bound_run (Or.inr ⟨Y, rfl, fun Dy h => by rw [sY] at h; cases h⟩), upper_static sY]
@@ -677,6 +677,7 @@ variable {Nd L : List Term} {N n K₀ : Nat} (pl : GPkgL Nd L N n K₀)
   (rT : R (.atom "term"))
 include pl sp sp' up tr mapC mono inF sub ops lift
 
+omit sp tr mapC mono ops lift in
 /-- `map_only?/1` on a map type of a group: whether it holds only maps. -/
 theorem g_monlyTP {Z : List (Term × Term)} (hZ : TDA Nd L N (n + 1) (.map Z)) {m : Nat} (hm : Kp ≤ m) :
     Elixir.Module.Types.Descr.«map_only?/1» (D m) (.map Z) = .ok (boolAtom (bp (OnlyTP Nd Tp (.map Z)))) := by
@@ -698,12 +699,13 @@ theorem g_monlyTP {Z : List (Term × Term)} (hZ : TDA Nd L N (n + 1) (.map Z)) {
   exact ⟨fun h v hv => Classical.byContradiction fun ne => h v ((sR v).mpr ⟨hv, ne⟩),
     fun h v hv => ((sR v).mp hv).2 (h v ((sR v).mp hv).1)⟩
 
+omit mono in
 /-- Maps of a map type included in another are maps of the other. -/
 theorem mtTP_sub {Z₁ Z₂ : Term} (h₁ : TDA Nd L N (n + 1) Z₁) (h₂ : TDA Nd L N (n + 1) Z₂)
     (s₁ : Z₁ = .atom "term" ∨ ∃ Y, Z₁ = .map Y) (s₂ : Z₂ = .atom "term" ∨ ∃ Y, Z₂ = .map Y)
     (hs : TSub Nd Tp Z₁ Z₂) (w : MW GW) :
     MTTP (TDA Nd L N n) Nd Ty Z₁ w → MTTP (TDA Nd L N n) Nd Ty Z₂ w := by
-  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC mono inF sub ops lift
+  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub ops lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
   have opsB := ob.mopsE.mono (show _ ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 by omega)
@@ -798,7 +800,7 @@ theorem g_tl_semTP {a : Term} (ga : GG Nd L N (n + 1) a) (bl : BndTP M J (lower 
   · -- Static maps.
     rw [lower_static sA] at bl ⊢
     rw [upper_static sA]
-    have mo := g_monlyTP pl sp sp' up tr mapC mono inF sub ops lift ha (m := k + 1) (by omega)
+    have mo := g_monlyTP pl sp' up inF sub ha (m := k + 1) (by omega)
     rw [Elixir.Module.Types.Descr.«map_to_list/2».eq_def]
     simp only [Erlang.maps.«take/2», sA, mo]
     by_cases ok : OnlyTP Nd Tp (.map A)
@@ -820,7 +822,7 @@ theorem g_tl_semTP {a : Term} (ga : GG Nd L N (n + 1) a) (bl : BndTP M J (lower 
     have lX : lower (.map X) = .map (rmDyn X) := rfl
     rw [lX] at bl ⊢
     rw [upper_dyn hD] at bu ⊢
-    have mo := g_monlyTP pl sp sp' up tr mapC mono inF sub ops lift hX (m := k + 1) (by omega)
+    have mo := g_monlyTP pl sp' up inF sub hX (m := k + 1) (by omega)
     rw [Elixir.Module.Types.Descr.«map_to_list/2».eq_def]
     simp only [Erlang.maps.«take/2», hD, equalExact_eq_decide]
     have eS : (X.filter fun entry => !decide (compareExact ((Term.atom "dynamic").fuel entry.fst) (Term.atom "dynamic")
@@ -914,7 +916,7 @@ theorem g_tl_precTP {a a₂ : Term} (ga : GG Nd L N (n + 1) a) (ga₂ : GG Nd L 
     · cases e : mapLookup X (.atom "dynamic") with
       | none => exact Or.inr ⟨X, upper_static e⟩
       | some Dy => rw [upper_dyn e]; exact hd Dy e
-  have mts := fun {Z₁ Z₂ : Term} => mtTP_sub pl sp sp' up tr mapC mono inF sub ops lift (Z₁ := Z₁) (Z₂ := Z₂)
+  have mts := fun {Z₁ Z₂ : Term} => mtTP_sub pl sp sp' up tr mapC inF sub ops lift (Z₁ := Z₁) (Z₂ := Z₂)
   obtain ⟨r, run', iffA, semA⟩ := g_tl_semTP pl sp sp' up tr mapC mono inF sub ops lift spH hmono inH subH opsH trH kT
     aT spH' upH mapCH nT spR upR ou rcong rT ga bl bu (m := m) (by omega)
   rw [run] at run'; cases run'

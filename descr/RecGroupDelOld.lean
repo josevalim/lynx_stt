@@ -33,6 +33,7 @@ theorem dg_fv_le {i j : Nat} {f : Term} (le : i ≤ j) (h : FieldValue (F i) f) 
   obtain ⟨t, o, e, ht⟩ := h
   exact ⟨t, o, e, lvl_le mono le ht⟩
 
+omit obT subB sub cv in
 /-- The line fold of the general clause of `map_update_named_key/5` accumulates the old field, whatever the pairs,
 climbing the cost of the lines. -/
 theorem dg_old_fold1 {n : Nat} (hn : K + 4 ≤ n) (a : String) (op : Term) :
@@ -49,7 +50,7 @@ theorem dg_old_fold1 {n : Nat} (hn : K + 4 ≤ n) (a : String) (op : Term) :
   | L :: lines, hl, pr, Fa, q, j, hF, hj, h => by
     obtain ⟨⟨tag, l, negs, rfl, g, sl, lits⟩, ne⟩ := hl _ List.mem_cons_self
     rw [fcost_cons] at hj ⊢
-    obtain ⟨k, P, acc', run, hacc, -, sacc, -⟩ := updk_split_line ob mz obT mono inB subB sub ops cv resp hn a g sl lits
+    obtain ⟨k, P, acc', run, hacc, -, sacc, -⟩ := updk_split_line ob mz mono inB ops resp hn a g sl lits
       ne hF (by omega)
     rw [Erlang.lists.«foldl_1/3».eq_def] at h
     simp only at h
@@ -74,6 +75,7 @@ theorem dg_old_fold1 {n : Nat} (hn : K + 4 ≤ n) (a : String) (op : Term) :
       · exact Or.inl (Or.inr h)
       · exact Or.inr ⟨L', mL, h⟩
 
+omit obT subB sub cv in
 /-- The general clause of `map_update_named_key/5` for a constant with `:keep` or `:reject`: whatever the updated
 maps, the old field holds the values at the key of the maps of the lines. -/
 theorem dg_general_old {n : Nat} (hn : K + 4 ≤ n) (a : String) (c : Term) (md : String)
@@ -124,7 +126,7 @@ theorem dg_general_old {n : Nat} (hn : K + 4 ≤ n) (a : String) (c : Term) (md 
           (.tuple #[.nil, .tuple #[.map [], .atom "false"]]) (Term.list lines) = .ok q := by
         rcases lines with _ | ⟨L, rest⟩ <;>
           simp_all [Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2», Term.list, Erlang.lists.«foldl_1/3»]
-      obtain ⟨pr', F', rfl, hF', sF'⟩ := dg_old_fold1 ob mz obT mono inB subB sub ops cv resp hn a _ lines hl .nil _ q 0
+      obtain ⟨pr', F', rfl, hF', sF'⟩ := dg_old_fold1 ob mz mono inB ops resp hn a _ lines hl .nil _ q 0
         (dg_fvB mono inB 0 (none_fieldO (den := den) ob).1) (by omega) hq'
       obtain ⟨_, _, hp⟩ := bind_ok hp
       cases hp
@@ -152,7 +154,7 @@ theorem dg_del_key {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
       rw [this] at h
       cases h
       exact ⟨_, Fo, rfl, hF, sF⟩
-    · exact dg_general_old ob mz obT mono inB subB sub ops cv resp hn a _ md hmd lines hl hc _ r
+    · exact dg_general_old ob mz mono inB ops resp hn a _ md hmd lines hl hc _ r
         (by simpa [boolAtom] using h)
 
 omit subB cv in
@@ -697,7 +699,7 @@ theorem g_delOldDG {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
         ∀ x, TDen Nd Ty T x ↔ ∃ w, denMF (TDA Nd L N n) (TDen Nd Ty) b w = Bool.true ∧
           ∃ κ, SplitKey rs neg ds κ ∧ w κ = some x := by
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 8 := ⟨m - 8, by omega⟩
-  obtain ⟨ob, -, -, -, resp⟩ := fetch_base pl sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift
+  obtain ⟨ob, -, -, -, resp⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -716,10 +718,10 @@ theorem g_delOldDG {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
   have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
   have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)

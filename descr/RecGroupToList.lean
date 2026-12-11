@@ -125,8 +125,8 @@ theorem dkdT_atomG (k : GW) (h : gvNameKG k.1 = "atom") : TDen Nd Ty (dkdT "atom
   simp only [dkdT, Elixir.Module.Types.Descr.«domain_key_to_descr/1», Elixir.Module.Types.Descr.«atom/0», pure, Except.pure]
   rw [TDen, gdw_map_iff gc]
   obtain ⟨v, hv⟩ := k
-  cases v <;> simp_all [gvNameKG, gptW, gpoint, dkdT, Elixir.Module.Types.Descr.«domain_key_to_descr/1»,
-    Elixir.Module.Types.Descr.«atom/0», mapLookup, dn_atom, amemV]
+  cases v <;> simp_all [gvNameKG, gptW, gpoint,
+    mapLookup, dn_atom, amemV]
 
 /-- The type of the keys of a kind, by kind. -/
 def dkdTabTL : Fin 11 → Term
@@ -196,7 +196,7 @@ theorem dkdT_kindG (kk : Fin 11) (k : GW) (h : gvKindKG k.1 = domKind kk) : TDen
       have hi : i < 8 := hv.local
       simp only [gvKindKG] at h
       exact absurd (h ▸ bitKind_mem i) (by simp)
-    | _ => (try simp [gvKindKG] at h) <;> simp [gptW, gpoint, mapLookup, dn_funTop, dn_map, dn_tuple, denO_top, dn_list, denL, isListTop, dn_fun, arityOf]
+    | _ => (try simp [gvKindKG] at h) <;> simp [gptW, gpoint, mapLookup, dn_fun, arityOf]
   | 4 =>
     have e : domKind 4 = "integer" := rfl
     rw [e] at h
@@ -220,7 +220,7 @@ theorem dkdT_kindG (kk : Fin 11) (k : GW) (h : gvKindKG k.1 = domKind kk) : TDen
       simp only [gvKindKG] at h
       obtain rfl : i = 2 := bitKind_inj hi (by omega) (h.trans rfl)
       simp [gptW, gpoint, mapLookup, dn_bitmap, bitOf]; try decide
-    | _ => (try simp [gvKindKG] at h) <;> simp [gptW, gpoint, mapLookup, dn_funTop, dn_map, dn_tuple, denO_top, dn_list, denL, isListTop, dn_fun, arityOf]
+    | _ => (try simp [gvKindKG] at h) <;> simp [gptW, gpoint, mapLookup, dn_list, denL, isListTop]
   | 6 =>
     have e : domKind 6 = "map" := rfl
     rw [e] at h
@@ -231,7 +231,7 @@ theorem dkdT_kindG (kk : Fin 11) (k : GW) (h : gvKindKG k.1 = domKind kk) : TDen
       have hi : i < 8 := hv.local
       simp only [gvKindKG] at h
       exact absurd (h ▸ bitKind_mem i) (by simp)
-    | _ => (try simp [gvKindKG] at h) <;> simp [gptW, gpoint, mapLookup, dn_funTop, dn_map, dn_tuple, denO_top, dn_list, denL, isListTop, dn_fun, arityOf]
+    | _ => (try simp [gvKindKG] at h) <;> simp [gptW, gpoint, mapLookup, dn_map, denO_top]
   | 7 =>
     have e : domKind 7 = "pid" := rfl
     rw [e] at h
@@ -278,7 +278,7 @@ theorem dkdT_kindG (kk : Fin 11) (k : GW) (h : gvKindKG k.1 = domKind kk) : TDen
       have hi : i < 8 := hv.local
       simp only [gvKindKG] at h
       exact absurd (h ▸ bitKind_mem i) (by simp)
-    | _ => (try simp [gvKindKG] at h) <;> simp [gptW, gpoint, mapLookup, dn_funTop, dn_map, dn_tuple, denO_top, dn_list, denL, isListTop, dn_fun, arityOf]
+    | _ => (try simp [gvKindKG] at h) <;> simp [gptW, gpoint, mapLookup, dn_tuple, denO_top]
 
 end
 
@@ -1084,7 +1084,7 @@ theorem g_tolist {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
             ∃ nil k, Lt = lTy nil k inner ∧
               (nil = Bool.true ↔ denMF (TDA Nd L N n) (TDen Nd Ty) b wNone = Bool.true)))) := by
   obtain ⟨Mc, rfl⟩ : ∃ Mc, m = Mc + 5 := ⟨m - 5, by omega⟩
-  obtain ⟨ob, -, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC mono inF sub ops lift
+  obtain ⟨ob, -, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC inF sub ops lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -1103,10 +1103,10 @@ theorem g_tolist {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K) := pl.gc.jops.mono (by omega)
   have sX : DescrT Nd L N n X := tda_succ_fields pl.pk.gc.shape hX
   have hN : H 0 (.map []) := inH (mapC ⟨[], rfl, descrC_nil⟩)
@@ -1420,77 +1420,77 @@ theorem kind_key_runTL (kk : Fin 11) (m : Nat) : ∃ Y,
     rw [dk]
     simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone,
       Elixir.STTDescrProofsTest.«kind_type/1», Elixir.Module.Types.Descr.«empty_list/0»,
-      Elixir.Module.Types.Descr.«term/0», non_empty_list_top, rU, Term.list,
+      Elixir.Module.Types.Descr.«term/0», non_empty_list_top, rU,
       union_none_r _ (show Term.map U ≠ .atom "term" by simp) (ne U _ _ hl)]
   | 0 =>
     have dk : domKind 0 = "binary" := rfl
     have hk : Elixir.STTDescrProofsTest.«kind_type/1» (D (m + 1)) (.atom "binary") = .ok (.map (dkdFieldsTL 0)) := rfl
     refine ⟨dkdFieldsTL 0, ?_, fun _ => rfl⟩
     rw [dk]
-    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk, Term.list,
+    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk,
       union_none_r _ (show Term.map (dkdFieldsTL 0) ≠ .atom "term" by simp) (map_ne_none (by simp [dkdFieldsTL, dkdTabTL]))]
   | 1 =>
     have dk : domKind 1 = "bitstring_no_binary" := rfl
     have hk : Elixir.STTDescrProofsTest.«kind_type/1» (D (m + 1)) (.atom "bitstring_no_binary") = .ok (.map (dkdFieldsTL 1)) := rfl
     refine ⟨dkdFieldsTL 1, ?_, fun _ => rfl⟩
     rw [dk]
-    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk, Term.list,
+    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk,
       union_none_r _ (show Term.map (dkdFieldsTL 1) ≠ .atom "term" by simp) (map_ne_none (by simp [dkdFieldsTL, dkdTabTL]))]
   | 2 =>
     have dk : domKind 2 = "float" := rfl
     have hk : Elixir.STTDescrProofsTest.«kind_type/1» (D (m + 1)) (.atom "float") = .ok (.map (dkdFieldsTL 2)) := rfl
     refine ⟨dkdFieldsTL 2, ?_, fun _ => rfl⟩
     rw [dk]
-    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk, Term.list,
+    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk,
       union_none_r _ (show Term.map (dkdFieldsTL 2) ≠ .atom "term" by simp) (map_ne_none (by simp [dkdFieldsTL, dkdTabTL]))]
   | 3 =>
     have dk : domKind 3 = "fun" := rfl
     have hk : Elixir.STTDescrProofsTest.«kind_type/1» (D (m + 1)) (.atom "fun") = .ok (.map (dkdFieldsTL 3)) := rfl
     refine ⟨dkdFieldsTL 3, ?_, fun _ => rfl⟩
     rw [dk]
-    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk, Term.list,
+    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk,
       union_none_r _ (show Term.map (dkdFieldsTL 3) ≠ .atom "term" by simp) (map_ne_none (by simp [dkdFieldsTL, dkdTabTL]))]
   | 4 =>
     have dk : domKind 4 = "integer" := rfl
     have hk : Elixir.STTDescrProofsTest.«kind_type/1» (D (m + 1)) (.atom "integer") = .ok (.map (dkdFieldsTL 4)) := rfl
     refine ⟨dkdFieldsTL 4, ?_, fun _ => rfl⟩
     rw [dk]
-    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk, Term.list,
+    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk,
       union_none_r _ (show Term.map (dkdFieldsTL 4) ≠ .atom "term" by simp) (map_ne_none (by simp [dkdFieldsTL, dkdTabTL]))]
   | 6 =>
     have dk : domKind 6 = "map" := rfl
     have hk : Elixir.STTDescrProofsTest.«kind_type/1» (D (m + 1)) (.atom "map") = .ok (.map (dkdFieldsTL 6)) := rfl
     refine ⟨dkdFieldsTL 6, ?_, fun _ => rfl⟩
     rw [dk]
-    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk, Term.list,
+    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk,
       union_none_r _ (show Term.map (dkdFieldsTL 6) ≠ .atom "term" by simp) (map_ne_none (by simp [dkdFieldsTL, dkdTabTL]))]
   | 7 =>
     have dk : domKind 7 = "pid" := rfl
     have hk : Elixir.STTDescrProofsTest.«kind_type/1» (D (m + 1)) (.atom "pid") = .ok (.map (dkdFieldsTL 7)) := rfl
     refine ⟨dkdFieldsTL 7, ?_, fun _ => rfl⟩
     rw [dk]
-    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk, Term.list,
+    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk,
       union_none_r _ (show Term.map (dkdFieldsTL 7) ≠ .atom "term" by simp) (map_ne_none (by simp [dkdFieldsTL, dkdTabTL]))]
   | 8 =>
     have dk : domKind 8 = "port" := rfl
     have hk : Elixir.STTDescrProofsTest.«kind_type/1» (D (m + 1)) (.atom "port") = .ok (.map (dkdFieldsTL 8)) := rfl
     refine ⟨dkdFieldsTL 8, ?_, fun _ => rfl⟩
     rw [dk]
-    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk, Term.list,
+    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk,
       union_none_r _ (show Term.map (dkdFieldsTL 8) ≠ .atom "term" by simp) (map_ne_none (by simp [dkdFieldsTL, dkdTabTL]))]
   | 9 =>
     have dk : domKind 9 = "reference" := rfl
     have hk : Elixir.STTDescrProofsTest.«kind_type/1» (D (m + 1)) (.atom "reference") = .ok (.map (dkdFieldsTL 9)) := rfl
     refine ⟨dkdFieldsTL 9, ?_, fun _ => rfl⟩
     rw [dk]
-    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk, Term.list,
+    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk,
       union_none_r _ (show Term.map (dkdFieldsTL 9) ≠ .atom "term" by simp) (map_ne_none (by simp [dkdFieldsTL, dkdTabTL]))]
   | 10 =>
     have dk : domKind 10 = "tuple" := rfl
     have hk : Elixir.STTDescrProofsTest.«kind_type/1» (D (m + 1)) (.atom "tuple") = .ok (.map (dkdFieldsTL 10)) := rfl
     refine ⟨dkdFieldsTL 10, ?_, fun _ => rfl⟩
     rw [dk]
-    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk, Term.list,
+    simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2», hnone, hk,
       union_none_r _ (show Term.map (dkdFieldsTL 10) ≠ .atom "term" by simp) (map_ne_none (by simp [dkdFieldsTL, dkdTabTL]))]
 
 /-! Key types of kinds and atoms in the classes of a group. -/
@@ -1521,6 +1521,7 @@ section
 variable {Fn E : Term → Prop} (fT : Fn funTopT) (eT : E (.atom "term"))
 include fT eT
 
+omit fT eT in
 theorem atomT_mapC (s : String) : MapC Fn E (atomT s) :=
   ⟨_, rfl, descrC_singleTL (by simp [names]) (Or.inr (Or.inl ⟨rfl, ⟨Bool.true, _, rfl, by simp [Lynx.Sets.elements?]⟩,
     .atom s, by simp [amemV, mapLookup]⟩))⟩
@@ -1607,7 +1608,7 @@ theorem group_tolist_setup {node : Term} (cn : Canonical node) (rn : «recursive
     spH, spH', hmono, inH, subH, opsH, fun hx w => gdw_transferA sp'.gc spH.gc upH hx w, upH',
     fun hx w => gdw_transferA spH.gc spH'.gc upH' hx w, fun h => Or.inr h,
     fun dk hd => td_monoNA (show 1 ≤ d + 1 + C by omega) (Or.inr (dkdT_mapC funA_top (td_termFA 0) hd)),
-    fun s => td_monoNA (show 1 ≤ d + 1 + C by omega) (Or.inr (atomT_mapC funA_top (td_termFA 0) s)),
+    fun s => td_monoNA (show 1 ≤ d + 1 + C by omega) (Or.inr (atomT_mapC s)),
     td_monoNA (show 1 ≤ cJ by omega) (Or.inr ⟨_, rfl, descrC_singleTL (by simp [names])
       (Or.inl ⟨rfl, 4, rfl, by omega, by omega⟩)⟩), fun kk Y hY => ?_⟩
   · obtain ⟨od, oi, ou⟩ := ops [] i hi
@@ -1685,11 +1686,12 @@ variable {Nd L : List Term} {N n K₀ : Nat} (pl : GPkgL Nd L N n K₀)
   (lift : ∀ {x}, TDA Nd L N (n + 1) x → ∀ w, GDen Nd L N (n + 1) x w ↔ TDen Nd Ty x w)
 include pl sp sp' up tr mapC mono inF sub ops lift
 
+omit mono in
 /-- Types of maps only are types of the empty map exactly when their maps are all empty. -/
 theorem maps_sub_emptyG {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X)) (only : MOnlyT Nd Tp X) {b : Term}
     (hb : mapLookup X (.atom "map") = some b) :
     TSub Nd Tp (.map X) emptyMapT ↔ ∀ w, denMF (TDA Nd L N n) (TDen Nd Ty) b w = Bool.true → w = wNone := by
-  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC mono inF sub ops lift
+  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub ops lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
   have opsB := ob.mopsE.mono (show _ ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 by omega)
@@ -1705,8 +1707,8 @@ theorem maps_sub_emptyG {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map
       exact hw
     have he := h _ hv
     rw [emptyMapT, TDen, gdw_map_iff sp'.gc, hn] at he
-    simp only [mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some, List.find?_nil,
-      equalExact_eq_decide, cond_true] at he
+    simp only [mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some,
+      equalExact_eq_decide] at he
     rw [show (Term.tuple #[.integer (-288230376038284242), .atom "closed", .nil]) = emptyLitG from rfl,
       hfs emptyLitG (by simp)] at he
     exact (denMF_emptyLit ob w).mp he
@@ -1716,19 +1718,20 @@ theorem maps_sub_emptyG {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map
     rw [TDen, gdw_map_iff sp'.gc, hn, hb, hw' b fb] at hv
     have e := h w' hv
     rw [emptyMapT, TDen, gdw_map_iff sp'.gc, hn]
-    simp only [mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some, List.find?_nil,
-      equalExact_eq_decide, cond_true]
+    simp only [mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some,
+      equalExact_eq_decide]
     rw [show (Term.tuple #[.integer (-288230376038284242), .atom "closed", .nil]) = emptyLitG from rfl,
       hw' emptyLitG emptyLit_field]
     exact (denMF_emptyLit ob w').mpr e
 
 
+omit mono in
 /-- A type of maps meets the empty map exactly when its maps include the empty one. -/
 theorem maps_disj_emptyG {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X)) {b : Term}
     (hb : mapLookup X (.atom "map") = some b) :
     (∀ v, TDen Nd Tp (.map X) v → TDen Nd Tp emptyMapT v → False) ↔
       ¬denMF (TDA Nd L N n) (TDen Nd Ty) b wNone = Bool.true := by
-  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC mono inF sub ops lift
+  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub ops lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
   have opsB := ob.mopsE.mono (show _ ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 by omega)
@@ -1855,7 +1858,7 @@ theorem g_tolist_empty {node : Term} (cn : Canonical node) (rn : «recursive_nod
   have tE : Tp emptyMapT := mapC ⟨_, rfl, descrC_single_map emptyLit_field⟩
   have nH : TpH nilT := upH nT
   have aK : ∀ s, ∃ k, TDen Nd Ty (atomT s) k := fun s => ⟨⟨.atm (.atom s), wf_atm _⟩, (atomT_tdenG sp.gc s _).mpr rfl⟩
-  have sE := maps_sub_emptyG pl sp sp' up tr mapC mono inF sub ops lift tT only hb
+  have sE := maps_sub_emptyG pl sp sp' up tr mapC inF sub ops lift tT only hb
   have iE := inner_empty_iffG si aK
   have rM : Elixir.Module.Types.Descr.«subtype?/2» (D m) (.map X) emptyMapT =
       .ok (boolAtom (bp (TSub Nd Tp (.map X) emptyMapT))) := by
@@ -1896,7 +1899,7 @@ theorem g_tolist_nil {node : Term} (cn : Canonical node) (rn : «recursive_node?
   · exact ⟨_, by rw [tolist_one]; exact run, Or.inl rfl⟩
   have nH : TpH nilT := upH nT
   have aK : ∀ s, ∃ k, TDen Nd Ty (atomT s) k := fun s => ⟨⟨.atm (.atom s), wf_atm _⟩, (atomT_tdenG sp.gc s _).mpr rfl⟩
-  have dE := maps_disj_emptyG pl sp sp' up tr mapC mono inF sub ops lift tT hb
+  have dE := maps_disj_emptyG pl sp sp' up tr mapC inF sub ops lift tT hb
   have rD : Elixir.Module.Types.Descr.«disjoint?/2» (D m) (.map X) emptyMapT =
       .ok (boolAtom (bp (¬denMF (TDA Nd L N n) (TDen Nd Ty) b wNone = Bool.true))) := by
     rw [g_disj2 pl.pk tT tE' (by omega)]

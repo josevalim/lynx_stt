@@ -184,7 +184,7 @@ theorem g_delete_fetch {node : Term} (cn : Canonical node) (rn : «recursive_nod
   -- The tuples of the deleted map.
   have tz : ∀ u, GDen Nd L N (Bz + n + 1) (.map [(.atom "tuple", r)]) (gwTup u) ↔
       ∃ x, GDen Nd L N (Bz + n + 1) (.map X) (gwTup x) ∧ i < x.length ∧ u = x.eraseIdx i := fun u => by
-    rw [← sZ, tden_field spZ mapZ zU trZ (E := G U) id tr' u, sr,
+    rw [← sZ, tden_field spZ zU trZ (E := G U) id tr' u, sr,
       split_erase (P := fun v => GDen Nd L N (n + 1) (.map X) (gwTup v))]
     simp only [upX]
   have longX : ∀ x, GDen Nd L N (Bz + n + 1) (.map X) (gwTup x) → i < x.length := fun x hx' =>

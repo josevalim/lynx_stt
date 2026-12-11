@@ -178,10 +178,10 @@ theorem g_dput_getPK {node : Term} (cn : Canonical node) (rn : «recursive_node?
   obtain ⟨g₀, hg₀⟩ : ∃ w, GDen Nd L N (J + 1) (.map Y₀) w := by
     rw [g_empty1 plf.pk po.tY (m := m) (by have := plf.pk.gc.hK; omega)] at hne
     exact Classical.not_forall_not.mp (bp_false.mp (boolAtom_inj (q := Bool.false) (Except.ok.inj hne)))
-  obtain ⟨w₀, hw₀⟩ := maps_of_monly plf sp sp' up tr subB lift po.tY ⟨po.kY, g₀, hg₀⟩
-  have onlyY := monly_of_maps plf sp sp' up tr subB lift po.tY po.kY ⟨w₀, hw₀⟩
-  obtain ⟨u₀, hu₀⟩ := maps_of_monly plf sp sp' up tr subB lift po.tX po.onlyX
-  have onlyX := monly_of_maps plf sp sp' up tr subB lift po.tX po.onlyX.1 ⟨u₀, hu₀⟩
+  obtain ⟨w₀, hw₀⟩ := maps_of_monly plf sp' up tr subB lift po.tY ⟨po.kY, g₀, hg₀⟩
+  have onlyY := monly_of_maps plf sp' up tr subB lift po.tY po.kY ⟨w₀, hw₀⟩
+  obtain ⟨u₀, hu₀⟩ := maps_of_monly plf sp' up tr subB lift po.tX po.onlyX
+  have onlyX := monly_of_maps plf sp' up tr subB lift po.tX po.onlyX.1 ⟨u₀, hu₀⟩
   obtain ⟨κ₀, hκ₀⟩ := put_selects ((po.sem w₀).mp hw₀)
   have wit : ∀ x, GDen Nd L N (J + 1) value x → MapsG Nd L N J Y₀ (updK κ₀ x u₀) := fun x hx =>
     (po.sem _).mpr (put_witness ok nr hu₀ hκ₀ hx)

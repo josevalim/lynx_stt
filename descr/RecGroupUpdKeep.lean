@@ -210,7 +210,7 @@ theorem g_force_map {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
           (∀ x, TDen Nd Ty T x ↔ ∃ w, denMF (TDA Nd L N n) (TDen Nd Ty) b w = Bool.true ∧ w (.atom a) = some x) ∧
           PutField Ty (TDen Nd Ty) a (PutAt (TDen Nd Ty) v a) b Y) := by
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 8 := ⟨m - 8, by omega⟩
-  obtain ⟨ob, -, -, -, resp⟩ := fetch_base pl sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift
+  obtain ⟨ob, -, -, -, resp⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -229,10 +229,10 @@ theorem g_force_map {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
   have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
   have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)
@@ -968,6 +968,7 @@ variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Na
   (resp : ∀ {i j e e' v}, F i e → F j e' → compare (fuel e e') e e' = .eq → den e' v → den e v)
 include ob mz obT mono inB subB sub ops cv resp
 
+omit obT subB sub cv in
 /-- `map_split_key_line/5` on a non-empty line: the field of the key, the rest of the literal without the key, the
 negated literals split at the key, and the accumulated field united with the values at the key of the line's maps. -/
 theorem updk_split_line {n : Nat} (hn : K + 4 ≤ n) (a : String) {tag : Term}
@@ -1029,17 +1030,17 @@ theorem updk_split_line {n : Nat} (hn : K + 4 ≤ n) (a : String) {tag : Term}
     · cases P with
       | nil => simp [Elixir.Module.Types.Descr.«map_split_key_line/5», run,
           Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rfull, Erlang.erlang.«==/2», ne, rk,
-          Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
+          boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
       | cons p P => simp [Elixir.Module.Types.Descr.«map_split_key_line/5», run,
           Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rfull, Erlang.erlang.«==/2», ne, rk,
-          Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
+          boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
     · cases P with
       | nil => simp [Elixir.Module.Types.Descr.«map_split_key_line/5», run,
           Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rfull, Erlang.erlang.«==/2», ne, rk, rQ, rf,
-          Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
+          boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
       | cons p P => simp [Elixir.Module.Types.Descr.«map_split_key_line/5», run,
           Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rfull, Erlang.erlang.«==/2», ne, rk, rQ, rf,
-          Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
+          boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
   · rw [sacc]
     refine or_congr Iff.rfl ⟨fun ⟨w', hf', hr', out⟩ => long_of_restO ob a g hP sP hf' ((rest w').mp hr') out, ?_⟩
     rintro ⟨w, hw, rfl⟩
@@ -1048,6 +1049,7 @@ theorem updk_split_line {n : Nat} (hn : K + 4 ≤ n) (a : String) {tag : Term}
     exact ⟨eraseK a w, hfw, (rest _).mpr hrw, fun p mp hp => by
       obtain ⟨N, mN, hN⟩ := (sP w).mpr ⟨p, mp, hp⟩
       exact hnw N mN hN⟩
+omit obT subB sub cv in
 /-- One line of the general clause of `map_update_named_key/5` with a constant: the pairs of the line's maps whose
 key holds a value, as maps with the key removed, and with `:keep`, of those without the key. -/
 theorem updk_line_pairs {n : Nat} (hn : K + 4 ≤ n) (a : String) {v : Term} (hv : B v)
@@ -1069,7 +1071,7 @@ theorem updk_line_pairs {n : Nat} (hn : K + 4 ≤ n) (a : String) {v : Term} (hv
       (∀ w, WithF B den absF Q (eraseK a w) ↔
         keep = Bool.true ∧ InMLine den (.tuple #[tag, fieldsTerm l, Term.list negs]) (setK a none w)) ∧
       Q.length ≤ 2 * lineCost (.tuple #[tag, fieldsTerm l, Term.list negs]) := by
-  obtain ⟨k, P, acc', run, hacc, lP, sacc, hf, hb, rest, hP, sP⟩ := updk_split_line ob mz obT mono inB subB sub ops cv
+  obtain ⟨k, P, acc', run, hacc, lP, sacc, hf, hb, rest, hP, sP⟩ := updk_split_line ob mz mono inB ops
     resp hn a g sl lits ne ha hj
   obtain ⟨w₀, hw₀⟩ := ne
   have nr : ∃ w, denMF B den (.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]) w = Bool.true :=
@@ -1112,6 +1114,7 @@ theorem updk_line_pairs {n : Nat} (hn : K + 4 ≤ n) (a : String) {v : Term} (hv
       · cases e
 
 
+omit obT subB sub cv in
 /-- The line fold of the general clause of `map_update_named_key/5`: the old field climbs `fcost` levels, and the pairs
 are at most twice as many. -/
 theorem updk_keep_fold {n : Nat} (hn : K + 4 ≤ n) (a : String) {v : Term} (hv : B v)
@@ -1144,7 +1147,7 @@ theorem updk_keep_fold {n : Nat} (hn : K + 4 ≤ n) (a : String) {v : Term} (hv 
       have cpre : fcost (pre ++ [L]) = fcost pre + lineCost L := by
         rw [fcost_append, fcost_cons, show fcost [] = 0 from rfl, Nat.add_zero]
       obtain ⟨⟨tag, l, negs, rfl, g, sl, lits⟩, ne⟩ := hl _ mL
-      obtain ⟨k, P, acc', Q, rs, rp, hacc, sacc, uQ', sN', sA', lQ⟩ := updk_line_pairs ob mz obT mono inB subB sub ops cv
+      obtain ⟨k, P, acc', Q, rs, rp, hacc, sacc, uQ', sN', sA', lQ⟩ := updk_line_pairs ob mz mono inB ops
         resp hn a hv vne keep g sl lits ne hF (by omega)
       refine ⟨_, ⟨Q.reverse ++ pr, acc', rfl, by rw [cpre]; exact hacc, fun o => ?_, fun q mq => ?_, fun w => ?_,
         fun w => ?_, by simp only [List.length_append, List.length_reverse, cpre]; omega⟩, ?_⟩
@@ -1194,6 +1197,7 @@ theorem updk_keep_fold {n : Nat} (hn : K + 4 ≤ n) (a : String) {v : Term} (hv 
   exact ⟨pr, Fo, run, hF, sF, uQ, sN, sA, lpr⟩
 
 
+omit ob mz resp in
 /-- Uniting rests over `B` without a key over the levels and putting a field there: the maps the field accepts whose
 other keys are those of one of the rests, a map field of the level of the number of rests when the leaf puts keep it. -/
 theorem updk_put_rests {m : Nat} (hm : K + 2 ≤ m) (a : String) {v ov : Term} {P : MW V → Prop}
@@ -1245,6 +1249,7 @@ theorem updk_put_rests {m : Nat} (hm : K + 2 ≤ m) (a : String) {v ov : Term} {
     · rw [(sem w).1 hp]; simp [hp]
     · rw [(sem w).2 rfl hp]; simp [hp]
 
+omit mz resp in
 /-- The puts of `map_update_named_key/5` over groups of rests: the new field into the rests of present keys, and the
 absent field into the rests of absent ones, map fields of the level of the number of pairs. -/
 theorem updk_group_bdds {m : Nat} (hm : K + 2 ≤ m) (a : String) {v : Term} (hv : B v)
@@ -1280,7 +1285,7 @@ theorem updk_group_bdds {m : Nat} (hm : K + 2 ≤ m) (a : String) {v : Term} (hv
       exact ⟨fb, ob'⟩
     rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_named_key/5-fun-2-/1».pure]
     rcases ke with ke | ke
-    · obtain ⟨r, rr, fr, fr', sr⟩ := updk_put_rests ob mz obT mono inB subB sub ops cv resp hm a
+    · obtain ⟨r, rr, fr, fr', sr⟩ := updk_put_rests obT mono inB subB sub ops cv hm a
         (leafPut_putO obT a (subB hv)) (J := J) (fun hl la => updk_put_leaf obT sub a hvJ hl la)
         (fun k => updk_put_top obT sub a hvJ k) rs hrs (by omega) hJM
       refine ⟨r, ?_, ⟨fr, fr'⟩, e, me, rfl, rs, hv', fun w => ?_⟩
@@ -1288,7 +1293,7 @@ theorem updk_group_bdds {m : Nat} (hm : K + 2 ≤ m) (a : String) {v : Term} (hv
       · rw [sr]
         exact ⟨fun ⟨h₁, h₂⟩ => ⟨Or.inl ⟨ke, h₁⟩, h₂⟩, fun ⟨h₁, h₂⟩ => ⟨h₁.elim (·.2) fun ⟨h, _⟩ =>
           absurd (ke.symm.trans h) new_ne_absF, h₂⟩⟩
-    · obtain ⟨r, rr, fr, fr', sr⟩ := updk_put_rests ob mz obT mono inB subB sub ops cv resp hm a
+    · obtain ⟨r, rr, fr, fr', sr⟩ := updk_put_rests obT mono inB subB sub ops cv hm a
         (leafPut_delO obT a) (J := J) (fun hl la => updk_del_leaf obT sub hN a hl la)
         (fun k => updk_del_top obT sub hN a k) rs hrs (by omega) hJM
       refine ⟨r, ?_, ⟨fr, fr'⟩, e, me, rfl, rs, hv', fun w => ?_⟩
@@ -1377,6 +1382,7 @@ theorem updk_ukeys_le_two {v : Term} {entries : List (Term × Term)} (h : ∀ e 
       | exact dist.1.2.1 (by rw [h₁, h₃]; exact compareExact_self _)
       | exact dist.2.1.1 (by rw [h₂, h₃]; exact compareExact_self _)
 
+omit mz resp in
 /-- The end of the general clause of `map_update_named_key/5`: grouping the pairs by field and putting each field. -/
 theorem updk_keep_tail {m : Nat} (hm : K + 2 ≤ m) (a : String) {v : Term} (hv : B v) (keep : Bool)
     (pairs : List Term) (hp : UpdQ B a (.tuple #[v, .atom "false"]) keep pairs) {J : Nat} (hJ : pairs.length ≤ J)
@@ -1398,7 +1404,7 @@ theorem updk_keep_tail {m : Nat} (hm : K + 2 ≤ m) (a : String) {v : Term} (hv 
     obtain ⟨f, b, rfl, hf, -⟩ := hp q mq
     exact ⟨f, b, rfl, hf.elim Or.inl fun h => Or.inr h.2⟩
   obtain ⟨entries, rg, inv, len⟩ := updk_group_fold (m + 1) pairs hk
-  obtain ⟨bdds, rb, lb, fb, sb⟩ := updk_group_bdds ob mz obT mono inB subB sub ops cv resp hm a hv pairs hp entries inv
+  obtain ⟨bdds, rb, lb, fb, sb⟩ := updk_group_bdds ob obT mono inB subB sub ops cv hm a hv pairs hp entries inv
     len hJ hJM
   refine ⟨bdds, fun κ => ?_, by rw [lb]; exact updk_ukeys_le_two fun e me => (inv.1 e me).1, fb, sb⟩
   simp [Elixir.Module.Types.Descr.«map_update_maybe_apply_callback/2», rg, Erlang.maps.«to_list/1», rb]
@@ -1446,7 +1452,7 @@ theorem updk_keep_lines {n : Nat} (hn : K + 4 ≤ n) (a : String) {v : Term} (hv
         (PutAt den v a w ∧ ∃ L ∈ lines, ∃ x, InMLine den L (setK a (some x) w)) ∨
         (keep = Bool.true ∧ w (.atom a) = none ∧ ∃ L ∈ lines, InMLine den L w) := by
     intro pairs hp lp sN sA
-    obtain ⟨bdds, rb, lb, fb, sb⟩ := updk_keep_tail ob mz obT mono inB subB sub ops cv resp (m := n + 2) (by omega) a hv
+    obtain ⟨bdds, rb, lb, fb, sb⟩ := updk_keep_tail ob obT mono inB subB sub ops cv (m := n + 2) (by omega) a hv
       keep pairs hp lp hc
     refine ⟨bdds, rb, lb, fb, fun w => (sb w).trans ?_⟩
     rw [sN]
@@ -1478,7 +1484,7 @@ theorem updk_keep_lines {n : Nat} (hn : K + 4 ≤ n) (a : String) {v : Term} (hv
         lineCost (.tuple #[.atom "open", fieldsTerm l, Term.list []]) := by
       rw [fcost_cons]; simp [fcost]
     obtain ⟨k, rpop, -, rest', -⟩ := pop_pairO (den := den) ob g sl a
-    obtain ⟨k', P, acc', Q, rs, rp, -, -, uQ, sN, sA, lQ⟩ := updk_line_pairs ob mz obT mono inB subB sub ops cv resp
+    obtain ⟨k', P, acc', Q, rs, rp, -, -, uQ, sN, sA, lQ⟩ := updk_line_pairs ob mz mono inB ops resp
       (n := n + 1) (by omega) a hv vne keep g sl (by simp) ne (j := 0) (fvB 0 (none_fieldO (den := den) ob).1)
       (by rw [lineCost_eq]; simp [fcost, lineCost, tlen] at hc ⊢; omega)
     have hP : k' = k ∧ P = [] := by
@@ -1509,7 +1515,7 @@ theorem updk_keep_lines {n : Nat} (hn : K + 4 ≤ n) (a : String) {v : Term} (hv
       exact ⟨fun ⟨w, hw, wa⟩ => ⟨w, (inMLine_iff (negs := [])).mpr ⟨hw, by simp⟩, wa⟩,
         fun ⟨w, hw, wa⟩ => ⟨w, ((inMLine_iff (negs := [])).mp hw).1, wa⟩⟩
   · -- Otherwise, the fold over the lines.
-    obtain ⟨pr, Fo, runF, hF, sF, uQ, sN, sA, lpr⟩ := updk_keep_fold ob mz obT mono inB subB sub ops cv resp hn a hv vne
+    obtain ⟨pr, Fo, runF, hF, sF, uQ, sN, sA, lpr⟩ := updk_keep_fold ob mz mono inB ops resp hn a hv vne
       keep lines hl (by omega)
     have revW : ∀ f u, WithF B den f pr.reverse u ↔ WithF B den f pr u := fun f u => by
       simp [WithF]
@@ -1760,7 +1766,7 @@ theorem g_keep_map {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
           (∀ x, TDen Nd Ty T x ↔ ∃ w, denMF (TDA Nd L N n) (TDen Nd Ty) b w = Bool.true ∧ w (.atom a) = some x) ∧
           PutField Ty (TDen Nd Ty) a (PutAt (TDen Nd Ty) v a) b Y)) := by
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 8 := ⟨m - 8, by omega⟩
-  obtain ⟨ob, -, -, -, resp⟩ := fetch_base pl sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift
+  obtain ⟨ob, -, -, -, resp⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -1779,10 +1785,10 @@ theorem g_keep_map {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
   have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
   have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)

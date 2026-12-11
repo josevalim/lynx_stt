@@ -236,7 +236,7 @@ theorem g_update_atoms_errKU {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) 
       ((f = Bool.true ∧ r = .tuple #[T, Y, errsKU A lk]) ∨
         (f = Bool.false ∧ r = .tuple #[.atom "error", errsKU A lk])) ∧
       (f = Bool.true ↔ ∃ a ∈ A, ¬∃ w, denMF (TDA Nd L N n) (TDen Nd Ty) b w = Bool.true ∧ w (.atom a) = none) := by
-  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift
+  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -255,10 +255,10 @@ theorem g_update_atoms_errKU {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) 
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
   have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
   have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)
@@ -347,6 +347,7 @@ theorem g_update_atoms_errKU {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) 
         Elixir.Module.Types.Descr.«-map_update_unchecked/4-fun-0-/1»] at run
       exact run.symm
 
+omit mono ops lift obT fT fN in
 /-- `has_key/1` of an atom is an open map literal, and a static map type of a group holding only maps is a subtype of
 it exactly when none of its maps lacks the key. -/
 theorem g_has_keyKU {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X)) (only : MOnlyT Nd Tp X) {b : Term}
@@ -402,6 +403,7 @@ theorem g_has_keyKU {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
       rw [hw' _ flf, denMF_lit sp.gc (Or.inl rfl) sl keyk, msem_req1]
       exact ⟨x, wa, (tyBase sp.gc).den_term x⟩
 
+omit mono ops lift obT fT fN in
 /-- `lacking/2` on a static map type of a group holding only maps lists `badkey` for the atoms some map lacks. -/
 theorem g_lackingKU {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X)) (only : MOnlyT Nd Tp X) {b : Term}
     (hb : mapLookup X (.atom "map") = some b) (lk : String → Bool)
@@ -412,7 +414,7 @@ theorem g_lackingKU {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
   induction A with
   | nil => simp [Elixir.STTDescrProofsTest.«lacking/2», Term.list, pure, Except.pure]
   | cons a A ih =>
-    obtain ⟨O, rO, sO⟩ := g_has_keyKU pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hX only hb a hm
+    obtain ⟨O, rO, sO⟩ := g_has_keyKU pl sp sp' up tr mapC inF sub hX only hb a hm
     rw [Elixir.STTDescrProofsTest.«lacking/2».eq_def]
     simp only [Term.list, List.map] at ih ⊢
     cases h : lk a

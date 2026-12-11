@@ -2490,7 +2490,7 @@ theorem avoids_spec : ∀ (n : Nat) (l₁ l₂ : List (Term × Term)), l₁.leng
       simp only [ne, Bool.false_eq_true, ite_false, Bool.or_eq_true, Bool.not_eq_true'] at h
       have ba : compare b a = .lt := by
         rw [Std.OrientedCmp.eq_swap (cmp := compare)] at lt
-        cases h' : compare b a <;> simp_all [Std.LawfulEqCmp.compare_eq_iff_eq]
+        cases h' : compare b a <;> simp_all
       rcases h with h | h
       · exact ⟨b, f₂, head₂, h, fun f' e => by rw [lookup_below_sorted s₁ ba] at e; cases e⟩
       · obtain ⟨s, f, hs, of, none⟩ := ih ((.atom a, f₁) :: t₁) t₂ (by simp at len ⊢; omega) s₁ s₂.tail h

@@ -99,7 +99,7 @@ theorem g_replace_setup {node : Term} (cn : Canonical node) (rn : «recursive_no
     sD, tY, by simp [mapLookup], fun w hw => tden_single_tuple spZ ((sY w).mpr hw), tda_mono (by omega) tV, sV,
     ⟨fun w hw => onlyX.1 w ((upX w).mpr hw), let ⟨u, hu⟩ := onlyX.2; ⟨u, (upX _).mp hu⟩⟩,
     fun x hx' => Classical.byContradiction fun h' => short ⟨x, (upX _).mpr hx', by omega⟩, fun u => ?_⟩⟩⟩
-  rw [← sY, tden_field spZ mapZ zU trZ (E := G U) id tr' u, sr]
+  rw [← sY, tden_field spZ zU trZ (E := G U) id tr' u, sr]
   simp only [upX, upV', upV]
 
 
@@ -238,13 +238,13 @@ theorem g_replace_idempotent {node : Term} (cn : Canonical node) (rn : «recursi
   · obtain ⟨u, hu, lu⟩ := short
     obtain ⟨x, y, hx, lx, -, rfl⟩ := (ro.sem u).mp hu
     simp at lu; omega
-  obtain ⟨zY, sY⟩ := g_top pl sp mono inF sub lift gmono gTy tG zU trZ ro.tY
+  obtain ⟨zY, sY⟩ := g_top inF sub lift gmono gTy tG zU trZ ro.tY
   have zY₂ : Tz (.map [(.atom "tuple", r)]) := mapZ ⟨_, rfl, descrC_put descrC_nil tr'⟩
   refine ⟨Y, _, rr m (by omega), run, gT_eq_true spZ zY₂ zY (by omega) fun w => ?_⟩
   constructor
   · intro hw
     obtain ⟨u, rfl⟩ := tden_single_tuple spZ hw
-    rw [tden_field spZ mapZ zU trZ (E := G U) id tr' u, sr] at hw
+    rw [tden_field spZ zU trZ (E := G U) id tr' u, sr] at hw
     obtain ⟨x', y, hx', lx', hy, rfl⟩ := hw
     obtain ⟨x, y', hx, lx, -, rfl⟩ := (ro.sem x').mp hx'
     exact (sY _).mp ((ro.sem _).mpr ⟨x, y, hx, lx, hy, by simp⟩)
@@ -252,7 +252,7 @@ theorem g_replace_idempotent {node : Term} (cn : Canonical node) (rn : «recursi
     have hw := (sY w).mpr hw
     obtain ⟨u, rfl⟩ := ro.tup _ hw
     obtain ⟨x, y, hx, lx, hy, rfl⟩ := (ro.sem u).mp hw
-    rw [tden_field spZ mapZ zU trZ (E := G U) id tr' _, sr]
+    rw [tden_field spZ zU trZ (E := G U) id tr' _, sr]
     exact ⟨x.set i y, y, (ro.sem _).mpr ⟨x, y, hx, lx, hy, rfl⟩, by simpa using lx, hy, by simp⟩
 
 end Elixir.STTDescrProofsTest.Nest

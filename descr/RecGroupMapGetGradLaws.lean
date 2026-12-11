@@ -63,7 +63,7 @@ theorem g_get_staticKG {Y : Term} (hY : TDA Nd L N (n + 1) Y)
         ∃ T, res = .tuple #[.atom "ok", T] ∧ F M T ∧ ((∃ b, MFieldOfKG Y b) → ∃ w, MapsKG Nd L N n Ty Y w) ∧
           ∀ x, TDen Nd Ty T x ↔ ValsKG Nd L N n Ty Y (SplitKey rs neg ds) x) := by
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 8 := ⟨m - 8, by omega⟩
-  obtain ⟨ob, -, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC mono inF sub ops lift
+  obtain ⟨ob, -, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC inF sub ops lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -82,10 +82,10 @@ theorem g_get_staticKG {Y : Term} (hY : TDA Nd L N (n + 1) Y)
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K) := pl.gc.jops.mono (by omega)
   -- A map type with a map field.
   have main : ∀ (X : List (Term × Term)) (b : Term), mapLookup X (.atom "map") = some b → MField (TDA Nd L N n) b →
@@ -200,7 +200,7 @@ theorem g_get_gradKG {X : List (Term × Term)} (gX : GG Nd L N (n + 1) (.map X))
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 8 := ⟨m - 8, by omega⟩
   have pk := pl.pk
   have opsM : ∀ i, i < M → OptAt (F i) (F i) (F (i + 1)) GW (gdw Ty Nd nodeExp) Kl [] := fun i hi => ops i (by omega)
-  obtain ⟨-, -, -, emp, -⟩ := fetch_base pl sp sp' up tr mapC mono inF sub opsM lift
+  obtain ⟨-, -, -, emp, -⟩ := fetch_base pl sp sp' up tr mapC inF sub opsM lift
   obtain ⟨tS, tD⟩ := gg_parts pl gX
   have tyA : ∀ {x}, TDA Nd L N (n + 1) x → Ty x := fun h => sub (inF h)
   have sS : DescrT Nd L N n (rmDyn X) := tda_succ_fields pk.gc.shape tS
@@ -407,7 +407,7 @@ variable {Nd L : List Term} {N n K₀ : Nat} (pl : GPkgL Nd L N n K₀)
   (lift : ∀ {x}, TDA Nd L N (n + 1) x → ∀ w, GDen Nd L N (n + 1) x w ↔ TDen Nd Ty x w)
 include pl sp sp' up tr mapC mono inF sub ops lift
 
-omit pl mapC mono ops in
+omit pl mapC mono ops sp up in
 /-- Map values belong to a static map type of a group as its map field holds their maps. -/
 theorem gden_mpKG {Z : List (Term × Term)} (hZ : TDA Nd L N (n + 1) (.map Z)) (fs : List (MKey × GW)) :
     GDen Nd L N (n + 1) (.map Z) (gwMp fs) ↔
@@ -418,12 +418,13 @@ theorem gden_mpKG {Z : List (Term × Term)} (hZ : TDA Nd L N (n + 1) (.map Z)) (
   rw [hn]
   cases mapLookup Z (.atom "map") <;> simp [dn_none]
 
+omit mono in
 /-- Types of a group holding more values hold more maps. -/
 theorem maps_monoKG {A B : Term} (hA : TDA Nd L N (n + 1) A) (hB : TDA Nd L N (n + 1) B)
     (sA : A = .atom "term" ∨ ∃ Z, A = .map Z) (sB : B = .atom "term" ∨ ∃ Z, B = .map Z)
     (incl : ∀ w, GDen Nd L N (n + 1) A w → GDen Nd L N (n + 1) B w) {w : MW GW}
     (h : MapsKG Nd L N n Ty A w) : MapsKG Nd L N n Ty B w := by
-  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC mono inF sub ops lift
+  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub ops lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
   have opsB := ob.mopsE.mono (show _ ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 by omega)
@@ -444,29 +445,30 @@ theorem maps_monoKG {A B : Term} (hA : TDA Nd L N (n + 1) A) (hB : TDA Nd L N (n
     · rcases hAb with ⟨e, -⟩ | ⟨Z'', e, hc⟩
       · cases e
       · cases e
-        exact (gden_mpKG sp sp' up tr inF sub lift hA fs).mpr ⟨b, hc, by rw [hfs]; exact hw⟩
+        exact (gden_mpKG sp' tr inF sub lift hA fs).mpr ⟨b, hc, by rw [hfs]; exact hw⟩
   rcases sB with rfl | ⟨Z, rfl⟩
   · exact ⟨_, Or.inl ⟨rfl, rfl⟩, denMF_top _ w⟩
   cases hb' : mapLookup Z (.atom "map") with
   | none =>
     exfalso
     obtain ⟨fs, hfs⟩ := fin_up sp' up tr subB ob.none hKB opsB dopsB w [b] (by simpa using fb)
-    obtain ⟨b', hb'', -⟩ := (gden_mpKG sp sp' up tr inF sub lift hB fs).mp (incl _ (inA fs (hfs b (by simp))))
+    obtain ⟨b', hb'', -⟩ := (gden_mpKG sp' tr inF sub lift hB fs).mp (incl _ (inA fs (hfs b (by simp))))
     rw [hb'] at hb''; cases hb''
   | some b' =>
     have fb' := fbOf hB (Or.inr ⟨Z, rfl, hb'⟩)
     obtain ⟨fs, hfs⟩ := fin_up sp' up tr subB ob.none hKB opsB dopsB w [b, b']
       (by simp only [List.mem_cons, List.not_mem_nil, or_false]; rintro x (rfl | rfl) <;> assumption)
-    obtain ⟨b'', hb'', hd⟩ := (gden_mpKG sp sp' up tr inF sub lift hB fs).mp (incl _ (inA fs (hfs b (by simp))))
+    obtain ⟨b'', hb'', hd⟩ := (gden_mpKG sp' tr inF sub lift hB fs).mp (incl _ (inA fs (hfs b (by simp))))
     rw [hb'] at hb''; cases hb''
     exact ⟨b', Or.inr ⟨Z, rfl, hb'⟩, by rw [← hfs b' (by simp)]; exact hd⟩
 
+omit mono in
 theorem vals_monoKG {A B : Term} (hA : TDA Nd L N (n + 1) A) (hB : TDA Nd L N (n + 1) B)
     (sA : A = .atom "term" ∨ ∃ Z, A = .map Z) (sB : B = .atom "term" ∨ ∃ Z, B = .map Z)
     (incl : ∀ w, GDen Nd L N (n + 1) A w → GDen Nd L N (n + 1) B w) {KP : MKey → Prop} {x : GW}
     (h : ValsKG Nd L N n Ty A KP x) : ValsKG Nd L N n Ty B KP x :=
   let ⟨w, hw, κ, hκ, e⟩ := h
-  ⟨w, maps_monoKG pl sp sp' up tr mapC mono inF sub ops lift hA hB sA sB incl hw, κ, hκ, e⟩
+  ⟨w, maps_monoKG pl sp sp' up tr mapC inF sub ops lift hA hB sA sB incl hw, κ, hκ, e⟩
 
 end
 
@@ -633,19 +635,19 @@ theorem g_get_preciseKG {node : Term} (cn : Canonical node) (rn : «recursive_no
   have okB : OkKG Nd L N (d + 1) Ty X₂ := by
     refine ⟨fun w hw => okA.1 w (lo w hw), ?_⟩
     obtain ⟨w, hw⟩ := okA.2
-    exact ⟨w, maps_monoKG pl sp sp' up tr mapC mono inF sub opsM lift gT.up gT₂.up sU₁ sU₂ upI hw⟩
-  have vB := (vals_monoKG pl sp sp' up tr mapC mono inF sub opsM lift) gT.up gT₂.up sU₁ sU₂ upI hx₀
+    exact ⟨w, maps_monoKG pl sp sp' up tr mapC inF sub opsM lift gT.up gT₂.up sU₁ sU₂ upI hw⟩
+  have vB := (vals_monoKG pl sp sp' up tr mapC inF sub opsM lift) gT.up gT₂.up sU₁ sU₂ upI hx₀
   rcases sh₂ with rfl | rfl | ⟨T₂, rfl⟩
   · exact absurd okB (bB.mp rfl)
   · exact absurd vB ((eB.mp rfl).2 x₀)
   obtain ⟨lt, ut, rlt, rut, tlt, tut, slt, sut, -⟩ := semA T rfl
   obtain ⟨lt₂, ut₂, rlt₂, rut₂, tlt₂, tut₂, slt₂, sut₂, -⟩ := semB T₂ rfl
   refine ⟨T₂, run₂, g_prec_bounds sp (by omega) rlt rut rlt₂ rut₂ tlt tut tlt₂ tut₂ (fun y h => ?_) (fun y h => ?_)⟩
-  · exact (slt y).mpr ((vals_monoKG pl sp sp' up tr mapC mono inF sub opsM lift) tS₂ tS₁ (Or.inr ⟨_, rfl⟩) (Or.inr ⟨_, rfl⟩) lo ((slt₂ y).mp h))
+  · exact (slt y).mpr ((vals_monoKG pl sp sp' up tr mapC inF sub opsM lift) tS₂ tS₁ (Or.inr ⟨_, rfl⟩) (Or.inr ⟨_, rfl⟩) lo ((slt₂ y).mp h))
   · refine (sut₂ y).mpr (Or.inr ?_)
     rcases (sut y).mp h with h | h
-    · exact (vals_monoKG pl sp sp' up tr mapC mono inF sub opsM lift) gT.up gT₂.up sU₁ sU₂ upI ((vals_monoKG pl sp sp' up tr mapC mono inF sub opsM lift) tS₁ gT.up (Or.inr ⟨_, rfl⟩) sU₁ inv₁ h)
-    · exact (vals_monoKG pl sp sp' up tr mapC mono inF sub opsM lift) gT.up gT₂.up sU₁ sU₂ upI h
+    · exact (vals_monoKG pl sp sp' up tr mapC inF sub opsM lift) gT.up gT₂.up sU₁ sU₂ upI ((vals_monoKG pl sp sp' up tr mapC inF sub opsM lift) tS₁ gT.up (Or.inr ⟨_, rfl⟩) sU₁ inv₁ h)
+    · exact (vals_monoKG pl sp sp' up tr mapC inF sub opsM lift) gT.up gT₂.up sU₁ sU₂ upI h
 
 /-- On gradual map types of a group, getting at a key type gets at its upper bound: the same results, with equal
 types. -/

@@ -45,7 +45,7 @@ theorem merge_detGO {d₁ d₂ : Dispatcher} {fn₁ fn₂ : Term} {l r : List (T
   rw [mapM_congr_memGO _ (fun e me => ?_)]
   cases hl : mapLookup l e.1 with
   | none => rfl
-  | some v => simp only [hl]; rw [show Dispatch.dispatch d₁ _ _ = d₁.pure _ _ from rfl, h e me v hl]; rfl
+  | some v => simp only []; rw [show Dispatch.dispatch d₁ _ _ = d₁.pure _ _ from rfl, h e me v hl]; rfl
 
 /-- The shared keys of a merge that runs have calls that run. -/
 theorem merge_callsGO {d : Dispatcher} {ex : Bool} {mo na : String} {cs : Array Term} {l r : List (Term × Term)}

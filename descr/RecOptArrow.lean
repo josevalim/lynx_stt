@@ -107,14 +107,15 @@ theorem tdFA_cn : ∀ {n : Nat} {x : Term}, TD (FA Nd L N dA) Nd L N n x → CN 
     · exact Or.inl rfl
     · exact Or.inr (Or.inl mn)
     · exact Or.inr (Or.inr ⟨M, rfl, descr_nestFields ((sM.mono_fun fun f =>
-        FunA.mono (fun _ h => tda_cn g no dA h) f).mono_el fun _ h => e0_cn g dA h)⟩)
-  | n + 1, _, Or.inl h => cn_succ g (tdFA_cn h)
+        FunA.mono (fun _ h => tda_cn g no dA h) f).mono_el fun _ h => e0_cn dA h)⟩)
+  | n + 1, _, Or.inl h => cn_succ (tdFA_cn h)
   | n + 1, _, Or.inr ⟨M, e, sM⟩ => by
     subst e
     exact Or.inr (Or.inr ⟨M, rfl, descr_nestFields ((sM.mono_fun fun f =>
-      FunA.mono (fun _ h => cn_le g (Nat.le_trans (Nat.le_add_right dA 1) (Nat.le_add_right (dA + 1) n))
+      FunA.mono (fun _ h => cn_le (Nat.le_trans (Nat.le_add_right dA 1) (Nat.le_add_right (dA + 1) n))
         (tda_cn g no dA h)) f).mono_el fun _ h => tdFA_cn h)⟩)
 
+omit g in
 /-- Nested types with arrows other than the top type unfold to maps over the fields of their depth. -/
 theorem tdFA_unf : ∀ {n : Nat} {a : Term}, TD (FA Nd L N dA) Nd L N n a → a ≠ .atom "term" →
     UnfC (FA Nd L N dA) (TD (FA Nd L N dA) Nd L N n) a
@@ -122,8 +123,8 @@ theorem tdFA_unf : ∀ {n : Nat} {a : Term}, TD (FA Nd L N dA) Nd L N n a → a 
     obtain ⟨ha, c⟩ := (show ELd (FA Nd L N dA) Nd L N a from h)
     rcases c with rfl | mn | ⟨M, rfl, sM⟩
     · exact absurd rfl nt
-    · obtain ⟨T, term, sT⟩ := unfC_term (Fn := FunTop) (e0_term g) (e0_shape no) rfl
-      obtain ⟨A, uA, sA⟩ := eld0_unfC g no ⟨ha, Or.inr (Or.inl mn)⟩ nt
+    · obtain ⟨T, term, sT⟩ := unfC_term (Fn := FunTop) e0_term (e0_shape no) rfl
+      obtain ⟨A, uA, sA⟩ := eld0_unfC no ⟨ha, Or.inr (Or.inl mn)⟩ nt
       exact ⟨A, uA, (sA.mono_fun fun f => funTop_funA f).mono_el fun _ h => e0_eld h⟩
     · exact ⟨M, fun m _ => Or.inr (Or.inl rfl), sM.mono_el fun _ h => e0_eld h⟩
   | n + 1, a, Or.inl h, nt => by
@@ -163,7 +164,7 @@ theorem tdFA_gclass (C : Nat) (hC : dA ≤ C) : ∃ K, GClass (FA Nd L N dA) Nd 
       UnfC (FA Nd L N dA) (TD (FA Nd L N dA) Nd L N C) a := by
     intro a h nt
     rcases h with h | ⟨M, rfl, sM⟩
-    · exact tdFA_unf g no dA h nt
+    · exact tdFA_unf no dA h nt
     · exact ⟨M, fun m _ => Or.inr (Or.inl rfl), sM⟩
   have ne : ∀ {a}, TD (FA Nd L N dA) Nd L N (C + 1) a → a ≠ .atom "term" → a ≠ .map [] →
       Term.compare (Term.fuel a (.map [])) a (.map []) ≠ .eq := fun h nt ne => tdFA_ne_none no dA h nt ne

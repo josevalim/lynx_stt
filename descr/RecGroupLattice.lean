@@ -348,7 +348,7 @@ theorem dyn_diff_static (d : Dispatcher) {a b : Term}
   · obtain ⟨T, term, -⟩ := unfolded_term_fields
     rw [diff_term_dyn _ term nB sB]
     rw [Elixir.Module.Types.Descr.«dynamic_difference/3».eq_def, Elixir.Module.Types.Descr.«dynamic_difference/3».eq_def]
-    simp [Erlang.erlang.«==/2», map_ne_none nB, unfold_term, term, unfold_map]
+    simp [Erlang.erlang.«==/2», map_ne_none nB, term]
   · exact (diff_maps_dyn _ sA sB nB).symm
 
 theorem hashD_put_dyn {N : Nat} {Lf : Term → Prop} {S : List (Term × Term)} {w : Term} (hS : HashD N Lf (.map S))

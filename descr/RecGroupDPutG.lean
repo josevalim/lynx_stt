@@ -227,6 +227,7 @@ variable {Nd L : List Term} {N n K₀ : Nat} (pl : GPkgL Nd L N n K₀)
   (obT : OptBase Ty GW (gdw Ty Nd nodeExp) Kb)
 include pl sp sp' up tr mapC mono inF sub ops lift obT
 
+omit mono in
 /-- `map_update_unchecked/4` forcing a static value at a split of keys of a static map type of a group: `:badmap` on
 types not only of maps, otherwise the puts on its map field over `Ty`, or an error holding no map. -/
 theorem g_dput_map {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
@@ -253,7 +254,7 @@ theorem g_dput_map {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
           MOnlyT Nd Tp X ∧ mapLookup X (.atom "map") = some b ∧ MField (TDA Nd L N n) b ∧
           DPut Ty (TDen Nd Ty) (P (fun u => denMF Ty (TDen Nd Ty) b u = Bool.true)) Y) := by
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 10 := ⟨m - 10, by omega⟩
-  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift
+  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -272,10 +273,10 @@ theorem g_dput_map {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
   have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
   have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)
@@ -362,6 +363,7 @@ theorem g_dput_map {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
       simp [key, mo, Lynx.Except.andAlso, bad, Elixir.Module.Types.Descr.«-map_update_unchecked/4-fun-0-/1», boolAtom]
 
 
+omit mono in
 /-- `map_put/3` forcing a static value at a static key type split into `rs`, `neg` and `ds`, on a static map type of
 a group: `:badmap` on types not only of maps, otherwise the puts on its map field over `Ty`. -/
 theorem g_dput {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
@@ -405,7 +407,7 @@ theorem g_dput {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
     · simp [hk, getMapKeys_single, sZ]
       rfl
   obtain ⟨res, run, ⟨rfl, h⟩ | ⟨Y, b, hr, h⟩⟩ :=
-    g_dput_map pl sp sp' up tr mapC mono inF sub ops lift obT hX sD (v := v) hNa hP hm
+    g_dput_map pl sp sp' up tr mapC inF sub ops lift obT hX sD (v := v) hNa hP hm
   · exact ⟨_, by rw [shared, run]; rfl, Or.inl ⟨rfl, h⟩⟩
   · rcases hr with rfl | ⟨⟨er, rfl⟩, rfl⟩
     · exact ⟨_, by rw [shared, run]; rfl, Or.inr ⟨Y, b, rfl, h⟩⟩

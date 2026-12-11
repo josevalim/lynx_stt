@@ -1349,7 +1349,7 @@ theorem lit_of_exact (ef : EF nd E V den tl K) {l l' : Term} (hl : PureLit nd l)
   | [r', m', g'], ex =>
     rw [(int_exact ex.1).mp rfl, var_exact ex.2.1 (show varT = .tuple ⟨[.atom "var", .atom "t"]⟩ from rfl)] at el ⊢
     obtain ⟨S', rfl⟩ := map_exact ex.2.2.1
-    exact ⟨_, ef.node (el _ (by simp [varT])) ⟨_, _, _, rfl⟩, rfl⟩
+    exact ⟨_, ef.node (el _ (by simp)) ⟨_, _, _, rfl⟩, rfl⟩
   | [], ex | [_], ex | [_, _], ex | _ :: _ :: _ :: _ :: _, ex => simp [ExactL] at ex
 
 /-- Pure tuple fields are exactly equal only to pure tuple fields, among tuple fields of element types. -/
@@ -1856,7 +1856,7 @@ theorem disj_step {d : Dispatcher} {kind : String} {x y top : Term} {S : List (T
       have := List.any_eq_false.mp fresh e me
       simp only [Term.equalExact_eq_decide] at he
       exact this he
-    simp [Erlang.erlang.«=:=/2», Lynx.Except.guard, ne, Term.false, Erlang.erlang.«is_map_key/2»]
+    simp [Erlang.erlang.«=:=/2», ne, Term.false, Erlang.erlang.«is_map_key/2»]
     rw [if_neg (by rw [fresh']; simp)]
     simp [Erlang.maps.«put/3», htop, disjKey, mapPut_fresh fresh]
 
@@ -2474,7 +2474,7 @@ theorem nl_lh_leaf {k : Int} {a b : Term} (ha : a = .atom "term" ∨ (∃ X, a =
   lh_leaf _ _ _ (fun h => by rcases hb with rfl | ⟨X, rfl⟩ | ⟨r, x', st, rfl⟩ <;> simp at h)
     (fun ⟨e, ea, eb⟩ => nt ⟨by simpa using e, ea, eb⟩)
     (by rintro ⟨-, r, x, rfl⟩; rcases hb with h | ⟨X, h⟩ | ⟨r', x'', st, h⟩ <;> simp at h)
-    (by rintro ⟨r, x, -, h, -⟩; rcases ha with h' | ⟨X, h'⟩ | ⟨r', x'', st, h'⟩ <;> rw [h'] at h <;> simp [varT] at h)
+    (by rintro ⟨r, x, -, h, -⟩; rcases ha with h' | ⟨X, h'⟩ | ⟨r', x'', st, h'⟩ <;> rw [h'] at h <;> simp at h)
 
 theorem nl_lh_node {h k : Int} {a b c u d : Term} (ha : a = .atom "term" ∨ (∃ X, a = .map X) ∨ IsNode a) :
     lh (.tuple #[.integer h, .tuple #[.integer k, a, b], c, u, d]) =
@@ -3119,7 +3119,7 @@ theorem nl_oi_leaf_atom {d : Dispatcher} {S k a b : Term} {n : String} (nx : NoT
   unfold Elixir.Module.Types.Descr.«opt_list_intersection/3»
   split
   all_goals first | exact absurd ‹_› (nx _) | skip
-  all_goals (try simp only [leaf_guard, node_ne3, ite_false])
+  all_goals (try simp only [leaf_guard])
   all_goals (try rw [if_neg ne])
   all_goals (repeat' split)
   all_goals first
@@ -3136,7 +3136,7 @@ theorem nl_oi_atom_leaf {d : Dispatcher} {S k a b : Term} {n : String} (ny : NoT
   unfold Elixir.Module.Types.Descr.«opt_list_intersection/3»
   split
   all_goals first | exact absurd ‹_› (ny _) | skip
-  all_goals (try simp only [leaf_guard, node_ne3, ite_false])
+  all_goals (try simp only [])
   all_goals (repeat' split)
   all_goals first
     | rfl
@@ -3220,7 +3220,7 @@ theorem nl_oi_node_leaf {d : Dispatcher} {S k a b h lit c u e : Term} (ny : NoTo
   unfold Elixir.Module.Types.Descr.«opt_list_intersection/3»
   split
   all_goals first | exact absurd ‹_› (ny _) | skip
-  all_goals (try simp only [leaf_guard, node_ne3, ite_false])
+  all_goals (try simp only [])
   all_goals (repeat' split)
   all_goals first
     | rfl
@@ -5099,7 +5099,7 @@ def KeyEx (TV LV MV : (Term → Bool) → Prop) (FV : Term → (Term → Bool) �
 
 theorem keyEx_safe (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (hH : H) {S : List (Term × Term)}
     (hS : FS S) {N : Nat} (safe : SafeN N S) {m : Nat} (hm : K ≤ m) (name : String) :
-    KeyEx TV LV MV FV (FieldC Fn TF LF MF name) m S N name := fun w fw lw =>
+    KeyEx TV LV MV FV (FieldC Fn TF LF MF name) m S N name := fun _w fw lw =>
   let ⟨b, rb, ex⟩ := fieldC_empty ks fc hH hm fw S (fun _ => hS)
   ⟨b, rb, ex N lw safe⟩
 
@@ -5313,7 +5313,7 @@ theorem iter_disj_gen (K' : Nat) (B : List (Term × Term)) (Sm : Term) :
           rw [← h]
           simp only [List.map, Term.list, next_cons, Lynx.Except.ok_bind]
           conv => rhs; rw [Elixir.Module.Types.Descr.«iterator_non_disjoint_intersection?/3».eq_def]
-          simp [getMapKeys_single, hb, mem, Lynx.Except.guard]
+          simp [getMapKeys_single, hb, mem]
         intro e' me' y hy
         rcases List.mem_cons.mp me' with rfl | me'
         · simp only at hy; rw [hb] at hy; cases hy
@@ -5326,7 +5326,7 @@ theorem iter_disj_gen (K' : Nat) (B : List (Term × Term)) (Sm : Term) :
           revert h
           simp only [List.map, Term.list, next_cons, Lynx.Except.ok_bind]
           rw [Elixir.Module.Types.Descr.«iterator_non_disjoint_intersection?/3».eq_def]
-          simp [getMapKeys_single, hb, mem, rb, Lynx.Except.guard, boolAtom]
+          simp [getMapKeys_single, hb, mem, rb, boolAtom]
         have hrest : (do
             let it ← Erlang.maps.«next/1» (Term.list (rest.map fun (e : Term × Term) => .tuple #[e.1, e.2]))
             Elixir.Module.Types.Descr.«iterator_non_disjoint_intersection?/3» (D (m + 1)) it (.map B) Sm) =
@@ -5334,7 +5334,7 @@ theorem iter_disj_gen (K' : Nat) (B : List (Term × Term)) (Sm : Term) :
           rw [← h]
           simp only [List.map, Term.list, next_cons, Lynx.Except.ok_bind]
           conv => rhs; rw [Elixir.Module.Types.Descr.«iterator_non_disjoint_intersection?/3».eq_def]
-          simp [getMapKeys_single, hb, mem, rb, Lynx.Except.guard, boolAtom]
+          simp [getMapKeys_single, hb, mem, rb, boolAtom]
         intro e' me' y hy
         rcases List.mem_cons.mp me' with rfl | me'
         · simp only at hy; rw [hb] at hy; cases hy
@@ -5351,7 +5351,7 @@ theorem iter_disj_gen (K' : Nat) (B : List (Term × Term)) (Sm : Term) :
           rw [← h]
           simp only [List.map, Term.list, next_cons, Lynx.Except.ok_bind]
           rw [Elixir.Module.Types.Descr.«iterator_non_disjoint_intersection?/3».eq_def]
-          simp [getMapKeys_single, hb, cont, mem, h1, h2, h3, Lynx.Except.guard]
+          simp [getMapKeys_single, hb, cont, mem]
         intro e' me' y hy
         rcases List.mem_cons.mp me' with rfl | me'
         · simp only at hy; rw [hb] at hy; cases hy
@@ -5373,7 +5373,7 @@ theorem iter_disj_gen (K' : Nat) (B : List (Term × Term)) (Sm : Term) :
               revert h
               simp only [List.map, Term.list, next_cons, Lynx.Except.ok_bind]
               rw [Elixir.Module.Types.Descr.«iterator_non_disjoint_intersection?/3».eq_def]
-              simp [getMapKeys_single, hb, rw', z, b0, hb', mem, h1, h2, h3, Lynx.Except.guard,
+              simp [getMapKeys_single, hb, rw', z, b0, hb', h1, h2, h3,
                 Erlang.erlang.«=:=/2», isMember, boolAtom]
             · rfl
         have hrest : (do
@@ -5385,13 +5385,13 @@ theorem iter_disj_gen (K' : Nat) (B : List (Term × Term)) (Sm : Term) :
           rw [Elixir.Module.Types.Descr.«iterator_non_disjoint_intersection?/3».eq_def]
           rcases k₀ with k | hb'
           · rcases dropped k with e₀ | e₀ <;> rw [e₀] at rw' <;>
-              simp [getMapKeys_single, hb, rw', Erlang.erlang.«=:=/2», cont, mem, h1, h2, h3, Lynx.Except.guard, isMember]
+              simp [getMapKeys_single, hb, rw', Erlang.erlang.«=:=/2», cont, h1, h2, h3, isMember]
           · by_cases dz : (compareExact (fuel w (.integer 0)) w (.integer 0) = .eq ∨
                 compareExact (fuel w (.atom "bdd_bot")) w (.atom "bdd_bot") = .eq)
             · rcases dz with dz | dz <;>
-                simp [getMapKeys_single, hb, rw', Erlang.erlang.«=:=/2», cont, mem, h1, h2, h3, Lynx.Except.guard, isMember, dz]
+                simp [getMapKeys_single, hb, rw', Erlang.erlang.«=:=/2», cont, h1, h2, h3, isMember, dz]
             · simp only [not_or] at dz
-              simp [getMapKeys_single, hb, rw', Erlang.erlang.«=:=/2», cont, mem, h1, h2, h3, Lynx.Except.guard, isMember,
+              simp [getMapKeys_single, hb, rw', Erlang.erlang.«=:=/2», cont, h1, h2, h3, isMember,
                 dz.1, dz.2, hb', boolAtom]
         intro e' me' y hy
         rcases List.mem_cons.mp me' with rfl | me'
@@ -5554,28 +5554,28 @@ theorem iter_disj_false_seen (K' : Nat) (B : List (Term × Term)) (Sm : Term) :
     · have mem := lazy_mem_true lz
       cases hb : mapLookup B (.atom s) with
       | none =>
-        simp [getMapKeys_single, hb, mem, Lynx.Except.guard]
+        simp [getMapKeys_single, hb, mem]
         exact ih keys' calls' (m + 1) (by omega)
       | some y₀ =>
         have rb := (call y₀ hb (m + 1) (by simp at hm; omega)).1 lz
-        simp [getMapKeys_single, hb, mem, rb, Lynx.Except.guard]
+        simp [getMapKeys_single, hb, mem, rb]
         exact ih keys' calls' (m + 1) (by omega)
     · have mem := lazy_mem_false lz
       have ⟨h1, h2, h3⟩ : s ≠ "map" ∧ s ≠ "tuple" ∧ s ≠ "list" := by simpa [LazyKey] using lz
       refine Eq.trans ?_ (ih keys' calls' m hm')
       cases hb : mapLookup B (.atom s) with
-      | none => simp [getMapKeys_single, hb, cont, mem, h1, h2, h3, Lynx.Except.guard]
+      | none => simp [getMapKeys_single, hb, cont, mem]
       | some y₀ =>
         obtain ⟨w, rw', k₀⟩ := (call y₀ hb (m + 1) (by simp at hm; omega)).2 lz
         rcases k₀ with k | hb'
         · rcases dropped k with e₀ | e₀ <;> rw [e₀] at rw' <;>
-            simp [getMapKeys_single, hb, rw', Erlang.erlang.«=:=/2», cont, mem, h1, h2, h3, Lynx.Except.guard, isMember]
+            simp [getMapKeys_single, hb, rw', Erlang.erlang.«=:=/2», cont, h1, h2, h3, isMember]
         · by_cases dz : (compareExact (fuel w (.integer 0)) w (.integer 0) = .eq ∨
               compareExact (fuel w (.atom "bdd_bot")) w (.atom "bdd_bot") = .eq)
           · rcases dz with dz | dz <;>
-              simp [getMapKeys_single, hb, rw', Erlang.erlang.«=:=/2», cont, mem, h1, h2, h3, Lynx.Except.guard, isMember, dz]
+              simp [getMapKeys_single, hb, rw', Erlang.erlang.«=:=/2», cont, h1, h2, h3, isMember, dz]
           · simp only [not_or] at dz
-            simp [getMapKeys_single, hb, rw', Erlang.erlang.«=:=/2», cont, mem, h1, h2, h3, Lynx.Except.guard, isMember,
+            simp [getMapKeys_single, hb, rw', Erlang.erlang.«=:=/2», cont, h1, h2, h3, isMember,
               dz.1, dz.2, hb']
 
 /-- `disjoint_seen?/3` answers `true` on static maps only when they share no point, when the seen BDDs are higher

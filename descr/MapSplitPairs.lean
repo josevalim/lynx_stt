@@ -135,7 +135,7 @@ def MRestLit (E : Term → Prop) (den : Term → V → Prop) (p : Term) : Prop :
 
 /-- `map_pair_projection_keeps_full_fst?/2` checks for a remaining map outside every negated pair, first by finding a
 key every negated pair requires and the remaining literal may lack. -/
-theorem mkeeps_full (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {m : Nat} (hm : K + 4 ≤ m) (P : List Term) (hP : ∀ p ∈ P, MPairOk E p)
+theorem mkeeps_full (_ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {m : Nat} (hm : K + 4 ≤ m) (P : List Term) (hP : ∀ p ∈ P, MPairOk E p)
     (hPr : ∀ p ∈ P, MRestLit E den p) {k : Int} {tag : Term} {l : List (Term × Term)} (sl : FieldsV E l)
     (hb : MField E (.tuple #[.integer k, tag, fieldsTerm l]))
     (sb : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w)
@@ -781,14 +781,14 @@ theorem mline_step (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat
               Erlang.erlang.«==/2», eq, Term.list]
         · cases P with
           | nil => simp [run, Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr, rfull,
-              Erlang.erlang.«==/2», ne, rk, Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
+              Erlang.erlang.«==/2», ne, rk, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
           | cons p P => simp [run, Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr, rfull,
-              Erlang.erlang.«==/2», ne, rk, Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
+              Erlang.erlang.«==/2», ne, rk, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
         · cases P with
           | nil => simp [run, Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr, rfull,
-              Erlang.erlang.«==/2», ne, rk, rQ, rf, Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
+              Erlang.erlang.«==/2», ne, rk, rQ, rf, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
           | cons p P => simp [run, Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr, rfull,
-              Erlang.erlang.«==/2», ne, rk, rQ, rf, Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
+              Erlang.erlang.«==/2», ne, rk, rQ, rf, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
     · rw [sacc]
       refine or_congr Iff.rfl ⟨fun ⟨w', hf', hr', out⟩ => long_of_rest ef a g hP sP hf' ((rest w').mp hr') out, ?_⟩
       rintro ⟨w, hw, rfl⟩

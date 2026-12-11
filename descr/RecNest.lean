@@ -240,7 +240,7 @@ theorem rec_node_head {a : Term} (h : SynHead a) (key env : Term) :
     simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse, Lynx.Except.andAlso,
       Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Erlang.erlang.«is_integer/1»,
       Lynx.Except.guard] <;>
-    split <;> simp_all [Except.tryWith]
+    split <;> simp_all
 
 theorem rec_node_el {k : Int} {S : List (Term × Term)} {A : List Term} {F : Prop} {a : Term} (h : Syn (VarOf S) A F Bool.true a)
     (ma : a ∈ A) :
@@ -406,8 +406,7 @@ theorem rec_eval_or (d : Dispatcher) (l r key env : Term) :
       Elixir.Module.Types.Descr.«bare_union/2» d a b) := by
   conv => lhs; unfold Elixir.Module.Types.Descr.«rec_eval/3»
   simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse, Lynx.Except.andAlso,
-    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Erlang.erlang.«is_integer/1»,
-    Lynx.Except.guard]
+    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Erlang.erlang.«is_integer/1»]
 
 theorem rec_eval_and (d : Dispatcher) (l r key env : Term) :
     Elixir.Module.Types.Descr.«rec_eval/3» d (.tuple #[.atom "and", l, r]) key env = (do
@@ -416,8 +415,7 @@ theorem rec_eval_and (d : Dispatcher) (l r key env : Term) :
       Elixir.Module.Types.Descr.«bare_intersection/2» d a b) := by
   conv => lhs; unfold Elixir.Module.Types.Descr.«rec_eval/3»
   simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse, Lynx.Except.andAlso,
-    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Erlang.erlang.«is_integer/1»,
-    Lynx.Except.guard]
+    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Erlang.erlang.«is_integer/1»]
 
 theorem rec_eval_diff (d : Dispatcher) (l r key env : Term) :
     Elixir.Module.Types.Descr.«rec_eval/3» d (.tuple #[.atom "diff", l, r]) key env = (do
@@ -426,8 +424,7 @@ theorem rec_eval_diff (d : Dispatcher) (l r key env : Term) :
       Elixir.Module.Types.Descr.«bare_difference/2» d a b) := by
   conv => lhs; unfold Elixir.Module.Types.Descr.«rec_eval/3»
   simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse, Lynx.Except.andAlso,
-    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Erlang.erlang.«is_integer/1»,
-    Lynx.Except.guard]
+    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Erlang.erlang.«is_integer/1»]
 
 theorem rec_eval_not (d : Dispatcher) (x key env : Term) :
     Elixir.Module.Types.Descr.«rec_eval/3» d (.tuple #[.atom "not", x]) key env = (do
@@ -435,8 +432,7 @@ theorem rec_eval_not (d : Dispatcher) (x key env : Term) :
       Elixir.Module.Types.Descr.«bare_difference/2» d (.atom "term") a) := by
   conv => lhs; unfold Elixir.Module.Types.Descr.«rec_eval/3»
   simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse, Lynx.Except.andAlso,
-    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Erlang.erlang.«is_integer/1»,
-    Lynx.Except.guard]
+    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1»]
 
 theorem rec_eval_list (d : Dispatcher) (x key env : Term) :
     Elixir.Module.Types.Descr.«rec_eval/3» d (.tuple #[.atom "list", x]) key env = (do
@@ -444,8 +440,7 @@ theorem rec_eval_list (d : Dispatcher) (x key env : Term) :
       Elixir.Module.Types.Descr.«list/1» d a) := by
   conv => lhs; unfold Elixir.Module.Types.Descr.«rec_eval/3»
   simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse, Lynx.Except.andAlso,
-    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Erlang.erlang.«is_integer/1»,
-    Lynx.Except.guard]
+    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1»]
 
 theorem rec_eval_nel (d : Dispatcher) (x key env : Term) :
     Elixir.Module.Types.Descr.«rec_eval/3» d (.tuple #[.atom "non_empty_list", x]) key env = (do
@@ -453,8 +448,7 @@ theorem rec_eval_nel (d : Dispatcher) (x key env : Term) :
       Elixir.Module.Types.Descr.«non_empty_list/1» d a) := by
   conv => lhs; unfold Elixir.Module.Types.Descr.«rec_eval/3»
   simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse, Lynx.Except.andAlso,
-    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Erlang.erlang.«is_integer/1»,
-    Lynx.Except.guard]
+    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1»]
 
 theorem rec_eval_nelt (d : Dispatcher) (x y key env : Term) :
     Elixir.Module.Types.Descr.«rec_eval/3» d (.tuple #[.atom "non_empty_list", x, y]) key env = (do
@@ -463,8 +457,7 @@ theorem rec_eval_nelt (d : Dispatcher) (x y key env : Term) :
       Elixir.Module.Types.Descr.«non_empty_list/2» d a b) := by
   conv => lhs; unfold Elixir.Module.Types.Descr.«rec_eval/3»
   simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse, Lynx.Except.andAlso,
-    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Erlang.erlang.«is_integer/1»,
-    Lynx.Except.guard]
+    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Erlang.erlang.«is_integer/1»]
 
 theorem rec_eval_tuple (d : Dispatcher) (l key env : Term) :
     Elixir.Module.Types.Descr.«rec_eval/3» d (.tuple #[.atom "tuple", l]) key env = (do
@@ -473,8 +466,7 @@ theorem rec_eval_tuple (d : Dispatcher) (l key env : Term) :
       Elixir.Module.Types.Descr.«tuple/1» a) := by
   conv => lhs; unfold Elixir.Module.Types.Descr.«rec_eval/3»
   simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse, Lynx.Except.andAlso,
-    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Erlang.erlang.«is_integer/1»,
-    Lynx.Except.guard]
+    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1»]
 
 theorem rec_eval_otuple (d : Dispatcher) (l key env : Term) :
     Elixir.Module.Types.Descr.«rec_eval/3» d (.tuple #[.atom "open_tuple", l]) key env = (do
@@ -483,8 +475,7 @@ theorem rec_eval_otuple (d : Dispatcher) (l key env : Term) :
       Elixir.Module.Types.Descr.«open_tuple/1» a) := by
   conv => lhs; unfold Elixir.Module.Types.Descr.«rec_eval/3»
   simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse, Lynx.Except.andAlso,
-    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Erlang.erlang.«is_integer/1»,
-    Lynx.Except.guard]
+    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1»]
 
 theorem rec_eval_fun (d : Dispatcher) (l r key env : Term) :
     Elixir.Module.Types.Descr.«rec_eval/3» d (.tuple #[.atom "fun", l, r]) key env = (do
@@ -494,8 +485,7 @@ theorem rec_eval_fun (d : Dispatcher) (l r key env : Term) :
       Elixir.Module.Types.Descr.«fun/2» d a b) := by
   conv => lhs; unfold Elixir.Module.Types.Descr.«rec_eval/3»
   simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse, Lynx.Except.andAlso,
-    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Erlang.erlang.«is_integer/1»,
-    Lynx.Except.guard]
+    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Erlang.erlang.«is_integer/1»]
 
 theorem rec_eval_var (d : Dispatcher) (n key env : Term) :
     Elixir.Module.Types.Descr.«rec_eval/3» d (.tuple #[.atom "var", n]) key env = (do
@@ -503,8 +493,7 @@ theorem rec_eval_var (d : Dispatcher) (n key env : Term) :
       Elixir.Module.Types.Descr.«rec_eval/3» d a key env) := by
   conv => lhs; unfold Elixir.Module.Types.Descr.«rec_eval/3»
   simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse, Lynx.Except.andAlso,
-    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Erlang.erlang.«is_integer/1»,
-    Lynx.Except.guard]
+    Erlang.erlang.«is_tuple/1», Erlang.erlang.«tuple_size/1»]
 
 theorem emptyList_elem : ElemTerm (.map [(.atom "bitmap", .integer 4)]) := by
   refine Or.inr ⟨_, rfl, ⟨fun q hq => ?_, fun w h => ?_, fun w h => ?_, fun S h => ?_⟩⟩
@@ -1470,7 +1459,7 @@ theorem RetD.sunion {N : Nat} {Lf : Term → Prop} {a b : Term} (ha : HashD N Lf
     exact hashD_map.mpr (hashDE_mapPutAll _ _ (elements_hashDE ha l hl) (hashDE_reverse (elements_hashDE hb r' hr)))
   · cases e
 
-theorem RetD.sfilter {N : Nat} {Lf : Term → Prop} {a : Term} {keep : Term × Term → Bool} (ha : HashD N Lf a)
+theorem RetD.sfilter {N : Nat} {Lf : Term → Prop} {a : Term} {keep : Term × Term → Bool} (_ha : HashD N Lf a)
     (sh : ∀ l, Lynx.Sets.elements? a = some l → HashDE N Lf l) :
     ∀ l, Lynx.Sets.elements? a = some l →
       HashD N Lf (.map (((Term.mapEntries l).filter keep).map fun entry => (entry.1, Term.nil))) := by
@@ -1580,7 +1569,7 @@ theorem length_int {v : Term} : ∀ t, Erlang.erlang.«length/1» t = .ok v → 
   | .tuple _, h | .map _, h | .bitstring _ _ _, h => by unfold Erlang.erlang.«length/1» at h; cases h
 
 theorem RetD.length {N : Nat} {Lf : Term → Prop} {a : Term} : RetD N Lf (Erlang.erlang.«length/1» a) :=
-  RetD.scalar fun v h => Or.inl (length_int a h)
+  RetD.scalar fun _v h => Or.inl (length_int a h)
 
 theorem RetD.is_list {N : Nat} {Lf : Term → Prop} {a : Term} : RetD N Lf (Erlang.erlang.«is_list/1» a) := by
   rw [retD_iff]; intro v h
@@ -1634,7 +1623,7 @@ theorem RetP.error {N : Nat} {Lf : Term → Prop} {x : Exception} : RetP N Lf (.
   rw [retP_iff]; intro v h; cases h
 
 
-theorem RetD.mupdate {N : Nat} {Lf : Term → Prop} {k v m : Term} (hk : HashD N Lf k) (hv : HashD N Lf v) (hm : HashD N Lf m) :
+theorem RetD.mupdate {N : Nat} {Lf : Term → Prop} {k v m : Term} (_hk : HashD N Lf k) (hv : HashD N Lf v) (hm : HashD N Lf m) :
     RetD N Lf (Erlang.maps.«update/3» k v m) := by
   rw [retD_iff]; intro r e
   unfold Erlang.maps.«update/3» at e
@@ -1926,6 +1915,7 @@ variable {N : Nat} {Lf : Term → Prop} (hN : 2 ^ 32 ≤ N)
   (hLeaf : ∀ v, Elixir.Module.Types.Descr.«bdd_leaf_new/2» (.atom "open") (Term.list [.atom "term"]) = .ok v → Lf v)
 include hN hLeaf
 
+omit hLeaf in
 theorem kind_ops_hashD :
     Post2 N Lf Elixir.Module.Types.Descr.«tuple_union/2» ∧ Post2 N Lf Elixir.Module.Types.Descr.«list_union/2» ∧
     Post2 N Lf Elixir.Module.Types.Descr.«map_union/2» ∧ Post2 N Lf Elixir.Module.Types.Descr.«tuple_intersection/2» ∧
@@ -1956,6 +1946,7 @@ theorem kind_ops_hashD :
     | unfold Elixir.Module.Types.Descr.«atom_difference/2»
     retd2
 
+omit hN in
 theorem leaf_new_hashD :
     RetD N Lf (Elixir.Module.Types.Descr.«bdd_leaf_new/2» (.atom "open") (Term.list [.atom "term"])) := by
   rw [retD_iff]
@@ -1970,13 +1961,14 @@ theorem leaf_new_hashD :
 theorem tuple_difference_hashD : Post2 N Lf Elixir.Module.Types.Descr.«tuple_difference/2» := by
   have hd := (diff_hashD (Lf := Lf) hN).1
   have hn := neg_hashD (Lf := Lf) hN
-  have hl := leaf_new_hashD hN hLeaf
+  have hl := leaf_new_hashD (N := N) hLeaf
   intro a b v run ha hb
   refine retD_iff.mp ?_ v run
   clear run
   unfold Elixir.Module.Types.Descr.«tuple_difference/2»
   retd2
 
+omit hLeaf in
 theorem fun_ops_hashD (n : Nat) :
     Post2 N Lf (Elixir.Module.Types.Descr.«fun_union/2» (D n)) ∧
     Post2 N Lf (Elixir.Module.Types.Descr.«fun_intersection/2» (D n)) ∧
@@ -2042,9 +2034,9 @@ theorem kind3_step (k : Nat)
     Post3 N Lf (Elixir.Module.Types.Descr.«bare_union/3» (D k)) ∧
     Post3 N Lf (Elixir.Module.Types.Descr.«bare_intersection/3» (D k)) ∧
     Post3 N Lf (Elixir.Module.Types.Descr.«bare_difference/3» (D k)) := by
-  obtain ⟨tu, lu, mu, ti, li, mi, ld, md, au, ai, ad⟩ := kind_ops_hashD hN hLeaf
+  obtain ⟨tu, lu, mu, ti, li, mi, ld, md, au, ai, ad⟩ := kind_ops_hashD hN
   have td := tuple_difference_hashD hN hLeaf
-  obtain ⟨fu, fi, fd⟩ := fun_ops_hashD hN hLeaf k
+  obtain ⟨fu, fi, fd⟩ := fun_ops_hashD hN k
   have dynU : ∀ a b, HashD N Lf a → HashD N Lf b → RetD N Lf (Elixir.Module.Types.Descr.«dynamic_union/3» (D k) a b
       (.function false "Elixir.Module.Types.Descr" "bare_union" 3 #[])) := by
     intro a b ha hb
@@ -2220,7 +2212,7 @@ theorem put_le {U : List Term} {S S' : List (Term × Term)} {k : Term}
   subst put
   unfold left
   refine List.countP_mono_left fun x _ h => ?_
-  simp only [Bool.not_eq_true', Bool.not_eq_eq_eq_not, Bool.not_true] at h ⊢
+  simp only [Bool.not_eq_eq_eq_not, Bool.not_true] at h ⊢
   cases hs : seenK S x
   · rfl
   · rw [seenK_mapPut k _ S x hs] at h; cases h
@@ -2395,7 +2387,7 @@ theorem bdd_disjoint_totalP (kind top0 : Term) (Kb : Nat) (Inv L : Term → Prop
       split
       · exact absurd rfl xb
       · exact absurd rfl yb
-      · simp [Erlang.erlang.«=:=/2», Lynx.Except.guard, e, Term.false, Erlang.erlang.«is_map_key/2», seen,
+      · simp [Erlang.erlang.«=:=/2», e, Term.false, Erlang.erlang.«is_map_key/2», seen,
           Term.true, boolAtom]⟩
   have fresh : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.tuple #[.atom "disjoint", kind]) (.cons x y)) e.1) (.cons (.tuple #[.atom "disjoint", kind]) (.cons x y)) e.1 = .eq)) = Bool.false := by
     simpa using seen
@@ -2423,7 +2415,7 @@ theorem bdd_disjoint_totalP (kind top0 : Term) (Kb : Nat) (Inv L : Term → Prop
   split
   · exact absurd rfl xb
   · exact absurd rfl yb
-  · simp [Erlang.erlang.«=:=/2», Lynx.Except.guard, e, Term.false, Erlang.erlang.«is_map_key/2», fresh, put, htop]
+  · simp [Erlang.erlang.«=:=/2», e, Term.false, Erlang.erlang.«is_map_key/2», fresh, put, htop]
     exact hb m hm
 
 /-- Fields of nested types decide their disjointness, at the seen sets their walks allow. -/
@@ -3012,7 +3004,7 @@ theorem unf_union (d : Dispatcher) {a b : Term} {A B : List (Term × Term)} (ha 
     rcases hb with ⟨rfl, tb⟩ | rfl | ⟨⟨x', y', z', rfl⟩, r', rb, ⟨rfl, tb⟩ | rfl⟩
     · exact absurd rfl nb
     all_goals (try (have e := ta.symm.trans tb; simp only [Except.ok.injEq, Term.map.injEq] at e; subst e))
-    all_goals simp [*, unfold_map, unfold_term, Erlang.erlang.«==/2», Lynx.Except.guard, triple_ne_none]
+    all_goals simp [*, unfold_map, unfold_term, Erlang.erlang.«==/2», triple_ne_none]
 
 theorem unf_diff (d : Dispatcher) {a b : Term} {A B : List (Term × Term)} (ha : Unf d a A) (hb : Unf d b B)
     (na : a ≠ .atom "term") (nb : b ≠ .atom "term") (eb : b ≠ .map []) (nB : B ≠ []) :
@@ -3026,7 +3018,7 @@ theorem unf_diff (d : Dispatcher) {a b : Term} {A B : List (Term × Term)} (ha :
     rcases hb with ⟨rfl, tb⟩ | rfl | ⟨⟨x', y', z', rfl⟩, r', rb, ⟨rfl, tb⟩ | rfl⟩
     · exact absurd rfl nb
     all_goals (try (have e := ta.symm.trans tb; simp only [Except.ok.injEq, Term.map.injEq] at e; subst e))
-    all_goals simp [*, unfold_map, unfold_term, Erlang.erlang.«==/2», Lynx.Except.guard, triple_ne_none]
+    all_goals simp [*, unfold_map, unfold_term, Erlang.erlang.«==/2», triple_ne_none]
 
 
 /-! Monotonicity of nested fields in their element types. -/
@@ -3098,7 +3090,7 @@ theorem union_none_l (d : Dispatcher) {b : Term} (nb : b ≠ .atom "term") :
   split
   · simp_all
   · simp_all
-  · simp [Erlang.erlang.«==/2», Lynx.Except.guard]
+  · simp [Erlang.erlang.«==/2»]
 
 theorem union_none_r (d : Dispatcher) {a : Term} (na : a ≠ .atom "term")
     (ne : Term.compare (Term.fuel a (.map [])) a (.map []) ≠ .eq) :
@@ -3107,12 +3099,12 @@ theorem union_none_r (d : Dispatcher) {a : Term} (na : a ≠ .atom "term")
   split
   · simp_all
   · simp_all
-  · simp [Erlang.erlang.«==/2», Lynx.Except.guard, ne]
+  · simp [Erlang.erlang.«==/2», ne]
 
 theorem diff_none_r (d : Dispatcher) (a : Term) :
     Elixir.Module.Types.Descr.«bare_difference/2» d a (.map []) = .ok a := by
   unfold Elixir.Module.Types.Descr.«bare_difference/2»
-  simp [Erlang.erlang.«==/2», Lynx.Except.guard]
+  simp [Erlang.erlang.«==/2»]
 
 theorem unf_diff_term (d : Dispatcher) {b : Term} {B : List (Term × Term)} (hb : Unf d b B)
     (nb : b ≠ .atom "term") (nB : B ≠ []) :
@@ -3122,7 +3114,7 @@ theorem unf_diff_term (d : Dispatcher) {b : Term} {B : List (Term × Term)} (hb 
   rw [Elixir.Module.Types.Descr.«bare_difference/2».eq_def, Elixir.Module.Types.Descr.«bare_difference/2».eq_def]
   rcases hb with ⟨rfl, tb⟩ | rfl | ⟨⟨x', y', z', rfl⟩, r', rb, ⟨rfl, tb⟩ | rfl⟩
   · exact absurd rfl nb
-  all_goals simp [*, unfold_map, unfold_term, Erlang.erlang.«==/2», Lynx.Except.guard, triple_ne_none]
+  all_goals simp [*, unfold_map, unfold_term, Erlang.erlang.«==/2», triple_ne_none]
 
 theorem diff_term_dyn (d : Dispatcher) {T B : List (Term × Term)}
     (term : Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T)) (nB : B ≠ [])
@@ -3132,9 +3124,9 @@ theorem diff_term_dyn (d : Dispatcher) {T B : List (Term × Term)}
         (.function false "Elixir.Module.Types.Descr" "bare_difference" 3 #[]) := by
   have hB := map_ne_none nB
   rw [Elixir.Module.Types.Descr.«bare_difference/2».eq_def]
-  simp [Erlang.erlang.«==/2», Lynx.Except.guard, hB, unfold_map, Lynx.Except.orElse, isMember, static_map sB]
+  simp [Erlang.erlang.«==/2», hB, unfold_map, Lynx.Except.orElse, isMember, static_map sB]
   rw [Elixir.Module.Types.Descr.«dynamic_difference/3».eq_def, Elixir.Module.Types.Descr.«dynamic_difference/3».eq_def]
-  simp [Erlang.erlang.«==/2», Lynx.Except.guard, hB, term]
+  simp [Erlang.erlang.«==/2», hB, term]
 
 
 theorem unf_union_merge (d : Dispatcher) {a b : Term} {A B : List (Term × Term)} (ha : Unf d a A) (hb : Unf d b B)
@@ -3151,7 +3143,7 @@ theorem unf_union_merge (d : Dispatcher) {a b : Term} {A B : List (Term × Term)
     rcases hb with ⟨rfl, tb⟩ | rfl | ⟨⟨x', y', z', rfl⟩, r', rb, ⟨rfl, tb⟩ | rfl⟩
     · exact absurd rfl nb
     all_goals (try (have e := ta.symm.trans tb; simp only [Except.ok.injEq, Term.map.injEq] at e; subst e))
-    all_goals simp [*, unfold_map, unfold_term, Erlang.erlang.«==/2», Lynx.Except.guard, getMapKeys_single,
+    all_goals simp [*, unfold_map, unfold_term, Erlang.erlang.«==/2», getMapKeys_single,
       Elixir.Module.Types.Descr.«symmetrical_merge/3»]
 
 theorem NestFields.congr {E : Term → Prop} {X Y : List (Term × Term)} (nY : NestFields E Y)
@@ -3178,10 +3170,10 @@ theorem diff_empty_unf (d : Dispatcher) {a b : Term} {A : List (Term × Term)} (
     all_goals first
       | exact absurd rfl eb
       | (have := term_basic tb; simp [bits, mapLookup] at this)
-      | (simp [*, unfold_map, unfold_term, Erlang.erlang.«==/2», Lynx.Except.guard, triple_ne_none, static_map sA, static_map (show mapLookup ([] : List (Term × Term)) (.atom "dynamic") = Option.none from rfl),
+      | (simp [*, unfold_map, unfold_term, Erlang.erlang.«==/2», triple_ne_none, static_map sA, static_map (show mapLookup ([] : List (Term × Term)) (.atom "dynamic") = Option.none from rfl),
            Lynx.Except.orElse, isMember]
          rw [Elixir.Module.Types.Descr.«dynamic_difference/3».eq_def]
-         simp [Erlang.erlang.«==/2», Lynx.Except.guard])
+         simp [Erlang.erlang.«==/2»])
 
 theorem diff_term_empty (d : Dispatcher) {b : Term} (hb : Unf d b []) (nb : b ≠ .atom "term") (eb : b ≠ .map []) :
     Elixir.Module.Types.Descr.«bare_difference/2» d (.atom "term") b = .ok (.atom "term") := by
@@ -3190,28 +3182,32 @@ theorem diff_term_empty (d : Dispatcher) {b : Term} (hb : Unf d b []) (nb : b �
   · exact absurd rfl nb
   · exact absurd rfl eb
   · have := term_basic tb; simp [bits, mapLookup] at this
-  · simp [*, unfold_map, Erlang.erlang.«==/2», Lynx.Except.guard, triple_ne_none, Lynx.Except.orElse, isMember,
+  · simp [*, unfold_map, Erlang.erlang.«==/2», triple_ne_none, Lynx.Except.orElse, isMember,
       static_map (show mapLookup ([] : List (Term × Term)) (.atom "dynamic") = Option.none from rfl)]
     rw [Elixir.Module.Types.Descr.«dynamic_difference/3».eq_def]
-    simp [Erlang.erlang.«==/2», Lynx.Except.guard]
+    simp [Erlang.erlang.«==/2»]
 
 section
 variable {Nd L : List Term} {N K : Nat} (g : GroupOk Nd L N K)
 include g
 
+omit g in
 theorem e0_term : E0 Nd L N (.atom "term") := ⟨.atom _, Or.inl (Or.inl rfl)⟩
 
+omit g in
 theorem elT : EL Nd L N (.atom "term") := ⟨.atom _, Or.inl rfl⟩
 
+omit g in
 theorem e0_el {e : Term} (h : E0 Nd L N e) : EL Nd L N e := by
   refine ⟨h.1, ?_⟩
   rcases h.2 with (rfl | ⟨X, rfl, v⟩) | mn
   · exact Or.inl rfl
-  · exact Or.inr (Or.inr ⟨X, rfl, Basic.nest (e0_term g) (Valid.basic v).1⟩)
+  · exact Or.inr (Or.inr ⟨X, rfl, Basic.nest e0_term (Valid.basic v).1⟩)
   · exact Or.inr (Or.inl mn)
 
+omit g in
 theorem nest_el {M : List (Term × Term)} (n : NestFields (E0 Nd L N) M) : NestFields (EL Nd L N) M :=
-  NestFields.mono (fun _ h => e0_el g h) n
+  NestFields.mono (fun _ h => e0_el h) n
 
 /-- Unfoldings of element types other than the top type: nested types under the deep invariant. -/
 theorem unfEL {a : Term} (ha : EL Nd L N a) (nt : a ≠ .atom "term") :
@@ -3222,10 +3218,11 @@ theorem unfEL {a : Term} (ha : EL Nd L N a) (nt : a ≠ .atom "term") :
   · obtain ⟨tr, -, -, r, run, hr, rr⟩ := g.nodes a mn
     rcases rr with rfl | ⟨R, rfl, nfR⟩
     · exact ⟨T, fun m hm => Or.inr (Or.inr ⟨tr, _, run m hm, Or.inl ⟨rfl, term⟩⟩),
-        Basic.nest (e0_term g) (term_basic term).1, g.term T term⟩
+        Basic.nest e0_term (term_basic term).1, g.term T term⟩
     · exact ⟨R, fun m hm => Or.inr (Or.inr ⟨tr, _, run m hm, Or.inr rfl⟩), nfR, hr⟩
   · exact ⟨M, fun m _ => Or.inr (Or.inl rfl), nM, hd⟩
 
+omit g in
 theorem el_map {C : List (Term × Term)} (nC : NestFields (E0 Nd L N) C) (hC : HashD N (· ∈ L) (.map C)) :
     EL Nd L N (.map C) := ⟨hC, Or.inr (Or.inr ⟨C, rfl, nC⟩)⟩
 
@@ -3240,11 +3237,12 @@ theorem el_inter {a b : Term} (ha : EL Nd L N a) (hb : EL Nd L N b) : ∃ c, EL 
   obtain ⟨A, uA, nA, hA⟩ := unfEL g ha ta
   obtain ⟨B, uB, nB, hB⟩ := unfEL g hb tb
   obtain ⟨C, run, nC, -⟩ := nest_inter A B nA nB
-  refine ⟨_, el_map g nC (retD_iff.mp (bare_maps_hashD g.hN g.leaf K hA hB).2.1 _ ?_), fun m hm => ?_⟩
+  refine ⟨_, el_map nC (retD_iff.mp (bare_maps_hashD g.hN g.leaf K hA hB).2.1 _ ?_), fun m hm => ?_⟩
   · have := g.hK; exact run K (by omega)
   · rw [unf_inter _ (uA m (by have := g.hK; omega)) (uB m (by have := g.hK; omega)) ta tb]; exact run m (by have := g.hK; omega)
 
 
+omit g in
 theorem el_none : EL Nd L N (.map []) :=
   ⟨hashD_map.mpr fun e me => by simp at me,
     Or.inr (Or.inr ⟨[], rfl, ⟨fun q h => by simp [mapLookup] at h, fun name w h => by simp [mapLookup] at h⟩⟩)⟩
@@ -3259,9 +3257,9 @@ theorem el_ne_none {a : Term} (ha : EL Nd L N a) (nt : a ≠ .atom "term") (ne :
 theorem el_union {a b : Term} (ha : EL Nd L N a) (hb : EL Nd L N b) : ∃ c, EL Nd L N c ∧ ∀ m, K ≤ m →
     Elixir.Module.Types.Descr.«bare_union/2» (D m) a b = .ok c := by
   by_cases ta : a = .atom "term"
-  · subst ta; exact ⟨_, elT g, fun m _ => union_term_l _ _⟩
+  · subst ta; exact ⟨_, elT, fun m _ => union_term_l _ _⟩
   by_cases tb : b = .atom "term"
-  · subst tb; exact ⟨_, elT g, fun m _ => union_any_term _ _⟩
+  · subst tb; exact ⟨_, elT, fun m _ => union_any_term _ _⟩
   by_cases ea : a = .map []
   · subst ea; exact ⟨b, hb, fun m _ => union_none_l _ tb⟩
   by_cases eb : b = .map []
@@ -3271,7 +3269,7 @@ theorem el_union {a b : Term} (ha : EL Nd L N a) (hb : EL Nd L N b) : ∃ c, EL 
   have hK := g.hK
   by_cases ne : A ≠ [] ∧ B ≠ []
   · obtain ⟨C, run, nC, -⟩ := nest_union A B nA nB
-    refine ⟨_, el_map g nC (retD_iff.mp (bare_maps_hashD g.hN g.leaf K hA hB).1 _ (run K (by omega))), fun m hm => ?_⟩
+    refine ⟨_, el_map nC (retD_iff.mp (bare_maps_hashD g.hN g.leaf K hA hB).1 _ (run K (by omega))), fun m hm => ?_⟩
     rw [unf_union _ (uA m (by omega)) (uB m (by omega)) ta tb ea eb ne.1 ne.2]; exact run m (by omega)
   · have eAB : A = [] ∨ B = [] := by
       by_cases hA0 : A = []
@@ -3297,18 +3295,18 @@ theorem el_union {a b : Term} (ha : EL Nd L N a) (hb : EL Nd L N b) : ∃ c, EL 
 theorem el_diff {a b : Term} (ha : EL Nd L N a) (hb : EL Nd L N b) : ∃ c, EL Nd L N c ∧ ∀ m, K ≤ m →
     Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c := by
   have hK := g.hK
-  have hterm := e0_term g
+  have hterm : E0 Nd L N (.atom "term") := e0_term
   by_cases tb : b = .atom "term"
-  · subst tb; exact ⟨_, el_none g, fun m _ => diff_term_right _ _⟩
+  · subst tb; exact ⟨_, el_none, fun m _ => diff_term_right _ _⟩
   by_cases eb : b = .map []
   · subst eb; exact ⟨a, ha, fun m _ => diff_none_r _ _⟩
   obtain ⟨B, uB, nB, hB⟩ := unfEL g hb tb
   by_cases eB : B = []
   · subst eB
     by_cases ta : a = .atom "term"
-    · subst ta; exact ⟨_, elT g, fun m hm => diff_term_empty _ (uB m (by omega)) tb eb⟩
+    · subst ta; exact ⟨_, elT, fun m hm => diff_term_empty _ (uB m (by omega)) tb eb⟩
     obtain ⟨A, uA, nA, hA⟩ := unfEL g ha ta
-    exact ⟨_, el_map g nA hA, fun m hm => diff_empty_unf _ (uA m (by omega)) (uB m (by omega)) ta tb eb nA.static⟩
+    exact ⟨_, el_map nA hA, fun m hm => diff_empty_unf _ (uA m (by omega)) (uB m (by omega)) ta tb eb nA.static⟩
   have neB : b ≠ .map [] → B ≠ [] := fun _ => eB
   by_cases ta : a = .atom "term"
   · subst ta
@@ -3317,23 +3315,23 @@ theorem el_diff {a b : Term} (ha : EL Nd L N a) (hb : EL Nd L N b) : ∃ c, EL N
       (Or.inr ⟨rfl, neB eb, term⟩)
     have hC := retD_iff.mp (bare_maps_hashD g.hN g.leaf K (g.term T term) hB).2.2 _
       (by rw [← diff_term_dyn _ term (neB eb) nB.static]; exact run K (by omega))
-    exact ⟨_, el_map g nC hC, fun m hm => by rw [unf_diff_term _ (uB m (by omega)) tb (neB eb)]; exact run m (by omega)⟩
+    exact ⟨_, el_map nC hC, fun m hm => by rw [unf_diff_term _ (uB m (by omega)) tb (neB eb)]; exact run m (by omega)⟩
   obtain ⟨A, uA, nA, hA⟩ := unfEL g ha ta
   obtain ⟨C, run, nC, -⟩ := nest_diff_fold hterm (.map A) A B nA nB (Or.inl rfl)
   have hC := retD_iff.mp (bare_diff_maps_hashD g.hN g.leaf K nA.static nB.static hA hB) _ (run K (by omega))
-  exact ⟨_, el_map g nC hC, fun m hm => by rw [unf_diff _ (uA m (by have := g.hK; omega)) (uB m (by have := g.hK; omega)) ta tb eb (neB eb)]; exact run m (by omega)⟩
+  exact ⟨_, el_map nC hC, fun m hm => by rw [unf_diff _ (uA m (by have := g.hK; omega)) (uB m (by have := g.hK; omega)) ta tb eb (neB eb)]; exact run m (by omega)⟩
 
 theorem elTail : TailOk (EL Nd L N) := by
   intro e he
-  have hterm := e0_term g
+  have hterm : E0 Nd L N (.atom "term") := e0_term
   by_cases te : e = .atom "term"
   · subst te
     obtain ⟨T, run, bT⟩ := tail_term
-    exact ⟨_, fun m _ => run _, el_map g (Basic.nest hterm bT) (g.tail T run)⟩
+    exact ⟨_, fun m _ => run _, el_map (Basic.nest hterm bT) (g.tail T run)⟩
   obtain ⟨A, uA, nA, hA⟩ := unfEL g he te
   have hsub : HashD N (· ∈ L) (.map (noList A)) :=
     hashD_map.mpr ((hashD_map.mp hA).sub fun _ me => (List.mem_filter.mp me).1)
-  refine ⟨_, fun m hm => ?_, el_map g nA.noList hsub⟩
+  refine ⟨_, fun m hm => ?_, el_map nA.noList hsub⟩
   rcases uA m hm with ⟨rfl, -⟩ | rfl | ⟨⟨x, y, z, rfl⟩, r, ra, rr⟩
   · exact absurd rfl te
   · exact tail_map _ _
@@ -3342,35 +3340,36 @@ theorem elTail : TailOk (EL Nd L N) := by
       simp [*, unfold_map, unfold_term, Erlang.maps.«remove/2», noList]
 
 
+omit g in
 theorem nestU_of {M : List (Term × Term)} (nM : NestFields (E0 Nd L N) M) (hM : HashD N (· ∈ L) (.map M)) :
     NestU (EL Nd L N) (univ Nd L N) (fun _ w => HashD N (· ∈ L) w) M := by
-  refine ⟨nest_el g nM, fun name w h => ?_⟩
+  refine ⟨nest_el nM, fun name w h => ?_⟩
   have hw := hashD_mapLookup (hashD_map.mp hM) h
-  exact ⟨fieldKeys_of (nest_el g nM |>.fields name w h) hw, hw⟩
+  exact ⟨fieldKeys_of (nest_el nM |>.fields name w h) hw, hw⟩
 
 /-- The element types of a group satisfy what the termination induction needs. -/
 theorem group_totOk : TotOk (EL Nd L N) (univ Nd L N) (fun _ w => HashD N (· ∈ L) w) K := by
   have hK := g.hK
-  have hterm := elT g
-  refine ⟨hterm, el_none g, by omega, fun ha hb => el_inter g ha hb, ⟨fun ha hb => el_diff g ha hb⟩,
+  have hterm : EL Nd L N (.atom "term") := elT
+  refine ⟨hterm, el_none, by omega, fun ha hb => el_inter g ha hb, ⟨fun ha hb => el_diff g ha hb⟩,
     fun ha hb => el_union g ha hb, fun {a} ha => ?_, elTail g, ?_, fun {a} ha => ?_, ?_, ?_, ?_⟩
   · rcases ha with ⟨-, rfl | mn | ⟨M, rfl, nM⟩⟩
     · exact Or.inl rfl
     · exact (g.nodes a mn).2.1
     · exact Or.inr (Or.inl ⟨M, rfl, nM.static⟩)
   · obtain ⟨T, term, -⟩ := unfolded_term_fields
-    exact ⟨T, term, nestU_of g (Basic.nest (e0_term g) (term_basic term).1) (g.term T term)⟩
+    exact ⟨T, term, nestU_of (Basic.nest e0_term (term_basic term).1) (g.term T term)⟩
   · rcases ha with ⟨hd, rfl | mn | ⟨M, rfl, nM⟩⟩
     · exact Or.inl rfl
     · obtain ⟨tr, -, -, r, run, hr, rr⟩ := g.nodes a mn
       refine Or.inr (Or.inr ⟨tr, univ_node mn, r, ?_, ?_, fun m hm => run m (by omega)⟩)
       · rcases rr with rfl | ⟨R, rfl, nR⟩
         · exact hterm
-        · exact el_map g nR hr
+        · exact el_map nR hr
       · rcases rr with rfl | ⟨R, rfl, nR⟩
         · exact Or.inl rfl
-        · exact Or.inr ⟨R, rfl, nestU_of g nR hr⟩
-    · exact Or.inr (Or.inl ⟨M, rfl, nestU_of g nM hd⟩)
+        · exact Or.inr ⟨R, rfl, nestU_of nR hr⟩
+    · exact Or.inr (Or.inl ⟨M, rfl, nestU_of nM hd⟩)
   · rintro name x y ⟨nx, -, hx⟩ ⟨ny, -, hy⟩
     obtain ⟨r, run, k⟩ := nfield_diff hterm nx ny
     have hr := (kind3_hashD g.hN g.leaf 1).2.2 (.atom name) x y r (run 0) (.atom _) hx hy
@@ -4044,21 +4043,24 @@ section
 variable {Nd L : List Term} {N K : Nat} (g : GroupOk Nd L N K)
 include g
 
+omit g in
 theorem cn_succ : ∀ {n : Nat} {a : Term}, CN Nd L N n a → CN Nd L N (n + 1) a
   | 0, a, h => by
     rcases h with ⟨-, rfl | mn | ⟨M, rfl, nM⟩⟩
     · exact Or.inl rfl
     · exact Or.inr (Or.inl mn)
-    · exact Or.inr (Or.inr ⟨M, rfl, nest_el g nM⟩)
+    · exact Or.inr (Or.inr ⟨M, rfl, nest_el nM⟩)
   | n + 1, a, h => GT.mono (fun _ he => cn_succ he) h
 
+omit g in
 theorem cn_le {n n' : Nat} (le : n ≤ n') {a : Term} (h : CN Nd L N n a) : CN Nd L N n' a := by
   induction le with
   | refl => exact h
-  | step _ ih => exact cn_succ g ih
+  | step _ ih => exact cn_succ ih
 
+omit g in
 theorem e0_cn (n : Nat) {e : Term} (h : E0 Nd L N e) : CN Nd L N n e :=
-  cn_le g (Nat.zero_le n) (e0_el g h)
+  cn_le (Nat.zero_le n) (e0_el h)
 
 theorem cn_nodesRun (n : Nat) : NodesRun Nd (CN Nd L N n) := by
   intro nd mnd
@@ -4070,7 +4072,7 @@ theorem cn_nodesRun (n : Nat) : NodesRun Nd (CN Nd L N n) := by
     · exact ⟨k, a, S, h⟩
   · rcases rr with h | ⟨R, h, nR⟩
     · exact Or.inl h
-    · exact Or.inr ⟨R, h, NestFields.mono (fun _ he => e0_cn g n he) nR⟩
+    · exact Or.inr ⟨R, h, NestFields.mono (fun _ he => e0_cn n he) nR⟩
 
 /-- The group's own element types make a class of element types. -/
 theorem el_classOk : ∃ K', ClassOk (EL Nd L N) K' := by
@@ -4082,8 +4084,8 @@ theorem el_classOk : ∃ K', ClassOk (EL Nd L N) K' := by
     (fun ha hb => let ⟨c, hc, run⟩ := T.union ha hb; ⟨c, hc, fun m hm => run m (by omega)⟩)
     (ops.mono (by omega)) (jops.mono (by omega))
     (fun {a} ha nt => let ⟨A, uA, nA, hA⟩ := unfEL g ha nt;
-      ⟨A, fun m hm => uA m (by omega), el_map g nA hA, nA.static⟩)
-  exact ⟨K₁ + K + 3, ⟨ops.mono (by omega), T.dops.mono (by omega), jops.mono (by omega), fops, el_none g, T.tail⟩⟩
+      ⟨A, fun m hm => uA m (by omega), el_map nA hA, nA.static⟩)
+  exact ⟨K₁ + K + 3, ⟨ops.mono (by omega), T.dops.mono (by omega), jops.mono (by omega), fops, el_none, T.tail⟩⟩
 
 /-- Checks terminate on the types nested over a group, at every depth. -/
 theorem cn_classOk : ∀ n, ∃ K', ClassOk (CN Nd L N n) K'

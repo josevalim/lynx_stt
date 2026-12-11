@@ -697,7 +697,7 @@ theorem g_fetch_static {Y : Term} (hY : TDA Nd L N (n + 1) Y) (sY : Y = .atom "t
       FetchSem (F M) (TDen Nd Ty) (fun v => GDen Nd L N (n + 1) Y (gwTup v)) i e o := by
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 2 := ⟨m - 2, by omega⟩
   have pk := pl.pk
-  obtain ⟨ob, tz, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC mono inF sub ops lift
+  obtain ⟨ob, tz, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC inF sub ops lift
   rcases sY with rfl | ⟨B, rfl⟩
   · refine ⟨.atom "term", Bool.true, ?_, fT M, fun _ y _ _ _ => (tyBase sp.gc).den_term y,
       ⟨fun _ => ⟨[], (tyBase pk.gc).den_term _, by simp⟩, fun _ => rfl⟩,
@@ -714,7 +714,7 @@ theorem g_fetch_static {Y : Term} (hY : TDA Nd L N (n + 1) Y) (sY : Y = .atom "t
   | some b =>
     have fb : TField (TDA Nd L N n) b := fieldC_tuple (sB.fields "tuple" b hb)
     have tt : ∀ u, GDen Nd L N (n + 1) (.map B) (gwTup u) ↔ denTF (TDA Nd L N n) (TDen Nd Ty) b u = Bool.true :=
-      fun u => by rw [gden_tup pk hb fb u, denTF_congrE (fun e he w => lift_down pl lift he w)]
+      fun u => by rw [gden_tup pk hb fb u, denTF_congrE (fun e he w => lift_down lift he w)]
     obtain ⟨e, o, run, he, s₁, s₂, s₃⟩ := static_fetch_anyL ob tz mono (fun h => inF (tda_mono (Nat.le_succ n) h))
       fN (fun v => gdw_none sp.gc v) ops' emp resp (n := k) (by omega) hb fb i (hM B b rfl hb)
     refine ⟨e, o, run, he, fun v₁ y v₂ len h => s₁ v₁ y v₂ len ((tt _).mp h), ?_, fun y hy => ?_⟩

@@ -2085,8 +2085,7 @@ defmodule STTDescrProofsTest do
       -- precondition from its own bound.
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
-      simp only [Lynx.apply_eq, «tuple_fetch_badindex:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
-        Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.apply_eq, «tuple_fetch_badindex:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.2
       -- Any recursive node: the fetch runs over the leveled classes of the node's group.
       obtain ⟨⟨⟨⟨⟨hs, -⟩, hi⟩, hnn⟩, -⟩, -⟩ := checked
@@ -2223,8 +2222,7 @@ defmodule STTDescrProofsTest do
       -- precondition from its own bound.
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
-      simp only [Lynx.apply_eq, «map_fetch_key_badkey:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
-        Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.apply_eq, «map_fetch_key_badkey:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.2
       -- Any recursive node: the fetch runs over the leveled classes of the node's group.
       obtain ⟨⟨⟨⟨hs, -⟩, hi⟩, -⟩, -⟩ := checked
@@ -2282,7 +2280,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.2
       -- Any recursive node: the put is fixed at every call depth, so a second deep invariant covers it, where the fetch
       -- climbs the leveled classes of the node's group.
@@ -2344,7 +2342,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.1.2
       -- Any recursive node: the put is fixed at every call depth, so a second deep invariant covers it, where both
       -- fetches climb the leveled classes of the node's group.
@@ -2465,7 +2463,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.2
       -- Any recursive node: the optimized intersection with the open map runs one level up the leveled classes of the
       -- node's group, and its maps already hold a value of the type at the key.
@@ -2513,7 +2511,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.2
       -- Any recursive node: the put is fixed at every call depth, so a second deep invariant covers it, where the
       -- second put climbs the leveled classes of the node's group.
@@ -2581,7 +2579,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.2
       -- Any recursive node: the put is fixed at every call depth, so a second deep invariant covers it, where both
       -- deletions climb the leveled classes of the node's group.
@@ -2745,7 +2743,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.2
       -- Any recursive node: the put is fixed at every call depth, so a second deep invariant covers it, where the gets
       -- climb the leveled classes of the node's group.
@@ -2820,7 +2818,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.2
       -- Any recursive node: the put is fixed at every call depth, so a second deep invariant covers it and the key,
       -- where the split selects the keys the key type holds and both fetches climb the leveled classes of the group.
@@ -2886,7 +2884,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.2
       -- Any recursive node: the put is fixed at every call depth, so a second deep invariant covers it and the key,
       -- where the split selects the keys the key type holds and both gets climb the leveled classes of the group.
@@ -2958,7 +2956,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.1.2
       -- Any recursive node: forcing at the type of the atoms over the leveled classes of the node's group gives the
       -- puts at each atom, no errors, and the values `map_get/2` selects.
@@ -3020,7 +3018,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.1.1.2
       -- Any recursive node: updating at the type of the atoms over the leveled classes of the node's group gives the
       -- errors `lacking/2` lists, and when some atom no map lacks, the values `map_get/2` selects and the maps
@@ -3120,7 +3118,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.2
       -- Any recursive node: the forced update at the split of the key type over the leveled classes of the node's
       -- group gives the maps of the put, or an error when the put gives no map.
@@ -3169,7 +3167,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.2
       -- Any recursive node: the update at the split of the key type over the leveled classes of the node's group
       -- returns as old values those `map_get/2` selects.
@@ -3246,7 +3244,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.1.1.2
       -- Any recursive node: both updates run on the group's levels, and the update at the atom gives fewer maps.
       simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
@@ -3341,7 +3339,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.1.1.1.2
       -- Any recursive node: both updates run on the group's levels, and are monotone.
       simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
@@ -3431,7 +3429,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.1.2
       -- Any recursive node: both deletions run on the group's levels, and the one at the atom gives fewer maps.
       simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
@@ -3513,7 +3511,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.1.2
       -- Any recursive node: both deletions run on the group's levels, and are monotone.
       simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
@@ -3590,7 +3588,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.2
       -- Any recursive node: the old values of a successful deletion are the values `map_get/2` selects.
       simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
@@ -3848,7 +3846,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.2
       -- Any recursive node: forced updates read the puts of the key's split, kept and rejected ones the static
       -- splits it selects, and the upper bound of the update unites the updates of both parts at the levels.
@@ -3966,7 +3964,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.2
       -- Any recursive node: the key's split reads as a static split selecting keys of its upper bound's split, and
       -- the upper bound of the deletion unites the deletions of both parts, at map fields of the levels.
@@ -4062,7 +4060,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.2
       -- Any recursive node: the update of a gradual map of the group has the update of its lower bound as lower bound.
       simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
@@ -4154,7 +4152,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.2
       -- Any recursive node: deleting from a gradual map of the group has the deletion from its lower bound as lower
       -- bound.
@@ -4340,7 +4338,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.2
       -- Any recursive node: the forced update and the put run on the group's levels, and give the same maps.
       simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
@@ -4396,7 +4394,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.2
       -- Any recursive node: the update, the put and the fetch run on the group's levels.
       simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
@@ -4464,7 +4462,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.2
       -- Any recursive node: the update at the split of the key type over the leveled classes of the node's group
       -- gives an error exactly when `map_get/2` selects no value.
@@ -4533,7 +4531,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.2
       -- Any recursive node: the deletion finds a key exactly when `map_get/2` finds a value.
       simp only [Erlang.erlang.«+/2_integers», Except.ok.injEq] at hp
@@ -4603,7 +4601,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.2
       -- Any recursive node: the types of the keys of the kinds are types of the node's group under a deep invariant
       -- covering them, which decides disjointness, `has_baddomain?/2` and `map_get/2` at them.
@@ -4683,7 +4681,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.2
       -- Any recursive node: the types of the keys of the kinds are types of the node's group under a deep invariant
       -- covering them, which decides disjointness, `has_baddomain?/2` and `map_get/2` at them.
@@ -4791,7 +4789,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.2
       -- Any recursive node: the inserted map is fixed at every call depth, so a second deep invariant covers it, and
       -- its fetch climbs the leveled classes of the node's group.
@@ -4927,7 +4925,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.2
       -- Any recursive node: the inserted map is fixed at every call depth, so a second deep invariant covers it, and
       -- its deletion folds unions over the union levels of the node's group.
@@ -4994,7 +4992,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.1.2
       -- Any recursive node: the inserted map is fixed at every call depth, so a second deep invariant covers it, and
       -- both fetches climb the leveled classes of the node's group.
@@ -5088,7 +5086,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.2
       -- Any recursive node: the replaced map is fixed at every call depth, so a second deep invariant covers it, where
       -- the operations on it climb the leveled classes of the node's group.
@@ -5158,7 +5156,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.1.2
       -- Any recursive node: the replaced map is fixed at every call depth, so a second deep invariant covers it, where
       -- the operations on it climb the leveled classes of the node's group.
@@ -5336,7 +5334,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.2
       -- Any recursive node: the deletion runs over the union levels of the node's group, and the insertion over the
       -- top level.
@@ -5379,8 +5377,8 @@ defmodule STTDescrProofsTest do
         simp [run, Elixir.Module.Types.Descr.«term/0», dup', rot, sub,
           Erlang.erlang.«not/1», Lynx.Term.true, boolAtom]
       · simp only [Lynx.apply_eq, «tuple_replace_badindex:ensures/5»]
-        simp [run, Elixir.Module.Types.Descr.«term/0», dup', rot, sub, Erlang.erlang.«is_map/1»,
-          Erlang.erlang.«not/1», Lynx.Term.true, boolAtom]
+        simp [run, Elixir.Module.Types.Descr.«term/0», dup', rot, sub,
+          Lynx.Term.true, boolAtom]
       """
     )
 
@@ -5406,7 +5404,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.2
       -- Any recursive node: the replaced map is fixed at every call depth, so a second deep invariant covers it, where
       -- the operations on it climb the leveled classes of the node's group.
@@ -5518,7 +5516,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨Y, O, I, run, rot, ri, sub⟩ := law depth' hm ⟨_, rY⟩
       simp only [Lynx.apply_eq, «tuple_replace_hold:ensures/5»]
       simp only [Elixir.Module.Types.Descr.«term/0», dup_nat, Lynx.Except.ok_bind]
-      simp [Erlang.erlang.«element/2»]
+      simp
       rw [append_list, Lynx.Except.ok_bind, rot, Lynx.Except.ok_bind, ri, Lynx.Except.ok_bind, run, Lynx.Except.ok_bind,
         sub]
       """
@@ -5823,8 +5821,7 @@ defmodule STTDescrProofsTest do
       -- precondition from its own bound.
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
-      simp only [Lynx.apply_eq, «tuple_delete_badindex:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
-        Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.apply_eq, «tuple_delete_badindex:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.2
       -- Any recursive node: the deletion runs over the union levels of the node's group.
       obtain ⟨⟨⟨⟨⟨hs, -⟩, hi⟩, hnn⟩, -⟩, -⟩ := checked
@@ -5840,8 +5837,7 @@ defmodule STTDescrProofsTest do
       refine ⟨max bound K, fun depth' deep => ?_⟩
       obtain ⟨hb, hm⟩ := Nat.max_le.mp deep
       have r := requires depth' hb
-      simp only [Lynx.apply_eq, «tuple_delete_badindex:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
-        Erlang.erlang.«+/2_integers», Lynx.Except.ok_bind] at r
+      simp only [Lynx.apply_eq, «tuple_delete_badindex:requires/4», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at r
       obtain ⟨⟨-, htup⟩, hne⟩ := r
       rw [show Elixir.Module.Types.Descr.«tuple/0» = .ok Nest.tupTop from rfl, Lynx.Except.ok_bind] at htup
       obtain ⟨eb, reb⟩ : ∃ eb, Elixir.Module.Types.Descr.«empty?/1»
@@ -5862,8 +5858,8 @@ defmodule STTDescrProofsTest do
         simp [run, Elixir.Module.Types.Descr.«term/0», dup', rot, sub,
           Erlang.erlang.«not/1», Lynx.Term.true, boolAtom]
       · simp only [Lynx.apply_eq, «tuple_delete_badindex:ensures/4»]
-        simp [run, Elixir.Module.Types.Descr.«term/0», dup', rot, sub, Erlang.erlang.«is_map/1»,
-          Erlang.erlang.«not/1», Lynx.Term.true, boolAtom]
+        simp [run, Elixir.Module.Types.Descr.«term/0», dup', rot, sub,
+          Lynx.Term.true, boolAtom]
       """
     )
 
@@ -6000,7 +5996,7 @@ defmodule STTDescrProofsTest do
       have tup : Elixir.Module.Types.Descr.«tuple/0» = .ok Nest.tupTop := rfl
       simp only [Lynx.apply_eq, «tuple_values_badtuple:ensures/3»]
       rcases h with ⟨rfl, rfl | rfl⟩ | ⟨st, rfl, rfl⟩
-      · cases s <;> simp [run, re, rs, tup, Erlang.erlang.«==/2», Erlang.erlang.«not/1», Lynx.Except.orElse,
+      · cases s <;> simp [run, re, Erlang.erlang.«==/2», Lynx.Except.orElse,
           boolAtom, Lynx.Term.true]
       · cases e <;> simp [run, re, rs, tup, Erlang.erlang.«==/2», Erlang.erlang.«not/1», Lynx.Except.orElse,
           boolAtom, Lynx.Term.true]
@@ -6032,7 +6028,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.2
       -- Any recursive node: a deep invariant covers the intersections with the long enough tuples and the
       -- insertions of both parts of the value, named before it is chosen; the insertions are united at one fold.
@@ -6108,7 +6104,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.2
       -- Any recursive node: a deep invariant covers the intersection of the dynamic part with the long enough
       -- tuples and the insertions, named before it is chosen; the lower bound is the insertion into the static part.
@@ -6180,7 +6176,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.2
       -- Any recursive node: the deletion gives one map from a bound on, named before a deep invariant covering the
       -- insertion into it; its upper bound holds the tuples of the upper bound with an element replaced.
@@ -6256,7 +6252,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.2
       -- Any recursive node: the deletion gives one map from a bound on, named before a deep invariant covering the
       -- insertion into it; its lower bound holds the tuples of the lower bound with an element replaced.
@@ -6849,8 +6845,7 @@ defmodule STTDescrProofsTest do
       -- own bound.
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
-      simp only [Lynx.apply_eq, «map_get_error:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
-        Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.apply_eq, «map_get_error:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.2
       -- Any recursive node: the key split is the same at every call depth, the fold climbs the leveled classes of the
       -- node's group, and `keys_hold/3` of `none()` intersects open maps over them.
@@ -6900,7 +6895,7 @@ defmodule STTDescrProofsTest do
       refine ⟨K, fun depth' hm => ?_⟩
       obtain ⟨Y, res, s, e, rY, run, sub, emp, ⟨rfl, h⟩ | ⟨hr, rfl, rfl⟩⟩ := law depth' hm
       all_goals simp only [Lynx.apply_eq, «map_get_badmap:ensures/5»]
-      · cases s <;> cases e <;> simp_all [rY, run, Erlang.erlang.«==/2», sub, emp, Erlang.erlang.«not/1»,
+      · cases s <;> cases e <;> simp_all [Erlang.erlang.«==/2», Erlang.erlang.«not/1»,
           Lynx.Term.true, boolAtom, show Elixir.Module.Types.Descr.«open_map/0» = .ok Nest.gMapTop from rfl]
       · rcases hr with rfl | ⟨T, rfl⟩ <;>
           simp [rY, run, Erlang.erlang.«==/2», sub, emp, Erlang.erlang.«not/1», Lynx.Term.true, boolAtom,
@@ -7106,7 +7101,7 @@ defmodule STTDescrProofsTest do
       simp only [Lynx.apply_eq, «map_to_list_empty:ensures/3»]
       have el : Elixir.Module.Types.Descr.«empty_list/0» = .ok Nest.nilT := rfl
       cases s <;> simp [run, Erlang.erlang.«element/2», el, s₁, Nest.emptyMap_run, s₂, Erlang.erlang.«==/2»,
-        Erlang.erlang.«not/1», Lynx.Term.true, boolAtom]
+        Lynx.Term.true, boolAtom]
       """
     )
 
@@ -7179,7 +7174,7 @@ defmodule STTDescrProofsTest do
       refine ⟨K, fun depth' hm => ?_⟩
       obtain ⟨res, s, e, run, sub, emp, ⟨rfl, h⟩ | ⟨⟨T, rfl⟩, rfl, rfl⟩⟩ := law depth' hm
       all_goals simp only [Lynx.apply_eq, «map_to_list_badmap:ensures/3»]
-      · cases s <;> cases e <;> simp_all [run, Erlang.erlang.«==/2», sub, emp, Erlang.erlang.«not/1»,
+      · cases s <;> cases e <;> simp_all [Erlang.erlang.«==/2», Erlang.erlang.«not/1»,
           Lynx.Term.true, boolAtom, show Elixir.Module.Types.Descr.«open_map/0» = .ok Nest.gMapTop from rfl]
       · simp [run, Erlang.erlang.«==/2», sub, emp, Erlang.erlang.«not/1», Lynx.Term.true, boolAtom,
           show Elixir.Module.Types.Descr.«open_map/0» = .ok Nest.gMapTop from rfl]
@@ -7214,8 +7209,7 @@ defmodule STTDescrProofsTest do
           Descr.open_map([{key, atom_field(tag, pairs, key)}])
         ),
       proof: ~LEAN"""
-      simp only [«map_constructor_atom:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true, Except.ok.injEq,
-        Lynx.Except.orElse_eq_true] at requires
+      simp only [«map_constructor_atom:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true, Except.ok.injEq] at requires
       obtain ⟨⟨⟨ht, hp⟩, hd⟩, hk⟩ := requires
       obtain ⟨s, rfl, hs⟩ := Nest.tag_ok ht
       obtain ⟨k, rfl⟩ := Nest.is_atom_true hk
@@ -7243,7 +7237,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «map_constructor_atom_least:requires/7», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
-        Except.ok.injEq, Lynx.Except.orElse_eq_true] at checked
+        Except.ok.injEq] at checked
       obtain ⟨⟨⟨⟨⟨⟨⟨ht, hp⟩, hv⟩, hd⟩, hk⟩, ho⟩, -⟩, -⟩ := checked
       obtain ⟨s, rfl, hs⟩ := Nest.tag_ok ht
       obtain ⟨k, rfl⟩ := Nest.is_atom_true hk
@@ -7274,8 +7268,7 @@ defmodule STTDescrProofsTest do
           Descr.open_map([{[kind], domain_value(tag, pairs, kind)}])
         ),
       proof: ~LEAN"""
-      simp only [«map_constructor_kind:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true, Except.ok.injEq,
-        Lynx.Except.orElse_eq_true] at requires
+      simp only [«map_constructor_kind:requires/5», Lynx.Term.true, Lynx.Except.andAlso_eq_true, Except.ok.injEq] at requires
       obtain ⟨⟨⟨⟨ht, hp⟩, hd⟩, hk⟩, hn⟩ := requires
       obtain ⟨s, rfl, hs⟩ := Nest.tag_ok ht
       obtain ⟨-, ks, -, e, -, hks⟩ := Nest.keys_ok hk
@@ -7303,7 +7296,7 @@ defmodule STTDescrProofsTest do
       obtain ⟨bound, requires⟩ := requires
       have checked := requires bound (Nat.le_refl _)
       simp only [Lynx.apply_eq, «map_constructor_kind_least:requires/6», Lynx.Term.true, Lynx.Except.andAlso_eq_true,
-        Except.ok.injEq, Lynx.Except.orElse_eq_true] at checked
+        Except.ok.injEq] at checked
       obtain ⟨⟨⟨⟨⟨⟨⟨ht, hp⟩, hv⟩, hd⟩, hk⟩, hn⟩, -⟩, -⟩ := checked
       obtain ⟨s, rfl, hs⟩ := Nest.tag_ok ht
       obtain ⟨-, ks, -, e, -, hks⟩ := Nest.keys_ok hk
@@ -7441,7 +7434,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.2
       -- Any recursive node: the function and the arguments are types with arrows of the node's group, whose
       -- function checks are exact.
@@ -7698,7 +7691,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.2
       -- Any recursive node: the function and the arguments are gradual types with arrows of the node's group,
       -- whose function checks are exact.
@@ -7879,7 +7872,7 @@ defmodule STTDescrProofsTest do
         cases h : Erlang.erlang.«+/2» depth (.integer 1) with
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
-      simp only [hp, Lynx.Except.ok_bind, Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [hp, Lynx.Except.ok_bind, Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.1.1.2
       -- Any recursive node: the insertion gives a map exactly when the lower bound holds only tuples long enough
       -- and the upper bound one, which less precise tuples keep, and its bounds are the insertions into the bounds.
@@ -7940,7 +7933,7 @@ defmodule STTDescrProofsTest do
         cases h : Erlang.erlang.«+/2» depth (.integer 1) with
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
-      simp only [hp, Lynx.Except.ok_bind, Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [hp, Lynx.Except.ok_bind, Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.1.1.2
       -- Any recursive node: the deletions keep the order of precision and give one map from a bound on, named
       -- before a deep invariant covering the insertions into them, which keep the order too.
@@ -8325,7 +8318,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.1.1.1.2
       -- Any recursive node: keeping and rejecting run on the parts of the less precise map type at the key's split,
       -- whose exact maps and old values give the bounds of the results; forcing gives the maps of the put, and the
@@ -8623,7 +8616,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.2
       -- Any recursive node: the old values carry to the upper bound's split, which holds the same keys, and the maps
       -- of keeping or rejecting are those of the static splits it selects, while forcing reads the puts of a second
@@ -8716,7 +8709,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.2
       -- Any recursive node: the old values and found flags at the key's split carry to its upper bound's, which
       -- holds the same keys, and the maps of the static splits it selects; the updates of both parts of a gradual
@@ -8800,7 +8793,7 @@ defmodule STTDescrProofsTest do
         | error err => rw [h] at checked; cases checked
         | ok p => exact ⟨p, rfl⟩
       rw [hp, Lynx.Except.ok_bind] at checked
-      simp only [Lynx.Except.andAlso_eq_true, Lynx.Except.orElse_eq_true] at checked
+      simp only [Lynx.Except.andAlso_eq_true] at checked
       obtain ⟨d, rfl, rn⟩ := Nest.depth_rec checked.1.1.1.1.2
       -- Any recursive node: deleting runs on the parts of the less precise map type at the key's split, and the
       -- exact maps and old values of the parts give the bounds of the results.

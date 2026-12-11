@@ -95,7 +95,7 @@ theorem gclassA_succ {n K₀ K₂ : Nat} (gc : GClass (FunA (TDA Nd L N n)) Nd (
   have sub' : ∀ {x}, TDA Nd L N (n + 1) x → CN Nd L N (n + 1) x := by
     intro x h
     rcases h with h | ⟨⟨M, rfl, sM⟩, -⟩
-    · exact cn_succ g (sub h)
+    · exact cn_succ (sub h)
     · exact Or.inr (Or.inr ⟨M, rfl, NestFields.mono (fun _ he => sub he) (descr_nestFields sM)⟩)
   have unf : ∀ {a}, TDA Nd L N (n + 1) a → a ≠ .atom "term" → UnfC (FunA (TDA Nd L N n)) (TDA Nd L N n) a := by
     intro a h nt
@@ -2535,7 +2535,7 @@ theorem td_cases {Fn : Term → Prop} : ∀ {b : Nat} {x : Term}, TD Fn Nd L N b
   | _ + 1, _, Or.inl h => (td_cases h).imp id fun ⟨c, hc, h'⟩ => ⟨c, by omega, h'⟩
   | b + 1, _, Or.inr h => Or.inr ⟨b, Nat.le_refl _, h⟩
 
-theorem tda_shape (shape : ∀ n ∈ Nd, IsNode n) {b : Nat} {x : Term} (h : TDA Nd L N b x) :
+theorem tda_shape (_shape : ∀ n ∈ Nd, IsNode n) {b : Nat} {x : Term} (h : TDA Nd L N b x) :
     x = .atom "term" ∨ x ∈ Nd ∨ ∃ M, x = .map M := by
   rcases tda_cases h with ⟨⟨-, h | h | ⟨M, e, -⟩⟩, -⟩ | ⟨c, -, ⟨M, e, -⟩, -⟩
   · exact Or.inl h
@@ -2641,8 +2641,8 @@ theorem valT_subC (v : List GW) {t : Term} (ht : TupleLit C t) :
 
 theorem valL_subC (v : LV GW) {t : Term} (ht : LLit C t) :
     valL C (gdw Ty Nd exp) v t = valL Ty (gdw Ty Nd exp) v t :=
-  Bool.eq_iff_iff.mpr ((valL_iffR (fun e e' v he he' c d => gdw_resp gc (sub he) (sub he') c v d) ht).trans
-    (valL_iffR (fun e e' v he he' c d => gdw_resp gc he he' c v d) (LLit.mono (fun _ h => sub h) ht)).symm)
+  Bool.eq_iff_iff.mpr ((valL_iffR (fun _e _e' v he he' c d => gdw_resp gc (sub he) (sub he') c v d) ht).trans
+    (valL_iffR (fun _e _e' v he he' c d => gdw_resp gc he he' c v d) (LLit.mono (fun _ h => sub h) ht)).symm)
 
 /-- The plain operations on the subclass, with emptiness sound under no seen set. -/
 theorem semGWC {K' : Nat} (hK : K + 3 ≤ K') : ElemSound C K' GW (gdw Ty Nd exp) (fun _ => False) where
@@ -2764,7 +2764,7 @@ theorem map_valC {K' : Nat} (hK : K + 3 ≤ K') (opsC : ElemOk C K') (dopsC : El
     (hn : (gptW Ty Nd exp w).1.1 = "map") : ∃ w' : MW GW, ∀ x, MField C x →
       dn "map" (some x) (gptW Ty Nd exp w).1.2 = eval (valM C (gdw Ty Nd exp) w') x := by
   obtain ⟨fs, hv, hρ⟩ := point_map hn
-  obtain ⟨-, e₂, -⟩ := map_lift gc hv
+  obtain ⟨-, e₂, -⟩ := map_lift hv
   refine ⟨fun k => (gmw fs k).map toW, fun x fx => ?_⟩
   rw [dn_map, hρ, e₂]
   rcases fx with ⟨k, rfl⟩ | wx
@@ -2884,6 +2884,7 @@ variable {Fn : Term → Prop} {Nd : List Term} {Ty : Term → Prop} {exp : Term 
   (ops : ElemOk C K') (dops : ElemDiff C K')
 include gc sub hK ops dops
 
+omit hK ops dops in
 /-- The tails of the types of the subclass, when it is closed under them. -/
 theorem tailC (ctail : ∀ {e}, C e → ∃ e', (∀ m, K' ≤ m → Elixir.Module.Types.Descr.«list_tail_unfold/1» (D m) e = .ok e') ∧ C e') :
     TailSem C (gdw Ty Nd exp) tlw :=
@@ -2893,6 +2894,7 @@ theorem tailC (ctail : ∀ {e}, C e → ∃ e', (∀ m, K' ≤ m → Elixir.Modu
     have := (run (K' + 3) (by omega)).symm.trans (run' (K' + 3) (by omega)); cases this
     exact ⟨e', run, he'', sem'⟩⟩
 
+omit hK in
 theorem tuple_kind_exactC {x : Term} (fx : TField C x) {S : List (Term × Term)}
     (fresh : seenK S (.cons (.atom "tuple") x) = Bool.false)
     (sem : ElemSemS C K' GW (gdw Ty Nd exp) (· = S ++ [(.cons (.atom "tuple") x, .atom "true")])) :
@@ -2926,6 +2928,7 @@ theorem tuple_kind_exactC {x : Term} (fx : TField C x) {S : List (Term × Term)}
     rw [t] at r
     cases b <;> simp_all [boolAtom]
 
+omit hK in
 theorem list_kind_exactC
     (ctail : ∀ {e}, C e → ∃ e', (∀ m, K' ≤ m → Elixir.Module.Types.Descr.«list_tail_unfold/1» (D m) e = .ok e') ∧ C e')
     {x : Term} (fx : LF C x) {S : List (Term × Term)}
@@ -2933,7 +2936,7 @@ theorem list_kind_exactC
     (sem : ElemSemS C K' GW (gdw Ty Nd exp) (· = S ++ [(.cons (.atom "list") x, .atom "true")])) :
     ∃ b : Bool, (∀ m, K' + 2 ≤ m → Elixir.Module.Types.Descr.«list_empty?/2» (D m) x (.map S) = .ok (boolAtom b)) ∧
       (b = Bool.true ↔ ∀ w, ¬gdw Ty Nd exp (.map [(.atom "list", x)]) w) := by
-  have tsem := tailC gc sub hK ops dops ctail
+  have tsem := tailC gc sub ctail
   have put : Erlang.maps.«put/3» (.cons (.atom "list") x) (.atom "true") (.map S) =
       .ok (.map (S ++ [(.cons (.atom "list") x, .atom "true")])) := by
     simp [Erlang.maps.«put/3», mapPut_fresh fresh]
@@ -3002,11 +3005,11 @@ theorem kind_exactC (jops : ElemDisj C K')
         Elixir.Module.Types.Descr.«empty_key?/3» (D m) (.atom name) x (.map S) = .ok (boolAtom b)) ∧
       (b = Bool.true ↔ ∀ w, ¬gdw Ty Nd exp (.map [(.atom name, x)]) w) := by
   rcases lz with rfl | rfl | rfl
-  · obtain ⟨b, r, s⟩ := tuple_kind_exactC gc sub hK ops dops (fieldC_tuple fx) fresh sem
+  · obtain ⟨b, r, s⟩ := tuple_kind_exactC gc sub ops dops (fieldC_tuple fx) fresh sem
     exact ⟨b, fun m hm => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using r m (by omega), s⟩
   · obtain ⟨b, r, s⟩ := map_kind_exactC gc sub hK ops dops jops (fieldC_map fx) fresh sem jsem
     exact ⟨b, fun m hm => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using r m (by omega), s⟩
-  · obtain ⟨b, r, s⟩ := list_kind_exactC gc sub hK ops dops ctail (fieldC_list fx) fresh sem
+  · obtain ⟨b, r, s⟩ := list_kind_exactC gc sub ops dops ctail (fieldC_list fx) fresh sem
     exact ⟨b, fun m hm => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using r m (by omega), s⟩
 
 end
@@ -3031,6 +3034,7 @@ variable {Fn : Term → Prop} {Nd : List Term} {Ty : Term → Prop} {exp : Term 
   (ctail : ∀ {e}, C e → ∃ e', (∀ m, K' ≤ m → Elixir.Module.Types.Descr.«list_tail_unfold/1» (D m) e = .ok e') ∧ C e')
 include gc sub hK ops dops jops ctail
 
+omit jops ctail in
 /-- Valuation-level disjointness of two fields of a structural kind, and emptiness of the first when exactly equal to
 the second. -/
 theorem pair_singleC {Fn' : Term → Prop} {name : String} {x y : Term}
@@ -3089,11 +3093,11 @@ theorem lazy_disj_exactC {Fn' : Term → Prop} {name : String} {x y : Term}
     intro z₁ z₂ f₁ f₂ hb w h₁ h₂
     rcases lz with rfl | rfl | rfl
     · refine (tuple_pairC gc sub (fieldC_tuple f₁) (fieldC_tuple f₂)).mpr (fun v => ?_) w h₁ h₂
-      rcases hb with rfl | rfl <;> simp [eval]
+      rcases hb with rfl | rfl <;> simp
     · refine (map_pairC gc sub hK ops dops (fieldC_map f₁) (fieldC_map f₂)).mpr (fun v => ?_) w h₁ h₂
-      rcases hb with rfl | rfl <;> simp [eval]
+      rcases hb with rfl | rfl <;> simp
     · refine (list_pairC gc sub (fieldC_list f₁) (fieldC_list f₂)).mpr (fun v _ _ => ?_) w h₁ h₂
-      rcases hb with rfl | rfl <;> simp [eval]
+      rcases hb with rfl | rfl <;> simp
   by_cases xb : x = .atom "bdd_bot"
   · subst xb
     exact ⟨Bool.true, fun m _ => disj_bot_l _ _ _ _, ⟨fun _ => botPair fx fy (Or.inl rfl), fun _ => rfl⟩⟩
@@ -3103,7 +3107,7 @@ theorem lazy_disj_exactC {Fn' : Term → Prop} {name : String} {x y : Term}
   by_cases same : ExEq y x
   · obtain ⟨b, rb, sb⟩ := hsame same
     refine ⟨b, fun m hm => by rw [disjoint_same _ _ _ _ _ same xb yb]; exact rb m (by omega), ?_⟩
-    rw [sb, pair_singleC gc sub hK ops dops jops ctail fx fy lz same]
+    rw [sb, pair_singleC gc sub hK ops dops fx fy lz same]
   have fr := fresh same
   have fr' := fr
   simp only [seenK] at fr'
@@ -3126,7 +3130,7 @@ theorem lazy_disj_exactC {Fn' : Term → Prop} {name : String} {x y : Term}
         (mf (fieldC_map fx)) (fun _ h => h) (mf (fieldC_map fy)) (fun _ h => h)
       rw [run', bool_eq_of_iff ex' ex]
     · rw [ex, map_pairC gc sub hK ops dops (fieldC_map fx) (fieldC_map fy)]
-  · have tsem := tailC gc sub hK ops dops ctail
+  · have tsem := tailC gc sub ctail
     obtain ⟨b, run, ex⟩ := nl_walk_exact ops dops semS tsem rfl (m := K₀ + K' + 4) (by omega)
       (fieldC_list fx) (fun _ h => h) (fieldC_list fy) (fun _ h => h)
     refine ⟨b, fun m hm => ?_, ?_⟩
@@ -3164,6 +3168,7 @@ variable {Nd L : List Term} {N KA : Nat} {exp : Term → Term} {d' : Nat}
     (b = Bool.true ↔ ∀ w, ¬gdw (TDA Nd L N d') Nd exp (.map [(.atom name, x)]) w))
 include gcA up fe
 
+omit up in
 /-- Emptiness of maps of such fields. -/
 theorem emptyG {M : List (Term × Term)} (sM : DescrT Nd L N d' M)
     (fM : ∀ name x, mapLookup M (.atom name) = some x → FP name x) {m : Nat} (hm : K₀ ≤ m) :
@@ -3525,17 +3530,17 @@ abbrev FieldP (Nd L : List Term) (N j : Nat) (name : String) (x : Term) : Prop :
 
 theorem fieldP_of {m D : Nat} {name : String} {x x' : Term} (fx : FieldT Nd L N m name x)
     (fx' : FieldP Nd L N D name x') (e : ExEq x x') : FieldP Nd L N m name x :=
-  fieldC_exEq (fun a a' ha ha' ea => tdh_le (Nat.min_le_left _ _) (tda_tdh_exEq shape m ha ha'.1 ea)) fx fx' e
+  fieldC_exEq (fun _a _a' ha ha' ea => tdh_le (Nat.min_le_left _ _) (tda_tdh_exEq shape m ha ha'.1 ea)) fx fx' e
     fun _ hf' => funTop_exEq hf' e
 
 theorem fieldT_low {m j : Nat} {name : String} {x y : Term} (fx : FieldT Nd L N m name x)
     (fy : FieldT Nd L N j name y) (e : ExEq x y) : FieldT Nd L N (min m j) name x :=
-  fieldC_exEq (fun a a' ha ha' ea => tda_exEq shape m ha ha' ea) fx fy e
-    fun hf hf' => funA_exEq (fun a a' ha ha' ea => tda_exEq shape m ha ha' ea) hf hf' e
+  fieldC_exEq (fun _a _a' ha ha' ea => tda_exEq shape m ha ha' ea) fx fy e
+    fun hf hf' => funA_exEq (fun _a _a' ha ha' ea => tda_exEq shape m ha ha' ea) hf hf' e
 
 theorem bddA_low {m j : Nat} {q b b' : Term} (hb : Bdd (FunArityN (TDA Nd L N m) q) b)
     (hb' : Bdd (FunArityN (TDA Nd L N j) q) b') (e : ExEq b b') : Bdd (FunArityN (TDA Nd L N (min m j)) q) b :=
-  bdd_exEq hb hb' e fun l l' h h' el => funArityN_exEq (fun a a' ha ha' ea => tda_exEq shape m ha ha' ea) h h' el
+  bdd_exEq hb hb' e fun _l _l' h h' el => funArityN_exEq (fun _a _a' ha ha' ea => tda_exEq shape m ha ha' ea) h h' el
 
 end
 
@@ -3635,6 +3640,7 @@ theorem freshK_put_kind {S : List (Term × Term)} {i j : Nat} (hS : FreshK Nd L 
       exact exEq_tuple_atom e₁
   · exact hS e me k hk c
 
+omit shape in
 theorem freshA_put_kind {S : List (Term × Term)} {i : Nat} (hS : FreshA Nd L N i S) {name : String} {x : Term} :
     FreshA Nd L N i (S ++ [(.cons (.atom name) x, .atom "true")]) := by
   intro e me k hk c
@@ -3663,6 +3669,7 @@ theorem freshK_put_disj {S : List (Term × Term)} {i j : Nat} (hS : FreshK Nd L 
       exact nl ⟨hx, hy⟩
   · exact hS e me k hk c
 
+omit shape in
 theorem freshA_put_disj {S : List (Term × Term)} {i : Nat} (hS : FreshA Nd L N i S) {name : String} {x y : Term} :
     FreshA Nd L N i (S ++ [(disjKey name x y, .atom "true")]) := by
   intro e me k hk c
@@ -3671,6 +3678,7 @@ theorem freshA_put_disj {S : List (Term × Term)} {i : Nat} (hS : FreshA Nd L N 
     exact exEq_int_tuple (exEq_cons c).1
   · exact hS e me k hk c
 
+omit shape in
 theorem freshK_put_arity {S : List (Term × Term)} {i : Nat} (hS : FreshK Nd L N D i S) (n : Int) (b : Term) :
     FreshK Nd L N D i (S ++ [(.cons (.integer n) b, .atom "true")]) := by
   intro e me k hk c
@@ -3828,7 +3836,7 @@ theorem field_exactT {m : Nat} (hm : m + 1 ≤ d') (IH : ∀ j, j ≤ m → Clai
   have hT' : InvA Nd L N d' exp (j0) (T ++ [(.cons (.atom name) x, .atom "true")]) :=
     ⟨allEmpty_put_kindA shape hT.1 hj0 np0, fun i hi =>
       ⟨freshK_put_kind shape (hT.2 i (by omega)).1 (Nat.le_of_lt hi) hj0 (min0 i hi),
-        freshA_put_kind shape (hT.2 i (by omega)).2⟩⟩
+        freshA_put_kind (hT.2 i (by omega)).2⟩⟩
   obtain ⟨sem, jsem, -⟩ := hc _ le0 _ hT'
   have gcj := gu _ le0
   have sub : ∀ {a}, TDA Nd L N (j0) a → TDA Nd L N d' a := fun h => tda_mono (by omega) h
@@ -3934,7 +3942,7 @@ theorem lazy_exactT {m : Nat} (hm : m + 1 ≤ d') (IH : ∀ j, j ≤ m → Claim
   have hT' : InvA Nd L N d' exp (j0) (T ++ [(disjKey name x y, .atom "true")]) :=
     ⟨allEmpty_put_disjA shape hT.1 hj0.1 hj0.2 np0, fun i hi =>
       ⟨freshK_put_disj shape (hT.2 i (by omega)).1 (Nat.le_of_lt hi) hj0.1 hj0.2 (min0 i hi),
-        freshA_put_disj shape (hT.2 i (by omega)).2⟩⟩
+        freshA_put_disj (hT.2 i (by omega)).2⟩⟩
   have gcj := gu _ le0
   have sub : ∀ {a}, TDA Nd L N (j0) a → TDA Nd L N d' a := fun h => tda_mono (by omega) h
   obtain ⟨b, rb, sb⟩ := lazy_disj_exactC gcA sub (K' := KA + Kc + Kg + 3) (by omega) (gcj.ops.mono (by omega))
@@ -4097,7 +4105,7 @@ theorem domA {j : Nat} (hj : j + 1 ≤ d') (IH : ∀ i, i ≤ j → ClaimA Nd L 
         .ok (boolAtom (bp (∀ x, ¬gdw (TDA Nd L N d') Nd exp a (gwTup x)))) := by
     intro T hT hF a ha m hm
     obtain ⟨A, rfl, sA, fA⟩ := domF ha
-    obtain ⟨b, r, s⟩ := emptyG gcA upFP (feT hT hF) sA fA hm
+    obtain ⟨b, r, s⟩ := emptyG gcA (feT hT hF) sA fA hm
     rw [r, bool_bp (s.trans (tupOnly_empty gcA ha.2))]
   refine ⟨K1 + KA + KB + Kj + 8, fun {T} hT hF => ?_⟩
   refine {
@@ -4283,10 +4291,10 @@ theorem fun_exactT (dc : DomClosed N L) {n : Nat} (hn : n + 1 ≤ d') (IH : ∀ 
       obtain ⟨i, rfl, wJ, min⟩ := info k b hb
       have hS'' : InvA Nd L N d' exp (J b) (S ++ [(.cons (.integer i) b, .atom "true")]) :=
         ⟨allEmpty_put_arity shape hS.1 i b, fun i' hi' =>
-          ⟨freshK_put_arity shape (hS.2 i' (by have := hJn b; omega)).1 i b,
+          ⟨freshK_put_arity (hS.2 i' (by have := hJn b; omega)).1 i b,
             freshA_put_arity shape (hS.2 i' (by have := hJn b; omega)).2 (Nat.le_of_lt hi') wJ (min i' hi')⟩⟩
       have hF'' : FreshK Nd L N d' (J b) (S ++ [(.cons (.integer i) b, .atom "true")]) :=
-        freshK_put_arity shape (hS.2 (J b) (by have := hJn b; omega)).1 i b
+        freshK_put_arity (hS.2 (J b) (by have := hJn b; omega)).1 i b
       exact ⟨_, _, (he (J b) (hJn b) hS'').mono (by omega), (hd (J b) (hJn b) hS'' hF'').mono (by omega)⟩)
   refine ⟨b, fun M hM => rb M (by omega), ?_⟩
   rw [sb, ← fun_field_empty gcA (C := TDA Nd L N n) (fun h => toA h) ⟨p, R, rfl, ne, bR, kR⟩]
@@ -4384,7 +4392,7 @@ theorem claim_succ (dc : DomClosed N L) {n : Nat} (hn : n + 1 ≤ d') (IH : ∀ 
       exact ⟨b, fun m hm => rb m (by omega), (hc S hSn).1.empty ha rfl (by omega) (rb (Kc + Kn) (by omega))⟩
     · obtain ⟨sM', fM⟩ := fieldsOf (Or.inr ⟨⟨M, rfl, sM⟩, hM⟩)
       refine ⟨bp (∀ w, ¬gdw (TDA Nd L N d') Nd exp (.map M) w), fun m hm => ?_, bp_true⟩
-      obtain ⟨b, r, s⟩ := emptyG gcA upFP feS sM' fM (m := m) (by omega)
+      obtain ⟨b, r, s⟩ := emptyG gcA feS sM' fM (m := m) (by omega)
       rw [r, bool_bp s]
   have sem : ElemSemS (TDA Nd L N (n + 1)) (K₀ + 20) GW (gdw (TDA Nd L N d') Nd exp) (· = S) := {
     term := fun v => (tyBase gcA).den_term v

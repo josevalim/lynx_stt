@@ -57,7 +57,8 @@ include ap
 
 theorem GAPkg.shape : ∀ n ∈ Nd, IsNode n := ap.pk.gc.shape
 
-theorem GAPkg.up {a : Term} (h : TDA Nd L N j a) : TDA Nd L N (j + 1) a := tda_mono (Nat.le_succ j) h
+omit ap in
+theorem tda_up {a : Term} (h : TDA Nd L N j a) : TDA Nd L N (j + 1) a := tda_mono (Nat.le_succ j) h
 
 theorem GAPkg.cg : DenCongr (TDA Nd L N (j + 1)) (GDen Nd L N (j + 1)) := gdw_cg ap.pk.gc
 
@@ -180,6 +181,7 @@ theorem ga_fun_only {X : List (Term × Term)} (hX : TDA Nd L N (j + 1) (.map X))
   congr 2
   exact bp_congr ⟨fun h w f d => h w ((eY w).mpr ⟨f, d⟩), fun h w d => h w ((eY w).mp d).1 ((eY w).mp d).2⟩
 
+omit ap in
 /-- The arrow from arguments to a return, as a map of the group one depth up, when hashed. -/
 theorem ga_arrow (args : List Term) (hargs : ∀ a ∈ args, TDA Nd L N j a) {ret : Term} (hret : TDA Nd L N j ret)
     (k : Int)
@@ -217,10 +219,11 @@ theorem ga_funIn_arrow (args : List Term) (hargs : ∀ a ∈ args, TDA Nd L N j 
     Option.some.injEq, exists_eq_left', arityOf, equalExact_eq_decide]
   by_cases e : a = args.length
   · subst e
-    simp [valF_iff ap.cg g (fun x mx => ap.up (hargs x mx)) (ap.up hret)]
+    simp [valF_iff ap.cg g (fun x mx => tda_up (hargs x mx)) (tda_up hret)]
   · have : decide ((a : Int) = (args.length : Int)) = Bool.false := by simp; omega
     simp [this, e]
 
+omit ap in
 theorem ga_funIn_top (a b : Nat) (g : List (FunSem.Row GW)) :
     FunInG Nd L N j [(.atom "fun", .tuple #[.atom "union", .map [(.integer b, .atom "bdd_top")]])] a g ↔ a = b := by
   by_cases e : a = b
@@ -228,6 +231,7 @@ theorem ga_funIn_top (a b : Nat) (g : List (FunSem.Row GW)) :
   · have : decide ((a : Int) = (b : Int)) = Bool.false := by simp; omega
     simp [FunInG, mapLookup, arityOf, this, e]
 
+omit ap in
 /-- The top function of an arity, as a map of the group one depth up, when hashed. -/
 theorem ga_top (b : Nat)
     (hh : HashD N (· ∈ L) (.map [(.atom "fun", .tuple #[.atom "union", .map [(.integer b, .atom "bdd_top")]])])) :
@@ -251,6 +255,7 @@ theorem ga_top (b : Nat)
         · simp [mapLookup, eq] at hq
     · simp [mapLookup, e] at h
 
+omit ap in
 /-- The top function type, as a map of the group one depth up, when hashed. -/
 theorem ga_funTop (hh : HashD N (· ∈ L) (.map [(.atom "fun", funTopT)])) :
     TDA Nd L N (j + 1) (.map [(.atom "fun", funTopT)]) := by
@@ -298,7 +303,7 @@ theorem tupOnly_static {a : Term} (h : TupOnly a) : ∃ X, a = .map X ∧ mapLoo
 /-- Emptiness of types with arrows of depth `j` is exact. -/
 theorem ga_empty1 {a : Term} (ha : TDA Nd L N j a) {m : Nat} (hm : K ≤ m) :
     Elixir.Module.Types.Descr.«empty?/1» (D m) a = .ok (boolAtom (bp (∀ w, ¬GDen Nd L N (j + 1) a w))) :=
-  g_empty1 ap.pk (ap.up ha) hm
+  g_empty1 ap.pk (tda_up ha) hm
 
 end
 
@@ -322,7 +327,7 @@ theorem ga_arityBdds {X R : List (Term × Term)} (hX : TDA Nd L N (j + 1) (.map 
   have hF' := hashD_of_lookup (tda_hashD hX) hF
   have hR : HashD N (· ∈ L) (.map R) := (hashD_tuple.mp hF').1 _ (by simp)
   exact ⟨a, ha, FunLitA (TDA Nd L N j) (DomH N L) a, fun t ht => ⟨ht.1, ht.2⟩,
-    funLitA_of ap.dc (fun h => tdh_static ap.pk.gc (ap.up h)) (bR q v hv) (hashD_of_lookup hR hv) ha⟩
+    funLitA_of ap.dc (fun h => tdh_static ap.pk.gc (tda_up h)) (bR q v hv) (hashD_of_lookup hR hv) ha⟩
 
 /-- What a successful static application of a static map of functions establishes, for a result fixed in advance:
 the map holds no other value, its functions have the arity of the arguments, and the arrow from the arguments to the
@@ -339,7 +344,7 @@ theorem ga_apply_ok {X : List (Term × Term)} (hX : TDA Nd L N (j + 1) (.map X))
   have sX := ga_fields ap hX
   have fe := ap.fe
   have fd := ap.fd
-  have hE : ∀ a, TDA Nd L N j a → TDA Nd L N (j + 1) a := fun a h => ap.up h
+  have hE : ∀ a, TDA Nd L N j a → TDA Nd L N (j + 1) a := fun a h => tda_up h
   have cg : DenCongr (TDA Nd L N (j + 1)) (GDen Nd L N (j + 1)) := ap.cg
   have argE : ∀ a ∈ args, TDA Nd L N j a := fun a ma => (hargs a ma).1
   have none_ok : (∀ m, K + 30 ≤ m → ∀ r, Elixir.Module.Types.Descr.«fun_apply/3» (D m) (.map X) (Term.list args) s =
@@ -475,7 +480,7 @@ theorem ga_apply_ok {X : List (Term × Term)} (hX : TDA Nd L N (j + 1) (.map X))
       exact bp_true.mp (by simpa [boolAtom] using this)
     have er : r = r' := Except.ok.inj (stat'.symm.trans (rr' (m' + 1) (by omega)))
     subst er
-    refine ⟨rfl, hr', ap.static (ap.up hr'), only, fun a g vg hin => ?_⟩
+    refine ⟨rfl, hr', ap.static (tda_up hr'), only, fun a g vg hin => ?_⟩
     obtain ⟨F', hF', ar⟩ := hin
     rw [hF] at hF'
     cases hF'
@@ -538,7 +543,7 @@ theorem ga_apply_badfun {fn : Term} (hX : TDA Nd L N (j + 1) fn)
   have sX := ga_fields ap hX
   have fe := ap.fe
   have fd := ap.fd
-  have hE : ∀ a, TDA Nd L N j a → TDA Nd L N (j + 1) a := fun a h => ap.up h
+  have hE : ∀ a, TDA Nd L N j a → TDA Nd L N (j + 1) a := fun a h => tda_up h
   have cg : DenCongr (TDA Nd L N (j + 1)) (GDen Nd L N (j + 1)) := ap.cg
   rw [apply_head sX.static _ (ga_fun_only ap hX (m := m) (by omega))]
   split
@@ -607,7 +612,7 @@ theorem ga_apply_domain {X : List (Term × Term)} (hX : TDA Nd L N (j + 1) (.map
   have sX := ga_fields ap hX
   have fe := ap.fe
   have fd := ap.fd
-  have hE : ∀ a, TDA Nd L N j a → TDA Nd L N (j + 1) a := fun a h => ap.up h
+  have hE : ∀ a, TDA Nd L N j a → TDA Nd L N (j + 1) a := fun a h => tda_up h
   have cg : DenCongr (TDA Nd L N (j + 1)) (GDen Nd L N (j + 1)) := ap.cg
   have argE : ∀ a ∈ args, TDA Nd L N j a := fun a ma => (hargs a ma).1
   rw [apply_head sX.static _ (ga_fun_only ap hX (m := m) (by omega))]
@@ -794,9 +799,9 @@ theorem group_apply_arity_law : ∃ B, ∀ m, B ≤ m → ∀ r,
   obtain ⟨r₀, H⟩ := ga_apply_ok (s := s) ap tf args hA hT
   refine ⟨K + 30, fun m hm r run => ?_⟩
   obtain ⟨-, -, -, only, facts⟩ := H m hm r run
-  rw [ga_sub ap tf (ga_top ap l.length (hx _ (by simp))) (by omega),
+  rw [ga_sub ap tf (ga_top l.length (hx _ (by simp))) (by omega),
     bp_true.mpr ((gsub_funs ap).mpr ⟨fun w f hw => absurd hw (only w f),
-      fun a g vg hin => (ga_funIn_top ap a l.length g).mpr (facts a g vg hin).1⟩)]
+      fun a g vg hin => (ga_funIn_top a l.length g).mpr (facts a g vg hin).1⟩)]
   rfl
 
 /-- A successful static application: the function is in the arrow from the arguments to the result. -/
@@ -815,7 +820,7 @@ theorem group_apply_subtype_law : ∃ B, ∀ m, B ≤ m → ∀ r,
   · exact ⟨K₁ + 30, fun m hm r run => absurd ⟨m, hm, r, run⟩ ex⟩
   obtain ⟨m₀, hm₀, r', run₀⟩ := ex
   obtain ⟨-, -, st₀, -⟩ := H₁ m₀ hm₀ r' run₀
-  have stl : ∀ a ∈ l, Static a := fun a ma => ap₁.static (ap₁.up (args₁ a ma).1)
+  have stl : ∀ a ∈ l, Static a := fun a ma => ap₁.static (tda_up (args₁ a ma).1)
   obtain ⟨k, -, fr⟩ := fun2_run l stl st₀
   obtain ⟨Nd, L, N, K, ap, tf, -, args, hA, hT, hx⟩ := group_apply_setup cn rn d cf hf cl hl
     [.map [(.atom "fun", .tuple #[.atom "union", .map [(.integer l.length, .tuple #[.integer k, Term.list l, r₀])]])]]
@@ -825,7 +830,7 @@ theorem group_apply_subtype_law : ∃ B, ∀ m, B ≤ m → ∀ r,
   obtain ⟨e₂, tr, -, only, facts⟩ := H₂ m (by omega) r run
   subst e₂
   refine ⟨_, fr m (by omega), ?_⟩
-  rw [ga_sub ap tf (ga_arrow ap l (fun a ma => (args a ma).1) tr k (hx _ (by simp))) (by omega),
+  rw [ga_sub ap tf (ga_arrow l (fun a ma => (args a ma).1) tr k (hx _ (by simp))) (by omega),
     bp_true.mpr ((gsub_funs ap).mpr ⟨fun w f hw => absurd hw (only w f),
       fun a g vg hin => (ga_funIn_arrow ap l (fun a ma => (args a ma).1) tr k a g).mpr (facts a g vg hin)⟩)]
   rfl
@@ -843,12 +848,12 @@ theorem group_apply_domain_law : ∃ B, ∀ m, B ≤ m →
     ∃ r, Elixir.Module.Types.Descr.«fun_apply/3» (D m) fn (Term.list l) s = .ok (.tuple #[.atom "ok", r]) := by
   have stl : ∀ a ∈ l, Static a := fun a ma => by
     obtain ⟨Nd, L, N, K, ap, -, -, args, -⟩ := group_apply_setup cn rn d cf hf cl hl []
-    exact ap.static (ap.up (args a ma).1)
+    exact ap.static (tda_up (args a ma).1)
   obtain ⟨k, -, fr⟩ := fun2_run l stl (Or.inl rfl)
   obtain ⟨Nd, L, N, K, ap, tf, sf, args, hA, hT, hx⟩ := group_apply_setup cn rn d cf hf cl hl
     [.map [(.atom "fun", .tuple #[.atom "union",
       .map [(.integer l.length, .tuple #[.integer k, Term.list l, .atom "term"])]])]]
-  have ta := ga_arrow ap l (fun a ma => (args a ma).1) (tda_term (d + 1)) k (hx _ (by simp))
+  have ta := ga_arrow l (fun a ma => (args a ma).1) (tda_term (d + 1)) k (hx _ (by simp))
   refine ⟨K + 30, fun m hm inh ne sub => ?_⟩
   simp only [Elixir.Module.Types.Descr.«term/0», pure, Except.pure, Lynx.Except.ok_bind, fr m (by omega),
     ga_sub ap tf ta (m := m) (by omega)] at sub
@@ -886,7 +891,7 @@ theorem group_apply_badfun_law : ∃ B, ∀ m, B ≤ m →
     Elixir.Module.Types.Descr.«fun_apply/3» (D m) fn (Term.list l) s = .ok (.atom "badfun") := by
   obtain ⟨Nd, L, N, K, ap, tf, sf, args, hA, hT, hx⟩ := group_apply_setup cn rn d cf hf cl hl
     [.map [(.atom "fun", funTopT)]]
-  have tt := ga_funTop ap (hx _ (by simp))
+  have tt := ga_funTop (Nd := Nd) (j := d + 1) (hx _ (by simp))
   refine ⟨K + 30, fun m hm inh bad => ?_⟩
   have inh := ga_inhabited ap (m := m) (by omega) l (fun a ma => (args a ma).1) inh
   have sub := ga_sub ap tf tt (m := m) (by omega)

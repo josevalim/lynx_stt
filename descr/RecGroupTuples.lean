@@ -150,6 +150,7 @@ theorem mapsOfG_one {b : Term} (hb : TDA Nd L N Dp (.map [(.atom "map", b)])) :
   · rw [GDen, gdw_denD _ _ _ (map_notin pk.gc _)]
     exact hw _
 
+omit pk in
 theorem sub_of_mapsG {A B : Term} {QA QB : MW GW → Prop} (hA : MapsOfG Nd L N Dp A QA) (hB : MapsOfG Nd L N Dp B QB)
     (h : ∀ w, QA w → QB w) : GSub Nd L N Dp A B := fun w hw => by
   obtain ⟨mw, hm⟩ := ptd_map _ (hA.2.1 w hw)
@@ -159,7 +160,7 @@ theorem sub_of_mapsG {A B : Term} {QA QB : MW GW → Prop} (hA : MapsOfG Nd L N 
 theorem sub_trueG {A B : Term} {QA QB : MW GW → Prop} (hA : MapsOfG Nd L N Dp A QA) (hB : MapsOfG Nd L N Dp B QB)
     (h : ∀ w, QA w → QB w) {m : Nat} (hm : K ≤ m) :
     Elixir.Module.Types.Descr.«subtype?/2» (D m) A B = .ok (.atom "true") := by
-  rw [g_sub2 pk hA.1 hB.1 hm, bp_true.mpr (sub_of_mapsG pk hA hB h)]; rfl
+  rw [g_sub2 pk hA.1 hB.1 hm, bp_true.mpr (sub_of_mapsG hA hB h)]; rfl
 
 end
 
@@ -563,23 +564,23 @@ theorem find?_filter_ne (q : MKey) (k : MKey) (ne : k ≠ q) : ∀ fs : List (MK
     by_cases h : e.1 = q
     · have : ¬e.1 = k := fun h' => ne (h'.symm.trans h)
       have hq : ¬q = k := fun h' => this (h.trans h')
-      simp [List.filter_cons, h, List.find?_cons, this, hq, find?_filter_ne q k ne fs]
-    · simp [List.filter_cons, h, List.find?_cons, find?_filter_ne q k ne fs]
+      simp [h, hq, find?_filter_ne q k ne fs]
+    · simp [h, List.find?_cons, find?_filter_ne q k ne fs]
 
 theorem find?_filter_eq (q : MKey) : ∀ fs : List (MKey × GVal),
     (fs.filter fun e => !decide (e.1 = q)).find? (fun e => decide (e.1 = q)) = none
   | [] => rfl
   | e :: fs => by
     by_cases h : e.1 = q
-    · simp [List.filter_cons, h, find?_filter_eq q fs]
-    · simp [List.filter_cons, h, List.find?_cons, find?_filter_eq q fs]
+    · simp [h, find?_filter_eq q fs]
+    · simp [h, find?_filter_eq q fs]
 
 theorem mwOf_filter (fs : List (MKey × GVal)) (q : MKey) :
     mwOf (fs.filter fun e => !decide (e.1 = q)) = fun k => if k = q then none else mwOf fs k := by
   funext k
   simp only [mwOf, gmw]
   by_cases e : k = q
-  · subst e; simp [find?_filter_eq]
+  · subst e; simp
   · simp [e, find?_filter_ne q k e]
 
 section
@@ -622,7 +623,7 @@ include pl
 
 theorem g_nonempty {C : Term} {Q : MW GW → Prop} (hC : MapsOfG Nd L N (d + 1) C Q) {M : Nat} (hM : K ≤ M)
     (r : (Elixir.Module.Types.Descr.«empty?/1» (D M) C >>= fun y => Erlang.erlang.«not/1» y) = .ok (.atom "true")) :
-    ∃ fs, ∃ hv : GVal.WF (.mp fs), Q (mwOf fs) := by
+    ∃ fs, ∃ _hv : GVal.WF (.mp fs), Q (mwOf fs) := by
   rw [g_empty1 pl.pk hC.1 hM, Lynx.Except.ok_bind] at r
   have : ∃ w, GDen Nd L N (d + 1) C w := Classical.byContradiction fun h => by
     rw [bp_true.mpr fun w hw => h ⟨w, hw⟩] at r
@@ -845,12 +846,12 @@ theorem checked_static {d : Dispatcher} {X : List (Term × Term)} (sD : mapLooku
   | error e => cases c <;> simp [h7, Lynx.Except.andAlso, boolAtom] at run
   | ok s =>
     cases c
-    · simp [h7, Lynx.Except.andAlso, boolAtom, Lynx.Except.guard, Erlang.erlang.«/=/2», pure, Except.pure] at run
+    · simp [h7, Lynx.Except.andAlso, boolAtom, Erlang.erlang.«/=/2», pure, Except.pure] at run
     · simp only [h7, Lynx.Except.andAlso, boolAtom, Lynx.Except.ok_bind, pure, Except.pure, ite_true] at run
       refine ⟨rfl, ?_⟩
       rcases guard_cases _ _ _ with e | e | e <;> rw [e] at run
       · exact run
-      · simp [Erlang.erlang.«/=/2», Lynx.Except.tryWith] at run
+      · simp [Erlang.erlang.«/=/2»] at run
       · cases run
 
 /-! The tuples of the types of a group. -/

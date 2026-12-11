@@ -2637,7 +2637,7 @@ theorem subtype_refl (d : Dispatcher) {a : Term} (h : a = .atom "term" ∨ ∃ X
     unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3»
     cases hx : mapLookup X (.atom "dynamic") <;>
       simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, any_key, Lynx.Except.andAlso, Erlang.erlang.«not/1»,
-        Erlang.erlang.«/=/2», Elixir.Module.Types.Descr.«subtype_static?/2», Erlang.erlang.«=:=/2»] <;>
+        Erlang.erlang.«/=/2»] <;>
       rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def] <;> simp [Erlang.erlang.«=:=/2»]
   rcases h with rfl | ⟨X, rfl⟩
   · rw [subtype_term_l term, subtype_term_r term]; exact maps T

@@ -112,7 +112,7 @@ theorem key_of_kindPB (d : Dispatcher) (k : String) {T : List (Term × Term)}
     (rT : Elixir.STTDescrProofsTest.«kind_type/1» d (.atom k) = .ok (.map T)) (ne : T ≠ []) :
     Elixir.STTDescrProofsTest.«key_type/2» d .nil (Term.list [.atom k]) = .ok (.map T) := by
   simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2»,
-    Elixir.Module.Types.Descr.«none/0», rT, Term.list,
+    Elixir.Module.Types.Descr.«none/0», rT,
     union_none_r _ (show Term.map T ≠ .atom "term" by simp) (map_ne_none ne)]
 
 /-- The type of the keys of a kind other than atoms, and its split, the same at every call depth from a bound on. -/
@@ -347,7 +347,7 @@ include pl sp sp' up tr mapC mono inF sub ops lift obT
 /-- The named keys of forcing a value, on the lines of a static map type of a group. -/
 theorem g_hkL_forcePB {v : Term} (hv : TDA Nd L N n v) (k : Nat) (hk : K₀ + K₀ + 3 + Kp + Kl + K + Kb ≤ k) :
     HkLUG Nd L N n Ty F M k (.tuple #[v, .atom "false"]) "force" := by
-  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift
+  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega

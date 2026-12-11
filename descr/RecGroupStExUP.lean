@@ -33,8 +33,8 @@ theorem named_step_exUP (d : Dispatcher) (dnf op req s₁ bld ov fo key : Term) 
     subst h₁
     exact ⟨_, rfl, _, _, _, _, _, Bool.true, rfl, rfl⟩
   · rcases hfo with rfl | rfl <;> rcases hreq with rfl | rfl <;>
-      simp [bind, Except.bind, Lynx.Except.andAlso, Lynx.Except.orElse, Lynx.Except.guard,
-        Lynx.Except.tryWith, Lynx.Term.isMember, Erlang.erlang.«not/1»] at h₁ ⊢ <;>
+      simp [bind, Except.bind, Lynx.Except.andAlso, Lynx.Except.orElse,
+        Lynx.Term.isMember, Erlang.erlang.«not/1»] at h₁ ⊢ <;>
       repeat' (split at h₁ <;> (try (cases h₁; done)) <;> (revert h₁; (try simp only [*]); intro h₁))
     all_goals
       first
@@ -192,7 +192,7 @@ theorem dnf_st_exUP (m : Nat) (bdd dnf Rk Ok neg Rd Od c : Term) {md : String} (
       rename_i _ v3 hv3
       split at hv3 <;> simp at hv3 <;> subst hv3
   all_goals
-    repeat' (split <;> (simp only [*, ↓reduceIte] at h₁) <;> (try (cases h₁; done)))
+    repeat' (split <;> (simp only [*] at h₁) <;> (try (cases h₁; done)))
   all_goals
     split at h₁ <;> try (cases h₁; done)
     rename_i _ n₁ N₁
@@ -224,7 +224,7 @@ theorem static_st_ex_neUP (m : Nat) (Z Rk Ok neg Rd Od c : Term) (hd : Z ≠ .at
   rw [Elixir.Module.Types.Descr.«map_update_static/5».eq_def] at h₁ ⊢
   generalize hDNF : Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (m + 2)) = DNF at h₁ ⊢
   simp only [bind, Except.bind, Lynx.Except.guard, Lynx.Except.tryWith] at h₁ ⊢
-  repeat' (split <;> (simp only [*, ↓reduceIte] at h₁) <;> (try (cases h₁; done)))
+  repeat' (split <;> (simp only [*] at h₁) <;> (try (cases h₁; done)))
   all_goals first
     | exact ⟨_, h₁, Or.inl rfl⟩
     | (obtain ⟨r₂, h₂, R⟩ := dnf_st_exUP m _ _ _ _ _ _ _ _ hmd (by rw [hDNF]; exact h₁)

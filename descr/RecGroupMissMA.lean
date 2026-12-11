@@ -101,6 +101,7 @@ theorem top_tdaMA (d : Nat) (h : HashD N (· ∈ L) gMapTop) : TDA Nd L N (d + 1
 
 include sp sp' up tr
 
+omit up tr in
 /-- The bridge between a map value of the class one up and the maps over `Ty`: on map values bridged to `w'`,
 `has_key/1` holds the maps with the key. -/
 theorem hk_denMA (a : String) {w : GW} {w' : MW GW} (hn : (gptW Tp Nd nodeExp w).1.1 = "map")
@@ -133,6 +134,7 @@ variable {Nd L : List Term} {N n K₀ : Nat} (pl : GPkgL Nd L N n K₀)
   (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
 include pl sp sp' up tr mapC mono inF sub ops lift obT fT fN
 
+omit sp sp' up tr mapC mono sub lift obT fT fN in
 /-- The holder of an atom in a static map type of a group, when it is a type of the group: a static map type holding
 the maps of the type with the key, fixed from a bound on. -/
 theorem g_holderMA {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
@@ -151,6 +153,7 @@ theorem g_holderMA {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
   rw [e] at tH
   exact ⟨C, e, DescrC.static (tda_succ_fields pl.pk.gc.shape tH), tH, rc', sc⟩
 
+omit mapC mono ops lift obT fT fN in
 /-- The maps of a holder: those of the type with the key; an empty holder means no map of the type has it. -/
 theorem hold_semMA {X Hs : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X)) {b : Term}
     (hb : mapLookup X (.atom "map") = some b) (tHs : TDA Nd L N (n + 1) (.map Hs)) (a : String)
@@ -198,6 +201,7 @@ theorem hold_semMA {X Hs : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X
       (by simp) (by simp)
     rw [← hp, tr tyH, TDen, gdw_map_iff sp'.gc, hn, hba, hfs ba (by simp)]
 
+omit sp' up tr mapC mono ops lift obT fT fN in
 /-- `holding/1` is a type of the group holding the maps with every atom. -/
 theorem g_holdingMA (hTop : HashD N (· ∈ L) gMapTop) {m : Nat} (hm : K₀ + K + 3 ≤ m) (A : List String)
     (hO : ∀ a ∈ A, HashD N (· ∈ L) (hkMA a)) :
@@ -222,6 +226,7 @@ theorem g_holdingMA (hTop : HashD N (· ∈ L) gMapTop) {m : Nat} (hm : K₀ + K
       simp only [List.mem_cons, forall_eq_or_imp]
       exact ⟨fun ⟨h1, h2, h3⟩ => ⟨h2, h1, h3⟩, fun ⟨h2, h1, h3⟩ => ⟨h1, h2, h3⟩⟩
 
+omit fT fN in
 /-- `updates/3` on a static map type of a group holding only maps, whose holders are types of the group: the maps
 with an atom of the list set to a value of the type, where some map of the type had it. -/
 theorem g_updatesMA {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
@@ -248,9 +253,9 @@ theorem g_updatesMA {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
   | cons a A ih =>
     obtain ⟨U', rU', tU', oU', sU'⟩ := ih (fun a' m' => hO a' (List.mem_cons_of_mem _ m'))
       (fun a' m' => hH a' (List.mem_cons_of_mem _ m')) (fun a' m' => hMH a' (List.mem_cons_of_mem _ m'))
-    obtain ⟨Hs, eH, sHs, tHs, rc, sc⟩ := g_holderMA pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hX sD h0 a
+    obtain ⟨Hs, eH, sHs, tHs, rc, sc⟩ := g_holderMA pl inF ops hX sD h0 a
       (hO a List.mem_cons_self) (hH a List.mem_cons_self)
-    obtain ⟨hE, hF⟩ := hold_semMA pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hX hb tHs a
+    obtain ⟨hE, hF⟩ := hold_semMA pl sp sp' up tr inF sub hX hb tHs a
       (hO a List.mem_cons_self) sc
     have tyHs : Ty (.map Hs) := sub (inF tHs)
     have tyX : Ty (.map X) := sub (inF hX)
@@ -311,6 +316,7 @@ theorem g_updatesMA {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
           · exact Or.inl ⟨p, some x, x, rfl, h⟩
           · exact Or.inr ⟨a', ma, p, x, h⟩
 
+omit fT fN in
 /-- `updated/4` on a static map type of a group holding only maps, whose holders are types of the group: the maps the
 update of the atoms with `:keep` or `:reject` gives. -/
 theorem g_updatedMA {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
@@ -327,13 +333,13 @@ theorem g_updatedMA {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
       ∀ w w', (gptW Tp Nd nodeExp w).1.1 = "map" → BrMA Nd Ty Tp w w' →
         (TDen Nd Tp U w ↔
           ∃ a ∈ A, KeepSemM (TDen Nd Ty) (fun u => denMF Ty (TDen Nd Ty) b u = Bool.true) v keep a w') := by
-  obtain ⟨U, rU, tU, oU, sU⟩ := g_updatesMA pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hX sD only hb hv sv h0
+  obtain ⟨U, rU, tU, oU, sU⟩ := g_updatesMA pl sp sp' up tr mapC mono inF sub ops lift obT hX sD only hb hv sv h0
     hm A hO hH hMH
   cases keep
   · refine ⟨U, by simpa [Elixir.STTDescrProofsTest.«updated/4», modeT] using rU, tU, oU, fun w w' hn br => ?_⟩
     rw [sU w w' hn br]
     simp [KeepSemM]
-  · obtain ⟨H, rH, tH, sH⟩ := g_holdingMA pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hTop (m := m) (by omega)
+  · obtain ⟨H, rH, tH, sH⟩ := g_holdingMA pl sp inF sub hTop (m := m) (by omega)
       A hO
     obtain ⟨c, hc, rc, sc⟩ := (ops [] 0 h0).opt_diffU (inF hX) (inF tH)
     obtain ⟨u, tu, ru, su⟩ := eld_union sp'.gc tU (up (sub hc))
@@ -351,7 +357,7 @@ theorem g_updatedMA {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
       have eT : TDen Nd Ty gMapTop w := (tr (sub (inF (top_tdaMA (Nd := Nd) n hTop))) w).mpr
         ((tden_mapTop sp'.gc w).mpr hn)
       have eO : ∀ a, HashD N (· ∈ L) (hkMA a) → (TDen Nd Ty (hkMA a) w ↔ ∃ x, w' (.atom a) = some x) := fun a ha =>
-        (tr (sub (inF (hk_tdaMA (Nd := Nd) n a ha))) w).trans (hk_denMA sp sp' up tr a hn br)
+        (tr (sub (inF (hk_tdaMA (Nd := Nd) n a ha))) w).trans (hk_denMA sp sp' a hn br)
       have scw : TDen Nd Ty c w ↔ TDen Nd Ty (.map X) w ∧ ¬TDen Nd Ty H w := sc w
       have shw : TDen Nd Ty H w ↔ TDen Nd Ty gMapTop w ∧ ∀ a ∈ A, TDen Nd Ty (hkMA a) w := sH w
       rw [TDen, su, ← TDen, ← TDen, sU w w' hn br, ← tr (sub hc) w, scw, eX, shw]
@@ -401,7 +407,7 @@ theorem g_update_okMA {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X
       .ok (splitT (rk.map Term.atom) neg (Ds.map Term.atom))) :
     ∃ r, Elixir.Module.Types.Descr.«map_update/5» (D m) (.map X) key v (modeT keep) (.atom "true") = .ok r ∧
       (r = .atom "badmap" → ¬MOnlyT Nd Tp X) := by
-  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift
+  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -420,10 +426,10 @@ theorem g_update_okMA {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
   have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
   have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)
@@ -669,8 +675,8 @@ theorem g_update_missing_atomsMA {node : Term} (cn : Canonical node) (rn : «rec
   have hlk : ∀ a, lk a = Bool.true ↔
       ∃ w, denMF (TDA Nd L N (Bz + n + 1)) (TDen Nd Ty) b w = Bool.true ∧ w (.atom a) = none := fun a => by
     simp [lk]
-  refine ⟨_, run₁, Or.inr ⟨lk, g_lackingKU pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX onlyX hb lk hlk
-    (m := m') (by omega) A, fun keep hne => ?_⟩⟩
+  refine ⟨_, run₁, Or.inr ⟨lk, g_lackingKU pl sp sp' up tr mapC inF sub tX onlyX hb lk hlk
+    (Kl := Kl) (m := m') (by omega) A, fun keep hne => ?_⟩⟩
   have vne : ∃ x, TDen Nd Ty value x := by
     rw [g_empty1T sp tyV (m := m' + 1) (by omega)] at hne
     by_cases h : ∀ w, ¬TDen Nd Ty value w
@@ -707,7 +713,7 @@ theorem g_update_missing_atomsMA {node : Term} (cn : Canonical node) (rn : «rec
         cases hb'
         exact ⟨hT', sT'⟩
     -- The updated maps, by `map_update/5` and by `updated/4`.
-    obtain ⟨U, rU, tU, oU, sU⟩ := g_updatedMA pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX sD onlyX hb tyV
+    obtain ⟨U, rU, tU, oU, sU⟩ := g_updatedMA pl sp sp' up tr mapC mono inF sub ops lift obT tX sD onlyX hb tyV
       svV (by omega) (m := m') (by omega) hTop A hO tH (fun a ma Hs b' e hb' => by have := hM₆ a ma Hs b' e hb'; omega) keep
     obtain ⟨Dm, hDm, mY⟩ : ∃ Dm : List String, (∀ d, d ∈ Dm ↔ d ∈ ([] : List String) ∧ (keep = Bool.true ∨
         KindHeld (fun u => denMF Ty (TDen Nd Ty) b u = Bool.true) d)) ∧

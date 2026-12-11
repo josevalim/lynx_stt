@@ -106,6 +106,7 @@ variable {Nd L : List Term} {N J KJ : Nat} (plJ : GPkgL Nd L N J KJ) {Fn Ty : Te
   (lift : ∀ {x}, TDA Nd L N (J + 1) x → ∀ w, GDen Nd L N (J + 1) x w ↔ TDen Nd Ty x w)
 include plJ sp mono fT fN inF sub cg ops lift
 
+omit plJ in
 /-- A gradual update returning the old values at a first split, and the static update returning them at a second split
 on its dynamic part, whose dynamic puts hold the first's: the upper bound of the first is a subtype of the second. -/
 theorem g_gupd_upper2_rtUL {X : List (Term × Term)} {Dy value rS Sd fs rd rd₂ Sd₂ : Term}
@@ -208,7 +209,7 @@ theorem g_gupd_upper2_rtUL {X : List (Term × Term)} {Dy value rS Sd fs rd rd₂
     · cases e'
     · cases e'; exact h
   obtain ⟨Yd₂, fd₂, e₂, rfl, tY₂, -⟩ := g_supd_rtUL sB f₂ dd₂ hd₂ run₂
-  exact subT_trueGK plJ sp mono fT fN inF sub cg ops lift (sub uc) (sub (inF tY₂)) (by omega) fun w hw =>
+  exact subT_trueGK sp (sub uc) (sub (inF tY₂)) (by omega) fun w hw =>
     (lift tY₂ w).mp (inD Yd' fd Yd₂ fd₂ e e₂ w ((lift tYd w).mpr (semR w hw)))
 
 end
@@ -260,7 +261,7 @@ theorem g_supd_upper2_rtUL {node : Term} (cn : Canonical node) (rn : «recursive
   obtain ⟨Yd₁, fd₁, e₁, rfl, tY₁, sY₁⟩ := g_supd_rtUL sB f₁ po.one.dd (runD₁ (k + 2) (by omega)) run
   refine ⟨.map Yd₁, ub_staticGP (Or.inr ⟨Yd₁, rfl, sY₁⟩) _, fun {T' R' er'} run₂ => ?_⟩
   obtain ⟨Yd₂, fd₂, e₂, rfl, tY₂, -⟩ := g_supd_rtUL sB f₂ po.two.dd (runD₂ (k + 2) (by omega)) run₂
-  exact subT_trueGK plJ sp mono fT fN inF sub cg ops lift (sub (inF tY₁)) (sub (inF tY₂)) (by omega) fun w hw =>
+  exact subT_trueGK sp (sub (inF tY₁)) (sub (inF tY₂)) (by omega) fun w hw =>
     (lift tY₂ w).mp (po.inD Yd₁ fd₁ Yd₂ fd₂ e₁ e₂ w ((lift tY₁ w).mpr hw))
 
 /-- The gradual forced update returning the old values at a first split and the static one at a second split on the
@@ -302,7 +303,7 @@ theorem g_gupd_upper2_run_rtUL {node : Term} (cn : Canonical node) (rn : «recur
   refine ⟨B₀ + KJ + Kl + K + 3, fun m hm => ⟨fun A mA => ?_, fun {T R er} run => ?_⟩⟩
   · have tA := (arrows_static_tda cn mt (d + 1) (hE A mA) (cE A mA) (hxE _ (List.mem_map_of_mem mA))).1
     exact map_onlyGP plJ (tda_mono (by omega) tA) (m := m) (by omega)
-  · exact g_gupd_upper2_rtUL plJ sp mono fT fN inF sub cg ops lift hD po.one.tD po.one.shD po.one.eS po.one.tSd
+  · exact g_gupd_upper2_rtUL sp mono fT fN inF sub cg ops lift hD po.one.tD po.one.shD po.one.eS po.one.tSd
       po.one.sSd po.one.dd po.two.dd po.inD f₁ f₂ (m := m) (by omega) (runS₁ m (by omega)) (runD₁ m (by omega))
       (runD₂ m (by omega)) run
 

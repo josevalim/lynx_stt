@@ -342,7 +342,7 @@ variable {Ty : Term → Prop} {K Ke : Nat} (gc : GClass Fn Nd Ty exp K) (ef : Op
   (hKe : K + 3 ≤ Ke) (inty : ∀ {a}, Ein a → Ty a)
 include gc ef hKe inty
 
-omit ef hKe inty in
+omit ef hKe inty ft in
 theorem xc_unfT {a : Term} (ha : XC Fn Nd Ein a) (tya : Ty a) :
     ∃ A, (∀ m, 3 ≤ m → Unf (D m) a A) ∧ DescrC Fn (TField Ein) (LF Ein) (MField Ein) A ∧
       (∀ w, gdw Ty Nd exp a w ↔ gdw Ty Nd exp (.map A) w) := by
@@ -351,6 +351,7 @@ theorem xc_unfT {a : Term} (ha : XC Fn Nd Ein a) (tya : Ty a) :
   obtain rfl := unf_det (uA' 3 (Nat.le_refl _)) (uA 3 (Nat.le_refl _))
   exact ⟨A', uA, sA, eA⟩
 
+omit ft in
 /-- Optimized intersections of types whose literals hold elements whose optimized intersections run at every seen
 set. -/
 theorem xc_opt_inter (tin : Ein (.atom "term")) (nin : Ein (.map []))
@@ -367,8 +368,8 @@ theorem xc_opt_inter (tin : Ein (.atom "term")) (nin : Ein (.map []))
   by_cases tb : b = .atom "term"
   · subst tb
     exact ⟨a, Or.inl tya, opt_inter_term_r _ _ _, fun w => ⟨fun h => ⟨h, tt w⟩, fun h => h.1⟩⟩
-  obtain ⟨A, uA, sA, eA⟩ := xc_unfT g no mfx gc.ftop e0in gc ha tya
-  obtain ⟨B, uB, sB, eB⟩ := xc_unfT g no mfx gc.ftop e0in gc hb tyb
+  obtain ⟨A, uA, sA, eA⟩ := xc_unfT g no mfx e0in gc ha tya
+  obtain ⟨B, uB, sB, eB⟩ := xc_unfT g no mfx e0in gc hb tyb
   obtain ⟨n, rfl, hn⟩ := succ_of_le (show Ke + 4 + 1 ≤ m by omega)
   obtain ⟨I, run, look, keysI⟩ := opt_inter_lookup n A B (.map S) sA.static sB.static (fun q x y hx hy => by
     obtain ⟨name, -, rfl⟩ := sA.keys q (by simp [hx])
@@ -385,6 +386,7 @@ theorem xc_opt_inter (tin : Ein (.atom "term")) (nin : Ein (.map []))
   · rw [unf_opt_inter _ (uA _ (by omega)) (uB _ (by omega)) ta tb]; exact run
   · rw [eA, eB, gdw_map_iff gc, gdw_map_iff gc, gdw_map_iff gc, semI _ _ (gptW _ _ _ w).2.2, Bool.and_eq_true]
 
+omit ft in
 /-- Optimized intersections of types whose literals hold elements whose optimized intersections run at every seen
 set, the same at every call depth. -/
 theorem xc_opt_interU (tin : Ein (.atom "term")) (nin : Ein (.map []))
@@ -392,12 +394,12 @@ theorem xc_opt_interU (tin : Ein (.atom "term")) (nin : Ein (.map []))
     (tya : Ty a) (tyb : Ty b) (S : List (Term × Term)) :
     ∃ c, ResC Fn Ty c ∧ (∀ m, Ke + 5 ≤ m → Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map S) = .ok c) ∧
       ∀ w, gdw Ty Nd exp c w ↔ gdw Ty Nd exp a w ∧ gdw Ty Nd exp b w := by
-  obtain ⟨c, hc, run₀, sem⟩ := xc_opt_inter g no mfx ft e0in gc ef hKe inty tin nin oi ha hb tya tyb S (Nat.le_refl _)
+  obtain ⟨c, hc, run₀, sem⟩ := xc_opt_inter g no mfx e0in gc ef hKe inty tin nin oi ha hb tya tyb S (Nat.le_refl _)
   refine ⟨c, hc, fun m hm => ?_, sem⟩
   rw [← run₀]
   have hK := gc.hK
-  obtain ⟨A, uA, sA, -⟩ := xc_unfT g no mfx gc.ftop e0in gc ha tya
-  obtain ⟨B, uB, sB, -⟩ := xc_unfT g no mfx gc.ftop e0in gc hb tyb
+  obtain ⟨A, uA, sA, -⟩ := xc_unfT g no mfx e0in gc ha tya
+  obtain ⟨B, uB, sB, -⟩ := xc_unfT g no mfx e0in gc hb tyb
   let gf : Term → Term → Term → Term := fun q x y =>
     match Elixir.Module.Types.Descr.«opt_intersection/4» (D (Ke + 3)) q x y (.map S) with
     | .ok w => w | .error _ => .nil
@@ -408,6 +410,7 @@ theorem xc_opt_interU (tin : Ein (.atom "term")) (nin : Ein (.map []))
   rw [r k hk]
   simp [gf, r (Ke + 3) (Nat.le_refl _)]
 
+omit ft in
 /-- Optimized unions of types whose literals hold elements whose optimized unions run at every seen set, and which
 fuse. -/
 theorem xc_opt_union (fu : FuseAt Ein Ty GW (gdw Ty Nd exp) Ke)
@@ -434,8 +437,8 @@ theorem xc_opt_union (fu : FuseAt Ein Ty GW (gdw Ty Nd exp) Ke)
     subst e
     exact ⟨a, Or.inl tya, opt_union_none_r _ ta tb na nb,
       fun w => ⟨Or.inl, fun h => h.elim id (fun h' => absurd h' (gdw_none gc w))⟩⟩
-  obtain ⟨A, uA, sA, eA⟩ := xc_unfT g no mfx gc.ftop e0in gc ha tya
-  obtain ⟨B, uB, sB, eB⟩ := xc_unfT g no mfx gc.ftop e0in gc hb tyb
+  obtain ⟨A, uA, sA, eA⟩ := xc_unfT g no mfx e0in gc ha tya
+  obtain ⟨B, uB, sB, eB⟩ := xc_unfT g no mfx e0in gc hb tyb
   obtain ⟨n, rfl, hn⟩ := succ_of_le (show Ke + 4 + 1 ≤ m by omega)
   obtain ⟨U, run, look, keysU⟩ := opt_merge_lookup n A B (.map S) (fun q x y hx hy => by
     obtain ⟨name, -, rfl⟩ := sA.keys q (by simp [hx])
@@ -451,6 +454,7 @@ theorem xc_opt_union (fu : FuseAt Ein Ty GW (gdw Ty Nd exp) Ke)
   · rw [unf_opt_union _ (uA _ (by omega)) (uB _ (by omega)) ta tb na nb sA.static sB.static]; exact run
   · rw [eA, eB, gdw_map_iff gc, gdw_map_iff gc, gdw_map_iff gc, semU _ _ (gptW _ _ _ w).2.2, Bool.or_eq_true]
 
+omit ft in
 /-- Optimized unions of types whose literals hold elements whose optimized unions run at every seen set, and which
 fuse, the same at every call depth. -/
 theorem xc_opt_unionU (fu : FuseAt Ein Ty GW (gdw Ty Nd exp) Ke)
@@ -458,12 +462,12 @@ theorem xc_opt_unionU (fu : FuseAt Ein Ty GW (gdw Ty Nd exp) Ke)
     (tya : Ty a) (tyb : Ty b) (S : List (Term × Term)) :
     ∃ c, ResC Fn Ty c ∧ (∀ m, Ke + 5 ≤ m → Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c) ∧
       ∀ w, gdw Ty Nd exp c w ↔ gdw Ty Nd exp a w ∨ gdw Ty Nd exp b w := by
-  obtain ⟨c, hc, run₀, sem⟩ := xc_opt_union g no mfx ft e0in gc ef hKe inty fu ou ha hb tya tyb S (Nat.le_refl _)
+  obtain ⟨c, hc, run₀, sem⟩ := xc_opt_union g no mfx e0in gc ef hKe inty fu ou ha hb tya tyb S (Nat.le_refl _)
   refine ⟨c, hc, fun m hm => ?_, sem⟩
   rw [← run₀]
   have hK := gc.hK
-  obtain ⟨A, uA, sA, -⟩ := xc_unfT g no mfx gc.ftop e0in gc ha tya
-  obtain ⟨B, uB, sB, -⟩ := xc_unfT g no mfx gc.ftop e0in gc hb tyb
+  obtain ⟨A, uA, sA, -⟩ := xc_unfT g no mfx e0in gc ha tya
+  obtain ⟨B, uB, sB, -⟩ := xc_unfT g no mfx e0in gc hb tyb
   let gf : Term → Term → Term → Term := fun q x y =>
     match Elixir.Module.Types.Descr.«opt_union/4» (D (Ke + 3)) q x y (.map S) with
     | .ok w => w | .error _ => .nil
@@ -512,7 +516,7 @@ variable {Ty Tm : Term → Prop} {K Ke : Nat} (gc : GClass Fn Nd Ty exp K) (ef :
   (tmty : ∀ {a}, Tm a → Ty a)
 include gc ef hKe inty efm inm tmty
 
-omit ef hKe inty efm inm tmty in
+omit ef hKe inty efm inm tmty ft in
 theorem xc2_unfT {a : Term} (ha : XC2 Fn Nd Ein Em a) (tya : Ty a) :
     ∃ A, (∀ m, 3 ≤ m → Unf (D m) a A) ∧ DescrC Fn (TField Ein) (LF Ein) (MField Em) A ∧
       (∀ w, gdw Ty Nd exp a w ↔ gdw Ty Nd exp (.map A) w) := by
@@ -521,6 +525,7 @@ theorem xc2_unfT {a : Term} (ha : XC2 Fn Nd Ein Em a) (tya : Ty a) :
   obtain rfl := unf_det (uA' 3 (Nat.le_refl _)) (uA 3 (Nat.le_refl _))
   exact ⟨A', uA, sA, eA⟩
 
+omit ft in
 /-- Optimized intersections of types whose tuple and list literals hold elements of `Ein` and whose map literals hold
 elements of `Em`, whose optimized intersections run at every seen set. -/
 theorem xc_opt_inter2 (tinm : Em (.atom "term")) (ninm : Em (.map []))
@@ -537,8 +542,8 @@ theorem xc_opt_inter2 (tinm : Em (.atom "term")) (ninm : Em (.map []))
   by_cases tb : b = .atom "term"
   · subst tb
     exact ⟨a, Or.inl tya, opt_inter_term_r _ _ _, fun w => ⟨fun h => ⟨h, tt w⟩, fun h => h.1⟩⟩
-  obtain ⟨A, uA, sA, eA⟩ := xc2_unfT g no mfx gc.ftop e0in gc ha tya
-  obtain ⟨B, uB, sB, eB⟩ := xc2_unfT g no mfx gc.ftop e0in gc hb tyb
+  obtain ⟨A, uA, sA, eA⟩ := xc2_unfT g no mfx e0in gc ha tya
+  obtain ⟨B, uB, sB, eB⟩ := xc2_unfT g no mfx e0in gc hb tyb
   obtain ⟨n, rfl, hn⟩ := succ_of_le (show Ke + 4 + 1 ≤ m by omega)
   obtain ⟨I, run, look, keysI⟩ := opt_inter_lookup n A B (.map S) sA.static sB.static (fun q x y hx hy => by
     obtain ⟨name, -, rfl⟩ := sA.keys q (by simp [hx])
@@ -555,6 +560,7 @@ theorem xc_opt_inter2 (tinm : Em (.atom "term")) (ninm : Em (.map []))
   · rw [unf_opt_inter _ (uA _ (by omega)) (uB _ (by omega)) ta tb]; exact run
   · rw [eA, eB, gdw_map_iff gc, gdw_map_iff gc, gdw_map_iff gc, semI _ _ (gptW _ _ _ w).2.2, Bool.and_eq_true]
 
+omit ft in
 /-- Optimized intersections of types whose tuple and list literals hold elements of `Ein` and whose map literals hold
 elements of `Em`, whose optimized intersections run at every seen set, the same at every call depth. -/
 theorem xc_opt_inter2U (tinm : Em (.atom "term")) (ninm : Em (.map []))
@@ -564,13 +570,13 @@ theorem xc_opt_inter2U (tinm : Em (.atom "term")) (ninm : Em (.map []))
     ∃ c, ResC2 Fn Ty Tm c ∧
       (∀ m, Ke + 5 ≤ m → Elixir.Module.Types.Descr.«opt_intersection/3» (D m) a b (.map S) = .ok c) ∧
       ∀ w, gdw Ty Nd exp c w ↔ gdw Ty Nd exp a w ∧ gdw Ty Nd exp b w := by
-  obtain ⟨c, hc, run₀, sem⟩ := xc_opt_inter2 g no mfx ft e0in gc ef hKe inty efm inm tmty tinm ninm oi oim ha hb
+  obtain ⟨c, hc, run₀, sem⟩ := xc_opt_inter2 g no mfx e0in gc ef hKe inty efm inm tmty tinm ninm oi oim ha hb
     tya tyb S (Nat.le_refl _)
   refine ⟨c, hc, fun m hm => ?_, sem⟩
   rw [← run₀]
   have hK := gc.hK
-  obtain ⟨A, uA, sA, -⟩ := xc2_unfT g no mfx gc.ftop e0in gc ha tya
-  obtain ⟨B, uB, sB, -⟩ := xc2_unfT g no mfx gc.ftop e0in gc hb tyb
+  obtain ⟨A, uA, sA, -⟩ := xc2_unfT g no mfx e0in gc ha tya
+  obtain ⟨B, uB, sB, -⟩ := xc2_unfT g no mfx e0in gc hb tyb
   let gf : Term → Term → Term → Term := fun q x y =>
     match Elixir.Module.Types.Descr.«opt_intersection/4» (D (Ke + 3)) q x y (.map S) with
     | .ok w => w | .error _ => .nil
@@ -582,6 +588,7 @@ theorem xc_opt_inter2U (tinm : Em (.atom "term")) (ninm : Em (.map []))
   rw [r k hk]
   simp [gf, r (Ke + 3) (Nat.le_refl _)]
 
+omit ft in
 /-- Optimized unions of types whose tuple and list literals hold elements of `Ein` and whose map literals hold
 elements of `Em`, whose optimized unions run at every seen set, and which fuse. -/
 theorem xc_opt_union2 (fu : FuseAt Ein Ty GW (gdw Ty Nd exp) Ke)
@@ -608,8 +615,8 @@ theorem xc_opt_union2 (fu : FuseAt Ein Ty GW (gdw Ty Nd exp) Ke)
     subst e
     exact ⟨a, Or.inl tya, opt_union_none_r _ ta tb na nb,
       fun w => ⟨Or.inl, fun h => h.elim id (fun h' => absurd h' (gdw_none gc w))⟩⟩
-  obtain ⟨A, uA, sA, eA⟩ := xc2_unfT g no mfx gc.ftop e0in gc ha tya
-  obtain ⟨B, uB, sB, eB⟩ := xc2_unfT g no mfx gc.ftop e0in gc hb tyb
+  obtain ⟨A, uA, sA, eA⟩ := xc2_unfT g no mfx e0in gc ha tya
+  obtain ⟨B, uB, sB, eB⟩ := xc2_unfT g no mfx e0in gc hb tyb
   obtain ⟨n, rfl, hn⟩ := succ_of_le (show Ke + 4 + 1 ≤ m by omega)
   obtain ⟨U, run, look, keysU⟩ := opt_merge_lookup n A B (.map S) (fun q x y hx hy => by
     obtain ⟨name, -, rfl⟩ := sA.keys q (by simp [hx])
@@ -626,6 +633,7 @@ theorem xc_opt_union2 (fu : FuseAt Ein Ty GW (gdw Ty Nd exp) Ke)
   · rw [unf_opt_union _ (uA _ (by omega)) (uB _ (by omega)) ta tb na nb sA.static sB.static]; exact run
   · rw [eA, eB, gdw_map_iff gc, gdw_map_iff gc, gdw_map_iff gc, semU _ _ (gptW _ _ _ w).2.2, Bool.or_eq_true]
 
+omit ft in
 /-- Optimized unions of types whose tuple and list literals hold elements of `Ein` and whose map literals hold
 elements of `Em`, whose optimized unions run at every seen set, and which fuse, the same at every call depth. -/
 theorem xc_opt_union2U (fu : FuseAt Ein Ty GW (gdw Ty Nd exp) Ke)
@@ -634,13 +642,13 @@ theorem xc_opt_union2U (fu : FuseAt Ein Ty GW (gdw Ty Nd exp) Ke)
     (S : List (Term × Term)) :
     ∃ c, ResC2 Fn Ty Tm c ∧ (∀ m, Ke + 5 ≤ m → Elixir.Module.Types.Descr.«opt_union/3» (D m) a b (.map S) = .ok c) ∧
       ∀ w, gdw Ty Nd exp c w ↔ gdw Ty Nd exp a w ∨ gdw Ty Nd exp b w := by
-  obtain ⟨c, hc, run₀, sem⟩ := xc_opt_union2 g no mfx ft e0in gc ef hKe inty efm inm tmty fu oum ha hb tya tyb S
+  obtain ⟨c, hc, run₀, sem⟩ := xc_opt_union2 g no mfx e0in gc ef hKe inty efm inm tmty fu oum ha hb tya tyb S
     (Nat.le_refl _)
   refine ⟨c, hc, fun m hm => ?_, sem⟩
   rw [← run₀]
   have hK := gc.hK
-  obtain ⟨A, uA, sA, -⟩ := xc2_unfT g no mfx gc.ftop e0in gc ha tya
-  obtain ⟨B, uB, sB, -⟩ := xc2_unfT g no mfx gc.ftop e0in gc hb tyb
+  obtain ⟨A, uA, sA, -⟩ := xc2_unfT g no mfx e0in gc ha tya
+  obtain ⟨B, uB, sB, -⟩ := xc2_unfT g no mfx e0in gc hb tyb
   let gf : Term → Term → Term → Term := fun q x y =>
     match Elixir.Module.Types.Descr.«opt_union/4» (D (Ke + 3)) q x y (.map S) with
     | .ok w => w | .error _ => .nil
@@ -687,7 +695,7 @@ theorem inter_level2 {Ein Em Tm X Ty Ty' : Term → Prop} {K K' Ke : Nat} (e0in 
     have ef := ef0.mono (Nat.le_max_right Ke (K + 15))
     have oi' := fun S => (oi S).restrict id id id (Nat.le_max_left Ke (K + 15))
     have oim' := fun S => (oim S).restrict id id id (Nat.le_max_left Ke (K + 15))
-    obtain ⟨c, hc, run, sem⟩ := xc_opt_inter2U g no mfx gc.ftop e0in gc ef (by omega) inty (mkm ef) inm tmty tinm ninm oi' oim'
+    obtain ⟨c, hc, run, sem⟩ := xc_opt_inter2U g no mfx e0in gc ef (by omega) inty (mkm ef) inm tmty tinm ninm oi' oim'
       (hX pa).1 (hX pb).1 (hX pa).2 (hX pb).2 S
     refine ⟨c, (resc2_up gc gc' sub tmty mapIn hc).1, run, fun w => ?_⟩
     rw [(resc2_up gc gc' sub tmty mapIn hc).2, sem, gdw_transferA gc gc' sub (hX pa).2 w,
@@ -707,7 +715,7 @@ theorem union_level2 {Ein Em Tm X Ty Ty' : Term → Prop} {K K' Ke : Nat} (e0in 
   opt_unionU := fun {a b} pa pb => by
     have ef := ef0.mono (Nat.le_max_right Ke (K + 15))
     have oum' := fun S => (oum S).restrict id id id (Nat.le_max_left Ke (K + 15))
-    obtain ⟨c, hc, run, sem⟩ := xc_opt_union2U g no mfx gc.ftop e0in gc ef (by omega) inty (mkm ef) inm tmty
+    obtain ⟨c, hc, run, sem⟩ := xc_opt_union2U g no mfx e0in gc ef (by omega) inty (mkm ef) inm tmty
       (fu.restrict id (Nat.le_max_left Ke (K + 15))) oum' (hX pa).1 (hX pb).1 (hX pa).2 (hX pb).2 S
     refine ⟨c, (resc2_up gc gc' sub tmty mapIn hc).1, run, fun w => ?_⟩
     rw [(resc2_up gc gc' sub tmty mapIn hc).2, sem, gdw_transferA gc gc' sub (hX pa).2 w,
@@ -840,7 +848,7 @@ theorem inter_level {Ein X : Term → Prop} {C K K' Ke : Nat} (e0in : ∀ {a}, E
   opt_interU := fun {a b} pa pb => by
     have ef := (fo.ob g no hC gc).mono (Nat.le_max_right Ke (K + 15))
     have oi' := fun S => (oi S).restrict id id id (Nat.le_max_left Ke (K + 15))
-    obtain ⟨c, hc, run, sem⟩ := xc_opt_interU g no mfx gc.ftop e0in gc ef (by omega) inty tin nin oi' (hX pa).1
+    obtain ⟨c, hc, run, sem⟩ := xc_opt_interU g no mfx e0in gc ef (by omega) inty tin nin oi' (hX pa).1
       (hX pb).1 (hX pa).2 (hX pb).2 S
     have sub : ∀ {x}, TD Fn Nd L N C x → TD Fn Nd L N (C + 1) x := fun h => Or.inl h
     refine ⟨c, (resc_up gc gc' hc).1, run, fun w => ?_⟩
@@ -857,7 +865,7 @@ theorem union_level {Ein X : Term → Prop} {C K K' Ke : Nat} (e0in : ∀ {a}, E
   opt_unionU := fun {a b} pa pb => by
     have ef := (fo.ob g no hC gc).mono (Nat.le_max_right Ke (K + 15))
     have ou' := fun S => (ou S).restrict id id id (Nat.le_max_left Ke (K + 15))
-    obtain ⟨c, hc, run, sem⟩ := xc_opt_unionU g no mfx gc.ftop e0in gc ef (by omega) inty
+    obtain ⟨c, hc, run, sem⟩ := xc_opt_unionU g no mfx e0in gc ef (by omega) inty
       (fu.restrict id (Nat.le_max_left Ke (K + 15))) ou' (hX pa).1 (hX pb).1 (hX pa).2 (hX pb).2 S
     have sub : ∀ {x}, TD Fn Nd L N C x → TD Fn Nd L N (C + 1) x := fun h => Or.inl h
     refine ⟨c, (resc_up gc gc' hc).1, run, fun w => ?_⟩
@@ -885,7 +893,7 @@ theorem td_opt_inter : ∀ d, ∃ B Ke, d + c₀ ≤ B ∧ ∀ S,
     obtain ⟨K, gc⟩ := fo.gc B₀ hB₀
     obtain ⟨K', gc'⟩ := fo.gc (B₀ + 1) (by omega)
     exact ⟨B₀ + 1, _, by omega, inter_level g no mfx fo (Ein := E0 Nd L N) id hB₀ gc gc' (fun h => e0_td h)
-      (e0_term g) e0_none (fun h => ⟨td0_xc h, td_mono (Nat.zero_le _) h⟩)
+      e0_term e0_none (fun h => ⟨td0_xc h, td_mono (Nat.zero_le _) h⟩)
       (fun S => (h₀ S).toI.restrict (fun h => e0_om h) (fun h => e0_om h) id (Nat.le_refl _))⟩
   | d + 1 => by
     obtain ⟨B, Ke, hB, ih⟩ := td_opt_inter d
@@ -921,6 +929,7 @@ variable {Fn : Term → Prop} {Nd L : List Term} {N : Nat} {exp : Term → Term}
   (ef : OptBase (TD Fn Nd L N B) GW (gdw (TD Fn Nd L N B) Nd exp) Ke) (hKe : K + 3 ≤ Ke) (hKe' : K' + 3 ≤ Ke)
 include gc gc' ef hKe hKe'
 
+omit hKe in
 /-- Fusing a type whose literals hold elements that fuse with a type one depth deeper gives up, or unites them into a
 type of that depth. -/
 theorem xc_fuse {Ein : Term → Prop} (inty : ∀ {a}, Ein a → TD Fn Nd L N B a)
@@ -1036,13 +1045,14 @@ theorem xc_fuse {Ein : Term → Prop} (inty : ∀ {a}, Ein a → TD Fn Nd L N B 
   · exact second
 
 
+omit hKe in
 /-- Fusing a type whose literals hold elements that fuse with a type one depth deeper gives up, or unites them into a
 type of that depth, the same at every call depth. -/
 theorem xc_fuseAt {Ein : Term → Prop} (inty : ∀ {a}, Ein a → TD Fn Nd L N B a)
     (fu : FuseAt Ein (TD Fn Nd L N B) GW (gdw (TD Fn Nd L N B) Nd exp) Ke) :
     FuseAt (XC Fn Nd Ein) (TD Fn Nd L N (B + 1)) GW (gdw (TD Fn Nd L N (B + 1)) Nd exp) Ke where
   fuseU := fun {a b} n ha hb _ => by
-    obtain ⟨r, run, out⟩ := xc_fuse gc gc' ef hKe hKe' inty fu n ha hb (Nat.le_refl _)
+    obtain ⟨r, run, out⟩ := xc_fuse gc gc' ef hKe' inty fu n ha hb (Nat.le_refl _)
     refine ⟨r, fun m hm => ?_, out⟩
     rw [← run]
     rcases ha with rfl | mn | ⟨X, rfl, sX⟩
@@ -1222,7 +1232,7 @@ theorem td_fuseAt : ∀ d C, d + c₀ ≤ C → ∃ Ke,
     obtain ⟨K, gc⟩ := fo.gc C (by omega)
     obtain ⟨K', gc'⟩ := fo.gc (C + 1) (by omega)
     have ef := fo.ob g no (by omega) gc
-    exact ⟨K + K' + 15, (xc_fuseAt gc gc' (ef.mono (by omega)) (by omega) (by omega) (Ein := E0 Nd L N)
+    exact ⟨K + K' + 15, (xc_fuseAt gc gc' (ef.mono (by omega)) (by omega) (Ein := E0 Nd L N)
       (fun h => e0_td h) (e0_fuseAt gc (Ke := K + K' + 15) (by omega) fun h => e0_td h)).restrict
       (fun h => td0_xc h) (Nat.le_refl _)⟩
   | d + 1, C, h => by
@@ -1231,7 +1241,7 @@ theorem td_fuseAt : ∀ d C, d + c₀ ≤ C → ∃ Ke,
     obtain ⟨K, gc⟩ := fo.gc (C' + 1) (by omega)
     obtain ⟨K', gc'⟩ := fo.gc (C' + 1 + 1) (by omega)
     have ef := fo.ob g no (by omega) gc
-    exact ⟨max Ke (K + K' + 15), (xc_fuseAt gc gc' (ef.mono (by omega)) (by omega) (by omega)
+    exact ⟨max Ke (K + K' + 15), (xc_fuseAt gc gc' (ef.mono (by omega)) (by omega)
       (Ein := TD Fn Nd L N d) (fun h => td_mono (by omega) h) (fu.restrict id (Nat.le_max_left _ _))).restrict
       (fun h => td_xc h) (Nat.le_refl _)⟩
 
@@ -2364,11 +2374,11 @@ literals, the literals of the difference hold elements of a level `c` and the di
 `c` and `t` only depending on `mx` and `my`, given the operations of the elements of the levels below `c` at the seen
 sets of the walk. -/
 theorem opt_map_diff_valC : ∀ mx my : Nat, ∃ c t, ∀ {E : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat}
-    (ef : OptBase E V den K) {F : Nat → Term → Prop} (inc : ∀ {i a}, F i a → E a)
-    (mono : ∀ {i a}, F i a → F (i + 1) a) (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
-    {x y : Term} (fx : MField (F 0) x) (fy : MField (F 0) y)
-    (lx : LitsLe mx x) (ly : LitsLe my y) (S : List (Term × Term))
-    (oe : OptSeen (LevelOpsC F V den K c) S "map_difference" (MField (F 0)) (MField (F 0))),
+    (_ef : OptBase E V den K) {F : Nat → Term → Prop} (_inc : ∀ {i a}, F i a → E a)
+    (_mono : ∀ {i a}, F i a → F (i + 1) a) (_fT : ∀ i, F i (.atom "term")) (_fN : ∀ i, F i (.map []))
+    {x y : Term} (_fx : MField (F 0) x) (_fy : MField (F 0) y)
+    (_lx : LitsLe mx x) (_ly : LitsLe my y) (S : List (Term × Term))
+    (_oe : OptSeen (LevelOpsC F V den K c) S "map_difference" (MField (F 0)) (MField (F 0))),
     ∃ w, (∀ n, K ≤ n → Elixir.Module.Types.Descr.«opt_map_difference/3» (D (n + 1)) x y (.map S) = .ok w) ∧
       LitsLe t w ∧
       (kept (.atom "map", w) = Bool.true →
@@ -2483,7 +2493,7 @@ theorem bdd_leafShape {ok : Term → Prop} {b : Term} (wb : Bdd ok b) :
 /-- BDDs under the deep invariant with literals in `L` have at most as many literals as `L`. -/
 theorem hashD_litsLe {N : Nat} {L : List Term} {ok : Term → Prop} {b : Term} (wb : Bdd ok b)
     (hb : HashD N (· ∈ L) b) : LitsLe L.length b :=
-  ⟨L, Nat.le_refl _, (bdd_hashD (bdd_leafShape wb) hb).mono fun t ht => lit_mem ht.1 ht.2⟩
+  ⟨L, Nat.le_refl _, (bdd_hashD (bdd_leafShape wb) hb).mono fun _t ht => lit_mem ht.1 ht.2⟩
 
 /-- Map fields under the deep invariant with literals in `L`. -/
 theorem hashD_mfield_lits {N : Nat} {L : List Term} {E : Term → Prop} {x : Term} (fx : MField E x)
@@ -2620,7 +2630,7 @@ map fields have at most `mx` literals. -/
 theorem xcl_unfT {mx : Nat} (hmx : L.length + 1 ≤ mx) {a : Term} (ha : XCL Fn Nd Ein mx a) (tya : Ty a) :
     ∃ A, (∀ m, 3 ≤ m → Unf (D m) a A) ∧ DescrC Fn (TField Ein) (LF Ein) (MFL Ein mx) A ∧
       (∀ w, gdw Ty Nd exp a w ↔ gdw Ty Nd exp (.map A) w) := by
-  obtain ⟨A, uA, sA, eA⟩ := xc_unfT g no mfx gc.ftop e0in gc ha.1 tya
+  obtain ⟨A, uA, sA, eA⟩ := xc_unfT g no mfx e0in gc ha.1 tya
   have lits : ∀ z, mapLookup A (.atom "map") = some z → LitsLe mx z := by
     intro z hz
     have fromOM : ∀ {a'}, OM Nd L N a' → (∀ m, 3 ≤ m → Unf (D m) a' A) → LitsLe mx z := fun {a'} h u => by
@@ -2999,7 +3009,7 @@ theorem tdn_gclass : ∀ n, ∃ K, GClass FunTop Nd (TDN Nd L N n) exp K := by
   -- unfoldings and shapes of the elements, by depth
   cases n with
   | zero =>
-    have et : E0 Nd L N (.atom "term") := e0_term g
+    have et : E0 Nd L N (.atom "term") := e0_term
     have sh := fun {a} (h : E0 Nd L N a) => e0_shape no h
     have unf : ∀ {a}, OM Nd L N a → a ≠ .atom "term" → UnfC2 FunTop (E0 Nd L N) (fun _ => False) a :=
       fun h _ => om_unfC2 g no mfx h
@@ -3105,7 +3115,7 @@ include g no
 
 theorem tdn_tyT (n : Nat) (T : List (Term × Term)) (t : Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T)) :
     TDN Nd L N n (.map T) := by
-  obtain ⟨T', t', sT⟩ := unfC2_term (Fn := FunTop) (Em := fun _ => False) (e0_term g) (fun h => e0_shape no h) rfl
+  obtain ⟨T', t', sT⟩ := unfC2_term (Fn := FunTop) (Em := fun _ => False) e0_term (fun h => e0_shape no h) rfl
   rw [t] at t'; cases t'
   exact om_tdn ⟨g.term T t, Or.inr (Or.inr ⟨T, rfl, sT⟩)⟩
 

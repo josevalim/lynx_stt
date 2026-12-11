@@ -192,7 +192,7 @@ variable {Nd L : List Term} {N n K₀ : Nat} (pl : GPkgL Nd L N n K₀)
   (trZ : ∀ {x}, G U x → ∀ w, TDen Nd (G U) x w ↔ TDen Nd Tz x w)
 include pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG spZ zU mapZ trZ
 
-omit gmono gTy gob gfu tG spZ zU mapZ trZ in
+omit gmono gTy gob gfu tG spZ zU mapZ trZ mono in
 /-- `tuple_of_size_at_least_static?/2` on a static map type of a group checks that its tuples are long enough. -/
 theorem g_size1 {Y : List (Term × Term)} (hY : TDA Nd L N (n + 1) (.map Y)) (j : Nat) (hj : 1 ≤ j) {m : Nat}
     (hm : K₀ + K₀ + 3 + Kp + Kl + K + 1 ≤ m) :
@@ -200,7 +200,7 @@ theorem g_size1 {Y : List (Term × Term)} (hY : TDA Nd L N (n + 1) (.map Y)) (j 
       .ok (boolAtom sz) ∧ (sz = Bool.true ↔ ∀ u, GDen Nd L N (n + 1) (.map Y) (gwTup u) → j ≤ u.length) := by
   have pk := pl.pk
   have sY : DescrT Nd L N n Y := tda_succ_fields pk.gc.shape hY
-  obtain ⟨ob, tz, -, -, -⟩ := fetch_base pl sp sp' up tr mapC mono inF sub ops lift
+  obtain ⟨ob, tz, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub ops lift
   cases hb : mapLookup Y (.atom "tuple") with
   | none =>
     refine ⟨Bool.true, ?_, ⟨fun _ u hu => absurd hu (gden_tup_none pl hb u), fun _ => rfl⟩⟩
@@ -209,7 +209,7 @@ theorem g_size1 {Y : List (Term × Term)} (hY : TDA Nd L N (n + 1) (.map Y)) (j 
   | some b =>
     have fb : TField (TDA Nd L N n) b := fieldC_tuple (sY.fields "tuple" b hb)
     have tt : ∀ u, GDen Nd L N (n + 1) (.map Y) (gwTup u) ↔ denTF (TDA Nd L N n) (TDen Nd Ty) b u = Bool.true :=
-      fun u => by rw [gden_tup pk hb fb u, denTF_congrE (fun e he w => lift_down pl lift he w)]
+      fun u => by rw [gden_tup pk hb fb u, denTF_congrE (fun e he w => lift_down lift he w)]
     obtain ⟨sz, rs, ss⟩ := size_at_leastO ob tz (m := m) (by omega) fb j hj
     refine ⟨sz, by rw [size_map _ hb]; exact rs, ss.trans ⟨fun h u hu => h u ((tt u).mp hu),
       fun h u hu => h u ((tt u).mpr hu)⟩⟩
@@ -229,7 +229,7 @@ theorem g_del_static {Y : List (Term × Term)} (hY : TDA Nd L N (n + 1) (.map Y)
         GDen Nd L N (n + 1) (.map Y) (gwTup (v₁ ++ y :: v₂)) := by
   have pk := pl.pk
   have sY : DescrT Nd L N n Y := tda_succ_fields pk.gc.shape hY
-  obtain ⟨ob, tz, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC mono inF sub ops lift
+  obtain ⟨ob, tz, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC inF sub ops lift
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   cases hb : mapLookup Y (.atom "tuple") with
   | none =>
@@ -242,7 +242,7 @@ theorem g_del_static {Y : List (Term × Term)} (hY : TDA Nd L N (n + 1) (.map Y)
   | some b =>
     have fb : TField (TDA Nd L N n) b := fieldC_tuple (sY.fields "tuple" b hb)
     have tt : ∀ u, GDen Nd L N (n + 1) (.map Y) (gwTup u) ↔ denTF (TDA Nd L N n) (TDen Nd Ty) b u = Bool.true :=
-      fun u => by rw [gden_tup pk hb fb u, denTF_congrE (fun e he w => lift_down pl lift he w)]
+      fun u => by rw [gden_tup pk hb fb u, denTF_congrE (fun e he w => lift_down lift he w)]
     have long' : ∀ u, denTF (TDA Nd L N n) (TDen Nd Ty) b u = Bool.true → i < List.length u := fun u hu =>
       long u ((tt u).mpr hu)
     have wb : Bdd (TLit (TDA Nd L N n)) b := by
@@ -253,7 +253,7 @@ theorem g_del_static {Y : List (Term × Term)} (hY : TDA Nd L N (n + 1) (.map Y)
       (den' := TDen Nd (G U)) (ob.mono (by omega)) (tz.mono (by omega)) mono inB
       (fun j hj => ⟨fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops' j hj).opt_unionU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩),
         fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops' j hj).opt_interU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩), fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops' j hj).opt_diffU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩)⟩)
-      (fun ha => let ⟨e, re, se⟩ := emp ha; ⟨e, fun m hm => re m (by omega), se⟩) resp gmono
+      (fun ha => let ⟨e, re, se⟩ := emp ha; ⟨e, fun m hm => re m (by omega), se⟩) gmono
       (fun h => gTy (sub (inB h))) (fun j hj => (gob j hj).mono (by omega))
       (fun j hj => (gfu j hj).restrict id (by omega)) (fun e he w => tG (sub (inB he)) w)
       hb wb i long' (fun lines r => hM b hb wb lines fun m hm => r m (by omega))
@@ -262,7 +262,7 @@ theorem g_del_static {Y : List (Term × Term)} (hY : TDA Nd L N (n + 1) (.map Y)
       fun w hw => tden_single_tuple spZ hw, ⟨_, rfl, by simp [mapLookup]⟩, fun u => ?_⟩
     · obtain ⟨k, rfl⟩ : ∃ k, m = k + 3 := ⟨m - 3, by omega⟩
       exact rr k (by omega)
-    · rw [tden_field spZ mapZ zU trZ (E := G U) id tr' u, sr]
+    · rw [tden_field spZ zU trZ (E := G U) id tr' u, sr]
       simp only [tt]
 
 end
@@ -420,7 +420,7 @@ theorem g_ins_grad_pre {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL N
         exact ⟨Bool.true, by simp [Lynx.Except.orElse, Erlang.erlang.«==/2», boolAtom]⟩
       · have eq0 : Erlang.erlang.«==/2» (.integer (i : Int)) (.integer 0) = .ok (.atom "false") := by
           simp [Erlang.erlang.«==/2»]; omega
-        obtain ⟨sz, rs, -⟩ := g_size1 pl₀ sp sp' up tr mapC mono inF sub ops lift tS i (by omega) (m := m)
+        obtain ⟨sz, rs, -⟩ := g_size1 pl₀ sp sp' up tr mapC inF sub ops lift tS i (by omega) (m := m)
           (by omega)
         exact ⟨sz, by rw [eq0]; simpa [Lynx.Except.orElse] using rs⟩
     have wrap : getMapKeys [.atom "dynamic"] (.map C₂) = [] := by simp [getMapKeys_single, sC₂]
@@ -556,7 +556,7 @@ theorem g_del_grad_core {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL 
   rotate_left
   · -- Some tuple of the static part is too short: no map.
     refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + 1, _, Fn₂, Ty₂, K'', by omega, sp₂, tyJ, fun m hm R run => ?_⟩
-    obtain ⟨sz, rsz, ssz⟩ := g_size1 pl₀ sp sp' up tr mapC mono inF sub ops lift tS (i + 1) (by omega) hm
+    obtain ⟨sz, rsz, ssz⟩ := g_size1 pl₀ sp sp' up tr mapC inF sub ops lift tS (i + 1) (by omega) hm
     have sz_f : sz = Bool.false := by
       cases sz
       · rfl
@@ -581,7 +581,7 @@ theorem g_del_grad_core {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL 
     rw [← lift₂ tSR w, ← sSR' w]; exact tup_iff tupr ssr w
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kg + 5 + (K₁ + K₁ + 3 + Kp' + Kl' + K' + Kg' + 5) + Kl'' + 3, _, Fn₂, Ty₂,
     K'', by omega, sp₂, tyJ, fun m hm R run => ?_⟩
-  obtain ⟨sz, rsz, ssz⟩ := g_size1 pl₀ sp sp' up tr mapC mono inF sub ops lift tS (i + 1) (by omega) (m := m)
+  obtain ⟨sz, rsz, ssz⟩ := g_size1 pl₀ sp sp' up tr mapC inF sub ops lift tS (i + 1) (by omega) (m := m)
     (by omega)
   have sz_t : sz = Bool.true := ssz.mpr fun u hu => longS u hu
   subst sz_t
@@ -672,7 +672,7 @@ theorem g_del_stat {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL Nd L 
   have zR : Tz (.map [(.atom "tuple", r)]) := mapZ ⟨_, rfl, descrC_put descrC_nil tr'⟩
   obtain ⟨tR, sR⟩ := hBz zR hd j hj
   refine ⟨tR, fun w => (sR w).symm.trans (tup_iff (fun w hw => tden_single_tuple spZ hw) (fun u => ?_) w)⟩
-  rw [tden_field spZ mapZ zU trZ (E := G U) id tr' u, sr]
+  rw [tden_field spZ zU trZ (E := G U) id tr' u, sr]
 
 /-- What `tuple_delete_at/2` gives on a gradual map type of a group, under a deep invariant covering its intermediate
 results and the deletions from its bounds: from a bound `B` on, a map result is a gradual type over a class holding

@@ -198,6 +198,7 @@ end
 section
 include ob tz mono inB ops emp resp gmono gB gob gfu tB
 
+omit resp in
 /-- One step of `tuple_delete_static/2`: a line without the element at an index, united with an accumulator of a union
 level, as many levels up as the pieces of the line. -/
 theorem delete_stepL {n : Nat} (hn : K + 1 ≤ n) (i : Nat) {L : Term} (hL : TLine B L)
@@ -256,7 +257,7 @@ theorem delete_stepL {n : Nat} (hn : K + 1 ≤ n) (i : Nat) {L : Term} (hL : TLi
       rw [inLine_iff, sem v₁ y v₂ l₁, pairIn_iff, ← semP v₁ y v₂ l₁]
       simp only [not_exists, not_and]
     cases s
-    · obtain ⟨Q, rQ, qQ, sQ, fQ, lQ⟩ := project_pairsL ob tz mono inB ops emp resp hn P okP (by omega) (inB hv) hr
+    · obtain ⟨Q, rQ, qQ, sQ, fQ, lQ⟩ := project_pairsL ob tz mono inB ops emp hn P okP (by omega) (inB hv) hr
         ⟨w₀, hw₀⟩
       have fQ := fQ ⟨y₀, hy₀⟩
       obtain ⟨u, ⟨tu, su⟩, ru⟩ := foldl_rel_atB (m := n + 2) "Elixir.Module.Types.Descr" "-tuple_delete_static/2-fun-0-" #[]
@@ -317,6 +318,7 @@ theorem delete_stepL {n : Nat} (hn : K + 1 ≤ n) (i : Nat) {L : Term} (hL : TLi
         · subst e
           exact ((line v₁ y' v₂ l₁).mp h').1.2
 
+omit resp in
 /-- `tuple_delete_static/2` removes the element at an index from every tuple of a tuple field with long tuples, in the
 top union level, once the levels cover the lines of the field. -/
 theorem delete_staticL {n : Nat} (hn : K + 1 ≤ n) {Y : List (Term × Term)} {b : Term}
@@ -344,7 +346,7 @@ theorem delete_staticL {n : Nat} (hn : K + 1 ≤ n) {Y : List (Term × Term)} {b
         omega
       have hLM : lineCost L ≤ M := Nat.le_trans (le_sum_nat _ _ (List.mem_map.mpr ⟨L, mL, rfl⟩)) cM
       obtain ⟨hL, v, hv⟩ := tl' L mL
-      obtain ⟨c, rc, tc, sc⟩ := delete_stepL ob tz mono inB ops emp resp gmono gB gob gfu tB hn i hL
+      obtain ⟨c, rc, tc, sc⟩ := delete_stepL ob tz mono inB ops emp gmono gB gob gfu tB hn i hL
         ⟨v, hv, long v ((inB' v).mpr ⟨L, mL, hv⟩)⟩ hLM hc ta
       refine ⟨c, ⟨by rw [dsum_append, dsum_single]; exact tc, fun w => ?_⟩, ?_⟩
       · rw [sc, sa]
@@ -484,7 +486,7 @@ theorem g_delete {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 3 := ⟨m - 3, by omega⟩
   have pk := pl.pk
   have sX : DescrT Nd L N n X := tda_succ_fields pk.gc.shape hX
-  obtain ⟨ob, tz, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC mono inF sub ops lift
+  obtain ⟨ob, tz, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC inF sub ops lift
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have key : ∀ b, mapLookup X (.atom "tuple") = some b →
       Elixir.Module.Types.Descr.«descr_key?/2» (.map X) (.atom "tuple") = .ok (.atom "true") := fun b hb => by
@@ -499,7 +501,7 @@ theorem g_delete {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
   | some b =>
     have fb : TField (TDA Nd L N n) b := fieldC_tuple (sX.fields "tuple" b hb)
     have tt : ∀ u, GDen Nd L N (n + 1) (.map X) (gwTup u) ↔ denTF (TDA Nd L N n) (TDen Nd Ty) b u = Bool.true :=
-      fun u => by rw [gden_tup pk hb fb u, denTF_congrE (fun e he w => lift_down pl lift he w)]
+      fun u => by rw [gden_tup pk hb fb u, denTF_congrE (fun e he w => lift_down lift he w)]
     obtain ⟨c, rc, sc⟩ := g_only_run pl hX hb (m := k + 3) (by omega)
     obtain ⟨sz, rs, ss⟩ := size_at_leastO ob tz (m := k + 3) (by omega) fb (i + 1) (by omega)
     have rs' : Elixir.Module.Types.Descr.«tuple_of_size_at_least_static?/2» (D (k + 3)) (.map [(.atom "tuple", b)])
@@ -530,7 +532,7 @@ theorem g_delete {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
           (den' := TDen Nd (G U)) (ob.mono (by omega)) (tz.mono (by omega)) mono inB
           (fun j hj => ⟨fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops' j hj).opt_unionU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩),
             fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops' j hj).opt_interU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩), fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops' j hj).opt_diffU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩)⟩)
-          (fun ha => let ⟨e, re, se⟩ := emp ha; ⟨e, fun m hm => re m (by omega), se⟩) resp gmono
+          (fun ha => let ⟨e, re, se⟩ := emp ha; ⟨e, fun m hm => re m (by omega), se⟩) gmono
           (fun h => gTy (sub (inB h))) (fun j hj => (gob j hj).mono (by omega))
           (fun j hj => (gfu j hj).restrict id (by omega)) (fun e he w => tG (sub (inB he)) w) (n := k) (by omega)
           hb wb i long (fun lines r => hM b hb wb lines fun m hm => r m (by omega))
@@ -589,7 +591,7 @@ theorem insert_single (ob : OptBase E V den K) (tz : TupEx E V den (K + 1)) {r :
   subst e_false
   have key : Elixir.Module.Types.Descr.«descr_key?/2» (.map [(.atom "tuple", r)]) (.atom "tuple") =
       .ok (.atom "true") := by
-    simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Term.true]
+    simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», Term.true]
   have size : Lynx.Except.orElse (Erlang.erlang.«==/2» (.integer i) (.integer 0))
       (Elixir.Module.Types.Descr.«tuple_of_size_at_least_static?/2» (D (k + 3)) (.map [(.atom "tuple", r)])
         (.integer i)) = .ok (boolAtom Bool.true) := by
@@ -691,7 +693,7 @@ theorem g_delete_sound {node : Term} (cn : Canonical node) (rn : «recursive_nod
     obtain ⟨hX, -⟩ := (sI w).mp hw'
     have hX := (lift tT w).mpr hX
     obtain ⟨u, rfl⟩ := only.1 _ hX
-    rw [tden_field spZ mapZ zU trZ (E := G U) id tr'' u, sr']
+    rw [tden_field spZ zU trZ (E := G U) id tr'' u, sr']
     have lu := long u hX
     refine ⟨u.take i, u[i], u.drop (i + 1), by simp, by simp; omega, (gob U (Nat.le_refl _)).den_term _, ?_⟩
     exact (sr _).mpr ⟨u.take i, u[i], u.drop (i + 1), rfl, by simp; omega, by simpa using hX⟩
@@ -749,14 +751,14 @@ variable {Nd L : List Term} {N n K₀ : Nat} (pl : GPkgL Nd L N n K₀)
   (trZ : ∀ {x}, G U x → ∀ w, TDen Nd (G U) x w ↔ TDen Nd Tz x w)
 include pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG spZ zU mapZ trZ
 
-omit sp' up tr mapC ops gob gfu spZ zU mapZ trZ in
+omit sp' up tr mapC ops gob gfu spZ zU mapZ trZ sp mono pl in
 /-- The types of a group one depth down lie in the top union level, with the same values. -/
 theorem g_top_down {e : Term} (he : TDA Nd L N n e) :
     G U e ∧ ∀ y, GDen Nd L N (n + 1) e y ↔ TDen Nd (G U) e y := by
   have te : Ty e := sub (inF (tda_mono (Nat.le_succ n) he))
-  exact ⟨lvl_le gmono (Nat.zero_le _) (gTy te), fun y => (lift_down pl lift he y).trans (tG te y)⟩
+  exact ⟨lvl_le gmono (Nat.zero_le _) (gTy te), fun y => (lift_down lift he y).trans (tG te y)⟩
 
-omit sp' up tr mapC ops gob gfu spZ mapZ in
+omit sp' up tr mapC ops gob gfu spZ mapZ pl sp mono in
 /-- The types of a group lie in the class of the maps over the top union level, with the same values. -/
 theorem g_top {e : Term} (he : TDA Nd L N (n + 1) e) :
     Tz e ∧ ∀ y, GDen Nd L N (n + 1) e y ↔ TDen Nd Tz e y := by
@@ -801,7 +803,7 @@ theorem g_replace {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
   have obU : OptBase (G U) GW (TDen Nd (G U)) (Kg + Kz) := (gob U (Nat.le_refl _)).mono (by omega)
   have tzU : TupEx (G U) GW (TDen Nd (G U)) (Kg + Kz + 1) :=
     TupEx.mono (tupEx_up spZ mapZ zU trZ (E := G U) id) (by omega)
-  obtain ⟨gx, sxU⟩ := g_top_down pl sp mono inF sub lift gmono gTy tG hx
+  obtain ⟨gx, sxU⟩ := g_top_down inF sub lift gmono gTy tG hx
   obtain ⟨r', rI, tr'', sr'⟩ := insert_single obU tzU tr' ne gx i (fun w hw => by
     obtain ⟨v₁, y, v₂, rfl, l₁, -⟩ := (sr w).mp hw
     simp; omega) (m := m) (by omega)
@@ -867,8 +869,8 @@ theorem g_delete_subtype {node : Term} (cn : Canonical node) (rn : «recursive_n
   have incl : TSub Nd Tz (.map [(.atom "tuple", rL)]) (.map [(.atom "tuple", rR)]) := by
     intro w hw
     obtain ⟨u, rfl⟩ := tden_single_tuple spZ hw
-    rw [tden_field spZ mapZ zU trZ (E := G _) id tL' u, sL] at hw
-    rw [tden_field spZ mapZ zU trZ (E := G _) id tR' u, sR]
+    rw [tden_field spZ zU trZ (E := G _) id tL' u, sL] at hw
+    rw [tden_field spZ zU trZ (E := G _) id tR' u, sR]
     obtain ⟨v₁, y, v₂, e, l₁, h⟩ := hw
     exact ⟨v₁, y, v₂, e, l₁, hs _ h⟩
   refine ⟨_, _, runL, runR, ?_⟩
@@ -992,8 +994,8 @@ theorem g_replace_subtype {node : Term} (cn : Canonical node) (rn : «recursive_
   have incl : TSub Nd Tz (.map [(.atom "tuple", rL)]) (.map [(.atom "tuple", rR)]) := by
     intro w hw
     obtain ⟨u, rfl⟩ := tden_single_tuple spZ hw
-    rw [tden_field spZ mapZ zU trZ (E := G _) id tL' u, sL] at hw
-    rw [tden_field spZ mapZ zU trZ (E := G _) id tR' u, sR]
+    rw [tden_field spZ zU trZ (E := G _) id tL' u, sL] at hw
+    rw [tden_field spZ zU trZ (E := G _) id tR' u, sR]
     obtain ⟨x', y, hx', lx', hy, e⟩ := hw
     exact ⟨x', y, hsub _ hx', lx', hsv _ hy, e⟩
   refine ⟨_, _, runL, runR, ?_⟩
@@ -1128,7 +1130,7 @@ theorem g_replace_hold {node : Term} (cn : Canonical node) (rn : «recursive_nod
     replace hO := (tden_lit pk.gc (Or.inl rfl) (fun x mx => tda_mono (Nat.le_succ _) (hl₁ x mx)) u).mp hO
     rw [show ("open" == "closed") = Bool.false from rfl] at hO
     obtain ⟨v₁, y, v₂, rfl, l₁, hy⟩ := (inT_open_at (fun y => (tyBase pk.gc).den_term y) value i _).mp hO
-    rw [tden_field spZ mapZ zU trZ (E := G U) id tr' _, sr]
+    rw [tden_field spZ zU trZ (E := G U) id tr' _, sr]
     refine ⟨v₁ ++ y :: v₂, y, hX, long _ hX, hy, ?_⟩
     rw [← l₁, List.set_append_right _ _ (Nat.le_refl _)]
     simp
@@ -1192,7 +1194,7 @@ theorem g_insert_delete {node : Term} (cn : Canonical node) (rn : «recursive_no
   refine ⟨K₀ + K₀ + 6 + K₁ + K₁ + 6 + Kp + Kl + K + Kg + Kz + 5, fun m hm hne ⟨Y, h⟩ => ?_⟩
   have h₀ := h
   rw [insert_at_static _ _ _ tv₀.2] at h
-  obtain ⟨onlyX, longX⟩ := g_insert_long pl sp sp' up tr mapC mono inF sub ops lift tX sD i (m := m) (by omega) h
+  obtain ⟨onlyX, longX⟩ := g_insert_long pl sp sp' up tr mapC inF sub ops lift tX sD i (m := m) (by omega) h
   obtain ⟨-, -, srun, b', eY, tb', sb'⟩ := g_insert_tuple pl tX sD tV i (by omega) h
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 3 := ⟨m - 3, by omega⟩
   have eq := Except.ok.inj ((rres k (by omega)).symm.trans srun)
@@ -1230,13 +1232,13 @@ theorem g_insert_delete {node : Term} (cn : Canonical node) (rn : «recursive_no
   · exact absurd onlyY nonly
   · obtain ⟨w₁, y, w₂, rfl, l₁, -, -⟩ := (ttY u).mp hu
     simp at len; omega
-  obtain ⟨zX, sX⟩ := g_top pl sp mono inF sub lift gmono gTy tG zU trZ tX
+  obtain ⟨zX, sX⟩ := g_top inF sub lift gmono gTy tG zU trZ tX
   have zZ : Tz (.map [(.atom "tuple", r)]) := mapZ ⟨_, rfl, descrC_put descrC_nil tr'⟩
   refine ⟨Y, _, h₀, run, gT_eq_true spZ zZ zX (by omega) fun w => ?_⟩
   constructor
   · intro hw
     obtain ⟨u, rfl⟩ := tden_single_tuple spZ hw
-    rw [tden_field spZ mapZ zU trZ (E := G U) id tr' u, sr] at hw
+    rw [tden_field spZ zU trZ (E := G U) id tr' u, sr] at hw
     obtain ⟨v₁, y, v₂, rfl, l₁, hYv⟩ := hw
     obtain ⟨w₁, y', w₂, ew, lw, -, hX'⟩ := (ttY _).mp hYv
     obtain ⟨e₁, e₂⟩ := List.append_inj ew (by omega)
@@ -1247,7 +1249,7 @@ theorem g_insert_delete {node : Term} (cn : Canonical node) (rn : «recursive_no
     have hw := (sX w).mpr hw
     obtain ⟨u, rfl⟩ := onlyX.1 _ hw
     have lu := longX u hw
-    rw [tden_field spZ mapZ zU trZ (E := G U) id tr' u, sr]
+    rw [tden_field spZ zU trZ (E := G U) id tr' u, sr]
     exact ⟨u.take i, y₀, u.drop i, by simp, by simp; omega, inY u y₀ hw hy₀⟩
 
 /-- On a static type of tuples of a group, deleting an index gives the least type whose tuples with any value inserted
@@ -1322,12 +1324,12 @@ theorem g_delete_least {node : Term} (cn : Canonical node) (rn : «recursive_nod
       (fun b hb wb lines r => hM b hb wb _ lines r) (m := k + 3) (by omega)
   · rw [run] at hZ₀; cases hZ₀
   · rw [run] at hZ₀; cases hZ₀
-  obtain ⟨zS, sS⟩ := g_top pl sp mono inF sub lift gmono gTy tG zU trZ tS
+  obtain ⟨zS, sS⟩ := g_top inF sub lift gmono gTy tG zU trZ tS
   have zZ : Tz (.map [(.atom "tuple", r)]) := mapZ ⟨_, rfl, descrC_put descrC_nil tr'⟩
   have incl : TSub Nd Tz (.map [(.atom "tuple", r)]) (.map S) := by
     intro w hw
     obtain ⟨u, rfl⟩ := tden_single_tuple spZ hw
-    rw [tden_field spZ mapZ zU trZ (E := G U) id tr' u, sr] at hw
+    rw [tden_field spZ zU trZ (E := G U) id tr' u, sr] at hw
     obtain ⟨v₁, y, v₂, rfl, l₁, hXv⟩ := hw
     obtain ⟨w₁, y', w₂, ew, lw, -, hS'⟩ := (ttY _).mp (hsub _ hXv)
     obtain ⟨e₁, e₂⟩ := List.append_inj ew (by omega)

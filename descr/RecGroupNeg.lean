@@ -132,13 +132,14 @@ theorem nestG_term : ∀ d, NestG t d (.atom "term")
 variable {Nd L : List Term} {N K : Nat} (g : GroupOk Nd L N K) (mt : t ∈ Nd)
 include g mt
 
+omit g in
 /-- The nested types of a recursive node under the deep invariant of its group are types nested over the group. -/
 theorem nestG_cn : ∀ (d : Nat) (e : Term), NestG t d e → HashD N (· ∈ L) e → CN Nd L N d e
-  | 0, e, h, he => e0_el g ⟨he, h.imp id fun (h' : e = t ∧ _) => h'.1 ▸ mt⟩
+  | 0, e, h, he => e0_el ⟨he, h.imp id fun (h' : e = t ∧ _) => h'.1 ▸ mt⟩
   | d + 1, e, h, he => by
     rcases h with h | ⟨rfl, -⟩
     rotate_left
-    · exact e0_cn g (d + 1) ⟨he, Or.inr mt⟩
+    · exact e0_cn (d + 1) ⟨he, Or.inr mt⟩
     rcases h with rfl | ⟨X, rfl, v⟩
     · exact Or.inl rfl
     exact Or.inr (Or.inr ⟨X, rfl, NestFields.mono (fun e h => nestG_cn d e h.1 h.2)
@@ -158,7 +159,7 @@ theorem group_negatable {node : Term} (cn : Canonical node) (rn : «recursive_no
   refine ⟨CN (groupNodes k S A v) L N n, K, c, fun a ma ca h => ?_⟩
   rcases negatable_group cn n a ca h with rfl | ⟨X, rfl, nX⟩
   · exact Or.inl rfl
-  · exact Or.inr ⟨X, rfl, (negatable_hashD nX (hx _ ma)).mono fun e h => nestG_cn g root_mem n e h.1 h.2⟩
+  · exact Or.inr ⟨X, rfl, (negatable_hashD nX (hx _ ma)).mono fun e h => nestG_cn root_mem n e h.1 h.2⟩
 
 /-! The negation laws on negatable types, given element types whose checks run. -/
 

@@ -619,7 +619,7 @@ theorem put_linesLU (a : String) {v ov : Term} {P : MW V → Prop}
       rw [List.mem_singleton] at mb; subst mb; obtain ⟨k', x, y, rfl⟩ := il'; exact Or.inr (Bdd.leaf_iff.mpr ml'),
       fun w => ?_⟩
     · simp [Elixir.Module.Types.Descr.«map_update_named_key/5», rr m hm, Elixir.Module.Types.Descr.«map_put_key_bdd/5»,
-        run, Lynx.Term.isMember, Term.list, boolAtom]
+        run, Lynx.Term.isMember, Term.list]
     · obtain ⟨k', x, y, rfl⟩ := il'
       have top := (sr w).mp (by simp [denMF_top])
       simp only [List.mem_singleton, exists_eq_left]
@@ -630,7 +630,7 @@ theorem put_linesLU (a : String) {v ov : Term} {P : MW V → Prop}
   by_cases bot : r = .atom "bdd_bot"
   · subst bot
     refine ⟨[], fun m hm => ?_, by simp, by simp, fun w => ?_⟩
-    · simp [Elixir.Module.Types.Descr.«map_update_named_key/5», rr m hm, Lynx.Term.isMember, Term.list, boolAtom]
+    · simp [Elixir.Module.Types.Descr.«map_update_named_key/5», rr m hm, Lynx.Term.isMember, Term.list]
     · simp only [List.not_mem_nil, false_and, exists_false, false_iff, not_and]
       intro _ h
       have := (sr w).mpr h
@@ -639,10 +639,10 @@ theorem put_linesLU (a : String) {v ov : Term} {P : MW V → Prop}
     fun w => ?_⟩
   · have run' : Elixir.Module.Types.Descr.«map_put_key_bdd/5» r (.atom a) v ov (.atom "false") = .ok r' := run
     rcases wr₀.shape with rfl | rfl | ⟨k, x, y, rfl⟩ | ⟨h, lit, c, u, d, rfl⟩
-    · simp [Elixir.Module.Types.Descr.«map_update_named_key/5», rr m hm, run', Lynx.Term.isMember, Term.list, boolAtom]
+    · simp [Elixir.Module.Types.Descr.«map_update_named_key/5», rr m hm, run', Lynx.Term.isMember, Term.list]
     · exact absurd rfl bot
     all_goals
-      simp [Elixir.Module.Types.Descr.«map_update_named_key/5», rr m hm, run', Lynx.Term.isMember, Term.list, boolAtom]
+      simp [Elixir.Module.Types.Descr.«map_update_named_key/5», rr m hm, run', Lynx.Term.isMember, Term.list]
   · simp only [List.mem_singleton, exists_eq_left]
     rw [denMF_bdd wr', ← sr, denMF_bdd wr₀]
     by_cases hp : P w
@@ -1023,7 +1023,7 @@ theorem g_update_mapU {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X
       ((res = .atom "badmap" ∧ ¬MOnlyT Nd Tp X) ∨
         ∃ Y b, res = .tuple #[.map [], Y, .nil] ∧ MOnlyT Nd Tp X ∧ mapLookup X (.atom "map") = some b ∧
           MField (TDA Nd L N n) b ∧ PutField Ty (TDen Nd Ty) a P b Y) := by
-  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift
+  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -1042,10 +1042,10 @@ theorem g_update_mapU {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
   have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
   have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)

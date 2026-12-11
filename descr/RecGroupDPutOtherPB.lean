@@ -244,10 +244,10 @@ theorem g_dput_other_atomPB {node : Term} (cn : Canonical node) (rn : «recursiv
   obtain ⟨g₀, hg₀⟩ : ∃ w, GDen Nd L N (J + 1) (.map Y₀) w := by
     rw [g_empty1 plf.pk po.tY (m := m) (by have := plf.pk.gc.hK; omega)] at hne
     exact Classical.not_forall_not.mp (bp_false.mp (boolAtom_inj (q := Bool.false) (Except.ok.inj hne)))
-  obtain ⟨w₀, hw₀⟩ := maps_of_monly plf sp sp' up tr subB lift po.tY ⟨po.kY, g₀, hg₀⟩
-  have onlyY := monly_of_maps plf sp sp' up tr subB lift po.tY po.kY ⟨w₀, hw₀⟩
-  obtain ⟨u₀, hu₀⟩ := maps_of_monly plf sp sp' up tr subB lift po.tX po.onlyX
-  have onlyX := monly_of_maps plf sp sp' up tr subB lift po.tX po.onlyX.1 ⟨u₀, hu₀⟩
+  obtain ⟨w₀, hw₀⟩ := maps_of_monly plf sp' up tr subB lift po.tY ⟨po.kY, g₀, hg₀⟩
+  have onlyY := monly_of_maps plf sp' up tr subB lift po.tY po.kY ⟨w₀, hw₀⟩
+  obtain ⟨u₀, hu₀⟩ := maps_of_monly plf sp' up tr subB lift po.tX po.onlyX
+  have onlyX := monly_of_maps plf sp' up tr subB lift po.tX po.onlyX.1 ⟨u₀, hu₀⟩
   obtain ⟨κ₀, hκ₀⟩ := put_selects ((po.sem w₀).mp hw₀)
   obtain ⟨x₀, hx₀⟩ := put_value ((po.sem w₀).mp hw₀)
   have neA : κ₀ ≠ .atom s := fun e => notA (e ▸ hκ₀)
@@ -292,7 +292,7 @@ theorem key_type_atomPB (d : Dispatcher) :
       .ok (.map [(.atom "atom", .tuple #[.atom "negation", .map []])]) := by
   simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.STTDescrProofsTest.«kinds_type/2»,
     Elixir.STTDescrProofsTest.«kind_type/1», Elixir.Module.Types.Descr.«atom/0», Elixir.Module.Types.Descr.«none/0»,
-    Term.list, pure, Except.pure,
+    pure, Except.pure,
     union_none_r _ (show Term.map [(.atom "atom", .tuple #[.atom "negation", .map []])] ≠ .atom "term" by simp)
       (map_ne_none (by simp))]
 
@@ -404,10 +404,10 @@ theorem g_dput_other_kindPB {node : Term} (cn : Canonical node) (rn : «recursiv
   obtain ⟨g₀, hg₀⟩ : ∃ w, GDen Nd L N (J + 1) (.map Y₀) w := by
     rw [g_empty1 plf.pk po.tY (m := m) (by have := plf.pk.gc.hK; omega)] at hne
     exact Classical.not_forall_not.mp (bp_false.mp (boolAtom_inj (q := Bool.false) (Except.ok.inj hne)))
-  obtain ⟨w₀, hw₀⟩ := maps_of_monly plf sp sp' up tr subB lift po.tY ⟨po.kY, g₀, hg₀⟩
-  have onlyY := monly_of_maps plf sp sp' up tr subB lift po.tY po.kY ⟨w₀, hw₀⟩
-  obtain ⟨u₀, hu₀⟩ := maps_of_monly plf sp sp' up tr subB lift po.tX po.onlyX
-  have onlyX := monly_of_maps plf sp sp' up tr subB lift po.tX po.onlyX.1 ⟨u₀, hu₀⟩
+  obtain ⟨w₀, hw₀⟩ := maps_of_monly plf sp' up tr subB lift po.tY ⟨po.kY, g₀, hg₀⟩
+  have onlyY := monly_of_maps plf sp' up tr subB lift po.tY po.kY ⟨w₀, hw₀⟩
+  obtain ⟨u₀, hu₀⟩ := maps_of_monly plf sp' up tr subB lift po.tX po.onlyX
+  have onlyX := monly_of_maps plf sp' up tr subB lift po.tX po.onlyX.1 ⟨u₀, hu₀⟩
   obtain ⟨κ₀, hκ₀⟩ := put_selects ((po.sem w₀).mp hw₀)
   obtain ⟨x₀, hx₀⟩ := put_value ((po.sem w₀).mp hw₀)
   -- The values of the kind before and after the put agree.

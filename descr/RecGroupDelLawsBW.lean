@@ -38,7 +38,7 @@ theorem put_leafMBW (ob : OptBase Ty V den K) (inc : ∀ {a}, E a → Ty a) (a :
     · subst hc
       refine ⟨_, ?_, hl₀, ⟨k, .atom "closed", fieldsTerm l, rfl⟩⟩
       unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
-      simp [eqq_val, Lynx.Term.compare_self, Lynx.Except.guard, boolAtom]
+      simp
     · refine ⟨_, ?_, ml', ⟨k', tag, fieldsTerm l', rfl⟩⟩
       unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
       split <;> simp_all
@@ -202,6 +202,7 @@ variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Na
   (resp : ∀ {i j e e' v}, F i e → F j e' → compare (fuel e e') e e' = .eq → den e' v → den e v)
 include ob mz obT mono inB subB sub ops cv resp
 
+omit mz resp in
 /-- The end of the general clause of `map_update_named_key/5` deleting a key: the single group of rests gets the
 absent field. -/
 theorem dg_del_tailBW {m : Nat} (hm : K + 2 ≤ m) (a : String) (keep : Bool)
@@ -225,7 +226,7 @@ theorem dg_del_tailBW {m : Nat} (hm : K + 2 ≤ m) (a : String) (keep : Bool)
     obtain ⟨f, b, rfl, hf, -⟩ := hp' q mq
     exact ⟨f, b, rfl, hf.elim Or.inl fun h => Or.inr h.2⟩
   obtain ⟨entries, rg, inv, len⟩ := updk_group_fold (m + 1) pairs hk
-  obtain ⟨bdds, rb, lb, fb, sb⟩ := updk_group_bdds ob mz obT mono inB subB sub ops cv resp hm a ob.none pairs hp'
+  obtain ⟨bdds, rb, lb, fb, sb⟩ := updk_group_bdds ob obT mono inB subB sub ops cv hm a ob.none pairs hp'
     entries inv len hJ hJM
   refine ⟨bdds, fun κ => ?_, by rw [lb]; exact updk_ukeys_le_two fun e me => (inv.1 e me).1, fb, fun w => (sb w).trans ⟨fun h => h.elim (fun h' => absurd h'.1
     (fun ⟨x, _, hx⟩ => ob.den_none x hx)) id, Or.inr⟩⟩
@@ -268,7 +269,7 @@ theorem dg_del_linesBW {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool)
         w (.atom a) = none ∧ ((∃ L ∈ lines, ∃ x, InMLine den L (setK a (some x) w)) ∨
           (keep = Bool.true ∧ ∃ L ∈ lines, InMLine den L w)) := by
     intro pairs hp lp sA
-    obtain ⟨bdds, rb, lb, fb, sb⟩ := dg_del_tailBW ob mz obT mono inB subB sub ops cv resp (m := n + 2) (by omega) a
+    obtain ⟨bdds, rb, lb, fb, sb⟩ := dg_del_tailBW ob obT mono inB subB sub ops cv (m := n + 2) (by omega) a
       keep pairs hp lp hc
     refine ⟨bdds, rb, lb, fb, fun w => (sb w).trans ?_⟩
     rw [sA]
@@ -294,7 +295,7 @@ theorem dg_del_linesBW {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool)
       | cons x xs => simp [Term.list] at en
     have ne : ∃ w, InMLine den (.tuple #[.atom "open", fieldsTerm l, Term.list []]) w := ne
     obtain ⟨k, rpop, -, rest', -⟩ := pop_pairO (den := den) ob g sl a
-    obtain ⟨k', P, acc', Q, rs, rp, -, -, uQ, sA, lQ⟩ := dg_line_pairs_del ob mz obT mono inB subB sub ops cv resp
+    obtain ⟨k', P, acc', Q, rs, rp, -, -, uQ, sA, lQ⟩ := dg_line_pairs_del ob mz mono inB ops resp
       (n := n + 1) (by omega) a keep g sl (by simp) ne (j := 0) (fvB 0 (none_fieldO (den := den) ob).1)
       (by rw [lineCost_eq]; simp [fcost, lineCost, tlen] at hc ⊢; omega)
     have hP : k' = k ∧ P = [] := by
@@ -324,7 +325,7 @@ theorem dg_del_linesBW {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool)
       exact ⟨fun ⟨w, hw, wa⟩ => ⟨w, (inMLine_iff (negs := [])).mpr ⟨hw, by simp⟩, wa⟩,
         fun ⟨w, hw, wa⟩ => ⟨w, ((inMLine_iff (negs := [])).mp hw).1, wa⟩⟩
   · -- Otherwise, the fold over the lines.
-    obtain ⟨pr, Fo, runF, hF, sF, uQ, sA, lpr⟩ := dg_del_fold_lines ob mz obT mono inB subB sub ops cv resp hn a keep
+    obtain ⟨pr, Fo, runF, hF, sF, uQ, sA, lpr⟩ := dg_del_fold_lines ob mz mono inB ops resp hn a keep
       lines hl (by omega)
     have revW : ∀ f u, WithF B den f pr.reverse u ↔ WithF B den f pr u := fun f u => by
       simp [WithF]
@@ -505,7 +506,7 @@ variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Na
     Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (.atom "true"))
 include ob mz obT mono sub fT fN ops inB cv subcB
 
-omit subcB in
+omit subcB fT fN in
 /-- The named keys of `map_update_static_dnf/6` deleting a key, asking for the old values, over the levels: the required
 atoms are deleted, and no optional ones. -/
 theorem named_tail_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode md) (st : Bool)
@@ -535,7 +536,7 @@ theorem named_tail_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode 
     simp [Elixir.Module.Types.Descr.«map_update_named_keys/8», Erlang.erlang.«element/2», Erlang.erlang.«==/2»,
       Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2», Lynx.Except.orElse]
 
-omit subcB in
+omit subcB fT fN in
 /-- The named keys of `map_update_static_dnf/6` deleting a key at required atoms inside a negated set, over the
 levels: the required atoms deleted, and the keys outside the set read. -/
 theorem named_tail_negA_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode md) (st : Bool)
@@ -568,7 +569,7 @@ theorem named_tail_negA_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : 
   obtain rfl := bF' rfl
   exact ⟨T₂, Er₂, T', Er', f₂, f', B', by simpa using e0, by simpa using e1, ⟨fB₂, by omega⟩, sB₂⟩
 
-omit subcB in
+omit subcB fT fN in
 /-- The named keys of `map_update_static_dnf/6` deleting a key at the atoms outside a negated set, asking for the old
 values, over the levels: nothing is built. -/
 theorem named_tail_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode md) (st : Bool)
@@ -585,7 +586,7 @@ theorem named_tail_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
         (.atom "true") (.atom "false") = .ok (.tuple #[T', Term.list B₂, Er', boolAtom f']) ∧
       ((∀ b ∈ B₂, MField (F (updMapsLvlBW lines)) b) ∧ updMapsLvlBW lines + B₂.length ≤ M) ∧
       ∀ w, (∃ b ∈ B₂, denMF Ty den b w = Bool.true) ↔ ∃ b ∈ Bl, denMF Ty den b w = Bool.true := by
-  obtain ⟨T₂, Er₂, T', Er', f₂, f', B₂, e0, e1, fB, sB⟩ := named_tail_negA_delBW ob mz obT mono sub fT fN ops inB cv hn
+  obtain ⟨T₂, Er₂, T', Er', f₂, f', B₂, e0, e1, fB, sB⟩ := named_tail_negA_delBW ob mz obT mono sub ops inB cv hn
     hmd st lines hl [] ks Bl fBl fl hT₁ (by simpa using hlv) errs
   exact ⟨T₂, Er₂, T', Er', f₂, f', B₂, e0, e1, fB, fun w => by rw [sB]; simp⟩
 
@@ -665,13 +666,13 @@ theorem upd_dnf_nil_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
         | cons k _ => exact absurd ((mKs k).mp List.mem_cons_self) (by simp)
       subst Ks0
       simp [Term.list, boolAtom, Lynx.Except.orElse, Lynx.Term.compare_self]
-      obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn hmd lines hl A [] (by simp) f₁
+      obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_delBW (st := st) ob mz obT mono sub ops inB cv hn hmd lines hl A [] (by simp) f₁
         hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs) (.atom "true") (Or.inl rfl)
       have sem : ∀ w, ((∃ b ∈ ([] : List Term), denMF Ty den b w = Bool.true) ∨
           ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) ↔
           UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) A (.atom "nil") [] "reject" w := by
         intro w; simp [UpdSemD]
-      obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
+      obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
       simp only [Term.list] at rN1
       rcases hr with ⟨rfl, emp⟩ | ⟨bot, fr, sr⟩
       · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, [], fun d => by simpa using memKs d, Or.inl ⟨rfl, emp⟩⟩
@@ -695,7 +696,7 @@ theorem upd_dnf_nil_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
         simpa using memKs d
       rcases mapsD_casesL mR with ⟨rfl, emp⟩ | ⟨c, neR, lc, fc, sc⟩
       · simp only [↓reduceIte]
-        obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn hmd lines hl A [] (by simp)
+        obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_delBW (st := st) ob mz obT mono sub ops inB cv hn hmd lines hl A [] (by simp)
           Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs) (.atom "true") (Or.inl rfl)
         have sem : ∀ w, ((∃ b ∈ ([] : List Term), denMF Ty den b w = Bool.true) ∨
             ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) ↔
@@ -704,7 +705,7 @@ theorem upd_dnf_nil_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
           simp only [UpdSemD, List.not_mem_nil, false_and, exists_false, false_or, true_and, reduceCtorEq,
             or_false, ← sW]
           exact ⟨Or.inl, fun h => h.elim id fun ⟨_, h'⟩ => absurd h' (emp w)⟩
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
         simp only [Term.list] at rN1
         rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
         · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memKs', Or.inl ⟨rfl, emp'⟩⟩
@@ -712,7 +713,7 @@ theorem upd_dnf_nil_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
         · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memKs', Or.inr ⟨r, rfl, fr, sr⟩⟩
           simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
       · simp only [neR, ↓reduceIte, getMapKeys_single, lc, Option.toList]
-        obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn hmd lines hl A [c]
+        obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_delBW (st := st) ob mz obT mono sub ops inB cv hn hmd lines hl A [c]
           (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs) (.atom "true") (Or.inl rfl)
         have sem : ∀ w, ((∃ b ∈ [c], denMF Ty den b w = Bool.true) ∨
             ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) ↔
@@ -721,7 +722,7 @@ theorem upd_dnf_nil_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
           simp only [UpdSemD, List.mem_singleton, exists_eq_left, sc, sW, reduceCtorEq, false_and, exists_false,
             or_false, true_and, KsNe, ne_eq, not_false_eq_true]
           exact or_comm
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
         rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
         · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memKs', Or.inl ⟨rfl, emp'⟩⟩
           simp [boolAtom] at rN1 rN2 ⊢; simp [Term.list] at rN1; simp [rN1, rN2, rr]
@@ -744,13 +745,13 @@ theorem upd_dnf_nil_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
           | nil => rfl
           | cons k _ => exact absurd ((memKs k).mp List.mem_cons_self) (by simp)
         subst Ks0
-        obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn hmd lines hl A [] (by simp) f₁
+        obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_delBW (st := st) ob mz obT mono sub ops inB cv hn hmd lines hl A [] (by simp) f₁
           hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs) (.atom "true") (Or.inl rfl)
         have sem : ∀ w, ((∃ b ∈ ([] : List Term), denMF Ty den b w = Bool.true) ∨
             ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "force" a w) ↔
             UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) A (.atom "nil") [] "force" w := by
           intro w; simp [UpdSemD]
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
         simp only [Term.list] at rN1
         rcases hr with ⟨rfl, emp⟩ | ⟨bot, fr, sr⟩
         · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, [], fun d => by simp, Or.inl ⟨rfl, emp⟩⟩
@@ -771,7 +772,7 @@ theorem upd_dnf_nil_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
           | nil => exact absurd rfl d0
           | cons _ _ => simp [Term.list]
         rcases mapsD_casesL mR with ⟨rfl, emp⟩ | ⟨c, neR, lc, fc, sc⟩
-        · obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn hmd lines hl A [] (by simp)
+        · obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_delBW (st := st) ob mz obT mono sub ops inB cv hn hmd lines hl A [] (by simp)
             Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs) (.atom "true") (Or.inl rfl)
           have sem : ∀ w, ((∃ b ∈ ([] : List Term), denMF Ty den b w = Bool.true) ∨
               ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "force" a w) ↔
@@ -780,7 +781,7 @@ theorem upd_dnf_nil_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
             simp only [UpdSemD, List.not_mem_nil, false_and, exists_false, false_or, true_and, reduceCtorEq,
               or_false, ← sW]
             exact ⟨Or.inl, fun h => h.elim id fun ⟨_, h'⟩ => absurd h' (emp w)⟩
-          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
           simp only [Term.list] at rN1
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
           · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inl ⟨rfl, emp'⟩⟩
@@ -789,7 +790,7 @@ theorem upd_dnf_nil_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
           · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inr ⟨r, rfl, fr, sr⟩⟩
             cases f₁ <;> simp [dne', boolAtom, Lynx.Except.orElse, rKs, rW] at rN1 rN2 ⊢ <;>
               simp [rN1, rN2, rr]
-        · obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn hmd lines hl A [c]
+        · obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_delBW (st := st) ob mz obT mono sub ops inB cv hn hmd lines hl A [c]
             (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs) (.atom "true") (Or.inl rfl)
           have sem : ∀ w, ((∃ b ∈ [c], denMF Ty den b w = Bool.true) ∨
               ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "force" a w) ↔
@@ -798,7 +799,7 @@ theorem upd_dnf_nil_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
             simp only [UpdSemD, List.mem_singleton, exists_eq_left, sc, sW, reduceCtorEq, false_and, exists_false,
               or_false, true_and, KsNe, ne_eq, not_false_eq_true]
             exact or_comm
-          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
           · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inl ⟨rfl, emp'⟩⟩
             cases f₁ <;> simp [dne', boolAtom, Lynx.Except.orElse, rKs, rW, neR,
@@ -817,13 +818,13 @@ theorem upd_dnf_nil_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
           | nil => rfl
           | cons k _ => exact absurd ((memKs k).mp List.mem_cons_self) (by simp)
         subst Ks0
-        obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn hmd lines hl A [] (by simp) f₁
+        obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_delBW (st := st) ob mz obT mono sub ops inB cv hn hmd lines hl A [] (by simp) f₁
           hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs) (.atom "true") (Or.inl rfl)
         have sem : ∀ w, ((∃ b ∈ ([] : List Term), denMF Ty den b w = Bool.true) ∨
             ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "keep" a w) ↔
             UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) A (.atom "nil") [] "keep" w := by
           intro w; simp [UpdSemD]
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
         simp only [Term.list] at rN1
         rcases hr with ⟨rfl, emp⟩ | ⟨bot, fr, sr⟩
         · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, [], fun d => by simp, Or.inl ⟨rfl, emp⟩⟩
@@ -844,7 +845,7 @@ theorem upd_dnf_nil_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
           | nil => exact absurd rfl d0
           | cons _ _ => simp [Term.list]
         rcases mapsD_casesL mR with ⟨rfl, emp⟩ | ⟨c, neR, lc, fc, sc⟩
-        · obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn hmd lines hl A [] (by simp)
+        · obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_delBW (st := st) ob mz obT mono sub ops inB cv hn hmd lines hl A [] (by simp)
             f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs) (.atom "true") (Or.inl rfl)
           have sem : ∀ w, ((∃ b ∈ ([] : List Term), denMF Ty den b w = Bool.true) ∨
               ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "keep" a w) ↔
@@ -853,7 +854,7 @@ theorem upd_dnf_nil_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
             simp only [UpdSemD, List.not_mem_nil, false_and, exists_false, false_or, true_and, reduceCtorEq,
               or_false, ← sW]
             exact ⟨Or.inl, fun h => h.elim id fun ⟨_, h'⟩ => absurd h' (emp w)⟩
-          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
           simp only [Term.list] at rN1
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
           · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inl ⟨rfl, emp'⟩⟩
@@ -862,7 +863,7 @@ theorem upd_dnf_nil_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
           · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inr ⟨r, rfl, fr, sr⟩⟩
             cases f₁ <;> simp [dne', boolAtom, Lynx.Except.orElse, rKs, rW] at rN1 rN2 ⊢ <;>
               simp [rN1, rN2, rr]
-        · obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn hmd lines hl A [c]
+        · obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_delBW (st := st) ob mz obT mono sub ops inB cv hn hmd lines hl A [c]
             (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs) (.atom "true") (Or.inl rfl)
           have sem : ∀ w, ((∃ b ∈ [c], denMF Ty den b w = Bool.true) ∨
               ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "keep" a w) ↔
@@ -871,7 +872,7 @@ theorem upd_dnf_nil_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
             simp only [UpdSemD, List.mem_singleton, exists_eq_left, sc, sW, reduceCtorEq, false_and, exists_false,
               or_false, true_and, KsNe, ne_eq, not_false_eq_true]
             exact or_comm
-          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
           · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inl ⟨rfl, emp'⟩⟩
             cases f₁ <;> simp [dne', boolAtom, Lynx.Except.orElse, rKs, rW, neR,
@@ -1024,7 +1025,7 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
           · intro h
             have := h "binary" (by simp [domainKinds])
             simp at this
-      obtain ⟨X, rX, mX⟩ := box_partBW ob mz obT mono sub fT fN ops inB cv subcB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
+      obtain ⟨X, rX, mX⟩ := box_partBW ob mz obT mono sub fT fN ops inB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
         (Or.inl rfl) (setStrs N) ks AK hks' (fun s => hAK s) lnKS' Bx
         (fun d md => subKs d (subX d md)) hAt hlen
       refine ⟨X, ?_, mX⟩
@@ -1040,9 +1041,9 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
         simpa using this
       simp [hL', rZ, Term.list]
       rcases mapsD_casesL MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inl rfl) lines hl
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inl rfl) lines hl
           ks [] (by simp) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
           (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force") fun w => by
             rw [sB', ← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
         simp only [Term.list] at rN1
@@ -1051,9 +1052,9 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
           simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
         · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inr ⟨r, rfl, fr, sr⟩⟩
           simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inl rfl) lines hl
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inl rfl) lines hl
           ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
           (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force") fun w => by
             rw [sB', ← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
         rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -1082,9 +1083,9 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
             (fun w => ⟨False.elim, fun h => absurd wn h.1⟩) (Or.inr ⟨full, rfl, rfl⟩) w
           simpa using this
         rcases mapsD_casesL MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inl rfl) lines hl
+        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inl rfl) lines hl
             ks [] (by simp) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
             (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force") fun w => by
               rw [sB', ← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
           simp only [Term.list] at rN1
@@ -1093,9 +1094,9 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
             simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
           · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inr ⟨r, rfl, fr, sr⟩⟩
             simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
-        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inl rfl) lines hl
+        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inl rfl) lines hl
             ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
             (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force") fun w => by
               rw [sB', ← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -1109,7 +1110,7 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
 
       · obtain ⟨R, rW, mR⟩ := widen_partBW ob obT mono sub fT fN ops inB subcB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 1) (by omega) ob.none Bool.true (Or.inl rfl) (Or.inl rfl)
           (Ks.filter (· ≠ "atom")) hA' hD' wn hl'
-        obtain ⟨Z, rZ, MZ⟩ := mapsD_unionL obT mono sub fT fN ops (j := boxGLvlBW lines + wlev lines) (by unfold updLvlBW updMapsLvlBW at hM; omega) (m := n + 5) (by omega)
+        obtain ⟨Z, rZ, MZ⟩ := mapsD_unionL obT mono sub ops (j := boxGLvlBW lines + wlev lines) (by unfold updLvlBW updMapsLvlBW at hM; omega) (m := n + 5) (by omega)
             (MapsDL.mono (fun h => lvl_le mono (by omega) h) mX) (MapsDL.mono (fun h => lvl_le mono (by omega) h) mR)
         have wsCmp : ¬(Term.list ((Ks.filter (· ≠ "atom")).map Term.atom) = .nil) := by
           cases h : Ks.filter (· ≠ "atom") with
@@ -1124,9 +1125,9 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
           semAll (Ks.filter (· = "atom")) (Ks.filter (· ≠ "atom")) _ _ (fun w => Iff.rfl)
             (fun w => ⟨fun h => ⟨wn, h⟩, fun h => h.2⟩) (Or.inr ⟨full, rfl, rfl⟩) w
         rcases mapsD_casesL MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inl rfl) lines hl
+        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inl rfl) lines hl
             ks [] (by simp) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
             (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force") fun w => by
               rw [sB', ← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
           simp only [Term.list] at rN1
@@ -1135,9 +1136,9 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
             simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
           · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inr ⟨r, rfl, fr, sr⟩⟩
             simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
-        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inl rfl) lines hl
+        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inl rfl) lines hl
             ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
             (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force") fun w => by
               rw [sB', ← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -1201,7 +1202,7 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
         · intro h
           have := h "binary" (by simp [domainKinds])
           simp at this
-      obtain ⟨X, rX, mX⟩ := box_partBW ob mz obT mono sub fT fN ops inB cv subcB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
+      obtain ⟨X, rX, mX⟩ := box_partBW ob mz obT mono sub fT fN ops inB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
         (Or.inr (Or.inl rfl)) (setStrs N) ks AK hks' (fun s => hAK s) lnKS' (Ks.filter (· = "atom"))
         (fun d m => subKs d (List.mem_filter.mp m).1) (Or.inl (by simp [aK])) hlen
       refine ⟨X, ?_, mX⟩
@@ -1224,9 +1225,9 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
           (fun w => ⟨False.elim, fun h => absurd wn h.1⟩) rfl rfl w
         simpa using this
       rcases mapsD_casesL MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
           ks [] (by simp) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
           (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "keep") fun w => by
             rw [sB', ← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
         simp only [Term.list] at rN1
@@ -1235,9 +1236,9 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
           cases f₁ <;> simp [boolAtom] at rN1 rN2 ⊢ <;> simp [rN1, rN2, rr]
         · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inr ⟨r, rfl, fr, sr⟩⟩
           cases f₁ <;> simp [boolAtom] at rN1 rN2 ⊢ <;> simp [rN1, rN2, rr]
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
           ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
           (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "keep") fun w => by
             rw [sB', ← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
         rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -1251,7 +1252,7 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
 
     · obtain ⟨R, rW, mR⟩ := widen_partBW ob obT mono sub fT fN ops inB subcB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 1) (by omega) ob.none Bool.true (Or.inl rfl) (Or.inr (Or.inl rfl))
         (Ks.filter (· ≠ "atom")) hA' hD' wn hl'
-      obtain ⟨Z, rZ, MZ⟩ := mapsD_unionL obT mono sub fT fN ops (j := boxGLvlBW lines + wlev lines) (by unfold updLvlBW updMapsLvlBW at hM; omega) (m := n + 5) (by omega)
+      obtain ⟨Z, rZ, MZ⟩ := mapsD_unionL obT mono sub ops (j := boxGLvlBW lines + wlev lines) (by unfold updLvlBW updMapsLvlBW at hM; omega) (m := n + 5) (by omega)
             (MapsDL.mono (fun h => lvl_le mono (by omega) h) mX) (MapsDL.mono (fun h => lvl_le mono (by omega) h) mR)
       have wsCmp : ¬(Term.list ((Ks.filter (· ≠ "atom")).map Term.atom) = .nil) := by
         cases h : Ks.filter (· ≠ "atom") with
@@ -1266,9 +1267,9 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
         semAll (Ks.filter (· = "atom")) (Ks.filter (· ≠ "atom")) _ _ (fun w => Iff.rfl)
           (fun w => ⟨fun h => ⟨wn, h⟩, fun h => h.2⟩) rfl rfl w
       rcases mapsD_casesL MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
           ks [] (by simp) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
           (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "keep") fun w => by
             rw [sB', ← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
         simp only [Term.list] at rN1
@@ -1277,9 +1278,9 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
           cases f₁ <;> simp [boolAtom] at rN1 rN2 ⊢ <;> simp [rN1, rN2, rr]
         · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inr ⟨r, rfl, fr, sr⟩⟩
           cases f₁ <;> simp [boolAtom] at rN1 rN2 ⊢ <;> simp [rN1, rN2, rr]
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
           ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
           (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "keep") fun w => by
             rw [sB', ← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
         rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -1319,7 +1320,7 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
       subst Ks0
       have part := partition_atom (n + 5) []
       simp only [List.map_nil, List.filter_nil] at part
-      obtain ⟨X, rX, mX⟩ := box_partBW ob mz obT mono sub fT fN ops inB cv subcB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
+      obtain ⟨X, rX, mX⟩ := box_partBW ob mz obT mono sub fT fN ops inB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
         (Or.inr (Or.inr rfl)) (setStrs N) ks AK hks' (fun s => hAK s) lnKS' [] (by simp)
         (Or.inr ⟨rfl, noAtom (by simp)⟩)
         ⟨fun h => by simp at h, fun h => by simpa using h "atom" (by simp [domainKinds])⟩
@@ -1334,9 +1335,9 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
         have nf : ¬FullK ([] : List String) := fun h => by simpa using h "atom" (by simp [domainKinds])
         simp [UpdSemD, nf]
       rcases mapsD_casesL mX with ⟨rfl, emp⟩ | ⟨c, neX, lc, fc, sc⟩
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
           ks [] (by simp) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
           (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) [] "reject") fun w => by
             rw [sB', ← semB]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
         simp only [Term.list] at rN1
@@ -1346,9 +1347,9 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
         · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, [], fun d => by simpa using memKs d,
             Or.inr ⟨r, rfl, fr, sr⟩⟩
           cases f₁ <;> simp [boolAtom] at rN1 rN2 ⊢ <;> simp [rN1, rN2, rr]
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
           ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
           (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) [] "reject") fun w => by
             rw [sB', ← semB]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
         have mapE : Term.map X ≠ Term.map [] := fun e => neX (by injection e)
@@ -1421,7 +1422,7 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
             · intro h
               have := h "binary" (by simp [domainKinds])
               simp at this
-        obtain ⟨X, rX, mX⟩ := box_partBW ob mz obT mono sub fT fN ops inB cv subcB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
+        obtain ⟨X, rX, mX⟩ := box_partBW ob mz obT mono sub fT fN ops inB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
           (Or.inr (Or.inr rfl)) (setStrs N) ks AK hks' (fun s => hAK s) lnKS' Bx
           (fun d md => subKs d (subX d md)) hAt hlen
         refine ⟨X, ?_, mX⟩
@@ -1437,9 +1438,9 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
           simpa using this
         simp [hL', rZ, Term.list]
         rcases mapsD_casesL MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
             ks [] (by simp) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
             (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject") fun w => by
               rw [sB', ← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
           simp only [Term.list] at rN1
@@ -1448,9 +1449,9 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
             simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
           · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inr ⟨r, rfl, fr, sr⟩⟩
             simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
-        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
             ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
             (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject") fun w => by
               rw [sB', ← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -1479,9 +1480,9 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
               (fun w => ⟨False.elim, fun h => absurd wn h.1⟩) (Or.inr ⟨full, rfl, rfl⟩) w
             simpa using this
           rcases mapsD_casesL MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
               ks [] (by simp) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
               (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject") fun w => by
                 rw [sB', ← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
             simp only [Term.list] at rN1
@@ -1490,9 +1491,9 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
               simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
             · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inr ⟨r, rfl, fr, sr⟩⟩
               simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
-          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
               ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
               (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject") fun w => by
                 rw [sB', ← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
             rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -1506,7 +1507,7 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
 
         · obtain ⟨R, rW, mR⟩ := widen_partBW ob obT mono sub fT fN ops inB subcB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 1) (by omega) ob.none Bool.true (Or.inl rfl) (Or.inr (Or.inr rfl))
             (Ks.filter (· ≠ "atom")) hA' hD' wn hl'
-          obtain ⟨Z, rZ, MZ⟩ := mapsD_unionL obT mono sub fT fN ops (j := boxGLvlBW lines + wlev lines) (by unfold updLvlBW updMapsLvlBW at hM; omega) (m := n + 5) (by omega)
+          obtain ⟨Z, rZ, MZ⟩ := mapsD_unionL obT mono sub ops (j := boxGLvlBW lines + wlev lines) (by unfold updLvlBW updMapsLvlBW at hM; omega) (m := n + 5) (by omega)
             (MapsDL.mono (fun h => lvl_le mono (by omega) h) mX) (MapsDL.mono (fun h => lvl_le mono (by omega) h) mR)
           have wsCmp : ¬(Term.list ((Ks.filter (· ≠ "atom")).map Term.atom) = .nil) := by
             cases h : Ks.filter (· ≠ "atom") with
@@ -1521,9 +1522,9 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
             semAll (Ks.filter (· = "atom")) (Ks.filter (· ≠ "atom")) _ _ (fun w => Iff.rfl)
               (fun w => ⟨fun h => ⟨wn, h⟩, fun h => h.2⟩) (Or.inr ⟨full, rfl, rfl⟩) w
           rcases mapsD_casesL MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
               ks [] (by simp) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
               (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject") fun w => by
                 rw [sB', ← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
             simp only [Term.list] at rN1
@@ -1532,9 +1533,9 @@ theorem upd_dnf_neg_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode
               simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
             · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inr ⟨r, rfl, fr, sr⟩⟩
               simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
-          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
               ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
               (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject") fun w => by
                 rw [sB', ← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
             rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -1694,7 +1695,7 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
           · intro h
             have := h "binary" (by simp [domainKinds])
             simp at this
-      obtain ⟨X, rX, mX⟩ := box_partBW ob mz obT mono sub fT fN ops inB cv subcB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
+      obtain ⟨X, rX, mX⟩ := box_partBW ob mz obT mono sub fT fN ops inB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
         (Or.inl rfl) (setStrs N) ks AK hks' (fun s => hAK s) lnKS' Bx
         (fun d md => subKs d (subX d md)) hAt hlen
       refine ⟨X, ?_, mX⟩
@@ -1710,9 +1711,9 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
         simpa using this
       simp [hL', rZ, Term.list]
       rcases mapsD_casesL MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inl rfl) lines hl
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inl rfl) lines hl
           A ks [] (by simp) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "force" a w) fun w => by
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "force" a w) fun w => by
             rw [sB']; refine or_congr_left ?_; rw [← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
         simp only [Term.list] at rN1
         rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -1720,9 +1721,9 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
           simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
         · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inr ⟨r, rfl, fr, sr⟩⟩
           simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inl rfl) lines hl
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inl rfl) lines hl
           A ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "force" a w) fun w => by
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "force" a w) fun w => by
             rw [sB']; refine or_congr_left ?_; rw [← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
         rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
         · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inl ⟨rfl, emp'⟩⟩
@@ -1750,9 +1751,9 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
             (fun w => ⟨False.elim, fun h => absurd wn h.1⟩) (Or.inr ⟨full, rfl, rfl⟩) w
           simpa using this
         rcases mapsD_casesL MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inl rfl) lines hl
+        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inl rfl) lines hl
             A ks [] (by simp) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "force" a w) fun w => by
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "force" a w) fun w => by
               rw [sB']; refine or_congr_left ?_; rw [← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
           simp only [Term.list] at rN1
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -1760,9 +1761,9 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
             simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
           · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inr ⟨r, rfl, fr, sr⟩⟩
             simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
-        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inl rfl) lines hl
+        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inl rfl) lines hl
             A ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "force" a w) fun w => by
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "force" a w) fun w => by
               rw [sB']; refine or_congr_left ?_; rw [← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
           · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inl ⟨rfl, emp'⟩⟩
@@ -1775,7 +1776,7 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
 
       · obtain ⟨R, rW, mR⟩ := widen_partBW ob obT mono sub fT fN ops inB subcB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 1) (by omega) ob.none Bool.true (Or.inl rfl) (Or.inl rfl)
           (Ks.filter (· ≠ "atom")) hA' hD' wn hl'
-        obtain ⟨Z, rZ, MZ⟩ := mapsD_unionL obT mono sub fT fN ops (j := boxGLvlBW lines + wlev lines) (by unfold updLvlBW updMapsLvlBW at hM; omega) (m := n + 5) (by omega)
+        obtain ⟨Z, rZ, MZ⟩ := mapsD_unionL obT mono sub ops (j := boxGLvlBW lines + wlev lines) (by unfold updLvlBW updMapsLvlBW at hM; omega) (m := n + 5) (by omega)
             (MapsDL.mono (fun h => lvl_le mono (by omega) h) mX) (MapsDL.mono (fun h => lvl_le mono (by omega) h) mR)
         have wsCmp : ¬(Term.list ((Ks.filter (· ≠ "atom")).map Term.atom) = .nil) := by
           cases h : Ks.filter (· ≠ "atom") with
@@ -1790,9 +1791,9 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
           semAll (Ks.filter (· = "atom")) (Ks.filter (· ≠ "atom")) _ _ (fun w => Iff.rfl)
             (fun w => ⟨fun h => ⟨wn, h⟩, fun h => h.2⟩) (Or.inr ⟨full, rfl, rfl⟩) w
         rcases mapsD_casesL MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inl rfl) lines hl
+        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inl rfl) lines hl
             A ks [] (by simp) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "force" a w) fun w => by
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "force" a w) fun w => by
               rw [sB']; refine or_congr_left ?_; rw [← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
           simp only [Term.list] at rN1
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -1800,9 +1801,9 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
             simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
           · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inr ⟨r, rfl, fr, sr⟩⟩
             simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
-        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inl rfl) lines hl
+        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inl rfl) lines hl
             A ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "force" a w) fun w => by
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "force" a w) fun w => by
               rw [sB']; refine or_congr_left ?_; rw [← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
           · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inl ⟨rfl, emp'⟩⟩
@@ -1865,7 +1866,7 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
         · intro h
           have := h "binary" (by simp [domainKinds])
           simp at this
-      obtain ⟨X, rX, mX⟩ := box_partBW ob mz obT mono sub fT fN ops inB cv subcB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
+      obtain ⟨X, rX, mX⟩ := box_partBW ob mz obT mono sub fT fN ops inB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
         (Or.inr (Or.inl rfl)) (setStrs N) ks AK hks' (fun s => hAK s) lnKS' (Ks.filter (· = "atom"))
         (fun d m => subKs d (List.mem_filter.mp m).1) (Or.inl (by simp [aK])) hlen
       refine ⟨X, ?_, mX⟩
@@ -1888,9 +1889,9 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
           (fun w => ⟨False.elim, fun h => absurd wn h.1⟩) rfl rfl w
         simpa using this
       rcases mapsD_casesL MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
           A ks [] (by simp) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "keep" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "keep" a w) fun w => by
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "keep" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "keep" a w) fun w => by
             rw [sB']; refine or_congr_left ?_; rw [← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
         simp only [Term.list] at rN1
         rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -1898,9 +1899,9 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
           cases f₁ <;> simp [boolAtom] at rN1 rN2 ⊢ <;> simp [rN1, rN2, rr]
         · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inr ⟨r, rfl, fr, sr⟩⟩
           cases f₁ <;> simp [boolAtom] at rN1 rN2 ⊢ <;> simp [rN1, rN2, rr]
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
           A ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "keep" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "keep" a w) fun w => by
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "keep" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "keep" a w) fun w => by
             rw [sB']; refine or_congr_left ?_; rw [← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
         rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
         · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inl ⟨rfl, emp'⟩⟩
@@ -1913,7 +1914,7 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
 
     · obtain ⟨R, rW, mR⟩ := widen_partBW ob obT mono sub fT fN ops inB subcB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 1) (by omega) ob.none Bool.true (Or.inl rfl) (Or.inr (Or.inl rfl))
         (Ks.filter (· ≠ "atom")) hA' hD' wn hl'
-      obtain ⟨Z, rZ, MZ⟩ := mapsD_unionL obT mono sub fT fN ops (j := boxGLvlBW lines + wlev lines) (by unfold updLvlBW updMapsLvlBW at hM; omega) (m := n + 5) (by omega)
+      obtain ⟨Z, rZ, MZ⟩ := mapsD_unionL obT mono sub ops (j := boxGLvlBW lines + wlev lines) (by unfold updLvlBW updMapsLvlBW at hM; omega) (m := n + 5) (by omega)
             (MapsDL.mono (fun h => lvl_le mono (by omega) h) mX) (MapsDL.mono (fun h => lvl_le mono (by omega) h) mR)
       have wsCmp : ¬(Term.list ((Ks.filter (· ≠ "atom")).map Term.atom) = .nil) := by
         cases h : Ks.filter (· ≠ "atom") with
@@ -1928,9 +1929,9 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
         semAll (Ks.filter (· = "atom")) (Ks.filter (· ≠ "atom")) _ _ (fun w => Iff.rfl)
           (fun w => ⟨fun h => ⟨wn, h⟩, fun h => h.2⟩) rfl rfl w
       rcases mapsD_casesL MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
           A ks [] (by simp) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "keep" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "keep" a w) fun w => by
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "keep" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "keep" a w) fun w => by
             rw [sB']; refine or_congr_left ?_; rw [← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
         simp only [Term.list] at rN1
         rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -1938,9 +1939,9 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
           cases f₁ <;> simp [boolAtom] at rN1 rN2 ⊢ <;> simp [rN1, rN2, rr]
         · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inr ⟨r, rfl, fr, sr⟩⟩
           cases f₁ <;> simp [boolAtom] at rN1 rN2 ⊢ <;> simp [rN1, rN2, rr]
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
           A ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "keep" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "keep" a w) fun w => by
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "keep" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "keep" a w) fun w => by
             rw [sB']; refine or_congr_left ?_; rw [← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
         rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
         · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inl ⟨rfl, emp'⟩⟩
@@ -1979,7 +1980,7 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
       subst Ks0
       have part := partition_atom (n + 5) []
       simp only [List.map_nil, List.filter_nil] at part
-      obtain ⟨X, rX, mX⟩ := box_partBW ob mz obT mono sub fT fN ops inB cv subcB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
+      obtain ⟨X, rX, mX⟩ := box_partBW ob mz obT mono sub fT fN ops inB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
         (Or.inr (Or.inr rfl)) (setStrs N) ks AK hks' (fun s => hAK s) lnKS' [] (by simp)
         (Or.inr ⟨rfl, noAtom (by simp)⟩)
         ⟨fun h => by simp at h, fun h => by simpa using h "atom" (by simp [domainKinds])⟩
@@ -1994,9 +1995,9 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
         have nf : ¬FullK ([] : List String) := fun h => by simpa using h "atom" (by simp [domainKinds])
         simp [UpdSemD, nf]
       rcases mapsD_casesL mX with ⟨rfl, emp⟩ | ⟨c, neX, lc, fc, sc⟩
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
           A ks [] (by simp) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) [] "reject" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) fun w => by
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) [] "reject" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) fun w => by
             rw [sB']; refine or_congr_left ?_; rw [← semB]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
         simp only [Term.list] at rN1
         rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -2005,9 +2006,9 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
         · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, [], fun d => by simpa using memKs d,
             Or.inr ⟨r, rfl, fr, sr⟩⟩
           cases f₁ <;> simp [boolAtom] at rN1 rN2 ⊢ <;> simp [rN1, rN2, rr]
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
           A ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) [] "reject" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) fun w => by
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) [] "reject" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) fun w => by
             rw [sB']; refine or_congr_left ?_; rw [← semB]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
         have mapE : Term.map X ≠ Term.map [] := fun e => neX (by injection e)
         rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -2079,7 +2080,7 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
             · intro h
               have := h "binary" (by simp [domainKinds])
               simp at this
-        obtain ⟨X, rX, mX⟩ := box_partBW ob mz obT mono sub fT fN ops inB cv subcB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
+        obtain ⟨X, rX, mX⟩ := box_partBW ob mz obT mono sub fT fN ops inB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
           (Or.inr (Or.inr rfl)) (setStrs N) ks AK hks' (fun s => hAK s) lnKS' Bx
           (fun d md => subKs d (subX d md)) hAt hlen
         refine ⟨X, ?_, mX⟩
@@ -2095,9 +2096,9 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
           simpa using this
         simp [hL', rZ, Term.list]
         rcases mapsD_casesL MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
             A ks [] (by simp) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) fun w => by
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) fun w => by
               rw [sB']; refine or_congr_left ?_; rw [← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
           simp only [Term.list] at rN1
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -2105,9 +2106,9 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
             simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
           · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inr ⟨r, rfl, fr, sr⟩⟩
             simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
-        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
             A ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) fun w => by
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) fun w => by
               rw [sB']; refine or_congr_left ?_; rw [← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
           · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inl ⟨rfl, emp'⟩⟩
@@ -2135,9 +2136,9 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
               (fun w => ⟨False.elim, fun h => absurd wn h.1⟩) (Or.inr ⟨full, rfl, rfl⟩) w
             simpa using this
           rcases mapsD_casesL MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
               A ks [] (by simp) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) fun w => by
+            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) fun w => by
                 rw [sB']; refine or_congr_left ?_; rw [← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
             simp only [Term.list] at rN1
             rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -2145,9 +2146,9 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
               simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
             · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inr ⟨r, rfl, fr, sr⟩⟩
               simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
-          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
               A ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) fun w => by
+            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) fun w => by
                 rw [sB']; refine or_congr_left ?_; rw [← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
             rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
             · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inl ⟨rfl, emp'⟩⟩
@@ -2160,7 +2161,7 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
 
         · obtain ⟨R, rW, mR⟩ := widen_partBW ob obT mono sub fT fN ops inB subcB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 1) (by omega) ob.none Bool.true (Or.inl rfl) (Or.inr (Or.inr rfl))
             (Ks.filter (· ≠ "atom")) hA' hD' wn hl'
-          obtain ⟨Z, rZ, MZ⟩ := mapsD_unionL obT mono sub fT fN ops (j := boxGLvlBW lines + wlev lines) (by unfold updLvlBW updMapsLvlBW at hM; omega) (m := n + 5) (by omega)
+          obtain ⟨Z, rZ, MZ⟩ := mapsD_unionL obT mono sub ops (j := boxGLvlBW lines + wlev lines) (by unfold updLvlBW updMapsLvlBW at hM; omega) (m := n + 5) (by omega)
             (MapsDL.mono (fun h => lvl_le mono (by omega) h) mX) (MapsDL.mono (fun h => lvl_le mono (by omega) h) mR)
           have wsCmp : ¬(Term.list ((Ks.filter (· ≠ "atom")).map Term.atom) = .nil) := by
             cases h : Ks.filter (· ≠ "atom") with
@@ -2175,9 +2176,9 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
             semAll (Ks.filter (· = "atom")) (Ks.filter (· ≠ "atom")) _ _ (fun w => Iff.rfl)
               (fun w => ⟨fun h => ⟨wn, h⟩, fun h => h.2⟩) (Or.inr ⟨full, rfl, rfl⟩) w
           rcases mapsD_casesL MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
               A ks [] (by simp) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) fun w => by
+            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) fun w => by
                 rw [sB']; refine or_congr_left ?_; rw [← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
             simp only [Term.list] at rN1
             rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -2185,9 +2186,9 @@ theorem upd_dnf_negreq_delBW {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : M
               simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
             · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inr ⟨r, rfl, fr, sr⟩⟩
               simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
-          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub fT fN ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_negA_delBW (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
               A ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
-            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub fT fN ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) fun w => by
+            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := fun w => UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject" w ∨ ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) fun w => by
                 rw [sB']; refine or_congr_left ?_; rw [← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
             rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
             · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inl ⟨rfl, emp'⟩⟩
@@ -2280,7 +2281,7 @@ theorem g_del_updateBW {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map 
           KindHeld (fun u => denMF Ty (TDen Nd Ty) b u = Bool.true) d)) ∧
         MapsY Ty (TDen Nd Ty) Y (UpdSemD (TDen Nd Ty) (fun u => denMF Ty (TDen Nd Ty) b u = Bool.true) rk neg Dm
           md) := by
-  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift
+  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -2299,10 +2300,10 @@ theorem g_del_updateBW {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map 
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
   have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
   have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)

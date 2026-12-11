@@ -37,7 +37,7 @@ theorem g_static_gs_krPU {X : List (Term × Term)} {b : Term} (hb : mapLookup X 
     ∃ res, Elixir.Module.Types.Descr.«map_update_static/5» (D m) (.map X) (gsT rk Os ng Ds Do)
       (cOp v Bool.false (modeS keep)) (.atom "true") (boolAtom st) = .ok res := by
   have hmd := mode_modeS keep
-  obtain ⟨ob, -, -, -, resp⟩ := fetch_base pl sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift
+  obtain ⟨ob, -, -, -, resp⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -56,10 +56,10 @@ theorem g_static_gs_krPU {X : List (Term × Term)} {b : Term} (hb : mapLookup X 
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
   have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
   have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)
@@ -202,7 +202,7 @@ theorem g_static_krsPU {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
       .ok (.tuple #[T, Y, er, f])) :
     (∃ w, denMF Ty (TDen Nd Ty) b w = Bool.true) → MapsYL (F M') Ty (TDen Nd Ty) Y
       (KRS (TDen Nd Ty) (fun u => denMF Ty (TDen Nd Ty) b u = Bool.true) rs neg Ds A' v keep) := by
-  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift
+  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -221,10 +221,10 @@ theorem g_static_krsPU {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
   have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
   have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)
@@ -456,7 +456,7 @@ theorem g_part_krPU {Z : Term} (hZ : TDA Nd L N (n + 1) Z)
     have := g_hkL_valUG pl sp sp' up tr mapC mono inF sub opsJ lift obT hv vne keep k (by omega)
     cases keep <;> exact this
   obtain ⟨r, hr⟩ := g_type_gs_krPU pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hZ shZ gs hv vne sv keep hJ (fun b R hb hR => (hB b R hb).2.1 hR) hm st
-  refine ⟨r, hr, g_type_old_updUP pl sp sp' up tr mapC mono inF sub opsJ lift obT fT fN hZ shZ gs
+  refine ⟨r, hr, g_type_old_updUP pl sp sp' up tr mapC mono inF sub opsJ lift obT hZ shZ gs
       (.tuple #[v, .atom "false"]) (mode_modeS keep) st (fun b R hb hR => (hB b R hb).2.2 hR) hm hkL hr,
     fun T Y er f e ex => ?_⟩
   subst e
@@ -601,7 +601,7 @@ theorem g_kr_prec_ggPU {X X₂ : List (Term × Term)} {Dy Dy₂ : Term}
   -- The run from the parts.
   obtain ⟨dT, T', shT, rT, gT, loT, upT⟩ := g_old_unionUO pl.pk sp mono fT fN inF sub cg ops lift unf hJ hsv hTd
     (m := k' + 1 + 1) (by omega)
-  obtain ⟨R', rR, gR, loR, upR⟩ := g_map_unionUO sp sp' up tr mapC mono sub fT fN opsW obW hJ mS mD
+  obtain ⟨R', rR, gR, loR, upR⟩ := g_map_unionUO sp sp' up tr mapC mono sub opsW obW hJ mS mD
     (m := k' + 1 + 1) (by omega)
   have run' := gupd_runUO hD kD' mo' hrs sS hrd (mapsDL_static mD) shT rT rR
   rw [run] at run'
@@ -612,9 +612,9 @@ theorem g_kr_prec_ggPU {X X₂ : List (Term × Term)} {Dy Dy₂ : Term}
   have exD := fM rfl
   have fnd := fF rfl
   -- The less precise map type: its parts.
-  have mS₂₁ := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tS₂ tS shS sLo
-  have mD₁₂ := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tD tD₂ shD₂ sUp
-  have mSD := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tS tD shD sSD
+  have mS₂₁ := mofPR pl sp sp' up tr inF sub lift tS₂ tS shS sLo
+  have mD₁₂ := mofPR pl sp sp' up tr inF sub lift tD tD₂ shD₂ sUp
+  have mSD := mofPR pl sp sp' up tr inF sub lift tS tD shD sSD
   have mo₂ := map_only_monoPA pl tS tS₂ sLo (m := k' + 1 + 1) (by omega) mo'
   obtain ⟨bk₂, kD₂, hbk₂⟩ := descr_keyGP shD₂
   obtain ⟨u₀, hu₀⟩ := exD
@@ -639,7 +639,7 @@ theorem g_kr_prec_ggPU {X X₂ : List (Term × Term)} {Dy Dy₂ : Term}
   obtain rfl := list_inj e₃
   obtain ⟨dT₂, T₂, shT₂, rT₂, gT₂, loT₂, upT₂⟩ := g_old_unionUO pl.pk sp mono fT fN inF sub cg ops lift unf hJ hsv₂
     hTd₂ (m := k' + 1 + 1) (by omega)
-  obtain ⟨R₂, rR₂, gR₂, loR₂, upR₂⟩ := g_map_unionUO sp sp' up tr mapC mono sub fT fN opsW obW hJ mS₂ mD₂
+  obtain ⟨R₂, rR₂, gR₂, loR₂, upR₂⟩ := g_map_unionUO sp sp' up tr mapC mono sub opsW obW hJ mS₂ mD₂
     (m := k' + 1 + 1) (by omega)
   have run₂ := gupd_runUO hD₂ kD₂' mo₂ hrs₂ sS₂ hrd₂ (mapsDL_static mD₂) shT₂ rT₂ rR₂
   simp only [↓reduceIte] at run₂
@@ -695,6 +695,7 @@ variable (cg : ∀ i {A B : List (Term × Term)}, F i (.map B) → (∀ q, mapLo
     TDA Nd L N (n + 1) (.map A))
 include cg unf
 
+omit cg unf in
 /-- Keeping or rejecting a static value at the split of a gradual key type on a static map type: the run's parts, from its success. -/
 theorem g_kr_sviewPU {X : List (Term × Term)} (tX : TDA Nd L N (n + 1) (.map X))
     (sX : mapLookup X (.atom "dynamic") = none)
@@ -746,6 +747,7 @@ theorem g_kr_sviewPU {X : List (Term × Term)} (tX : TDA Nd L N (n + 1) (.map X)
   obtain ⟨Yl, eY, mY⟩ := mapsDL_of_ylUO (y _ _ _ _ rfl ex)
   exact ⟨mo', hT, sT, fF rfl, ex, Yl, eY, mY⟩
 
+omit cg in
 /-- `map_update_precise` keeping or rejecting on static map types of a group at one call depth. -/
 theorem g_kr_prec_ssPU {X X₂ : List (Term × Term)}
     (tX : TDA Nd L N (n + 1) (.map X)) (sX : mapLookup X (.atom "dynamic") = none)
@@ -784,9 +786,9 @@ theorem g_kr_prec_ssPU {X X₂ : List (Term × Term)}
       (∃ x, TDen Nd Ty u₁ x) → ∀ w,
       KRS (TDen Nd Ty) M₁ rs nf Df A' u₁ keep w → KRS (TDen Nd Ty) M₂ rs nf Df A' u₂ keep w :=
     fun hM hv vne w h => krs_mono hM hv vne okD okD nrD (fun κ h => h) (fun a m => Or.inl m) h
-  obtain ⟨mo, hT, sT, fnd, ⟨u₀, hu₀⟩, Yl, rfl, mY⟩ := g_kr_sviewPU pl sp sp' up tr mapC mono inF sub ops lift obT fT fN cg unf tX sX gs hsf hp hv₁ vne₁ sv₁ keep HR hJ hB hm run
-  have m21 := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX₂ tX shX s21
-  have m12 := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX tX₂ shX₂ s12
+  obtain ⟨mo, hT, sT, fnd, ⟨u₀, hu₀⟩, Yl, rfl, mY⟩ := g_kr_sviewPU pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX sX gs hsf hp hv₁ vne₁ sv₁ keep HR hJ hB hm run
+  have m21 := mofPR pl sp sp' up tr inF sub lift tX₂ tX shX s21
+  have m12 := mofPR pl sp sp' up tr inF sub lift tX tX₂ shX₂ s12
   have mo₂ := map_only_monoPA pl tX tX₂ s21 (m := m' + 2 + 1) (by omega) mo
   obtain ⟨bk₂, kD₂, hbk₂⟩ := descr_keyGP shX₂
   obtain ⟨b₀, hb₀, -⟩ := m12 u₀ hu₀
@@ -867,9 +869,9 @@ theorem g_kr_prec_sgPU {X X₂ : List (Term × Term)} {Dy₂ : Term}
       (∃ x, TDen Nd Ty u₁ x) → ∀ w,
       KRS (TDen Nd Ty) M₁ rs nf Df A' u₁ keep w → KRS (TDen Nd Ty) M₂ rs nf Df A' u₂ keep w :=
     fun hM hv vne w h => krs_mono hM hv vne okD okD nrD (fun κ h => h) (fun a m => Or.inl m) h
-  obtain ⟨mo, hT, sT, fnd, ⟨u₀, hu₀⟩, Yl, rfl, mY⟩ := g_kr_sviewPU pl sp sp' up tr mapC mono inF sub ops lift obT fT fN cg unf tX sX gs hsf hp hv₁ vne₁ sv₁ keep HR hJ hB hm run
-  have mS₂₁ := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tS₂ tX shX sLo
-  have mXD := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX tD₂ shD₂ sUp
+  obtain ⟨mo, hT, sT, fnd, ⟨u₀, hu₀⟩, Yl, rfl, mY⟩ := g_kr_sviewPU pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX sX gs hsf hp hv₁ vne₁ sv₁ keep HR hJ hB hm run
+  have mS₂₁ := mofPR pl sp sp' up tr inF sub lift tS₂ tX shX sLo
+  have mXD := mofPR pl sp sp' up tr inF sub lift tX tD₂ shD₂ sUp
   have mo₂ := map_only_monoPA pl tX tS₂ sLo (m := m' + 2 + 1) (by omega) mo
   obtain ⟨bk₂, kD₂, hbk₂⟩ := descr_keyGP shD₂
   obtain ⟨b₀, hb₀, -⟩ := mXD u₀ hu₀
@@ -907,7 +909,7 @@ theorem g_kr_prec_sgPU {X X₂ : List (Term × Term)} {Dy₂ : Term}
   obtain rfl := list_inj e₃
   obtain ⟨dT₂, T₂, shT₂, rT₂, gT₂, loT₂, upT₂⟩ := g_old_unionUO pl.pk sp mono fT fN inF sub cg ops lift unf hJ hsv₂
     hTd₂ (m := m' + 2 + 1) (by omega)
-  obtain ⟨R₂, rR₂, gR₂, loR₂, upR₂⟩ := g_map_unionUO sp sp' up tr mapC mono sub fT fN opsW obW hJ mS₂ mD₂
+  obtain ⟨R₂, rR₂, gR₂, loR₂, upR₂⟩ := g_map_unionUO sp sp' up tr mapC mono sub opsW obW hJ mS₂ mD₂
     (m := m' + 2 + 1) (by omega)
   have run₂ := gupd_runUO hD₂ kD₂' mo₂ hrs₂ sS₂ hrd₂ (mapsDL_static mD₂) shT₂ rT₂ rR₂
   simp only [↓reduceIte] at run₂
@@ -1030,7 +1032,7 @@ theorem g_kr_map_precPU {node : Term} (cn : Canonical node) (rn : «recursive_no
       · exact Classical.byContradiction fun e => h fun w hw => e ⟨w, hw⟩
     obtain ⟨x₀, hx₀⟩ := vne₁
     rw [keepOp_cOp] at run
-    obtain ⟨T₂, R₂, er₂, run₂, pT, pR⟩ := g_kr_prec_ssPU pl sp sp' up tr mapC mono inF sub ops lift obT fT fN cg
+    obtain ⟨T₂, R₂, er₂, run₂, pT, pR⟩ := g_kr_prec_ssPU pl sp sp' up tr mapC mono inF sub ops lift obT fT fN
       (fun h u => unf h u) tX sX tX₂ sX₂ s21 s12 gs hsf hp tV₁ ⟨x₀, hx₀⟩ sV₁ tV₂ ⟨x₀, vU x₀ hx₀⟩ sV₂ vU vL keep HR'
       (J := J₁ + J₂) (by omega) (part_bound_monoPR (by omega) hB₁) (part_bound_monoPR (by omega) hB₂) (m := m')
       (by omega) run
@@ -1382,7 +1384,7 @@ theorem g_static_gs_forcePU {X : List (Term × Term)} {b : Term} (hb : mapLookup
     ∃ res, Elixir.Module.Types.Descr.«map_update_static/5» (D m) (.map X) (gsT rk Os ng Ds Do)
       (forceOp v) (.atom "true") (boolAtom st) = .ok res := by
   have hmd : Mode "force" := Or.inl rfl
-  obtain ⟨ob, -, -, -, resp⟩ := fetch_base pl sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift
+  obtain ⟨ob, -, -, -, resp⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -1401,10 +1403,10 @@ theorem g_static_gs_forcePU {X : List (Term × Term)} {b : Term} (hb : mapLookup
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
   have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
   have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)
@@ -1617,7 +1619,7 @@ theorem dnf_rt_exPU (m : Nat) (bdd dnf Rk Ok neg : Term) (Dr Do : List Term) (v 
     cases (Dr ++ Do).isEmpty <;> simp
   unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6» at h₁ ⊢
   simp [Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Erlang.erlang.«not/1», Lynx.Term.isMember,
-    Lynx.Except.andAlso, append_list, eqnilPR] at h₁ ⊢
+    Lynx.Except.andAlso, append_list] at h₁ ⊢
   simp only [bind, Except.bind] at h₁ ⊢
   -- The prefix shared by both runs.
   split at h₁ <;> (try (cases h₁; done))
@@ -1855,7 +1857,7 @@ theorem g_part_forcePU {Z : Term} (hZ : TDA Nd L N (n + 1) Z)
   have hkL : ∀ k, k + 10 = m → HkLUG Nd L N n Ty F J k (.tuple #[v, .atom "false"]) "force" := fun k hk =>
     g_hkL_forcePB pl sp sp' up tr mapC mono inF sub opsJ lift obT hv k (by omega)
   obtain ⟨r, hr⟩ := g_type_gs_forcePU pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hZ shZ gs hv sv hJ (fun b R hb hR => (hB b R hb).1 hR) hm st
-  exact ⟨r, hr, g_type_old_updUP pl sp sp' up tr mapC mono inF sub opsJ lift obT fT fN hZ shZ gs
+  exact ⟨r, hr, g_type_old_updUP pl sp sp' up tr mapC mono inF sub opsJ lift obT hZ shZ gs
     (.tuple #[v, .atom "false"]) (Or.inl rfl) st (fun b R hb hR => (hB b R hb).2 hR) hm hkL hr⟩
 
 end
@@ -2318,9 +2320,9 @@ theorem g_force_prec_ggPU {X X₂ : List (Term × Term)} {Dy Dy₂ : Term}
   obtain ⟨mo, kD, ⟨u₀, hu₀⟩, fnd, gT, loT, upT, put₁⟩ := g_force_gviewPU pl sp sp' up tr mapC mono inF sub ops lift obT fT fN cg unf hD tS tD shD gs hv₁ sv₁ hJ hBS
     hBD hpD hm run
   refine ⟨put₁, fun r₂ hr₂ => ?_⟩
-  have mS₂₁ := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tS₂ tS shS sLo
-  have mD₁₂ := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tD tD₂ shD₂ sUp
-  have mSD := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tS tD shD sSD
+  have mS₂₁ := mofPR pl sp sp' up tr inF sub lift tS₂ tS shS sLo
+  have mD₁₂ := mofPR pl sp sp' up tr inF sub lift tD tD₂ shD₂ sUp
+  have mSD := mofPR pl sp sp' up tr inF sub lift tS tD shD sSD
   have mo₂ := map_only_monoPA pl tS tS₂ sLo (m := m) (by omega) mo
   obtain ⟨bk₂, kD₂, hbk₂⟩ := descr_keyGP shD₂
   obtain ⟨b₀, hb₀, -⟩ := mD₁₂ u₀ hu₀
@@ -2370,8 +2372,8 @@ theorem g_force_prec_sgPU {X X₂ : List (Term × Term)} {Dy₂ : Term}
     Or.inr ⟨X, rfl, sX⟩
   obtain ⟨mo, hT, sT, fnd, ⟨u₀, hu₀⟩, put₁⟩ := g_force_sviewPU pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX sX gs hv₁ sv₁ hJ hB (m := m) (by omega) run
   refine ⟨⟨_, _, put₁⟩, fun r₂ hr₂ => ?_⟩
-  have mS₂₁ := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tS₂ tX shX sLo
-  have mXD := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX tD₂ shD₂ sUp
+  have mS₂₁ := mofPR pl sp sp' up tr inF sub lift tS₂ tX shX sLo
+  have mXD := mofPR pl sp sp' up tr inF sub lift tX tD₂ shD₂ sUp
   have mo₂ := map_only_monoPA pl tX tS₂ sLo (m := m + 2) (by omega) mo
   obtain ⟨bk₂, kD₂, hbk₂⟩ := descr_keyGP shD₂
   obtain ⟨b₀, hb₀, -⟩ := mXD u₀ hu₀
@@ -2392,6 +2394,7 @@ theorem g_force_prec_sgPU {X X₂ : List (Term × Term)} {Dy₂ : Term}
   rw [show m - 1 + 3 = m + 2 by omega] at pT
   exact ⟨_, T₂, R₂, _, er₂, rfl, run₂, pT⟩
 
+omit cg in
 /-- Forcing on static map types of a group at one call depth. -/
 theorem g_force_prec_ssPU {X X₂ : List (Term × Term)}
     (tX : TDA Nd L N (n + 1) (.map X)) (sX : mapLookup X (.atom "dynamic") = none)
@@ -2420,8 +2423,8 @@ theorem g_force_prec_ssPU {X X₂ : List (Term × Term)}
     Or.inr ⟨X, rfl, sX⟩
   obtain ⟨mo, hT, sT, fnd, ⟨u₀, hu₀⟩, put₁⟩ := g_force_sviewPU pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX sX gs hv₁ sv₁ hJ hB hm run
   refine ⟨⟨_, _, put₁⟩, fun r₂ hr₂ => ?_⟩
-  have m21 := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX₂ tX shX s21
-  have m12 := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX tX₂ shX₂ s12
+  have m21 := mofPR pl sp sp' up tr inF sub lift tX₂ tX shX s21
+  have m12 := mofPR pl sp sp' up tr inF sub lift tX tX₂ shX₂ s12
   have mo₂ := map_only_monoPA pl tX tX₂ s21 (m := m + 2) (by omega) mo
   obtain ⟨bk₂, kD₂, hbk₂⟩ := descr_keyGP shX₂
   obtain ⟨b₀, hb₀, -⟩ := m12 u₀ hu₀
@@ -2508,7 +2511,7 @@ theorem g_force_map_precPU {node : Term} (cn : Canonical node) (rn : «recursive
       exact h _ _ _ _ _ pl.pk tX tX₂
     refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kb + 12, fun m hm T R er run => ?_⟩
     obtain ⟨m', rfl⟩ : ∃ m', m = m' + 2 := ⟨m - 2, by omega⟩
-    exact g_force_prec_ssPU pl sp sp' up tr mapC mono inF sub ops lift obT fT fN cg (fun h u => unf h u) tX sX tX₂
+    exact g_force_prec_ssPU pl sp sp' up tr mapC mono inF sub ops lift obT fT fN (fun h u => unf h u) tX sX tX₂
       sX₂ s21 s12 gs tV₁ sV₁ tV₂ sV₂ (J := J₁ + J₂) (by omega) (part_bound_monoFPU (by omega) hB₁)
       (part_bound_monoFPU (by omega) hB₂) (m := m') (by omega) run
   · -- A static map type and a less precise gradual one.

@@ -3717,17 +3717,17 @@ theorem split_line (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat
     · cases P with
       | nil => simp [Elixir.Module.Types.Descr.«map_split_key_line/5», run,
           Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rfull, Erlang.erlang.«==/2», ne, rk,
-          Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
+          boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
       | cons p P => simp [Elixir.Module.Types.Descr.«map_split_key_line/5», run,
           Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rfull, Erlang.erlang.«==/2», ne, rk,
-          Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
+          boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
     · cases P with
       | nil => simp [Elixir.Module.Types.Descr.«map_split_key_line/5», run,
           Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rfull, Erlang.erlang.«==/2», ne, rk, rQ, rf,
-          Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
+          boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
       | cons p P => simp [Elixir.Module.Types.Descr.«map_split_key_line/5», run,
           Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rfull, Erlang.erlang.«==/2», ne, rk, rQ, rf,
-          Lynx.Term.isMember, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
+          boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
   · rw [sacc]
     refine or_congr Iff.rfl ⟨fun ⟨w', hf', hr', out⟩ => long_of_rest ef a g hP sP hf' ((rest w').mp hr') out, ?_⟩
     rintro ⟨w, hw, rfl⟩

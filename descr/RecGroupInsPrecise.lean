@@ -102,8 +102,8 @@ theorem checked_static_red {d : Dispatcher} {X : List (Term × Term)} (sD : mapL
       else if c = Bool.true then .ok (.atom "badindex") else .ok (.atom "badtuple") := by
   unfold Elixir.Module.Types.Descr.«tuple_insert_at_checked/3»
   simp only [Erlang.maps.«take/2», sD, Lynx.Except.ok_bind, hk, hc, hs]
-  cases c <;> cases sz <;> simp [Lynx.Except.andAlso, boolAtom, Lynx.Except.guard, Erlang.erlang.«/=/2», pure,
-    Except.pure, Lynx.Except.tryWith]
+  cases c <;> cases sz <;> simp [Lynx.Except.andAlso, boolAtom, Erlang.erlang.«/=/2», pure,
+    Except.pure]
 
 /-- From a bound on, `tuple_insert_at_checked/3` of a static value of a group into a gradual map type of a group gives a
 map exactly when `InsOk` holds. -/
@@ -203,7 +203,7 @@ theorem g_ins_grad_iff {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL N
       simp [Lynx.Except.orElse, Erlang.erlang.«==/2», boolAtom]
     · have eq0 : Erlang.erlang.«==/2» (.integer (i : Int)) (.integer 0) = .ok (.atom "false") := by
         simp [Erlang.erlang.«==/2»]; omega
-      obtain ⟨sz, rs, ssz⟩ := g_size1 pl₀ sp sp' up tr mapC mono inF sub ops lift tS i (by omega) (m := m) hm
+      obtain ⟨sz, rs, ssz⟩ := g_size1 pl₀ sp sp' up tr mapC inF sub ops lift tS i (by omega) (m := m) hm
       have e : sz = szv := by rw [← hsz]; exact Bool.eq_iff_iff.mpr (ssz.trans bp_true.symm)
       subst e
       rw [eq0]; simpa [Lynx.Except.orElse] using rs
@@ -321,7 +321,7 @@ theorem g_ins_static_iff {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL
         simp [Lynx.Except.orElse, Erlang.erlang.«==/2», boolAtom]
       · have eq0 : Erlang.erlang.«==/2» (.integer (i : Int)) (.integer 0) = .ok (.atom "false") := by
           simp [Erlang.erlang.«==/2»]; omega
-        obtain ⟨sz, rs', ssz⟩ := g_size1 pl₀ sp sp' up tr mapC mono inF sub ops lift hX i (by omega) (m := m)
+        obtain ⟨sz, rs', ssz⟩ := g_size1 pl₀ sp sp' up tr mapC inF sub ops lift hX i (by omega) (m := m)
           (by omega)
         have e : sz = szv := by rw [← hsz]; exact Bool.eq_iff_iff.mpr (ssz.trans bp_true.symm)
         subst e
@@ -458,24 +458,24 @@ theorem ins_at_grad_ok {d : Dispatcher} {X V : List (Term × Term)} {Vd : Term}
     ∃ R, Elixir.Module.Types.Descr.«tuple_insert_at/3» d (.map X) (.integer i) (.map V) = .ok (.map R) := by
   rw [Elixir.Module.Types.Descr.«tuple_insert_at/3».eq_def]
   simp [Lynx.Except.andAlso, Erlang.erlang.«is_integer/1», Erlang.erlang.«>=/2», Int.isGE_compare,
-    Erlang.maps.«take/2», hV, Erlang.maps.«remove/2»]
+    Erlang.maps.«take/2», hV]
   rw [filter_dyn, h₁]
   cases hR : mapLookup R₁ (.atom "dynamic") with
   | none =>
     cases b
     · obtain ⟨R₂, U, r₂, ru⟩ := h₂ rfl
       rw [upper_static hR] at ru
-      simp [Erlang.erlang.«is_map/1», Lynx.Except.orElse, Lynx.Except.tryWith, getMapKeys_single, hR, he,
+      simp [Erlang.erlang.«is_map/1», Lynx.Except.orElse, getMapKeys_single, hR, he,
         boolAtom, r₂, ru]
-    · simp [Erlang.erlang.«is_map/1», Lynx.Except.orElse, Lynx.Except.tryWith, getMapKeys_single, hR, he,
+    · simp [Erlang.erlang.«is_map/1», Lynx.Except.orElse, getMapKeys_single, hR, he,
         boolAtom]
   | some D₁ =>
     cases b
     · obtain ⟨R₂, U, r₂, ru⟩ := h₂ rfl
       rw [upper_dyn hR] at ru
-      simp [Erlang.erlang.«is_map/1», Lynx.Except.orElse, Lynx.Except.tryWith, getMapKeys_single, hR, he,
+      simp [Erlang.erlang.«is_map/1», Lynx.Except.orElse, getMapKeys_single, hR, he,
         boolAtom, r₂, ru]
-    · simp [Erlang.erlang.«is_map/1», Lynx.Except.orElse, Lynx.Except.tryWith, getMapKeys_single, hR, he,
+    · simp [Erlang.erlang.«is_map/1», Lynx.Except.orElse, getMapKeys_single, hR, he,
         boolAtom]
 
 

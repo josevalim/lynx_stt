@@ -2848,7 +2848,7 @@ theorem closed_leaf_semF {ι : Type} (I : ι → Prop) (ds : ι → Dispatcher) 
       · obtain ⟨r, run, w, sem⟩ := dual ru wu db
         refine ⟨r, fun i hi => ?_, w, fun ρ hρ => ?_⟩
         · unfold Elixir.Module.Types.Descr.«bdd_closed_leaf_intersection/3»
-          simp [Erlang.erlang.«=:=/2», same, Term.false, Term.true, runu i hi,
+          simp [Erlang.erlang.«=:=/2», same, Term.false, runu i hi,
             Erlang.erlang.«==/2», db]
           simpa using run i hi
         · rw [sem ρ hρ, semu ρ hρ, eval_node]
@@ -3365,11 +3365,11 @@ theorem list_line_ok (ops : ElemOk E K P) {p t : Term} (hp : ListPos E p) (ht : 
   · obtain ⟨rfl, rfl⟩ := ne
     refine ⟨.tuple #[a, b], Or.inr ⟨a, b, rfl, ea, eb⟩, fun m hm => ?_⟩
     unfold Elixir.Module.Types.Descr.«list_line_intersection/3»
-    simp [ra m hm, rb m hm, sa m hm, sb m hm, boolAtom, Lynx.Except.orElse, Lynx.Except.guard, Term.isMember]
+    simp [ra m hm, rb m hm, sa m hm, sb m hm, boolAtom, Lynx.Except.orElse, Term.isMember]
   · refine ⟨.atom "empty", Or.inl rfl, fun m hm => ?_⟩
     unfold Elixir.Module.Types.Descr.«list_line_intersection/3»
     cases xa <;> cases xb <;> simp_all [ra m hm, rb m hm, sa m hm, sb m hm, boolAtom, Lynx.Except.orElse,
-      Lynx.Except.guard, Term.isMember]
+      Term.isMember]
 
 /-- Unsatisfiable list BDDs are empty, whatever the element types of their literals. -/
 theorem list_empty_unsat (ops : ElemOk E K) {m : Nat} (hm : K ≤ m) {ok : Term → Prop} {r : Term}
@@ -4063,7 +4063,7 @@ theorem avoids_neg_run : ∀ (n : Nat) (l₁ l₂ : List (Term × Term)), l₁.l
             Erlang.erlang.«=:=/2», Lynx.Except.orElse, Lynx.Except.andAlso, Erlang.erlang.«not/1», optOf, eq']
       · have eq' : ¬compareExact (Term.fuel k₂ k₁) k₂ k₁ = .eq := by simpa [equalExact_eq_decide] using eq
         cases o₁ <;> cases o₂ <;> simp only [boolAtom, Bool.false_eq_true, ite_false, ite_true] at r₃ <;>
-          simp [Erlang.erlang.«</2», lt, eq', Term.true, Term.false, r₃, avoidsNeg, boolAtom,
+          simp [Erlang.erlang.«</2», lt, eq', Term.false, r₃, avoidsNeg, boolAtom,
             Erlang.erlang.«=:=/2», optOf]
 
 
@@ -4092,7 +4092,7 @@ theorem avoids_negs_run (m : Nat) (l : List (Term × Term)) (negs : List Term) (
     Elixir.Module.Types.Descr.«map_line_avoids_negs?/2» (D m) (fieldsTerm l) (Term.list negs) =
       .ok (boolAtom (!negs.isEmpty && negs.all (avoidRes l))) := by
   cases negs with
-  | nil => simp [Elixir.Module.Types.Descr.«map_line_avoids_negs?/2», Term.list, boolAtom]
+  | nil => simp [Elixir.Module.Types.Descr.«map_line_avoids_negs?/2», boolAtom]
   | cons N rest =>
     have all := all_list (D m) _ _ _ (avoidRes l) (N :: rest) fun x mx => by
       obtain ⟨k, tag, l', rfl, hl'⟩ := hn x mx
@@ -4100,7 +4100,7 @@ theorem avoids_negs_run (m : Nat) (l : List (Term × Term)) (negs : List Term) (
       simp only [Elixir.Module.Types.Descr.«-map_line_avoids_negs?/2-fun-0-/2»]
       rw [avoids_neg_run _ l l' (Nat.le_refl _) hl hl']
       simp [avoidRes, fieldsOf_fieldsTerm]
-    simp only [Elixir.Module.Types.Descr.«map_line_avoids_negs?/2», list_cons]
+    simp only [Elixir.Module.Types.Descr.«map_line_avoids_negs?/2»]
     simpa [Term.list] using all
 
 theorem FieldValue.opt {E : Term → Prop} {l : List (Term × Term)} (h : ∀ e ∈ l, FieldValue E e.2) : OptFields l :=
@@ -4382,7 +4382,7 @@ def MapLit (E : Term → Prop) (t : Term) : Prop :=
     MapTag E tag ∧ ∀ e ∈ l, FieldValue E e.2
 
 theorem MapLit.opt {E : Term → Prop} {t : Term} (h : MapLit E t) : OptLit t :=
-  let ⟨k, tag, l, ho, _, hl⟩ := h; ⟨_, tag, l, ho, FieldValue.opt hl⟩
+  let ⟨_k, tag, l, ho, _, hl⟩ := h; ⟨_, tag, l, ho, FieldValue.opt hl⟩
 
 theorem Throws.wrap {K : Nat} {e : Nat → Except Exception Term} (h : Throws K e (Fields E)) {tag : Term}
     (htag : MapTag E tag) :
@@ -5180,14 +5180,14 @@ def eqT : Term := .tuple #[.atom "or", nilT, .tuple #[.atom "tuple", Term.list [
 def envT : Term := .map [(.atom "t", eqT)]
 
 theorem canonical_envT : Canonical envT := by
-  have nil : Canonical nilT :=
+  have hnil : Canonical nilT :=
     .map _ (by simp) (by simpa using Canonical.atom _) (by
       simpa using Canonical.tuple _ (by
         simpa using ⟨Canonical.atom _, Canonical.map _ (by simp) (by simpa using Canonical.atom _)
           (by simpa using Canonical.nil)⟩))
   have var : Canonical varT := .tuple _ (by simpa using ⟨Canonical.atom _, Canonical.atom _⟩)
   have eq : Canonical eqT := .tuple _ (by
-    simpa using ⟨Canonical.atom _, nil, Canonical.tuple _ (by
+    simpa using ⟨Canonical.atom _, hnil, Canonical.tuple _ (by
       simpa [Term.list] using ⟨Canonical.atom _, Canonical.cons _ _ (.atom _) (.cons _ _ var .nil)⟩)⟩)
   exact .map _ (by simp) (by simpa using Canonical.atom _) (by simpa using eq)
 

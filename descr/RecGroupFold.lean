@@ -552,8 +552,8 @@ theorem tden_lit {k : Int} {tag : String} {l : List Term} (g : tag = "open" ∨ 
   have resp : ∀ (e e' : Term) (v : GW), Ty e → Ty e' → compare (fuel e e') e e' = .eq →
       gdw Ty Nd nodeExp e' v → gdw Ty Nd nodeExp e v := fun e e' v he he' c d => gdw_resp gc he he' c v d
   rw [TDen, gdw_map_iff gc, gptW_tup]
-  simp only [mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some, List.find?_nil,
-    equalExact_eq_decide, cond_true, dn_tuple]
+  simp only [mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some,
+    equalExact_eq_decide, dn_tuple]
   by_cases top : tag = "open" ∧ l = []
   · obtain ⟨rfl, rfl⟩ := top
     simp only [Term.list, denO_top, true_iff]
@@ -1011,12 +1011,13 @@ variable {Fn : Term → Prop} {Nd : List Term} {Ty Tp : Term → Prop} {Kp : Nat
   (tr : ∀ {x}, Ty x → ∀ w, TDen Nd Ty x w ↔ TDen Nd Tp x w)
 include sp' mapC up tr
 
+omit mapC in
 /-- A map of a tuple field over a subclass of a class holds the tuples of values the field holds. -/
 theorem tden_field {E : Term → Prop} (sub : ∀ {a}, E a → Ty a) {x : Term} (fx : TField E x) (u : List GW) :
     TDen Nd Tp (.map [(.atom "tuple", x)]) (gwTup u) ↔ denTF E (TDen Nd Ty) x u = Bool.true := by
   rw [TDen, gdw_map_iff sp'.gc, gptW_tup]
-  simp only [mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some, List.find?_nil,
-    equalExact_eq_decide, cond_true, dn_tuple, denTF]
+  simp only [mapLookup, List.find?_cons, compareExact_eq_atom, decide_true, Option.map_some,
+    equalExact_eq_decide, dn_tuple, denTF]
   rcases fx with ⟨k, rfl⟩ | wx
   · rw [denO_top, denO_top]
   · rw [denO_bdd tlit_not (wx.mono fun t ht => TLit.mono (fun _ h => up (sub h)) ht), denO_bdd tlit_not wx,
@@ -1037,11 +1038,11 @@ theorem tupEx_up {E : Term → Prop} (sub : ∀ {a}, E a → Ty a) : TupEx E GW 
     · intro h u
       cases hu : denTF E (TDen Nd Ty) x u
       · rfl
-      · exact absurd ((tden_field sp' mapC up tr sub fx u).mpr hu) (h _)
+      · exact absurd ((tden_field sp' up tr sub fx u).mpr hu) (h _)
     · intro h w hw
       by_cases ht : (gptW Tp Nd nodeExp w).1.1 = "tuple"
       · obtain ⟨u, rfl⟩ := gw_tuple ht
-        rw [tden_field sp' mapC up tr sub fx u, h u] at hw
+        rw [tden_field sp' up tr sub fx u, h u] at hw
         cases hw
       · rw [TDen, gdw_map_iff sp'.gc] at hw
         simp [mapLookup, ht, dn_none] at hw
@@ -1275,6 +1276,7 @@ variable {B : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Nat} 
   (resp : ∀ {i j e e' v}, F i e → F j e' → compare (fuel e e') e e' = .eq → den e' v → den e v)
 include ob tz mono inB ops emp resp
 
+omit ob tz mono inB resp in
 /-- `prepend_tuple_pair_unless_empty_diff/4` keeps the pair of the difference, unless it is empty. -/
 theorem prepend_pairL {j : Nat} (hj : j < M) {m : Nat} (hm : K ≤ m) {f nv b : Term} (hf : F j f) (hnv : F j nv)
     (hb : TField B b) (nb : ∃ w, denTF B den b w = Bool.true) :
@@ -1303,6 +1305,7 @@ theorem prepend_pairL {j : Nat} (hj : j < M) {m : Nat} (hm : K ≤ m) {f nv b : 
       exact se.mp rfl y ((sd y).mpr h₁)
 
 
+omit inB resp in
 /-- One step of `tuple_project_negative_pairs/3`: a pair minus a negated pair, as pairs of non-empty tuple types. -/
 theorem project_stepL {j : Nat} (hj : j < M) {m : Nat} (hm : K + 1 ≤ m) {nv nb x : Term} (hnv : F j nv)
     (hnb : TField B nb) (hx : QOkL (F j) B den [x]) :
@@ -1318,7 +1321,7 @@ theorem project_stepL {j : Nat} (hj : j < M) {m : Nat} (hm : K + 1 ≤ m) {nv nb
       (e = Bool.true ↔ ∀ v, ¬den i_f v) := let ⟨e, re, se⟩ := emp hif; ⟨e, re m (by omega), se⟩
   obtain ⟨db, rdb, tdb, sdb, -⟩ := tuple_diff_lh ob.litOk hb hnb
   obtain ⟨e2, re2, se2⟩ := tz tdb
-  obtain ⟨pnew, rp, qp, sp, fp, lp⟩ := prepend_pairL ob tz mono inB ops emp resp hj (m := m) (by omega) hf hnv hb nbw
+  obtain ⟨pnew, rp, qp, sp, fp, lp⟩ := prepend_pairL ops emp hj (m := m) (by omega) hf hnv hb nbw
   have keepSem : ∀ y w, InPairs B den [.tuple #[f, b]] y w ↔ PairIn B den (.tuple #[f, b]) y w := fun y w => by
     simp [InPairs]
   by_cases keep : (∃ k r, nb = .tuple #[k, .atom "closed", r]) ∧ eib = Bool.true
@@ -1426,6 +1429,7 @@ theorem project_stepL {j : Nat} (hj : j < M) {m : Nat} (hm : K + 1 ≤ m) {nv nb
     · rw [keepSem, pairIn_iff]
       refine ⟨fun h => ⟨h, fun h' => (se1.mp rfl) y ((sif y).mpr ⟨h.1, h'.1⟩)⟩, fun h => h.1⟩
 
+omit resp in
 theorem project_pairsL {n : Nat} (hn : K + 1 ≤ n) (P : List Term) (hP : ∀ p ∈ P, PairOk B p) (hPM : P.length ≤ M)
     {value rest : Term} (hv : F 0 value) (hr : TField B rest) (nr : ∃ w, denTF B den rest w = Bool.true) :
     ∃ Q, Elixir.Module.Types.Descr.«tuple_project_negative_pairs/3» (D (n + 2)) (Term.list P) value rest =
@@ -1447,7 +1451,7 @@ theorem project_pairsL {n : Nat} (hn : K + 1 ≤ n) (P : List Term) (hP : ∀ p 
           p (Term.list A) = .ok (Term.list (new ++ A))) ∧ QOkL (F (pre.length + 1)) B den new ∧
           (∀ y w, InPairs B den new y w ↔ PairIn B den p y w ∧ ¬(den nv y ∧ denTF B den nb w = Bool.true)) ∧
           (QF den [p] → QF den new) ∧ new.length ≤ 2 :=
-        fun p mp => project_stepL ob tz mono inB ops emp resp hj hn (lvl_le mono (Nat.zero_le _) (inB hnv)) hnb
+        fun p mp => project_stepL ob tz mono ops emp hj hn (lvl_le mono (Nat.zero_le _) (inB hnv)) hnb
           fun p' mp' => by rw [List.mem_singleton] at mp'; rw [mp']; exact qQ p mp
       classical
       let h : Term → List Term := fun p => if hp : p ∈ Q then Classical.choose (each p hp) else []
@@ -1495,6 +1499,7 @@ theorem project_pairsL {n : Nat} (hn : K + 1 ≤ n) (P : List Term) (hP : ∀ p 
   exact ⟨Q, by simpa [Elixir.Module.Types.Descr.«tuple_project_negative_pairs/3»] using run, qQ, sQ, fQ, lQ⟩
 
 
+omit ob tz inB emp resp in
 /-- Folding unions of the first elements of pairs of a level into an accumulator of the level climbs one level per
 pair. -/
 theorem union_fields_fromL {n : Nat} (hn : K ≤ n) (Q : List Term) (j : Nat)
@@ -1530,6 +1535,7 @@ theorem union_fields_fromL {n : Nat} (hn : K ≤ n) (Q : List Term) (j : Nat)
     acc ⟨by simpa using hacc, fun y => by simp⟩
   exact ⟨u, hu, run, su⟩
 
+omit resp in
 theorem proj_valueL {n : Nat} (hn : K + 1 ≤ n) (P : List Term) (hP : ∀ p ∈ P, PairOk B p)
     (hPM : P.length + 2 ^ P.length ≤ M)
     {value rest : Term} (hv : F 0 value) (hr : TField B rest) (nr : ∃ w, denTF B den rest w = Bool.true) :
@@ -1544,8 +1550,8 @@ theorem proj_valueL {n : Nat} (hn : K + 1 ≤ n) (P : List Term) (hP : ∀ p ∈
   have p2 := Nat.two_pow_pos P.length
   obtain ⟨s, rs, ss⟩ := keeps_fullO (den := den) ob tz (m := n + 2) (by omega) P hP hr
   cases s
-  · obtain ⟨Q, rQ, qQ, sQ, -, lQ⟩ := project_pairsL ob tz mono inB ops emp resp hn P hP (by omega) hv hr nr
-    obtain ⟨u, hu, ru, su⟩ := union_fields_fromL ob tz mono inB ops emp resp (n := n + 1) (by omega) Q P.length
+  · obtain ⟨Q, rQ, qQ, sQ, -, lQ⟩ := project_pairsL ob tz mono inB ops emp hn P hP (by omega) hv hr nr
+    obtain ⟨u, hu, ru, su⟩ := union_fields_fromL mono ops (n := n + 1) (by omega) Q P.length
       (fun p mp => by
         obtain ⟨f, b, e, hf, -⟩ := qQ p mp
         exact ⟨f, b, e, hf⟩) (lvl_le mono (Nat.zero_le _) (inB ob.none)) (by omega)
@@ -1573,6 +1579,7 @@ theorem proj_valueL {n : Nat} (hn : K + 1 ≤ n) (P : List Term) (hP : ∀ p ∈
     cases hnb
 
 
+omit tz emp resp in
 theorem line_posL {m : Nat} (hm : K ≤ m) (i : Nat) {tag : String} {l : List Term}
     (g : tag = "open" ∨ tag = "closed") (hl : ∀ e ∈ l, B e) (ne : ∃ v, InT den (tag == "closed") l v)
     (lines : List Term) {j : Nat} (hj : j < M) {ea : Term} (hea : F j ea) (fl : Bool)
@@ -1679,7 +1686,7 @@ theorem line_negsL {n : Nat} (hn : K + 1 ≤ n) (i : Nat) {tag : String} {l negs
     rw [split] at hv
     have := (sem (v.take i) v[i] (v.drop (i + 1)) (by simp; omega)).mp hv
     exact ⟨_, (pairIn_iff.mp this).2⟩
-  obtain ⟨s, value', rk, hs₁, hs₂, hv', sv'⟩ := proj_valueL ob tz mono inB ops emp resp hn P hP (by omega)
+  obtain ⟨s, value', rk, hs₁, hs₂, hv', sv'⟩ := proj_valueL ob tz mono inB ops emp hn P hP (by omega)
     (inB hval) hr restNe
   have longIff : ∀ y, LongIn den (.tuple #[.atom tag, Term.list l, Term.list negs]) i y ↔ den value' y := by
     intro y
@@ -1715,7 +1722,7 @@ theorem line_negsL {n : Nat} (hn : K + 1 ≤ n) (i : Nat) {tag : String} {l negs
   have neq : Term.equal (Term.fuel u ea) u ea = Bool.false := by simpa using equ
   cases s
   · obtain ⟨Q, rQ, rf, hQ, lQ, sQ⟩ := hs₂ rfl
-    obtain ⟨descr, hd, rd, sd⟩ := union_fields_fromL ob tz mono inB ops emp resp (n := n + 1) (by omega) Q
+    obtain ⟨descr, hd, rd, sd⟩ := union_fields_fromL mono ops (n := n + 1) (by omega) Q
       (j + P.length) (fun p mp => let ⟨f, b, e, hf⟩ := hQ p mp; ⟨f, b, e, lvl_le mono (by omega) hf⟩)
       (lvl_le mono (by omega) hea) (by omega)
     have run := fetch_step_negs (D (n + 2)) tag l negs lines i ea fl nh nn ht
@@ -1755,7 +1762,7 @@ theorem fetch_lines_semL {n : Nat} (hn : K + 1 ≤ n) (i : Nat) :
         obtain ⟨v, hv⟩ := ne
         have cst : fcost (.tuple #[.atom tag, Term.list l, Term.list []] :: rest) = 2 + fcost rest := by
           rw [fcost_cons, lineCost_eq]; simp
-        obtain ⟨ea', fl', run, hea', sub, long, mono₁, short, -, back⟩ := line_posL ob tz mono inB ops emp resp
+        obtain ⟨ea', fl', run, hea', sub, long, mono₁, short, -, back⟩ := line_posL ob mono inB ops
           (m := n + 2) (by omega) i g hl ⟨v, (inLine_iff.mp hv).1⟩ rest (j := j) (by omega) hea fl halt
         obtain ⟨e, o, run', he, sub', long', mono', short', back'⟩ := fetch_lines_semL hn i rest hrest ea' fl' (j + 1)
           hea' (by omega)
@@ -1897,11 +1904,12 @@ variable {Nd L : List Term} {N n K₀ : Nat} (pl : GPkgL Nd L N n K₀)
   (lift : ∀ {x}, TDA Nd L N (n + 1) x → ∀ w, GDen Nd L N (n + 1) x w ↔ TDen Nd Ty x w)
 include pl sp sp' up tr mapC mono inF sub ops lift
 
-omit sp sp' up tr mapC mono inF sub ops in
+omit sp sp' up tr mapC mono inF sub ops pl in
 /-- The literal elements of the types of a group one depth down hold the same values in the class. -/
 theorem lift_down {e : Term} (he : TDA Nd L N n e) (w : GW) : GDen Nd L N (n + 1) e w ↔ TDen Nd Ty e w :=
   lift (tda_mono (Nat.le_succ n) he) w
 
+omit mono in
 /-- The element types one depth down, with the semantics of the class, and a common call depth. -/
 theorem fetch_base :
     OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K) ∧
@@ -1910,7 +1918,7 @@ theorem fetch_base :
       (∀ {i a}, F i a → ∃ b : Bool, (∀ m, K₀ + K₀ + 3 + Kp + Kl + K ≤ m →
         Elixir.Module.Types.Descr.«empty?/1» (D m) a = .ok (boolAtom b)) ∧ (b = Bool.true ↔ ∀ v, ¬TDen Nd Ty a v)) ∧
       (∀ {i j e e' v}, F i e → F j e' → compare (fuel e e') e e' = .eq → TDen Nd Ty e' v → TDen Nd Ty e v) := by
-  refine ⟨(pl.obE.transferD fun e he w => lift_down pl lift he w).mono (by omega), fun fx => ?_,
+  refine ⟨(pl.obE.transferD fun e he w => lift_down lift he w).mono (by omega), fun fx => ?_,
     fun i hi => ⟨fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops i hi).opt_unionU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩),
       fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops i hi).opt_interU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩), fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops i hi).opt_diffU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩)⟩,
     fun {i a} ha => ⟨_, fun m hm => g_empty1T sp (sub ha) (by omega), by simp only [bp_true]⟩,
@@ -1939,7 +1947,7 @@ theorem g_fetch {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 2 := ⟨m - 2, by omega⟩
   have pk := pl.pk
   have sX : DescrT Nd L N n X := tda_succ_fields pk.gc.shape hX
-  obtain ⟨ob, tz, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC mono inF sub ops lift
+  obtain ⟨ob, tz, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC inF sub ops lift
   rw [Elixir.Module.Types.Descr.«tuple_fetch/2».eq_def]
   simp only [Erlang.maps.«take/2», sD, lt_zero_false]
   cases hb : mapLookup X (.atom "tuple") with
@@ -1950,7 +1958,7 @@ theorem g_fetch {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
   | some b =>
     have fb : TField (TDA Nd L N n) b := fieldC_tuple (sX.fields "tuple" b hb)
     have tt : ∀ u, GDen Nd L N (n + 1) (.map X) (gwTup u) ↔ denTF (TDA Nd L N n) (TDen Nd Ty) b u = Bool.true :=
-      fun u => by rw [gden_tup pk hb fb u, denTF_congrE (fun e he w => lift_down pl lift he w)]
+      fun u => by rw [gden_tup pk hb fb u, denTF_congrE (fun e he w => lift_down lift he w)]
     obtain ⟨c, rc, sc⟩ := g_only_run pl hX hb (m := k + 2) (by omega)
     have key : Elixir.Module.Types.Descr.«descr_key?/2» (.map X) (.atom "tuple") = .ok (.atom "true") := by
       simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Term.true]
@@ -2189,6 +2197,7 @@ variable {Nd L : List Term} {N n K₀ : Nat} (pl : GPkgL Nd L N n K₀)
   (lift : ∀ {x}, TDA Nd L N (n + 1) x → ∀ w, GDen Nd L N (n + 1) x w ↔ TDen Nd Ty x w)
 include pl sp sp' up tr mapC mono inF sub ops lift
 
+omit mono in
 /-- `tuple_insert_at_checked/3` on a static map type of a group gives a map only when the type holds only tuples,
 and some, all long enough. -/
 theorem g_insert_long {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
@@ -2199,7 +2208,7 @@ theorem g_insert_long {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 3 := ⟨m - 3, by omega⟩
   have pk := pl.pk
   have sX : DescrT Nd L N n X := tda_succ_fields pk.gc.shape hX
-  obtain ⟨ob, tz, -, -, -⟩ := fetch_base pl sp sp' up tr mapC mono inF sub ops lift
+  obtain ⟨ob, tz, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub ops lift
   unfold Elixir.Module.Types.Descr.«tuple_insert_at_checked/3» at run
   simp only [Erlang.maps.«take/2», sD, Lynx.Except.ok_bind] at run
   cases hb : mapLookup X (.atom "tuple") with
@@ -2214,7 +2223,7 @@ theorem g_insert_long {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X
   | some b =>
     have fb : TField (TDA Nd L N n) b := fieldC_tuple (sX.fields "tuple" b hb)
     have tt : ∀ u, GDen Nd L N (n + 1) (.map X) (gwTup u) ↔ denTF (TDA Nd L N n) (TDen Nd Ty) b u = Bool.true :=
-      fun u => by rw [gden_tup pk hb fb u, denTF_congrE (fun e he w => lift_down pl lift he w)]
+      fun u => by rw [gden_tup pk hb fb u, denTF_congrE (fun e he w => lift_down lift he w)]
     have key : Elixir.Module.Types.Descr.«descr_key?/2» (.map X) (.atom "tuple") = .ok (.atom "true") := by
       simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Term.true]
     obtain ⟨sz, rsz, ssz⟩ : ∃ sz : Bool, Lynx.Except.orElse (Erlang.erlang.«==/2» (.integer i) (.integer 0))
@@ -2310,7 +2319,7 @@ theorem g_insert_fetch {node : Term} (cn : Canonical node) (rn : «recursive_nod
   refine ⟨K₀ + K₀ + 6 + K₁ + K₁ + 6 + Kp + Kl + K + 4, fun m hm hne ⟨Y, h⟩ => ?_⟩
   have h₀ := h
   rw [insert_at_static _ _ _ tv₀.2] at h
-  obtain ⟨onlyX, longX⟩ := g_insert_long pl sp sp' up tr mapC mono inF sub ops lift tX sD i (m := m) (by omega) h
+  obtain ⟨onlyX, longX⟩ := g_insert_long pl sp sp' up tr mapC inF sub ops lift tX sD i (m := m) (by omega) h
   obtain ⟨-, -, srun, b', eY, tb', sb'⟩ := g_insert_tuple pl tX sD tV i (by omega) h
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 3 := ⟨m - 3, by omega⟩
   have eq := Except.ok.inj ((rres k (by omega)).symm.trans srun)
@@ -2487,7 +2496,7 @@ theorem g_insert_other {node : Term} (cn : Canonical node) (rn : «recursive_nod
   refine ⟨K₀ + K₀ + 6 + K₁ + K₁ + 6 + Kp + Kl + K + 4, fun m hm hne ⟨Y, h⟩ => ?_⟩
   have h₀ := h
   rw [insert_at_static _ _ _ tv₀.2] at h
-  obtain ⟨onlyX, longX⟩ := g_insert_long pl sp sp' up tr mapC mono inF sub ops lift tX sD i (m := m) (by omega) h
+  obtain ⟨onlyX, longX⟩ := g_insert_long pl sp sp' up tr mapC inF sub ops lift tX sD i (m := m) (by omega) h
   obtain ⟨-, -, srun, b', eY, tb', sb'⟩ := g_insert_tuple pl tX sD tV i (by omega) h
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 3 := ⟨m - 3, by omega⟩
   have eq := Except.ok.inj ((rres k (by omega)).symm.trans srun)

@@ -117,7 +117,7 @@ theorem g_del_gradU {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL Nd L
     have nomap : ∀ m, K₀ + K₀ + 3 + Kp + Kl + K + 1 ≤ m → ∀ R,
         Elixir.Module.Types.Descr.«tuple_delete_at/2» (D m) (.map X) (.integer i) ≠ .ok (.map R) := by
       intro m hm R run
-      obtain ⟨sz, rsz, ssz⟩ := g_size1 pl₀ sp sp' up tr mapC mono inF sub ops lift tS (i + 1) (by omega) hm
+      obtain ⟨sz, rsz, ssz⟩ := g_size1 pl₀ sp sp' up tr mapC inF sub ops lift tS (i + 1) (by omega) hm
       have sz_f : sz = Bool.false := by
         cases sz
         · rfl
@@ -155,7 +155,7 @@ theorem g_del_gradU {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL Nd L
         if kd = Bool.true ∧ b₁ = Bool.true then (if b₂ = Bool.true ∧ b₃ = Bool.true then .ok (.atom "badindex")
           else .ok R') else .ok (.atom "badtuple") := by
     intro m hm
-    obtain ⟨sz, rsz, ssz⟩ := g_size1 pl₀ sp sp' up tr mapC mono inF sub ops lift tS (i + 1) (by omega) (m := m)
+    obtain ⟨sz, rsz, ssz⟩ := g_size1 pl₀ sp sp' up tr mapC inF sub ops lift tS (i + 1) (by omega) (m := m)
       (by omega)
     have sz_t : sz = Bool.true := ssz.mpr fun u hu => longS u hu
     subst sz_t
@@ -645,7 +645,7 @@ theorem g_del_statU {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL Nd L
   have zR : Tz (.map [(.atom "tuple", r)]) := mapZ ⟨_, rfl, descrC_put descrC_nil tr'⟩
   obtain ⟨tR, sR⟩ := hBz zR hd j hj
   refine ⟨tR, fun w => (sR w).symm.trans (tup_iff (fun w hw => tden_single_tuple spZ hw) (fun u => ?_) w)⟩
-  rw [tden_field spZ mapZ zU trZ (E := G U) id tr' u, sr]
+  rw [tden_field spZ zU trZ (E := G U) id tr' u, sr]
 
 /-- `tuple_delete_at/2` on a gradual type of a group, under a deep invariant covering its intermediate results
 (`delNames`): from a bound on, a map result is the same at every call depth, and is a gradual type of the group of

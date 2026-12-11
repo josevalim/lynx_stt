@@ -184,6 +184,7 @@ variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Na
   (ops : ∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) V den K S) (inB : ∀ {a}, B a → F 0 a)
 include obT mono sub fT fN ops inB
 
+omit sub in
 /-- `map_get_domain/3` from no type unites the types the tags of the lines give a kind, one level per line. -/
 theorem get_domain1L {n : Nat} (hn : K + 3 ≤ n) (lines : List Term) (hl : ∀ L ∈ lines, MLine B L)
     (hM : lines.length ≤ M) (s : String) :
@@ -424,7 +425,7 @@ theorem box_domainsL {n : Nat} (hn : K + 3 ≤ n) (lines : List Term)
       have before : ∀ p ∈ pre, Term.compare (Term.fuel p (.atom d)) p (.atom d) = .lt := by
         have := kinds_sorted; rw [← e, List.pairwise_append] at this
         exact fun p mp => this.2.2 p mp _ List.mem_cons_self
-      obtain ⟨old, rold, hold, sold⟩ := get_domain1L obT mono sub fT fN ops inB (n := n) (by omega) lines hl (by omega) d
+      obtain ⟨old, rold, hold, sold⟩ := get_domain1L obT mono fT fN ops inB (n := n) (by omega) lines hl (by omega) d
       have pureE : ∀ a, (D (n + 1)).pure (.function false "Elixir.Module.Types.Descr" "-map_update_box/6-fun-7-" 2
           #[Term.list lines, Term.list (Ds.map Term.atom), forceOp v]) #[.atom d, a] =
           Elixir.Module.Types.Descr.«-map_update_box/6-fun-7-/5» (D n) (Term.list lines) (Term.list (Ds.map Term.atom)) (forceOp v)

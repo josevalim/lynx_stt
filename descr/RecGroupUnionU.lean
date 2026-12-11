@@ -66,12 +66,12 @@ theorem ins_at_grad_run {d : Dispatcher} {X V : List (Term × Term)} {Vd : Term}
             (.map [(.atom "dynamic", upper (.map R₁))]) (.map R₂) = .ok (.map R))) := by
   rw [Elixir.Module.Types.Descr.«tuple_insert_at/3».eq_def] at e
   simp [Lynx.Except.andAlso, Erlang.erlang.«is_integer/1», Erlang.erlang.«>=/2», Int.isGE_compare,
-    Erlang.maps.«take/2», hV, Erlang.maps.«remove/2»] at e
+    Erlang.maps.«take/2», hV] at e
   rw [filter_dyn] at e
   obtain ⟨r₁, h₁, e⟩ := bind_ok_inv e
   rcases sh₁ _ h₁ with rfl | rfl | ⟨R₁, rfl⟩
-  · simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse, Lynx.Except.tryWith] at e
-  · simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse, Lynx.Except.tryWith] at e
+  · simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse] at e
+  · simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse] at e
   refine ⟨R₁, h₁, ?_⟩
   have uR₁ : ∀ D₁, mapLookup R₁ (.atom "dynamic") = some D₁ → upper (.map R₁) = D₁ := fun D₁ h => upper_dyn h
   cases hR : mapLookup R₁ (.atom "dynamic") with
@@ -81,8 +81,8 @@ theorem ins_at_grad_run {d : Dispatcher} {X V : List (Term × Term)} {Vd : Term}
       boolAtom] at e ⊢
     · obtain ⟨r₂, h₂, e⟩ := bind_ok_inv e
       rcases sh₂ _ h₂ with rfl | rfl | ⟨R₂, rfl⟩
-      · simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse, Lynx.Except.tryWith] at e
-      · simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse, Lynx.Except.tryWith] at e
+      · simp [Erlang.erlang.«==/2»] at e
+      · simp [Erlang.erlang.«==/2»] at e
       · exact ⟨R₂, h₂, by simpa [Erlang.erlang.«is_map/1», Lynx.Except.orElse, Lynx.Except.tryWith] using e⟩
     · first | exact e.symm | exact e | done
   | some D₁ =>
@@ -91,8 +91,8 @@ theorem ins_at_grad_run {d : Dispatcher} {X V : List (Term × Term)} {Vd : Term}
       boolAtom] at e ⊢
     · obtain ⟨r₂, h₂, e⟩ := bind_ok_inv e
       rcases sh₂ _ h₂ with rfl | rfl | ⟨R₂, rfl⟩
-      · simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse, Lynx.Except.tryWith] at e
-      · simp [Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Lynx.Except.orElse, Lynx.Except.tryWith] at e
+      · simp [Erlang.erlang.«==/2»] at e
+      · simp [Erlang.erlang.«==/2»] at e
       · exact ⟨R₂, h₂, by simpa [Erlang.erlang.«is_map/1», Lynx.Except.orElse, Lynx.Except.tryWith] using e⟩
     · first | exact e.symm | exact e | done
 

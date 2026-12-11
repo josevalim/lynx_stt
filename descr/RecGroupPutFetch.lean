@@ -235,6 +235,7 @@ theorem mapsG_iff {Y : List (Term × Term)} {b : Term} (hb : mapLookup Y (.atom 
   rw [← mapsG_den pl lift]
   exact ⟨fun ⟨b', hb', h⟩ => by rw [hb] at hb'; cases hb'; exact h, fun h => ⟨b, hb, h⟩⟩
 
+omit sp in
 /-- A map type of the group holding maps only, and some, holds them in the class one up. -/
 theorem monly_of_maps {Y : List (Term × Term)} (tY : TDA Nd L N (J + 1) (.map Y))
     (kY : ∀ w, GDen Nd L N (J + 1) (.map Y) w → (gptW (TDA Nd L N (J + 1)) Nd nodeExp w).1.1 = "map")
@@ -253,6 +254,7 @@ theorem monly_of_maps {Y : List (Term × Term)} (tY : TDA Nd L N (J + 1) (.map Y
     rw [TDen, gdw_map_iff sp'.gc, hn, hb, hfs b (by simp)]
     exact hw
 
+omit sp in
 /-- A map type of the group holding maps only, and some, holds a map of values through its map field. -/
 theorem maps_of_monly {X : List (Term × Term)} (tX : TDA Nd L N (J + 1) (.map X))
     (o : MOnlyT Nd (TDA Nd L N (J + 1)) X) : ∃ w, MapsG Nd L N J X w := by
@@ -316,8 +318,8 @@ theorem g_put_fetch {node : Term} (cn : Canonical node) (rn : «recursive_node?/
   have tV : TDA Nd L N (J + 1) value := tda_mono (Nat.le_succ _) po.tV
   refine ⟨B₀ + Kf₀ + Kf₀ + 3 + Kp + Kl + K + 7, fun m hm hne => ?_⟩
   obtain ⟨y₀, hy₀⟩ := po.value_ne plf.pk (m := m) (by have := plf.pk.gc.hK; omega) hne
-  obtain ⟨w₀, hw₀⟩ := maps_of_monly plf sp sp' up tr subB lift po.tX po.onlyX
-  have onlyY := monly_of_maps plf sp sp' up tr subB lift po.tY po.kY ⟨_, po.inY hw₀ hy₀⟩
+  obtain ⟨w₀, hw₀⟩ := maps_of_monly plf sp' up tr subB lift po.tX po.onlyX
+  have onlyY := monly_of_maps plf sp' up tr subB lift po.tY po.kY ⟨_, po.inY hw₀ hy₀⟩
   obtain ⟨res, run, ⟨rfl, nonly⟩ | ⟨rfl, -, b, hb, w, hw, wa⟩ | ⟨e, b, rfl, he, -, hb, s₁, s₂⟩⟩ :=
     g_fetch_key plf sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift po.tY po.sDY a hM
       (m := m) (by omega)
@@ -358,9 +360,9 @@ theorem g_put_other {node : Term} (cn : Canonical node) (rn : «recursive_node?/
   have subB : ∀ {x}, TDA Nd L N (J + 1) x → Ty x := fun h => sub (inF h)
   refine ⟨B₀ + Kf₀ + Kf₀ + 3 + Kp + Kl + K + 7, fun m hm hne => ?_⟩
   obtain ⟨y₀, hy₀⟩ := po.value_ne plf.pk (m := m) (by have := plf.pk.gc.hK; omega) hne
-  obtain ⟨w₀, hw₀⟩ := maps_of_monly plf sp sp' up tr subB lift po.tX po.onlyX
-  have onlyY := monly_of_maps plf sp sp' up tr subB lift po.tY po.kY ⟨_, po.inY hw₀ hy₀⟩
-  have onlyX := monly_of_maps plf sp sp' up tr subB lift po.tX po.onlyX.1 ⟨_, hw₀⟩
+  obtain ⟨w₀, hw₀⟩ := maps_of_monly plf sp' up tr subB lift po.tX po.onlyX
+  have onlyY := monly_of_maps plf sp' up tr subB lift po.tY po.kY ⟨_, po.inY hw₀ hy₀⟩
+  have onlyX := monly_of_maps plf sp' up tr subB lift po.tX po.onlyX.1 ⟨_, hw₀⟩
   have ka : (MKey.atom c) ≠ .atom a := fun h => ac (MKey.atom.inj h).symm
   have toX : ∀ w, MapsG Nd L N J Y w → ∃ w', MapsG Nd L N J X w' ∧ w' (.atom c) = w (.atom c) := by
     intro w hw
@@ -420,8 +422,8 @@ theorem g_put_idempotent {node : Term} (cn : Canonical node) (rn : «recursive_n
   have tV : TDA Nd L N (J + 1) value := tda_mono (Nat.le_succ _) po.tV
   refine ⟨B₀ + K₀ + K₀ + 3 + Kp + Kl + K + Kb + 8, fun m hm hne => ?_⟩
   obtain ⟨y₀, hy₀⟩ := po.value_ne pl.pk (m := m) (by have := pl.pk.gc.hK; omega) hne
-  obtain ⟨w₀, hw₀⟩ := maps_of_monly pl sp sp' up tr subB lift po.tX po.onlyX
-  have onlyY := monly_of_maps pl sp sp' up tr subB lift po.tY po.kY ⟨_, po.inY hw₀ hy₀⟩
+  obtain ⟨w₀, hw₀⟩ := maps_of_monly pl sp' up tr subB lift po.tX po.onlyX
+  have onlyY := monly_of_maps pl sp' up tr subB lift po.tY po.kY ⟨_, po.inY hw₀ hy₀⟩
   obtain ⟨res, run, ⟨rfl, nonly⟩ | ⟨Y₂, b, rfl, -, hb, fb, pY⟩⟩ := g_put_map pl sp sp' up tr mapC mono inF sub ops lift
     obT po.tY po.sDY a (subB tV) po.sV hM (m := m) (by omega)
   · exact absurd onlyY nonly
@@ -567,9 +569,9 @@ theorem g_put_delete {node : Term} (cn : Canonical node) (rn : «recursive_node?
   have subB : ∀ {x}, TDA Nd L N (J + 1) x → Ty x := fun h => sub (inF h)
   refine ⟨B₀ + K₀ + K₀ + 3 + Kp + Kl + K + Kb + 8, fun m hm hne => ?_⟩
   obtain ⟨y₀, hy₀⟩ := po.value_ne pl.pk (m := m) (by have := pl.pk.gc.hK; omega) hne
-  obtain ⟨w₀, hw₀⟩ := maps_of_monly pl sp sp' up tr subB lift po.tX po.onlyX
-  have onlyY := monly_of_maps pl sp sp' up tr subB lift po.tY po.kY ⟨_, po.inY hw₀ hy₀⟩
-  have onlyX := monly_of_maps pl sp sp' up tr subB lift po.tX po.onlyX.1 ⟨_, hw₀⟩
+  obtain ⟨w₀, hw₀⟩ := maps_of_monly pl sp' up tr subB lift po.tX po.onlyX
+  have onlyY := monly_of_maps pl sp' up tr subB lift po.tY po.kY ⟨_, po.inY hw₀ hy₀⟩
+  have onlyX := monly_of_maps pl sp' up tr subB lift po.tX po.onlyX.1 ⟨_, hw₀⟩
   obtain ⟨r₁, run₁, ⟨rfl, n₁⟩ | ⟨Y₁, bY, rfl, -, hbY, fbY, p₁⟩⟩ := g_update_map pl sp sp' up tr mapC mono inF sub ops
     lift obT po.tY po.sDY a (leafPut_delO obT a) (fun b hb => Nat.le_trans (hM₂ b hb) (by omega)) (m := m) (by omega)
   · exact absurd onlyY n₁

@@ -87,7 +87,7 @@ theorem g_part_precPR {Z : Term} (hZ : TDA Nd L N (n + 1) Z)
   have opsJ : ∀ S i, i < J → OptAt (F i) (F i) (F (i + 1)) GW (gdw Ty Nd nodeExp) Kl S :=
     fun S i hi => ops S i (by omega)
   obtain ⟨r, hr⟩ := g_type_gs_exPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hZ shZ gs hmd hJ (fun b R hb hR => (hB b R hb).2.1 hR) hm st
-  refine ⟨r, hr, g_type_old_delUO pl sp sp' up tr mapC mono inF sub opsJ lift obT fT fN hZ shZ gs hmd st
+  refine ⟨r, hr, g_type_old_delUO pl sp sp' up tr mapC mono inF sub opsJ lift obT hZ shZ gs hmd st
       (fun b R hb hR => (hB b R hb).2.2 hR) hm hr, fun T Y er f e ex => ?_⟩
   subst e
   exact g_type_drsPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hZ shZ hsf hp hmd hJ (fun b R hb hR => (hB b R hb).1 hR) HR hm (boolAtom st) hr ex
@@ -130,7 +130,7 @@ variable (cg : ∀ i {A B : List (Term × Term)}, F i (.map B) → (∀ q, mapLo
     TDA Nd L N (n + 1) (.map A))
 include cg unf
 
-omit cg unf in
+omit cg unf sp sp' up tr mapC mono ops lift obT fT fN in
 /-- The map field of a part is a field over `Ty`. -/
 theorem mfield_tyPR {Z b : Term} (hZ : TDA Nd L N (n + 1) Z) (hb : MFieldOfKG Z b) : MField Ty b := by
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
@@ -140,22 +140,22 @@ theorem mfield_tyPR {Z b : Term} (hZ : TDA Nd L N (n + 1) Z) (hb : MFieldOfKG Z 
     exact OField.mono (ok := MLit (TDA Nd L N n)) (fun _ h => MLit.mono (E := TDA Nd L N n) (E' := Ty)
       (fun _ h => subB h) h) (fieldC_map (sX.fields "map" b hb))
 
-omit cg unf in
+omit cg unf pl sp sp' up mapC mono ops obT fT fN in
 /-- Inclusions of parts as inclusions over `Tp`. -/
 theorem tsubPR {a b : Term} (ta : TDA Nd L N (n + 1) a) (tb : TDA Nd L N (n + 1) b)
     (h : GSub Nd L N (n + 1) a b) : TSub Nd Tp a b := fun w hw =>
   (tr (sub (inF tb)) w).mp ((lift tb w).mp (h w ((lift ta w).mpr ((tr (sub (inF ta)) w).mpr hw))))
 
-omit cg unf in
+omit cg unf mapC mono ops obT fT fN in
 /-- The maps of an included part are maps of the other. -/
 theorem mofPR {Z₁ Z₂ : Term} (t₁ : TDA Nd L N (n + 1) Z₁) (t₂ : TDA Nd L N (n + 1) Z₂)
     (sh₂ : Z₂ = .atom "term" ∨ ∃ B, Z₂ = .map B ∧ mapLookup B (.atom "dynamic") = none)
     (h : GSub Nd L N (n + 1) Z₁ Z₂) : ∀ u, MOfUK Nd Ty Z₁ u → MOfUK Nd Ty Z₂ u := by
   intro u ⟨b₁, hb₁, hu⟩
-  have ts := tsubPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN t₁ t₂ h
-  have fb₁ := mfield_tyPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN t₁ hb₁
+  have ts := tsubPR tr inF sub lift t₁ t₂ h
+  have fb₁ := mfield_tyPR pl inF sub t₁ hb₁
   obtain ⟨b₂, hb₂⟩ := mfield_existsPA sp sp' up tr hb₁ fb₁ ts (sh₂.imp id fun ⟨B, e, _⟩ => ⟨B, e⟩) hu
-  exact ⟨b₂, hb₂, mfield_subPA sp sp' up tr hb₁ hb₂ fb₁ (mfield_tyPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN t₂ hb₂) ts u hu⟩
+  exact ⟨b₂, hb₂, mfield_subPA sp sp' up tr hb₁ hb₂ fb₁ (mfield_tyPR pl inF sub t₂ hb₂) ts u hu⟩
 
 /-- `map_delete_precise` on gradual map types of a group at one call depth. -/
 theorem g_del_prec_ggPR {X X₂ : List (Term × Term)} {Dy Dy₂ : Term}
@@ -260,7 +260,7 @@ theorem g_del_prec_ggPR {X X₂ : List (Term × Term)} {Dy Dy₂ : Term}
   -- The run from the parts.
   obtain ⟨dT, T', shT, rT, gT, loT, upT⟩ := g_old_unionUO pl.pk sp mono fT fN inF sub cg ops lift unf hJ hsv hTd
     (m := k' + 1 + 1) (by omega)
-  obtain ⟨R', rR, gR, loR, upR⟩ := g_map_unionUO sp sp' up tr mapC mono sub fT fN opsW obW hJ mS mD
+  obtain ⟨R', rR, gR, loR, upR⟩ := g_map_unionUO sp sp' up tr mapC mono sub opsW obW hJ mS mD
     (m := k' + 1 + 1) (by omega)
   have run' := gupd_runUO hD kD' mo' hrs sS hrd (mapsDL_static mD) shT rT rR
   rw [run] at run'
@@ -271,9 +271,9 @@ theorem g_del_prec_ggPR {X X₂ : List (Term × Term)} {Dy Dy₂ : Term}
   have exD := fM rfl
   have fnd := fF rfl
   -- The less precise map type: its parts.
-  have mS₂₁ := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tS₂ tS shS sLo
-  have mD₁₂ := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tD tD₂ shD₂ sUp
-  have mSD := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tS tD shD sSD
+  have mS₂₁ := mofPR pl sp sp' up tr inF sub lift tS₂ tS shS sLo
+  have mD₁₂ := mofPR pl sp sp' up tr inF sub lift tD tD₂ shD₂ sUp
+  have mSD := mofPR pl sp sp' up tr inF sub lift tS tD shD sSD
   have mo₂ := map_only_monoPA pl tS tS₂ sLo (m := k' + 1 + 1) (by omega) mo'
   obtain ⟨bk₂, kD₂, hbk₂⟩ := descr_keyGP shD₂
   obtain ⟨u₀, hu₀⟩ := exD
@@ -298,7 +298,7 @@ theorem g_del_prec_ggPR {X X₂ : List (Term × Term)} {Dy Dy₂ : Term}
   obtain rfl := list_inj e₃
   obtain ⟨dT₂, T₂, shT₂, rT₂, gT₂, loT₂, upT₂⟩ := g_old_unionUO pl.pk sp mono fT fN inF sub cg ops lift unf hJ hsv₂
     hTd₂ (m := k' + 1 + 1) (by omega)
-  obtain ⟨R₂, rR₂, gR₂, loR₂, upR₂⟩ := g_map_unionUO sp sp' up tr mapC mono sub fT fN opsW obW hJ mS₂ mD₂
+  obtain ⟨R₂, rR₂, gR₂, loR₂, upR₂⟩ := g_map_unionUO sp sp' up tr mapC mono sub opsW obW hJ mS₂ mD₂
     (m := k' + 1 + 1) (by omega)
   have run₂ := gupd_runUO hD₂ kD₂' mo₂ hrs₂ sS₂ hrd₂ (mapsDL_static mD₂) shT₂ rT₂ rR₂
   simp only [↓reduceIte] at run₂
@@ -351,6 +351,7 @@ variable (cg : ∀ i {A B : List (Term × Term)}, F i (.map B) → (∀ q, mapLo
     TDA Nd L N (n + 1) (.map A))
 include cg unf
 
+omit cg unf in
 /-- Deleting at the split of a gradual key type on a static map type: the run's parts, from its success. -/
 theorem g_del_sviewPR {X : List (Term × Term)} (tX : TDA Nd L N (n + 1) (.map X))
     (sX : mapLookup X (.atom "dynamic") = none)
@@ -401,6 +402,7 @@ theorem g_del_sviewPR {X : List (Term × Term)} (tX : TDA Nd L N (n + 1) (.map X
   obtain ⟨Yl, eY, mY⟩ := mapsDL_of_ylUO (y _ _ _ _ rfl ex)
   exact ⟨mo', hT, sT, fF rfl, ex, Yl, eY, mY⟩
 
+omit cg in
 /-- `map_delete_precise` on static map types of a group at one call depth. -/
 theorem g_del_prec_ssPR {X X₂ : List (Term × Term)}
     (tX : TDA Nd L N (n + 1) (.map X)) (sX : mapLookup X (.atom "dynamic") = none)
@@ -434,9 +436,9 @@ theorem g_del_prec_ssPR {X X₂ : List (Term × Term)}
   have drsM : ∀ {M₁ M₂ : MW GW → Prop}, (∀ u, M₁ u → M₂ u) → ∀ w,
       DRS (TDen Nd Ty) M₁ rs nf Df A' md w → DRS (TDen Nd Ty) M₂ rs nf Df A' md w :=
     fun hM w h => drs_mono nn hM hmd okD okD nrD (fun κ h => h) (fun a m => Or.inl m) h
-  obtain ⟨mo, hT, sT, fnd, ⟨u₀, hu₀⟩, Yl, rfl, mY⟩ := g_del_sviewPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN cg unf tX sX gs hsf hp hmd HR hJ hB hm run
-  have m21 := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX₂ tX shX s21
-  have m12 := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX tX₂ shX₂ s12
+  obtain ⟨mo, hT, sT, fnd, ⟨u₀, hu₀⟩, Yl, rfl, mY⟩ := g_del_sviewPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX sX gs hsf hp hmd HR hJ hB hm run
+  have m21 := mofPR pl sp sp' up tr inF sub lift tX₂ tX shX s21
+  have m12 := mofPR pl sp sp' up tr inF sub lift tX tX₂ shX₂ s12
   have mo₂ := map_only_monoPA pl tX tX₂ s21 (m := m' + 2 + 1) (by omega) mo
   obtain ⟨bk₂, kD₂, hbk₂⟩ := descr_keyGP shX₂
   obtain ⟨b₀, hb₀, -⟩ := m12 u₀ hu₀
@@ -511,9 +513,9 @@ theorem g_del_prec_sgPR {X X₂ : List (Term × Term)} {Dy₂ : Term}
   have drsM : ∀ {M₁ M₂ : MW GW → Prop}, (∀ u, M₁ u → M₂ u) → ∀ w,
       DRS (TDen Nd Ty) M₁ rs nf Df A' md w → DRS (TDen Nd Ty) M₂ rs nf Df A' md w :=
     fun hM w h => drs_mono nn hM hmd okD okD nrD (fun κ h => h) (fun a m => Or.inl m) h
-  obtain ⟨mo, hT, sT, fnd, ⟨u₀, hu₀⟩, Yl, rfl, mY⟩ := g_del_sviewPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN cg unf tX sX gs hsf hp hmd HR hJ hB hm run
-  have mS₂₁ := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tS₂ tX shX sLo
-  have mXD := mofPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX tD₂ shD₂ sUp
+  obtain ⟨mo, hT, sT, fnd, ⟨u₀, hu₀⟩, Yl, rfl, mY⟩ := g_del_sviewPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX sX gs hsf hp hmd HR hJ hB hm run
+  have mS₂₁ := mofPR pl sp sp' up tr inF sub lift tS₂ tX shX sLo
+  have mXD := mofPR pl sp sp' up tr inF sub lift tX tD₂ shD₂ sUp
   have mo₂ := map_only_monoPA pl tX tS₂ sLo (m := m' + 2 + 1) (by omega) mo
   obtain ⟨bk₂, kD₂, hbk₂⟩ := descr_keyGP shD₂
   obtain ⟨b₀, hb₀, -⟩ := mXD u₀ hu₀
@@ -551,7 +553,7 @@ theorem g_del_prec_sgPR {X X₂ : List (Term × Term)} {Dy₂ : Term}
   obtain rfl := list_inj e₃
   obtain ⟨dT₂, T₂, shT₂, rT₂, gT₂, loT₂, upT₂⟩ := g_old_unionUO pl.pk sp mono fT fN inF sub cg ops lift unf hJ hsv₂
     hTd₂ (m := m' + 2 + 1) (by omega)
-  obtain ⟨R₂, rR₂, gR₂, loR₂, upR₂⟩ := g_map_unionUO sp sp' up tr mapC mono sub fT fN opsW obW hJ mS₂ mD₂
+  obtain ⟨R₂, rR₂, gR₂, loR₂, upR₂⟩ := g_map_unionUO sp sp' up tr mapC mono sub opsW obW hJ mS₂ mD₂
     (m := m' + 2 + 1) (by omega)
   have run₂ := gupd_runUO hD₂ kD₂' mo₂ hrs₂ sS₂ hrd₂ (mapsDL_static mD₂) shT₂ rT₂ rR₂
   simp only [↓reduceIte] at run₂
@@ -651,8 +653,8 @@ theorem g_delete_precise_mdPR {node : Term} (cn : Canonical node) (rn : «recurs
         refine ⟨Bk + K₀ + K₀ + 3 + Kp + Kl + K + Kb + 11, fun m hm T R er run => ?_⟩
         obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
         rw [upd5_del _ (runK _ (by omega)).1 hmd] at run
-        obtain ⟨mo, -⟩ := g_del_sviewPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN cg
-          (fun h u => unf h u) tX sX gs hsf hp hmd HR' (J := J) (by omega) hB (m := m') (by omega) run
+        obtain ⟨mo, -⟩ := g_del_sviewPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN
+          tX sX gs hsf hp hmd HR' (J := J) (by omega) hB (m := m') (by omega) run
         have sT : GSub Nd L N (d + 1 + 1) (.atom "term") (.map X) := by
           have h := sLo
           rw [show lower (.map X) = .map X from lower_static sX] at h
@@ -679,7 +681,7 @@ theorem g_delete_precise_mdPR {node : Term} (cn : Canonical node) (rn : «recurs
         obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
         have hk := runK _ (show Bk ≤ m' + 1 by omega)
         rw [upd5_del _ hk.1 hmd] at run
-        obtain ⟨T₂, R₂, er₂, run₂, pT, pR⟩ := g_del_prec_ssPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN cg
+        obtain ⟨T₂, R₂, er₂, run₂, pT, pR⟩ := g_del_prec_ssPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN
           (fun h u => unf h u) tX sX tX₂ sX₂ s21 s12 gs hsf hp hmd HR' (J := J₁ + J₂) (by omega)
           (part_bound_monoPR (by omega) hB₁) (part_bound_monoPR (by omega) hB₂) (m := m') (by omega) run
         exact ⟨T₂, R₂, er₂, by rw [upd5_del _ hk.1 hmd]; exact run₂, pT, pR⟩

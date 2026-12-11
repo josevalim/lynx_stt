@@ -667,12 +667,12 @@ theorem merge_with_congrU (d₁ d₂ : Dispatcher) (external : Bool) (module nam
     mapM_ok _ (fun e => (e.1, match Term.mapLookup l e.1 with | some v => g e.1 v e.2 | none => e.2)) _ ?b]
   · intro e me
     cases hl : Term.mapLookup l e.1 with
-    | none => simp [hl]
-    | some v => simp only [hl]; first | (rw [c₁ e me v hl]; rfl) | (rw [c₂ e me v hl]; rfl)
+    | none => simp
+    | some v => simp only []; first | (rw [c₁ e me v hl]; rfl) | (rw [c₂ e me v hl]; rfl)
   · intro e me
     cases hl : Term.mapLookup l e.1 with
-    | none => simp [hl]
-    | some v => simp only [hl]; first | (rw [c₁ e me v hl]; rfl) | (rw [c₂ e me v hl]; rfl)
+    | none => simp
+    | some v => simp only []; first | (rw [c₁ e me v hl]; rfl) | (rw [c₂ e me v hl]; rfl)
 
 /-- Optimized unions of static types give the same type at two call depths whose unions of fields agree. -/
 theorem opt_union3_congr (n n' : Nat) (L R : List (Term × Term)) (seen : Term)
@@ -942,16 +942,16 @@ theorem union_leaf_spec {d : Dispatcher} {fn L : Term} {Q : Term → Prop} {R : 
     rcases h with rfl | ⟨rfl, sub⟩ | ⟨rfl, sub⟩
     · refine fallback _ (Bdd.leaf_iff.mpr trivial) ?_
       unfold Elixir.Module.Types.Descr.«bdd_union_leaf/3»
-      simp [run, Lynx.Term.isMember, Lynx.Except.guard, Term.true]
+      simp [run, Lynx.Term.isMember]
     · refine ⟨_, ?_, fun ok' w _ => w, fun ρ hρ => ?_⟩
       · unfold Elixir.Module.Types.Descr.«bdd_union_leaf/3»
-        simp [run, Lynx.Term.isMember, Lynx.Except.guard, Term.false]
+        simp [run, Lynx.Term.isMember]
       · have := sub ρ hρ
         simp only [eval_leaf]
         cases h : ρ (.tuple #[.integer kL, xL, yL]) <;> simp_all
     · refine ⟨_, ?_, fun ok' _ o => Bdd.leaf_iff.mpr o, fun ρ hρ => ?_⟩
       · unfold Elixir.Module.Types.Descr.«bdd_union_leaf/3»
-        simp [run, Lynx.Term.isMember, Lynx.Except.guard, Term.false]
+        simp [run, Lynx.Term.isMember]
       · have := sub ρ hρ
         simp only [eval_leaf]
         cases h : ρ (.tuple #[.integer k, x, y]) <;> simp_all
@@ -982,7 +982,7 @@ theorem union_leaf_spec {d : Dispatcher} {fn L : Term} {Q : Term → Prop} {R : 
       refine ⟨_, ?_, fun ok' w _ => w, fun ρ hρ => ?_⟩
       · unfold Elixir.Module.Types.Descr.«bdd_union_leaf/3»
         obtain ⟨k, x, y, rfl⟩ := isLeaf
-        simp [run, Erlang.erlang.«=:=/2», Term.true, Term.false]
+        simp [run, Erlang.erlang.«=:=/2», Term.true]
       · have := sub ρ hρ
         simp only [eval_node, eval_top, eval_bot]
         cases h₁ : ρ (.tuple #[.integer kL, xL, yL]) <;> cases h₂ : ρ lit <;> simp_all
@@ -990,7 +990,7 @@ theorem union_leaf_spec {d : Dispatcher} {fn L : Term} {Q : Term → Prop} {R : 
     · by_cases same : compareExact (fuel nu u) nu u = .eq
       · refine ⟨_, ?_, fun ok' w _ => w, fun ρ hρ => ?_⟩
         · unfold Elixir.Module.Types.Descr.«bdd_union_leaf/3»
-          simp [run, runu, Erlang.erlang.«=:=/2», Term.true, Term.false, same]
+          simp [run, runu, Erlang.erlang.«=:=/2», Term.true, same]
         · have s := semu ρ hρ
           rw [eval_congr nuT (resp ρ hρ) same] at s
           simp only [eval_node, eval_top, eval_bot] at s ⊢
@@ -1011,19 +1011,19 @@ theorem union_leaf_spec {d : Dispatcher} {fn L : Term} {Q : Term → Prop} {R : 
         · have s := semu ρ hρ
           simp only [eval_node, eval_top, eval_bot] at s ⊢
           rw [s]
-          cases ρ lit <;> simp [Bool.or_assoc]
+          cases ρ lit <;> simp
       · obtain ⟨r', ru', keep', sem'⟩ := union_ok (litB (fun _ => True) trivial) nuT
         refine ⟨r', ?_, fun ok' w o => keep' ok' ?_ (keepu ok' (lu ok' w) o), fun ρ hρ => ?_⟩
         · unfold Elixir.Module.Types.Descr.«bdd_union_leaf/3»
-          simp [run, runu, Erlang.erlang.«=:=/2», Term.true, Term.false, same, Erlang.erlang.«</2», lt, ru']
+          simp [run, runu, Erlang.erlang.«=:=/2», Term.false, same, Erlang.erlang.«</2», lt, ru']
         · exact litB ok' (Bdd.node_iff.mp w).2.1
         · rw [sem' ρ (resp ρ hρ), semu ρ hρ, evl]
           simp only [eval_node, eval_top, eval_bot]
-          cases ρ lit <;> simp [Bool.or_assoc]
+          cases ρ lit <;> simp
     · by_cases same : compareExact (fuel (.tuple #[.integer kL, xL, yL]) lit) (.tuple #[.integer kL, xL, yL]) lit = .eq
       · refine ⟨_, ?_, fun ok' w _ => w, fun ρ hρ => ?_⟩
         · unfold Elixir.Module.Types.Descr.«bdd_union_leaf/3»
-          simp [run, Erlang.erlang.«=:=/2», Term.true, Term.false, same]
+          simp [run, Erlang.erlang.«=:=/2», Term.true, same]
         · have l := resp ρ hρ _ _ (compare_eq_of_compareExact_eq _ _ same)
           simp only [eval_node, eval_top, eval_bot]
           rw [l]
@@ -3185,7 +3185,7 @@ theorem all_bool {K : Nat} (mo nm : String) (caps : Array Term) (l : List Term)
 
 /-- `map_check_domain_keys?/3` returns a Boolean, unless an open literal meets a closed negation, which
 `map_line_empty?/4` skips before checking domains. -/
-theorem check_total (ops : ElemOk E K P) (dops : ElemDiff E K) (S : List (Term × Term)) [SeenP P S] {tag ntag : Term}
+theorem check_total (ops : ElemOk E K P) (_dops : ElemDiff E K) (S : List (Term × Term)) [SeenP P S] {tag ntag : Term}
     (gt : MapTag E tag) (gn : MapTag E ntag) (skip : ¬(tag = .atom "open" ∧ ntag = .atom "closed")) :
     BoolAt (K + 1) (fun m => Elixir.Module.Types.Descr.«map_check_domain_keys?/3» (D m) tag ntag (.map S)) := by
   have sub : ∀ {a b}, E a → E b → ∃ s : Bool, ∀ m, K ≤ m →
@@ -6101,7 +6101,7 @@ theorem bdd_disjoint_total (kind top0 : Term) (Kb : Nat) (Inv L : Term → Prop)
       split
       · exact absurd rfl xb
       · exact absurd rfl yb
-      · simp [Erlang.erlang.«=:=/2», Lynx.Except.guard, e, Term.false, Erlang.erlang.«is_map_key/2», seen,
+      · simp [Erlang.erlang.«=:=/2», e, Term.false, Erlang.erlang.«is_map_key/2», seen,
           Term.true, boolAtom]⟩
   have fresh : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.tuple #[.atom "disjoint", kind]) (.cons x y)) e.1) (.cons (.tuple #[.atom "disjoint", kind]) (.cons x y)) e.1 = .eq)) = Bool.false := by
     simpa using seen
@@ -6115,7 +6115,7 @@ theorem bdd_disjoint_total (kind top0 : Term) (Kb : Nat) (Inv L : Term → Prop)
   split
   · exact absurd rfl xb
   · exact absurd rfl yb
-  · simp [Erlang.erlang.«=:=/2», Lynx.Except.guard, e, Term.false, Erlang.erlang.«is_map_key/2», fresh, put, htop]
+  · simp [Erlang.erlang.«=:=/2», e, Term.false, Erlang.erlang.«is_map_key/2», fresh, put, htop]
     exact hb m hm
 
 /-- List types of element types decide their emptiness at every call depth from `K + 2`. -/
@@ -7338,7 +7338,7 @@ theorem edsub_maps (K : Nat) (A B : List (Term × Term)) (Sm : Term)
   have walk := hb m hm
   dsimp only at walk ⊢
   rw [Elixir.Module.Types.Descr.«empty_difference_subtype?/3».eq_def]
-  simp [getMapKeys_single, sA, unfold_map, Erlang.maps.«iterator/1»]
+  simp [getMapKeys_single, sA, Erlang.maps.«iterator/1»]
   exact walk
 
 theorem edsub_term_left (K : Nat) (T B : List (Term × Term)) (Sm : Term)
@@ -7355,7 +7355,7 @@ theorem edsub_term_left (K : Nat) (T B : List (Term × Term)) (Sm : Term)
   have walk := hb m hm
   dsimp only at walk ⊢
   rw [Elixir.Module.Types.Descr.«empty_difference_subtype?/3».eq_def]
-  simp [getMapKeys, term, unfold_map, Erlang.maps.«iterator/1»]
+  simp [getMapKeys, term, Erlang.maps.«iterator/1»]
   exact walk
 
 /-- `subtype_static?/3` of static maps under the seen set `Sm` returns a Boolean when the differences of their
@@ -7397,7 +7397,7 @@ theorem edsub_walk (d : Dispatcher) (A B : List (Term × Term)) (Sm : Term)
       let it ← Erlang.maps.«next/1» (Term.list ((mapEntries A).map fun (e : Term × Term) => .tuple #[e.1, e.2]))
       Elixir.Module.Types.Descr.«iterator_empty_difference_subtype?/3» d it (.map B) Sm) := by
   rw [Elixir.Module.Types.Descr.«empty_difference_subtype?/3».eq_def]
-  simp [getMapKeys_single, sA, unfold_map, Erlang.maps.«iterator/1»]
+  simp [getMapKeys_single, sA, Erlang.maps.«iterator/1»]
 
 /-- `empty_difference_subtype?/3` of `term()` walks the fields of its unfolding. -/
 theorem edsub_walk_term (d : Dispatcher) {T : List (Term × Term)} (B : List (Term × Term)) (Sm : Term)
@@ -7406,7 +7406,7 @@ theorem edsub_walk_term (d : Dispatcher) {T : List (Term × Term)} (B : List (Te
       let it ← Erlang.maps.«next/1» (Term.list ((mapEntries T).map fun (e : Term × Term) => .tuple #[e.1, e.2]))
       Elixir.Module.Types.Descr.«iterator_empty_difference_subtype?/3» d it (.map B) Sm) := by
   rw [Elixir.Module.Types.Descr.«empty_difference_subtype?/3».eq_def]
-  simp [getMapKeys, term, unfold_map, Erlang.maps.«iterator/1»]
+  simp [getMapKeys, term, Erlang.maps.«iterator/1»]
 
 theorem lelemOk : ElemOk LElem 2 := by
   have basicSub : ∀ {A : List (Term × Term)}, Basic A → ∀ (B : List (Term × Term)), Basic B → ∀ S : List (Term × Term),
@@ -7507,7 +7507,7 @@ theorem iterator_disj_uni (K : Nat) (B : List (Term × Term)) (Sm : Term) :
         dsimp only at h ⊢
         simp only [List.map, Term.list, next_cons, Lynx.Except.ok_bind]
         rw [Elixir.Module.Types.Descr.«iterator_non_disjoint_intersection?/3».eq_def]
-        simp [mem, Lynx.Except.guard, Term.true, getMapKeys_single, hb]
+        simp [mem, Term.true, getMapKeys_single, hb]
         simpa [Term.list] using h
       | some y =>
         obtain ⟨bd, hbd⟩ := lazy e List.mem_cons_self lz' y hb
@@ -7517,7 +7517,7 @@ theorem iterator_disj_uni (K : Nat) (B : List (Term × Term)) (Sm : Term) :
         dsimp only at h hd ⊢
         simp only [List.map, Term.list, next_cons, Lynx.Except.ok_bind]
         rw [Elixir.Module.Types.Descr.«iterator_non_disjoint_intersection?/3».eq_def]
-        cases bd <;> simp [mem, Lynx.Except.guard, Term.true, getMapKeys_single, hb, hd, boolAtom]
+        cases bd <;> simp [mem, Term.true, getMapKeys_single, hb, hd, boolAtom]
         simpa [Term.list, boolAtom] using h
     have nmem : Term.isMember e.1 [.atom "map", .atom "tuple", .atom "list"] = Term.false := by
       rw [hname]; simp only [not_or] at lz
@@ -7537,7 +7537,7 @@ theorem iterator_disj_uni (K : Nat) (B : List (Term × Term)) (Sm : Term) :
       dsimp only
       simp only [List.map, Term.list, next_cons, Lynx.Except.ok_bind]
       rw [Elixir.Module.Types.Descr.«iterator_non_disjoint_intersection?/3».eq_def]
-      simp [nmem, Lynx.Except.guard, Term.false, getMapKeys_single, hb, cont m _ (by simp at hm; omega)]
+      simp [nmem, Term.false, getMapKeys_single, hb, cont m _ (by simp at hm; omega)]
     | some y =>
       obtain ⟨r, rr, kk⟩ := both e List.mem_cons_self y hb
       by_cases k : kept (e.1, r) = Bool.true
@@ -7549,7 +7549,7 @@ theorem iterator_disj_uni (K : Nat) (B : List (Term × Term)) (Sm : Term) :
         dsimp only at h ⊢
         simp only [List.map, Term.list, next_cons, Lynx.Except.ok_bind]
         rw [Elixir.Module.Types.Descr.«iterator_non_disjoint_intersection?/3».eq_def]
-        cases eb <;> simp [nmem, Lynx.Except.guard, Term.false, getMapKeys_single, hb, rr m (by simp at hm; omega), z, b0, h,
+        cases eb <;> simp [nmem, Term.false, getMapKeys_single, hb, rr m (by simp at hm; omega), z, b0, h,
           Erlang.erlang.«=:=/2»,
           cont m _ (by simp at hm; omega)]
       · refine ⟨bt, fun m hm => ?_⟩
@@ -7557,7 +7557,7 @@ theorem iterator_disj_uni (K : Nat) (B : List (Term × Term)) (Sm : Term) :
         simp only [List.map, Term.list, next_cons, Lynx.Except.ok_bind]
         rw [Elixir.Module.Types.Descr.«iterator_non_disjoint_intersection?/3».eq_def]
         rcases dropped (by simpa using k) with h | h <;> rw [h] at rr <;>
-          simp [nmem, Lynx.Except.guard, Term.false, getMapKeys_single, hb, rr m (by simp at hm; omega),
+          simp [nmem, Term.false, getMapKeys_single, hb, rr m (by simp at hm; omega),
             Erlang.erlang.«=:=/2», cont m _ (by simp at hm; omega)]
 
 theorem subtype_term_l {T : List (Term × Term)} (term : Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T))
@@ -8502,7 +8502,7 @@ theorem disjoint_same (d : Dispatcher) (kind x y S : Term) (e : compareExact (fu
   split
   · exact absurd rfl xb
   · exact absurd rfl yb
-  · simp [Erlang.erlang.«=:=/2», Lynx.Except.guard, e, Term.true]
+  · simp [Erlang.erlang.«=:=/2», e, Term.true]
 
 /-- Nested fields of maps, tuples, and lists decide their disjointness at every call depth from `K + 5`. -/
 theorem nfield_disjoint {J : Nat} (ops : ElemOk E K) (dops : ElemDiff E K) (jops : ElemDisj E K) (fj : ElemDisj E J)

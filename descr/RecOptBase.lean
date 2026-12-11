@@ -322,7 +322,7 @@ theorem gdw_transferA {x : Term} (hx : Ty₁ x) (w : GW) : gdw Ty₁ Nd exp x w 
 
 theorem gdw_transfer_map {M : List (Term × Term)} (sM : DescrC Fn₁ (TField Ty₁) (LF Ty₁) (MField Ty₁) M) (w : GW) :
     gdw Ty₁ Nd exp (.map M) w ↔ gdw Ty₂ Nd exp (.map M) w :=
-  gdw_mapA gc₁ gc₂ sub w.2 (fun c _ e he => gdw_transferA gc₁ gc₂ sub he (toW c)) sM
+  gdw_mapA gc₁ gc₂ sub w.2 (fun c _ _e he => gdw_transferA gc₁ gc₂ sub he (toW c)) sM
 
 end
 
@@ -600,7 +600,7 @@ end
 theorem td_tyT {Nd L : List Term} {N K₀ : Nat} {exp : Term → Term} (g : GroupOk Nd L N K₀)
     (no : NodesOk FunTop Nd L N exp) (n : Nat) (T : List (Term × Term))
     (t : Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T)) : TD FunTop Nd L N n (.map T) := by
-  obtain ⟨T', t', sT⟩ := unfC_term (Fn := FunTop) (e0_term g) (e0_shape no) rfl
+  obtain ⟨T', t', sT⟩ := unfC_term (Fn := FunTop) e0_term (e0_shape no) rfl
   rw [t] at t'; cases t'
   have h0 : TD FunTop Nd L N 0 (.map T) := ⟨g.term T t, Or.inr (Or.inr ⟨T, rfl, sT⟩)⟩
   simpa using td_le n h0

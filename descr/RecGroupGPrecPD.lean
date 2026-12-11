@@ -110,13 +110,13 @@ theorem g_gupd_rev2PA {X : List (Term × Term)} {Dy value rd₁ rS₂ Sd₂ fs�
       rcases shD with e | ⟨B', e, h⟩
       · cases e
       · cases e; exact h
-    obtain ⟨r, rr, h⟩ := g_supd2GK plJ sp mono fT fN inF sub cg ops lift tD sB hm dd₁ hd₁
+    obtain ⟨r, rr, h⟩ := g_supd2GK plJ tD sB hm dd₁ hd₁
     refine ⟨r, rr, ?_⟩
     rcases h with rfl | ⟨Yd₁, fd₁, e₁, tY₁, -, ⟨⟨-, emp⟩, rfl⟩ | rfl⟩
     · exact Or.inl rfl
-    · exact Or.inr ⟨.map [], by simp [putRes, pure, Except.pure], subT_trueGK plJ sp mono fT fN inF sub cg ops lift
+    · exact Or.inr ⟨.map [], by simp [putRes, pure, Except.pure], subT_trueGK sp
         tyN tu (by omega) fun w hw => absurd hw (nn w)⟩
-    · exact Or.inr ⟨.map Yd₁, by simp [putRes, pure, Except.pure], subT_trueGK plJ sp mono fT fN inF sub cg ops lift
+    · exact Or.inr ⟨.map Yd₁, by simp [putRes, pure, Except.pure], subT_trueGK sp
         (sub (inF tY₁)) tu (by omega) fun w hw => hu w (inD Yd₁ fd₁ Yd₂ fd₂ e₁ erd₂ w ((lift tY₁ w).mpr hw))⟩
   rcases hres with ⟨fe, rfl⟩ | ⟨fe, c, rfl, gc, lc, uc, slo, sup⟩
   · -- No dynamic put: the right side is empty, and so is the left side.
@@ -213,9 +213,9 @@ theorem g_supd_sub2s_runPA {node : Term} (cn : Canonical node) (rn : «recursive
       ((fd = .atom "false" ∨ fd = .atom "nil") → ∀ w, ¬GDen Nd L N (J + 1) (.map Yd) w) ∧ True) :=
     fun h => h.imp id (Or.imp id fun ⟨Yd, fd, e, t, sY, em, _⟩ => ⟨Yd, fd, e, t, sY, em, trivial⟩)
   refine ⟨B₀ + KJ + Kl + K + 2, fun m hm => ?_⟩
-  obtain ⟨r₁, r₂, rr₁, rr₂, h⟩ := g_supd_sub2GK plJ sp mono fT fN inF sub cg ops lift po.one.tD sB (m := m) (by omega)
+  obtain ⟨r₁, r₂, rr₁, rr₂, h⟩ := g_supd_sub2GK plJ sp inF sub lift po.one.tD sB (Kl := Kl) (K := K) (m := m) (by omega)
     (weak po.one.dd) (weak po.two.dd) po.inD po.badD (runD₁ m (by omega)) (runD₂ m (by omega))
-  obtain ⟨r₂', rr₂', h₂⟩ := g_supd3GK plJ sp mono fT fN inF sub cg ops lift po.one.tD sB (m := m) (by omega)
+  obtain ⟨r₂', rr₂', h₂⟩ := g_supd3GK plJ po.one.tD sB (Kl := Kl) (K := K) (m := m) (by omega)
     (weak po.two.dd) (runD₂ m (by omega))
   rw [rr₂] at rr₂'
   obtain rfl := Except.ok.inj rr₂'
@@ -859,6 +859,7 @@ variable {Nd L : List Term} {N J KJ : Nat} (plJ : GPkgL Nd L N J KJ) {Fn Ty : Te
   (lift : ∀ {x}, TDA Nd L N (J + 1) x → ∀ w, GDen Nd L N (J + 1) x w ↔ TDen Nd Ty x w)
 include plJ sp mono fT fN inF sub cg ops lift
 
+omit mono fT fN cg ops in
 /-- The static put on a static map type of a group, from its job. -/
 theorem g_spathPA {B : List (Term × Term)} (tB : TDA Nd L N (J + 1) (.map B))
     (sB : mapLookup B (.atom "dynamic") = none) {value r s : Term} (jb : JobGPA Nd L N J (.map B) r) {m : Nat}
@@ -867,7 +868,7 @@ theorem g_spathPA {B : List (Term × Term)} (tB : TDA Nd L N (J + 1) (.map B))
       (.atom "false") (boolAtom st) = .ok r) :
     ∃ res, Elixir.Module.Types.Descr.«map_update_unchecked/4» (D m) (.map B) s (forceOp value) (.atom "false") =
       .ok res ∧ PathPA Nd L N J Ty m B (.map B) r r res := by
-  obtain ⟨res, run, h⟩ := g_supd3GK plJ sp mono fT fN inF sub cg ops lift tB sB hm jb.1 hd
+  obtain ⟨res, run, h⟩ := g_supd3GK plJ tB sB hm jb.1 hd
   refine ⟨res, run, ?_⟩
   rcases h with ⟨rfl, why⟩ | ⟨mo, ⟨b, hb⟩, Yd, fd, e, tY, sY, h⟩
   · refine Or.inl ⟨rfl, ?_⟩
@@ -1107,7 +1108,7 @@ theorem g_sidePA {Bk : Nat} {sk mp key v : Term} {Lx : List (Term × Term)} {LP 
     SideOutPA Nd L N J Ty m mp key v Lx UP rL rU := by
   rcases pd with ⟨B, sB, rfl, rfl, rfl, put⟩ | ⟨X, hD, rfl, rfl, put⟩ | ⟨X, rfl, rfl, hD, put⟩
   · obtain rfl : rL = rU := Except.ok.inj ((runL Bool.true).symm.trans (runU Bool.true))
-    obtain ⟨res, run, p⟩ := g_spathPA plJ sp mono fT fN inF sub cg ops lift tLx sB jU hm runU
+    obtain ⟨res, run, p⟩ := g_spathPA plJ sp inF sub lift tLx sB jU hm runU
     exact side_of_pathPA p (by rw [put m hk, run]; rfl)
   · obtain ⟨res, run, p⟩ := g_gpathPA plJ sp mono fT fN inF sub cg ops lift hD tLx shU jL jU inc hm runL runU
     exact side_of_pathPA p (by rw [put m hk, run]; rfl)

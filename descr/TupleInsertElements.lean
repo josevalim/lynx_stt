@@ -1117,12 +1117,12 @@ theorem insert_static (ef : OptBase E V den K) {n : Nat} (hn : K ≤ n) {X : Lis
     exact ins_congr fun u => by rw [same u]
   rcases fb with ⟨k, rfl⟩ | wb
   · simp only [Elixir.Module.Types.Descr.«tuple_insert_static/3», getMapKeys_single, hb, Option.toList_some] at run
-    simp [Elixir.Module.Types.Descr.«tuple_bdd_positive?/1», Lynx.Term.isMember, Lynx.Except.guard] at run
+    simp [Elixir.Module.Types.Descr.«tuple_bdd_positive?/1», Lynx.Term.isMember] at run
     cases hr : Elixir.Module.Types.Descr.«tuple_insert_leaves/4» (.tuple #[.integer k, .atom "open", .nil]) (.integer i) x
         (.atom "bdd_bot") with
     | error _ => simp [hr] at run
     | ok r =>
-      simp [hr, Erlang.erlang.«is_map/1», upd] at run
+      simp [hr, upd] at run
       subst run
       have lit : TupleLit E (.tuple #[.integer k, .atom "open", .nil]) := ⟨k, "open", [], rfl, Or.inl rfl, by simp⟩
       obtain ⟨tr, sr⟩ := positive (TupleLit E) (Bdd.leaf_iff.mpr lit) (fun t h => h) (fun w => by
@@ -1136,13 +1136,13 @@ theorem insert_static (ef : OptBase E V den K) {n : Nat} (hn : K ≤ n) {X : Lis
     · obtain ⟨P, rP, tP, sP⟩ := no_negs (den := den) ef hn wb
       unfold Elixir.Module.Types.Descr.«tuple_insert_static/3» at run
       simp only [hb', rq, rP] at run
-      simp [Lynx.Term.isMember, Lynx.Except.guard, boolAtom] at run
+      simp [Lynx.Term.isMember, boolAtom] at run
       cases hr : Erlang.lists.«foldl/3» (D (n + 3))
           (.function false "Elixir.Module.Types.Descr" "-tuple_insert_static/3-fun-0-" 2 #[.integer i, x]) (.atom "bdd_bot")
           (Term.list P) with
       | error _ => simp [hr] at run
       | ok r =>
-        simp [hr, Erlang.erlang.«is_map/1», upd] at run
+        simp [hr, upd] at run
         subst run
         obtain ⟨tr, sr⟩ := insert_pieces (den := den) ef hx i P tP hr
         refine ⟨r, rfl, tr, fun w => ?_⟩
@@ -1150,11 +1150,11 @@ theorem insert_static (ef : OptBase E V den K) {n : Nat} (hn : K ≤ n) {X : Lis
         exact ins_congr fun u => by rw [sP u, denTF_bdd wb]
     · unfold Elixir.Module.Types.Descr.«tuple_insert_static/3» at run
       simp only [hb', rq] at run
-      simp [Lynx.Term.isMember, Lynx.Except.guard, boolAtom] at run
+      simp [Lynx.Term.isMember, boolAtom] at run
       cases hr : Elixir.Module.Types.Descr.«tuple_insert_leaves/4» b (.integer i) x (.atom "bdd_bot") with
       | error _ => simp [hr] at run
       | ok r =>
-        simp [hr, Erlang.erlang.«is_map/1», upd] at run
+        simp [hr, upd] at run
         subst run
         obtain ⟨tr, sr⟩ := positive (TLit E) wb (fun t h => h.1.1) (fun w => denTF_bdd wb w) r hr
         exact ⟨r, rfl, tr, sr⟩

@@ -1019,7 +1019,7 @@ theorem diff_maps_dyn (d : Dispatcher) {A B : List (Term × Term)} (sA : mapLook
       Elixir.Module.Types.Descr.«dynamic_difference/3» d (.map A) (.map B)
         (.function false "Elixir.Module.Types.Descr" "bare_difference" 3 #[]) := by
   unfold Elixir.Module.Types.Descr.«bare_difference/2»
-  simp [Erlang.erlang.«==/2», unfold_map, static_map sA, static_map sB, map_ne_none nB, Lynx.Except.guard,
+  simp [Erlang.erlang.«==/2», unfold_map, static_map sA, static_map sB, map_ne_none nB,
     Lynx.Except.orElse, isMember]
 
 section
@@ -1495,8 +1495,9 @@ theorem e0_shape {a : Term} (h : E0 Nd L N a) : a = .atom "term" ∨ (∃ X, a =
   · exact Or.inr (Or.inl ⟨X, rfl⟩)
   · exact Or.inr (Or.inr (no.shape a mn))
 
+omit g in
 theorem eld0_unfC {a : Term} (ha : ELd Fn Nd L N a) (nt : a ≠ .atom "term") : UnfC Fn (E0 Nd L N) a := by
-  obtain ⟨T, term, sT⟩ := unfC_term (e0_term g) (e0_shape no) no.fn.top
+  obtain ⟨T, term, sT⟩ := unfC_term e0_term (e0_shape no) no.fn.top
   rcases ha.2 with rfl | mn | ⟨M, rfl, sM⟩
   · exact absurd rfl nt
   · obtain ⟨he, ne⟩ := no.expd a mn
@@ -1528,9 +1529,9 @@ theorem gclass0 : ∃ K', GClass Fn Nd (ELd Fn Nd L N) exp K' := by
   generalize K + 14 * ((univ Nd L N).length + 1) = K₁ at ops jops
   have hK := g.hK
   have el := fun {x} (h : ELd Fn Nd L N x) => eld_el no.fn.funA h
-  have et := e0_term g
+  have et : E0 Nd L N (.atom "term") := e0_term
   have sh := fun {a} (h : E0 Nd L N a) => e0_shape no h
-  have unf := fun {a} (h : ELd Fn Nd L N a) => eld0_unfC g no h
+  have unf := fun {a} (h : ELd Fn Nd L N a) => eld0_unfC no h
   have inter : ∀ {a b}, ELd Fn Nd L N a → ELd Fn Nd L N b → ∃ c, ELd Fn Nd L N c ∧ ∀ m, K₁ + K ≤ m →
       Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c := by
     intro a b ha hb
@@ -1570,7 +1571,7 @@ theorem gclass0 : ∃ K', GClass Fn Nd (ELd Fn Nd L N) exp K' := by
       · exact ha
       · exact ⟨hc.1, Or.inl rfl⟩
       · exact eld0_mapC hc mc
-    ops := ElemOk.restrict (ops.mono (by omega)) el ⟨elT g |>.1, Or.inl rfl⟩
+    ops := ElemOk.restrict (ops.mono (by omega)) el ⟨(elT (Nd := Nd)).1, Or.inl rfl⟩
       ⟨hashD_map.mpr fun e me => by simp at me,
         Or.inr (Or.inr ⟨[], rfl, ⟨fun q h => by simp [mapLookup] at h, fun name w h => by simp [mapLookup] at h⟩⟩)⟩
       inter
@@ -1594,6 +1595,7 @@ section
 variable {Fn : Term → Prop} {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
 include g
 
+omit g in
 /-- A semantic class of depth `n`, inside the terminating types of depth `n`, gives one of depth `n + 1`. -/
 theorem gclass_succ {n K₀ K₂ : Nat} (gc : GClass Fn Nd (TD Fn Nd L N n) exp K₀)
     (sub : ∀ {x}, TD Fn Nd L N n x → CN Nd L N n x) (cn : ClassOk (CN Nd L N (n + 1)) K₂) :
@@ -1605,7 +1607,7 @@ theorem gclass_succ {n K₀ K₂ : Nat} (gc : GClass Fn Nd (TD Fn Nd L N n) exp 
   have sub' : ∀ {x}, TD Fn Nd L N (n + 1) x → CN Nd L N (n + 1) x := by
     intro x h
     rcases h with h | ⟨M, rfl, sM⟩
-    · exact cn_succ g (sub h)
+    · exact cn_succ (sub h)
     · exact Or.inr (Or.inr ⟨M, rfl, NestFields.mono (fun _ he => sub he)
         (descr_nestFields (sM.mono_fun fun f => gc.fn.funA f))⟩)
   have unf : ∀ {a}, TD Fn Nd L N (n + 1) a → a ≠ .atom "term" → UnfC Fn (TD Fn Nd L N n) a := by
@@ -1678,7 +1680,7 @@ theorem gclass_depth {exp : Term → Term} (no : NodesOk Fn Nd L N exp) :
   | n + 1 =>
     let ⟨_, gc, sub⟩ := gclass_depth no n
     let ⟨_, cn⟩ := cn_classOk g (n + 1)
-    ⟨_, gclass_succ g gc sub cn⟩
+    ⟨_, gclass_succ gc sub cn⟩
 
 end
 
@@ -2205,6 +2207,7 @@ section
 variable {Fn : Term → Prop} {Nd : List Term} {Ty : Term → Prop} {K : Nat} {exp : Term → Term} (gc : GClass Fn Nd Ty exp K)
 include gc
 
+omit gc in
 /-- The components of a tuple value, below its size, evaluate the literals of the group as the tuple does. -/
 theorem tuple_lift {w : GW} {vs : List GVal} (hv : w.1 = .tup vs) :
     ∃ v' : List (GWB (sz w)), ∀ t, TupleLit Ty t →
@@ -2262,7 +2265,7 @@ theorem tuple_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K') (dops :
   · exact tuple_walk_top_leaf _ _ _
   obtain ⟨hn, hd⟩ := keyDen_kind gc h₁
   obtain ⟨vs, hv, hρ⟩ := point_tuple hn
-  obtain ⟨v', agree⟩ := tuple_lift gc hv
+  obtain ⟨v', agree⟩ := tuple_lift hv
   have sem := soundB gc hK (IH (sz w₁) (by omega))
   have okLit : ∀ t, TLit Ty t → TupleOk Ty t := fun t ht => by
     obtain ⟨⟨⟨k, tag, l, rfl, gt, el⟩, nt⟩, -⟩ := ht
@@ -2282,10 +2285,10 @@ theorem lookup_noList (M : List (Term × Term)) (name : String) :
     mapLookup (noList M) (.atom name) = if name = "list" then Option.none else mapLookup M (.atom name) := by
   simp only [noList, mapLookup_remove]
   by_cases h : name = "list"
-  · subst h; simp [compareExact_eq_atom]
+  · subst h; simp
   · have : Term.compareExact (Term.fuel (.atom name) (.atom "list")) (.atom name) (.atom "list") ≠ .eq := by
       intro c; exact h (by simpa using (compareExact_eq_atom _ _).mp c)
-    simp [this, h]
+    simp [h]
 
 
 
@@ -2385,6 +2388,7 @@ theorem tailB (s : Nat) :
     TailSem Ty (fun a (w : GWB s) => gdw Ty Nd exp a w.1) (fun w => tlw w.1) :=
   ⟨fun he => let ⟨e', run, he', sem⟩ := eld_tail gc he; ⟨e', run, he', fun w => sem w.1⟩⟩
 
+omit gc in
 /-- The components of a list value, below its size, evaluate the literals of the group as the list does. -/
 theorem list_lift {w : GW} {xs : List GVal} {last : GVal} (hv : w.1 = .lst xs last) :
     ∃ v' : LV (GWB (sz w)), v'.xs ≠ [] ∧ ¬tlw v'.last.1 ∧
@@ -2438,7 +2442,7 @@ theorem list_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K') (dops : 
   have gS₂ := goodB_put gc gS (Nat.le_trans le₁ le) gk fun w' h' => min₁ w' h'
   obtain ⟨hn, hd⟩ := keyDen_kind gc h₁
   obtain ⟨xs, last, hv, hρ⟩ := point_list hn
-  obtain ⟨v', ne, ntl, e₂, agree⟩ := list_lift gc hv
+  obtain ⟨v', ne, ntl, e₂, agree⟩ := list_lift hv
   have wx : Bdd (LLit Ty) x := fx.mono fun t ht => by
     obtain ⟨k, a, b, rfl, ha, hb⟩ := ht
     exact ⟨k, a, b, rfl, id ha, id hb⟩
@@ -2492,6 +2496,7 @@ theorem semGW {K' : Nat} (hK : K + 3 ≤ K') :
   resp := fun he he' c d => gdw_resp gc he he' c _ d
   sound := fun _ h => h.elim
 
+omit gc in
 /-- The components of a map value, below its size, evaluate the literals of the group as the map does. -/
 theorem map_lift {w : GW} {fs : List (MKey × GVal)} (hv : w.1 = .mp fs) :
     ∃ v' : MW (GWB (sz w)),
@@ -2536,7 +2541,7 @@ theorem map_walk_top_leaf (m : Nat) (k : Int) (S : Term) :
     intro mod name caps; rw [Erlang.orddict.«merge/3».eq_def]; simp [Erlang.erlang.«is_function/2»]
   simp [Elixir.Module.Types.Descr.«bdd_lines_empty?/6», Elixir.Module.Types.Descr.«bdd_line_empty?/4»,
     Elixir.Module.Types.Descr.«bdd_line_intersection/4», Elixir.Module.Types.Descr.«map_line_intersection/3»,
-    Elixir.Module.Types.Descr.«map_literal_intersection/6», boolAtom, merge, init_open_nil]
+    Elixir.Module.Types.Descr.«map_literal_intersection/6», merge, init_open_nil]
 
 section
 variable {Fn : Term → Prop} {Nd : List Term} {Ty : Term → Prop} {K : Nat} {exp : Term → Term} (gc : GClass Fn Nd Ty exp K)
@@ -2571,7 +2576,7 @@ theorem map_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K') (dops : E
   rcases fx with ⟨k, rfl⟩ | wx
   · obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
     rw [map_walk_top_leaf] at r; simp [boolAtom] at r
-  obtain ⟨v', e₂, agree⟩ := map_lift gc hv
+  obtain ⟨v', e₂, agree⟩ := map_lift hv
   have sem := soundB gc hK (IH (sz w₁) (by omega))
   have unsat := map_bdd_sound ops dops sem jops (m := m) hm _ gS₂ wx lift _ []
     ⟨.atom "open", [], rfl, Or.inl rfl, by simp [FieldsV]⟩ (by simp) (by simpa [boolAtom, Term.list, fieldsTerm] using r) v'
@@ -2981,13 +2986,14 @@ section
 variable {Nd : List Term} {Ty : Term → Prop} {K : Nat} {exp : Term → Term} (gc : GClass FunTop Nd Ty exp K)
 include gc
 
+omit gc in
 /-- The components of a tuple value below its size evaluate tuple fields as the value's point does. -/
 theorem tuple_eval_lift {w : GW} (hn : (gptW Ty Nd exp w).1.1 = "tuple") :
     ∃ v' : List (GWB (sz w)), ∀ x, TField Ty x →
       eval (valT Ty (fun a y => gdw Ty Nd exp a y.1) v') x =
         dn "tuple" (some x) (gptW Ty Nd exp w).1.2 := by
   obtain ⟨vs, hv, hρ⟩ := point_tuple hn
-  obtain ⟨v', agree⟩ := tuple_lift gc hv
+  obtain ⟨v', agree⟩ := tuple_lift hv
   refine ⟨v', fun x fx => ?_⟩
   rw [dn_tuple, hρ]
   rcases fx with ⟨k, rfl⟩ | wx
@@ -3003,7 +3009,7 @@ theorem tuple_disj_step {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
   have nb : ∀ {z}, keyDen Nd Ty exp (.cons (.atom "tuple") z) w → z ≠ .atom "bdd_bot" := fun h e => by
     subst e
     have := (keyDen_kind gc h).2
-    simp [dn, denO, isOpenTop, eval] at this
+    simp [dn, denO, isOpenTop] at this
   have fC : ∀ {z}, TField Ty z →
       FieldC FunTop (TField Ty) (LF Ty) (MField Ty) "tuple" z := fun f =>
     Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, f⟩))))
@@ -3026,7 +3032,7 @@ theorem tuple_disj_step {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
     · simp only [disjKey, Term.cons.injEq, Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, Term.atom.injEq,
         and_true, true_and] at e
       obtain ⟨rfl, rfl, rfl⟩ := e
-      obtain ⟨v', ev⟩ := tuple_eval_lift gc hn
+      obtain ⟨v', ev⟩ := tuple_eval_lift hn
       have := ex rfl v'
       rw [ev x fx, ev y fy, hdx, hdy] at this
       cases this
@@ -3044,7 +3050,7 @@ theorem list_eval_lift {w : GW} (hn : (gptW Ty Nd exp w).1.1 = "list") :
       eval (valL Ty (fun a y => gdw Ty Nd exp a y.1) v') x =
         dn "list" (some x) (gptW Ty Nd exp w).1.2 := by
   obtain ⟨xs, last, hv, hρ⟩ := point_list hn
-  obtain ⟨v', ne, ntl, e₂, agree⟩ := list_lift gc hv
+  obtain ⟨v', ne, ntl, e₂, agree⟩ := list_lift hv
   refine ⟨v', ne, ntl, fun x fx => ?_⟩
   rw [dn_listL (tyBase gc) fx (hρ.trans e₂), dL, eval_ext fx fun t ht => (agree t ht).symm]
 
@@ -3057,7 +3063,7 @@ theorem list_disj_step {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
   have nb : ∀ {z}, keyDen Nd Ty exp (.cons (.atom "list") z) w → z ≠ .atom "bdd_bot" := fun h e => by
     subst e
     have := (keyDen_kind gc h).2
-    simp [dn, denL, eval] at this
+    simp [dn, denL] at this
     obtain ⟨k, e⟩ := (listTop_iff _).mp this
     cases e
   have fC : ∀ {z}, LF Ty z →
@@ -3091,14 +3097,15 @@ section
 variable {Nd : List Term} {Ty : Term → Prop} {K : Nat} {exp : Term → Term} (gc : GClass FunTop Nd Ty exp K)
 include gc
 
+omit gc in
 /-- The components of a map value below its size evaluate map fields as the value's point does. -/
-theorem map_eval_lift {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
-    (dops : ElemDiff Ty K') {w : GW} (hn : (gptW Ty Nd exp w).1.1 = "map") :
+theorem map_eval_lift {K' : Nat} (_hK : K + 3 ≤ K') (_ops : ElemOk Ty K')
+    (_dops : ElemDiff Ty K') {w : GW} (hn : (gptW Ty Nd exp w).1.1 = "map") :
     ∃ v' : MW (GWB (sz w)), ∀ x, MField Ty x →
       eval (valM Ty (fun a y => gdw Ty Nd exp a y.1) v') x =
         dn "map" (some x) (gptW Ty Nd exp w).1.2 := by
   obtain ⟨fs, hv, hρ⟩ := point_map hn
-  obtain ⟨v', e₂, agree⟩ := map_lift gc hv
+  obtain ⟨v', e₂, agree⟩ := map_lift hv
   refine ⟨v', fun x fx => ?_⟩
   rw [dn_map, hρ, e₂]
   rcases fx with ⟨k, rfl⟩ | wx
@@ -3116,7 +3123,7 @@ theorem map_disj_step {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
   have nb : ∀ {z}, keyDen Nd Ty exp (.cons (.atom "map") z) w → z ≠ .atom "bdd_bot" := fun h e => by
     subst e
     have := (keyDen_kind gc h).2
-    simp [dn, denO, isOpenTop, eval] at this
+    simp [dn, denO, isOpenTop] at this
   have fC : ∀ {z}, MField Ty z →
       FieldC FunTop (TField Ty) (LF Ty) (MField Ty) "map" z := fun f =>
     Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, f⟩))))
@@ -3137,7 +3144,7 @@ theorem map_disj_step {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
     · simp only [disjKey, Term.cons.injEq, Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, Term.atom.injEq,
         and_true, true_and] at e
       obtain ⟨rfl, rfl, rfl⟩ := e
-      obtain ⟨v', ev⟩ := map_eval_lift gc hK ops dops hn
+      obtain ⟨v', ev⟩ := map_eval_lift hK ops dops hn
       have := ex rfl v'
       rw [ev x fx, ev y fy, hdx, hdy] at this
       cases this
@@ -3627,6 +3634,7 @@ def CompAt (K' : Nat) (S : List (Term × Term)) : Prop :=
     (∀ w, gdw Ty Nd exp a w → gdw Ty Nd exp b w → False) →
     Elixir.Module.Types.Descr.«disjoint_seen?/3» (D m) a b (.map S) = .ok (.atom "true"))
 
+omit gu in
 /-- At a seen set whose keys hold no values and whose checks are complete, the element checks are exact. -/
 theorem exactAt {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
     (dops : ElemDiff Ty K') (jops : ElemDisj Ty K') {S : List (Term × Term)}
@@ -3683,6 +3691,7 @@ variable {Nd : List Term} {Ty : Term → Prop} {K : Nat} {exp : Term → Term} (
   {U : List Term} {H : Term → Prop} (gu : GUniv Nd Ty U H)
 include gc gu
 
+omit gu in
 /-- A tuple field without values is found empty, when the checks below the seen set are complete. -/
 theorem tuple_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
     (dops : ElemDiff Ty K') (jops : ElemDisj Ty K') {S : List (Term × Term)}
@@ -3700,7 +3709,7 @@ theorem tuple_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
       .ok (.map (S ++ [(.cons (.atom "tuple") x, .atom "true")])) := by
     simp [Erlang.maps.«put/3», mapPut_fresh seen]
   have hS₂ := allEmpty_put gc hS gk none
-  obtain ⟨semS, -⟩ := exactAt gc gu hK ops dops jops hS₂ (IH _ hS₂ (put_left hU seen put))
+  obtain ⟨semS, -⟩ := exactAt gc hK ops dops jops hS₂ (IH _ hS₂ (put_left hU seen put))
   rw [tuple_empty_step seen]
   have nv : ∀ v : List GW, eval (valT Ty (gdw Ty Nd exp) v) x = Bool.false := by
     intro v
@@ -3743,6 +3752,7 @@ variable {Nd : List Term} {Ty : Term → Prop} {K : Nat} {exp : Term → Term} (
   {U : List Term} {H : Term → Prop} (gu : GUniv Nd Ty U H)
 include gc gu
 
+omit gu in
 /-- A list field without values is found empty, when the checks below the seen set are complete. -/
 theorem list_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
     (dops : ElemDiff Ty K') (jops : ElemDisj Ty K') {S : List (Term × Term)}
@@ -3765,7 +3775,7 @@ theorem list_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
       .ok (.map (S ++ [(.cons (.atom "list") x, .atom "true")])) := by
     simp [Erlang.maps.«put/3», mapPut_fresh seen]
   have hS₂ := allEmpty_put gc hS gk none
-  obtain ⟨semS, -⟩ := exactAt gc gu hK ops dops jops hS₂ (IH _ hS₂ (put_left hU seen put))
+  obtain ⟨semS, -⟩ := exactAt gc hK ops dops jops hS₂ (IH _ hS₂ (put_left hU seen put))
   have wx : Bdd (LLit Ty) x := fx.mono fun t ht => by
     obtain ⟨k, a, b, rfl, ha, hb⟩ := ht
     exact ⟨k, a, b, rfl, id ha, id hb⟩
@@ -3796,6 +3806,7 @@ variable {Nd : List Term} {Ty : Term → Prop} {K : Nat} {exp : Term → Term} (
   {U : List Term} {H : Term → Prop} (gu : GUniv Nd Ty U H)
 include gc gu
 
+omit gu in
 /-- A map field without values is found empty, when the checks below the seen set are complete. -/
 theorem map_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
     (dops : ElemDiff Ty K') (jops : ElemDisj Ty K') {S : List (Term × Term)}
@@ -3813,7 +3824,7 @@ theorem map_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
       .ok (.map (S ++ [(.cons (.atom "map") x, .atom "true")])) := by
     simp [Erlang.maps.«put/3», mapPut_fresh seen]
   have hS₂ := allEmpty_put gc hS gk none
-  obtain ⟨semS, jsem⟩ := exactAt gc gu hK ops dops jops hS₂ (IH _ hS₂ (put_left hU seen put))
+  obtain ⟨semS, jsem⟩ := exactAt gc hK ops dops jops hS₂ (IH _ hS₂ (put_left hU seen put))
   rw [map_empty_step seen]
   -- the field holds no map of values
   have nv : ∀ w : MW GW, eval (valM Ty (gdw Ty Nd exp) w) x = Bool.false := by
@@ -3914,11 +3925,11 @@ theorem kind_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
     exact none gwFn (Or.inr (Or.inl ⟨"fun", funTopT, rfl, gptW_fn, by
       simp [gptW, gwFn, gpoint, dn, arityOf, funTopT, mapLookup]⟩))
   · simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using
-      list_comp gc gu hK ops dops jops hS IH (fieldC_list fx) (gu.kind fx (by simp) hx) none (m := m) (by omega)
+      list_comp gc hK ops dops jops hS IH (fieldC_list fx) (gu.kind fx (by simp) hx) none (m := m) (by omega)
   · simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using
-      tuple_comp gc gu hK ops dops jops hS IH (fieldC_tuple fx) (gu.kind fx (by simp) hx) none (m := m) (by omega)
+      tuple_comp gc hK ops dops jops hS IH (fieldC_tuple fx) (gu.kind fx (by simp) hx) none (m := m) (by omega)
   · simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using
-      map_comp gc gu hK ops dops jops hS IH (fieldC_map fx) (gu.kind fx (by simp) hx) none (m := m) hm
+      map_comp gc hK ops dops jops hS IH (fieldC_map fx) (gu.kind fx (by simp) hx) none (m := m) hm
 
 end
 
@@ -3928,7 +3939,7 @@ variable {Nd : List Term} {Ty : Term → Prop} {K : Nat} {exp : Term → Term} (
   {U : List Term} {H : Term → Prop} (gu : GUniv Nd Ty U H)
 include gc gu
 
-omit gu in
+omit gu gc in
 /-- Tuple fields hold the tuple of values that their walks' valuation satisfies. -/
 theorem tuple_point_eval (v : List GW) {x : Term} (fx : TField Ty x) :
     dn "tuple" (some x) (gptW Ty Nd exp (gwTup v)).1.2 =
@@ -3946,6 +3957,7 @@ theorem list_point_eval (xs : List GW) (last : GW) (ne : xs ≠ []) (nl : ¬tlw 
       eval (valL Ty (gdw Ty Nd exp) ⟨xs, last⟩) x := by
   rw [gptW_lst, dn_listL (tyBase gc) fx rfl, dL]
 
+omit gu in
 /-- Map fields hold some finite map of values exactly when their walks' valuation satisfies them. -/
 theorem map_point_eval {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
     (dops : ElemDiff Ty K') (w : MW GW) (xs : List Term) (hxs : ∀ x ∈ xs, MField Ty x) :
@@ -4049,7 +4061,7 @@ theorem lazy_disj_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
       .ok (.map (S ++ [(disjKey name x y, .atom "true")])) := by
     simp [Erlang.maps.«put/3», mapPut_fresh seen]
   have hS₂ := allEmpty_put gc hS gk none
-  obtain ⟨semS, jsem⟩ := exactAt gc gu hK ops dops jops hS₂ (IH _ hS₂ (put_left (gu.disj fx fy lz hx hy) seen put))
+  obtain ⟨semS, jsem⟩ := exactAt gc hK ops dops jops hS₂ (IH _ hS₂ (put_left (gu.disj fx fy lz hx hy) seen put))
   have ops' := ops.mono (show K' ≤ K' + 12 by omega)
   have dops' := dops.mono (show K' ≤ K' + 12 by omega)
   rcases lz with rfl | rfl | rfl
@@ -4068,8 +4080,8 @@ theorem lazy_disj_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
       exfalso
       refine both (gwTup v) (Or.inr (Or.inl ⟨"tuple", x, rfl, by rw [gptW_tup], ?_⟩))
         (Or.inr (Or.inl ⟨"tuple", y, rfl, by rw [gptW_tup], ?_⟩))
-      · rw [tuple_point_eval gc v (fieldC_tuple fx)]; exact ex₁
-      · rw [tuple_point_eval gc v (fieldC_tuple fy)]; exact ex₂
+      · rw [tuple_point_eval v (fieldC_tuple fx)]; exact ex₁
+      · rw [tuple_point_eval v (fieldC_tuple fy)]; exact ex₂
     subst this; simpa using run
   · rw [disj_step rfl xb yb same seen]
     have mf : ∀ {z}, MField Ty z → Bdd (MapLitV Ty) z := fun {z} f => by
@@ -4082,7 +4094,7 @@ theorem lazy_disj_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
       cases ex₁ : eval (valM Ty (gdw Ty Nd exp) w) x <;>
         cases ex₂ : eval (valM Ty (gdw Ty Nd exp) w) y <;> try rfl
       exfalso
-      obtain ⟨fs, hfs⟩ := map_point_eval gc gu hK ops dops w [x, y] (by simp [fieldC_map fx, fieldC_map fy])
+      obtain ⟨fs, hfs⟩ := map_point_eval gc hK ops dops w [x, y] (by simp [fieldC_map fx, fieldC_map fy])
       refine both (gwMp fs) (Or.inr (Or.inl ⟨"map", x, rfl, by rw [gptW_mp], ?_⟩))
         (Or.inr (Or.inl ⟨"map", y, rfl, by rw [gptW_mp], ?_⟩))
       · rw [hfs x (by simp)]; exact ex₁
@@ -4114,6 +4126,7 @@ variable {Nd : List Term} {Ty : Term → Prop} {K : Nat} {exp : Term → Term} (
   {U : List Term} {H : Term → Prop} (gu : GUniv Nd Ty U H)
 include gc gu
 
+omit gu in
 /-- Field keys of map types hold values of the map types. -/
 theorem keyDen_map {A : List (Term × Term)} {name : String} {x : Term} (hx : mapLookup A (.atom name) = some x)
     {w : GW} (h : keyDen Nd Ty exp (.cons (.atom name) x) w) : gdw Ty Nd exp (.map A) w := by
@@ -4159,7 +4172,7 @@ theorem empty_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
   · by_cases e : A = []
     · subst e; exact empty_none_seen _ _
     have nf : ∀ name x, mapLookup A (.atom name) = some x → ∀ w, ¬keyDen Nd Ty exp (.cons (.atom name) x) w :=
-      fun name x hx w h => none w (keyDen_map gc gu hx h)
+      fun name x hx w h => none w (keyDen_map gc hx h)
     have kc : ∀ name x, mapLookup A (.atom name) = some x →
         Elixir.Module.Types.Descr.«empty_key?/3» (D M) (.atom name) x (.map S) = .ok (.atom "true") :=
       fun name x hx => kind_comp gc gu hK ops dops jops hS IH (sA.fields name x hx)
@@ -4229,7 +4242,7 @@ theorem edsub_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
   cases hy : mapLookup B (.atom name) with
   | none =>
     refine Or.inr ⟨hy, kind_comp gc gu hK ops dops jops hS IH fx hxH (fun w h => ?_) hM⟩
-    have := (eB w).mp (incl w ((eA w).mpr (keyDen_map gc gu hx h)))
+    have := (eB w).mp (incl w ((eA w).mpr (keyDen_map gc hx h)))
     rw [gdw_map_iff gc, (keyDen_kind gc h).1, hy, dn_none] at this
     cases this
   | some y =>
@@ -4312,8 +4325,8 @@ theorem disj_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
       · simp only [disjKey, Term.cons.injEq, Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, Term.atom.injEq,
           and_true, true_and] at e'
         obtain ⟨rfl, rfl, rfl⟩ := e'
-        exact dXY v (keyDen_map gc gu hx (Or.inr (Or.inl ⟨_, _, rfl, hn, dx⟩)))
-          (keyDen_map gc gu hy (Or.inr (Or.inl ⟨_, _, rfl, hn, dy⟩)))
+        exact dXY v (keyDen_map gc hx (Or.inr (Or.inl ⟨_, _, rfl, hn, dx⟩)))
+          (keyDen_map gc hy (Or.inr (Or.inl ⟨_, _, rfl, hn, dy⟩)))
     · obtain ⟨w', run, k, sem⟩ := fieldC_inter (FV := FVal Ty (gdw Ty Nd exp)) (groupOps gc 1)
         gc.fn.ops (m := d') (by omega) fx fy
       refine ⟨w', run, ?_⟩
@@ -4406,7 +4419,7 @@ theorem group_exact {S : List (Term × Term)} (hS : AllEmpty Nd Ty exp S) :
   have ops := gc.ops.mono (show K ≤ K + 3 by omega)
   have dops := (⟨gc.diff⟩ : ElemDiff Ty K).mono (show K ≤ K + 3 by omega)
   have jops := gc.jops.mono (show K ≤ K + 3 by omega)
-  exactAt gc gu (Nat.le_refl _) ops dops jops hS (comp_all gc gu (Nat.le_refl _) ops dops jops S hS)
+  exactAt gc (Nat.le_refl _) ops dops jops hS (comp_all gc gu (Nat.le_refl _) ops dops jops S hS)
 
 /-- With no seen set, the checks of the semantic types of a group are exact. -/
 theorem group_exact_nil :
@@ -4544,7 +4557,7 @@ theorem group_univ (no : NodesOk FunTop Nd L N exp) :
     obtain rfl := unf_det (uA 3 (Nat.le_refl _)) (uA' 3 (Nat.le_refl _))
     exact hashD_mapLookup (hashD_map.mp hA) hx
   top := fun {T} t => by
-    obtain ⟨T', t', sT⟩ := unfC_term (Fn := FunTop) (e0_term g) (e0_shape no) rfl
+    obtain ⟨T', t', sT⟩ := unfC_term (Fn := FunTop) e0_term (e0_shape no) rfl
     rw [t] at t'; cases t'
     exact ⟨g.term T t, Or.inr (Or.inr ⟨T, rfl, sT⟩)⟩
 
@@ -5214,7 +5227,7 @@ theorem univH {n K' : Nat} (gc : GClass FunTop Nd (TD FunTop Nd L N n) exp K') :
     obtain rfl := unf_det (uA 3 (Nat.le_refl _)) (uA' 3 (Nat.le_refl _))
     exact hashD_mapLookup (hashD_map.mp hA') hx
   top := fun {T} t => by
-    obtain ⟨T', t', sT⟩ := unfC_term (Fn := FunTop) (e0_term g) (e0_shape no) rfl
+    obtain ⟨T', t', sT⟩ := unfC_term (Fn := FunTop) e0_term (e0_shape no) rfl
     rw [t] at t'; cases t'
     refine ⟨?_, g.term T t⟩
     have h0 : TD FunTop Nd L N 0 (.map T) := ⟨g.term T t, Or.inr (Or.inr ⟨T, rfl, sT⟩)⟩

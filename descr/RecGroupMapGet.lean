@@ -396,7 +396,7 @@ theorem get_domainsL {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
 
 /-- `map_get_static_dnf/3` on the non-empty lines of a map type and a split of static keys unites the values its maps
 hold at the keys the split selects, climbing boundedly many levels. -/
-theorem get_dnfL {n : Nat} (hn : K + 4 ≤ n) {b : Term} (fb : MField B b) (lines : List Term)
+theorem get_dnfL {n : Nat} (hn : K + 4 ≤ n) {b : Term} (_fb : MField B b) (lines : List Term)
     (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w)
     (sl : ∀ w, denMF B den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w) {rs : List Term} {neg : Term}
     {ds : List Term} (hs : SplitOk rs neg ds) {R : List Term}
@@ -566,7 +566,7 @@ theorem g_get {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
           ∀ x, TDen Nd Ty T x ↔ ∃ w, denMF (TDA Nd L N n) (TDen Nd Ty) b w = Bool.true ∧
             ∃ κ, SplitKey rs neg ds κ ∧ w κ = some x) := by
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 8 := ⟨m - 8, by omega⟩
-  obtain ⟨ob, -, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC mono inF sub ops lift
+  obtain ⟨ob, -, ops', emp, resp⟩ := fetch_base pl sp sp' up tr mapC inF sub ops lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -585,10 +585,10 @@ theorem g_get {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K) := pl.gc.jops.mono (by omega)
   have sX : DescrT Nd L N n X := tda_succ_fields pl.pk.gc.shape hX
   rw [Elixir.Module.Types.Descr.«map_get/2».eq_def]

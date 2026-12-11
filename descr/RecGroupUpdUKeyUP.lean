@@ -61,6 +61,7 @@ variable {Nd L : List Term} {N J KJ : Nat} (plJ : GPkgL Nd L N J KJ) {Fn Ty : Te
   (lift : ∀ {x}, TDA Nd L N (J + 1) x → ∀ w, GDen Nd L N (J + 1) x w ↔ TDen Nd Ty x w)
 include plJ sp mono fT fN inF sub cg ops lift
 
+omit plJ in
 /-- The maps of forcing at two splits into a gradual map type: the second's hold the first's in both bounds. -/
 theorem g_force_mh_gradUP {X : List (Term × Term)} {Dy v rS₁ Sd₁ fs₁ rd₁ rS₂ Sd₂ fs₂ rd₂ : Term}
     (po : GPut2GK Nd L N J X Dy v rS₁ Sd₁ fs₁ rd₁ rS₂ Sd₂ fs₂ rd₂) {s₁ s₂ : Term} (f₁ : FiveUL s₁) (f₂ : FiveUL s₂)
@@ -133,6 +134,7 @@ theorem g_force_mh_gradUP {X : List (Term × Term)} {Dy v rS₁ Sd₁ fs₁ rd�
     fun w h => (up₂ w).mpr (((up₁ w).mp h).imp (inS w) (inD w))⟩]
   rfl
 
+omit plJ mono fT fN cg ops in
 /-- The maps of forcing at two splits into a static map type, as the dynamic part of a map type with no static part:
 the second's hold the first's. -/
 theorem g_force_mh_staticUP {B : List (Term × Term)} {v rS₁ Sd₁ fs₁ rd₁ rS₂ Sd₂ fs₂ rd₂ : Term}
@@ -161,7 +163,7 @@ theorem g_force_mh_staticUP {B : List (Term × Term)} {v rS₁ Sd₁ fs₁ rd₁
     simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq] at e₁ e₂
     obtain ⟨-, rfl, -⟩ := e₁
     obtain ⟨-, rfl, -⟩ := e₂
-    exact subT_trueGK plJ sp mono fT fN inF sub cg ops lift (sub (inF tY)) (sub (inF tY₂)) (by omega) fun w hw =>
+    exact subT_trueGK sp (sub (inF tY)) (sub (inF tY₂)) (by omega) fun w hw =>
       (lift tY₂ w).mp (po.inD Yd fd Yd₂ fd₂ e e' w ((lift tY w).mpr hw))
   · have hb : mapLookup B (.atom "map") = none := by
       cases h : mapLookup B (.atom "map") with
@@ -179,7 +181,7 @@ theorem g_force_mh_staticUP {B : List (Term × Term)} {v rS₁ Sd₁ fs₁ rd₁
     obtain ⟨-, rfl, -⟩ := e₁
     obtain ⟨-, rfl, -⟩ := e₂
     have tN : TDA Nd L N (J + 1) (.map []) := tda_map descrC_nil hashD_none
-    exact subT_trueGK plJ sp mono fT fN inF sub cg ops lift (sub (inF tN)) (sub (inF tN)) (by omega) fun w hw => hw
+    exact subT_trueGK sp (sub (inF tN)) (sub (inF tN)) (by omega) fun w hw => hw
 
 end
 
@@ -286,12 +288,12 @@ theorem g_force_mapUP {node : Term} (cn : Canonical node) (rn : «recursive_node
       · rw [supd_badUO sX mo kD bad] at run; cases run
       · cases bS <;> cases bk <;> simp_all
     obtain ⟨rfl, rfl⟩ := good
-    refine g_upd_static_coreUP sp sub fT fN sX gs ok₂ nr₂ na₂ hkey (md := "force") (J := J₁) (k := k) (by omega) mo
+    refine g_upd_static_coreUP sp sub fN sX gs ok₂ nr₂ na₂ hkey (md := "force") (J := J₁) (k := k) (by omega) mo
       kD (fun r₁ h => ?_) (fun h₁ h₂ => ?_) run
     · exact g_part_forceUP pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX shX gs ok₂ nr₂ na₂ g' tV sV
         (J := J₁) (by omega) (fun b hb => by have := hMb b hb; omega) (fun b R hb hR => (hB b R hb).2.2.1 hR)
         (fun b R hb hR => (hB b R hb).2.2.2 hR) (by omega) Bool.true h
-    · exact g_force_mh_staticUP plJ sp'' mono' fT' fN' inF' sub' cg' ops' lift' po f₁ f₂ (k := k) (by omega)
+    · exact g_force_mh_staticUP sp'' inF' sub' lift' po f₁ f₂ (KJ := KJ) (Kl := Kl') (K := K') (k := k) (by omega)
         (runD₁ (k + 2) (by omega) Bool.true) (runD₂ (k + 2) (by omega) Bool.true) h₁ h₂
   · obtain ⟨B₀, rS₁, rd₁, rS₂, rd₂, runS₁, runD₁, runS₂, runD₂, Nd', L', N', J', Sd₁, fs₁, Sd₂, fs₂, -, -, -, po⟩ :=
       g_gput_setup2GK cn rn d cS cDy cv hS hDy (hI Dy hD) hv g na g' na₂ hPm₁ hPm₂ hmono []
@@ -342,7 +344,7 @@ theorem g_force_mapUP {node : Term} (cn : Canonical node) (rn : «recursive_node
       rcases hs' with rfl | rfl
       · exact force_dsUP shD f₁ po.one.dd (runD₁ (k + 2) (by omega) Bool.false) h e
       · exact force_dsUP shD f₂ po.two.dd (runD₂ (k + 2) (by omega) Bool.false) h e
-    · exact g_force_mh_gradUP plJ sp'' mono' fT' fN' inF' sub' cg' ops' lift' po f₁ f₂ (k := k) (by omega)
+    · exact g_force_mh_gradUP sp'' mono' fT' fN' inF' sub' cg' ops' lift' po f₁ f₂ (KJ := KJ) (k := k) (by omega)
         (runS₁ (k + 2) (by omega) Bool.true) (runD₁ (k + 2) (by omega) Bool.false)
         (runS₂ (k + 2) (by omega) Bool.true) (runD₂ (k + 2) (by omega) Bool.false) hF hS₁ hS₂ hd₁ hd₂ y₁ y₂ y₃ y₄ hR
 

@@ -20,7 +20,7 @@ include ap
 /-- Types with arrows of depth `j` hold the same values under the semantics of depths `j` and `j + 1`. -/
 theorem ga_transfer {x : Term} (hx : TDA Nd L N j x) (w : GW) :
     GDen Nd L N j x w ↔ GDen Nd L N (j + 1) x w :=
-  gdw_transferA ap.pk0.gc ap.pk.gc (fun h => ap.up h) hx w
+  gdw_transferA ap.pk0.gc ap.pk.gc (fun h => tda_up h) hx w
 
 end
 
@@ -128,7 +128,7 @@ theorem normalize_noneg_g {X : List (Term × Term)} (hX : TDA Nd L N (j + 1) (.m
     case false => exact absurd hF (nneg _)
     simp only [ite_true] at hF
     have hR := ga_arityBdds ap hX hF bR kR
-    obtain ⟨res, run, cs⟩ := normalize_union fe fd cg (fun a h => ap.up h) hF hR a hT
+    obtain ⟨res, run, cs⟩ := normalize_union fe fd cg (fun a h => tda_up h) hF hR a hT
     refine ⟨.ok res, fun m hm => run m (by omega), ?_⟩
     rcases cs with ⟨b, dom, Q, hb, nQ, ne, hdom, sdom, rfl⟩ | ⟨dead, bf, sh⟩
     · refine Or.inl ⟨dom, Q, nQ.toP.congr (fun g _ => ?_), ne, hdom, sdom, rfl⟩
@@ -149,12 +149,12 @@ theorem normalize_term_g (a : Nat) (hT : DomH N L (List.replicate a (.map []))) 
     ∃ res, (∀ m, K + 14 ≤ m →
       Elixir.Module.Types.Descr.«fun_normalize/2» (D m) (.atom "term") (.integer a) = res) ∧
       NormResG Nd L N j (.atom "term") a res := by
-  obtain ⟨res, run, cs⟩ := normalize_noneg_g ap (ga_top ap a hh) (top_noneg a) a hT
+  obtain ⟨res, run, cs⟩ := normalize_noneg_g ap (ga_top a hh) (top_noneg a) a hT
   refine ⟨res, fun m hm => ?_, ?_⟩
   · rw [Elixir.Module.Types.Descr.«fun_normalize/2».eq_def]
     simp [fun_arity_run, run m hm]
   have eqT : ∀ g, FunTG Nd L N j (topMap a) a g ↔ FunTG Nd L N j (.atom "term") a g := fun g =>
-    ⟨fun _ => Or.inl rfl, fun _ => Or.inr ⟨_, rfl, (ga_funIn_top ap a a g).mpr rfl⟩⟩
+    ⟨fun _ => Or.inl rfl, fun _ => Or.inr ⟨_, rfl, (ga_funIn_top a a g).mpr rfl⟩⟩
   rcases cs with ⟨dom, Q, nQ, ne, hdom, sdom, rfl⟩ | ⟨dead, -, -⟩
   · exact Or.inl ⟨dom, Q, nQ.congr (fun g _ => eqT g), ne, hdom, sdom, rfl⟩
   · exact absurd ((eqT []).mpr (Or.inl rfl)) (dead [] (by simp))
@@ -175,11 +175,11 @@ theorem normalize_T_g {T : Term} (hT : GArg Nd L N (j + 1) T) (a : Nat)
   obtain ⟨R, hF⟩ := neg
   -- The negation is normalized as its intersection with the top function of the arity.
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
-  obtain ⟨C, rC, -, tC, sc⟩ := g_inter_maps ap.pk (ga_top ap a hh) hX (k := k) (by omega)
+  obtain ⟨C, rC, -, tC, sc⟩ := g_inter_maps ap.pk (ga_top a hh) hX (k := k) (by omega)
   have sC := ga_fields ap tC
   have inC : ∀ b g (vg : ∀ r ∈ g, FunSem.ValidRow b r), FunInG Nd L N j C b g ↔ b = a ∧ FunInG Nd L N j X b g := by
     intro b g vg
-    rw [← gden_fn ap b g vg, sc, gden_fn ap b g vg, gden_fn ap b g vg, ga_funIn_top ap b a g]
+    rw [← gden_fn ap b g vg, sc, gden_fn ap b g vg, gden_fn ap b g vg, ga_funIn_top b a g]
   have cneg : ∀ R', mapLookup C (.atom "fun") ≠ some (.tuple #[.atom "negation", R']) := by
     intro R' h
     obtain ⟨M, rfl⟩ : ∃ M, R' = .map M := by
@@ -281,6 +281,7 @@ section
 variable {Nd L : List Term} {N d K : Nat} (pk : GPkg Nd L N d K)
 include pk
 
+omit pk in
 /-- Static types of a group are gradual types with themselves as bounds. -/
 theorem gg_static {a : Term} (ha : GArg Nd L N d a) : GG Nd L N d a ∧ lower a = a ∧ upper a = a := by
   rcases ha with ⟨ta, rfl | ⟨X, rfl, sX⟩⟩
@@ -309,6 +310,7 @@ section
 variable {Nd L : List Term} {N j K : Nat} (ap : GAPkg Nd L N j K)
 include ap
 
+omit ap in
 theorem gdm_arg {t : Term} (h : GDm Nd L N j t) : GArg Nd L N (j + 1) t := by
   obtain ⟨X, rfl, sX⟩ := tupOnly_static h.2
   exact ⟨h.1, Or.inr ⟨X, rfl, sX⟩⟩
@@ -319,7 +321,7 @@ theorem dom_union_g {dd sd : Term} (hdd : GArg Nd L N (j + 1) dd) (hsd : GArg Nd
     ∃ c, Elixir.Module.Types.Descr.«bare_union/2» (D m) dd (.map [(.atom "dynamic", sd)]) = .ok c ∧
       GG Nd L N (j + 1) c ∧ (∀ w, GDen Nd L N (j + 1) (lower c) w ↔ GDen Nd L N (j + 1) dd w) ∧
       (∀ w, GDen Nd L N (j + 1) (upper c) w ↔ GDen Nd L N (j + 1) dd w ∨ GDen Nd L N (j + 1) sd w) := by
-  obtain ⟨gdd, ldd, udd⟩ := gg_static ap.pk hdd
+  obtain ⟨gdd, ldd, udd⟩ := gg_static hdd
   obtain ⟨gs, ls, us⟩ := dyn_gg ap.pk hsd
   obtain ⟨c, run, gc, lc, uc⟩ := gg_union ap.pk gdd gs hm
   refine ⟨c, run, gc, fun w => ?_, fun w => ?_⟩
@@ -328,7 +330,7 @@ theorem dom_union_g {dd sd : Term} (hdd : GArg Nd L N (j + 1) dd) (hsd : GArg Nd
 
 theorem tupDom_of_g {dd : Term} {P : List GW → Prop} (h : GDm Nd L N j dd)
     (sem : ∀ x, GDen Nd L N (j + 1) dd (gwTup x) ↔ P x) : TupDomG Nd L N j dd P :=
-  ⟨gdm_arg ap h, fun _ hw => tupOnly_tuple ap.pk.gc h.2 hw, sem⟩
+  ⟨gdm_arg h, fun _ hw => tupOnly_tuple ap.pk.gc h.2 hw, sem⟩
 
 omit ap in
 /-- Functions of a map of a union of arities, by the BDD of each arity. -/
@@ -353,7 +355,7 @@ theorem both_after_badfun_g {Fs Fd : Term} {a m : Nat} (hm : K + 25 ≤ m)
       | e => Except.ok e) := by
   rcases rD with ⟨dd, Qd, nQd, neQd, hdd, sdd, rd⟩ | ⟨deadD, shD, -⟩
   · rw [rd]
-    obtain ⟨dom, ru, gd, -, ud⟩ := dom_union_g ap (gdm_arg ap hdd) ⟨tda_term (j + 1), Or.inl rfl⟩
+    obtain ⟨dom, ru, gd, -, ud⟩ := dom_union_g ap (gdm_arg hdd) ⟨tda_term (j + 1), Or.inl rfl⟩
       (m := m) (by omega)
     refine Or.inr (Or.inl ⟨dom, Qd, noS, nQd, neQd, gd,
       fun w => (ud w).mpr (Or.inr ((tyBase ap.pk.gc).den_term w)), ?_⟩)
@@ -427,7 +429,7 @@ theorem normalize_both_gg {Xs : List (Term × Term)} (hXs : TDA Nd L N (j + 1) (
     have fd := ap.fd
     have cg : DenCongr (TDA Nd L N (j + 1)) (GDen Nd L N (j + 1)) := ap.cg
     let rest := R.filter fun e => !decide (Term.compareExact (Term.fuel (.integer a) e.1) (.integer a) e.1 = .eq)
-    obtain ⟨l, rl, sl⟩ := nonempty_arities_run fe fd cg (fun x h => ap.up h) (arityBdds_drop hR a)
+    obtain ⟨l, rl, sl⟩ := nonempty_arities_run fe fd cg (fun x h => tda_up h) (arityBdds_drop hR a)
     have restEq : ∀ (b : Nat) ρ, b ≠ a → evalR rest (.integer b) ρ = evalR R (.integer b) ρ := by
       intro b ρ hb
       simp only [evalR, rest, lookup_drop, Term.integer.injEq]
@@ -476,7 +478,7 @@ theorem normalize_both_gg {Xs : List (Term × Term)} (hXs : TDA Nd L N (j + 1) (
           rw [funTG_union hlk, ← restEq b' _ hb', sl.mp rfl b' g vg] at h
           cases h
         rcases rD with ⟨dd, Qd, nQd, neQd, hdd, sdd, rd⟩ | ⟨deadD, -, -⟩
-        · obtain ⟨dom, ru, gd, -, ud⟩ := dom_union_g ap (gdm_arg ap hdd) (gdm_arg ap hsd) (m := m) (by omega)
+        · obtain ⟨dom, ru, gd, -, ud⟩ := dom_union_g ap (gdm_arg hdd) (gdm_arg hsd) (m := m) (by omega)
           obtain ⟨Z, rfl, sdS⟩ := tupOnly_static hsd.2
           have td := tupDom_of_g ap hdd sdd
           have ts := tupDom_of_g ap hsd ssd
@@ -580,12 +582,12 @@ theorem normalize_both_sg {X : List (Term × Term)} (hX : TDA Nd L N (j + 1) (.m
     have fe := ap.fe
     have fd := ap.fd
     have cg : DenCongr (TDA Nd L N (j + 1)) (GDen Nd L N (j + 1)) := ap.cg
-    obtain ⟨nb, rnb, cs⟩ := normalize_both_union fe fd cg (fun x h => ap.up h) hlk hR a hTd
+    obtain ⟨nb, rnb, cs⟩ := normalize_both_union fe fd cg (fun x h => tda_up h) hlk hR a hTd
     rw [rnb m (by omega)]
     rcases cs with ⟨b, dom, Q, hb, nQ, neQ, hdom, sdom, others, rfl⟩ | ⟨n2, n4, -, why⟩
     · have nP : NormP (TDA Nd L N j) (GDen Nd L N (j + 1)) a (FunTG Nd L N j (.map X) a) Q :=
         nQ.toP.congr fun g _ => by rw [funTG_union hlk]; simp [evalR, hb]
-      obtain ⟨gd, -, ud⟩ := gg_static ap.pk (gdm_arg ap hdom)
+      obtain ⟨gd, -, ud⟩ := gg_static (gdm_arg hdom)
       have td := tupDom_of_g ap hdom sdom
       refine ⟨Or.inl ⟨dom, Q, Q, nP, neQ, nP, neQ, gd, ?_, fun b g vg hb' h => ?_, rfl⟩, fun _ Qs Qd e => ?_⟩
       rotate_left 2
@@ -608,6 +610,7 @@ section
 variable {Nd L : List Term} {N j K : Nat} (ap : GAPkg Nd L N j K)
 include ap
 
+omit ap in
 theorem garg_ga {d : Nat} {a : Term} (h : GArg Nd L N d a) : GA a ∧ isDynB a = Bool.false := by
   rcases h.2 with rfl | ⟨X, rfl, sX⟩
   · exact ⟨Or.inl rfl, rfl⟩
@@ -625,6 +628,7 @@ theorem any_empty_gg {args : List Term} (h : ∀ a ∈ args, GG Nd L N j a) {m :
     rw [Erlang.program.«Elixir.Module.Types.Descr:empty?/1».pure, gg_empty_upper ap.pk0 _ (h a ma),
       ga_empty1 ap (h a ma).up hm]
 
+omit ap in
 theorem map_upper_gg {args : List Term} (h : ∀ a ∈ args, GG Nd L N j a) (m : Nat) :
     Erlang.lists.«map/2» (D (m + 1)) (.function false "Elixir.Module.Types.Descr" "upper_bound" 1 #[]) (Term.list args) =
       .ok (Term.list (args.map upper)) :=
@@ -632,6 +636,7 @@ theorem map_upper_gg {args : List Term} (h : ∀ a ∈ args, GG Nd L N j a) (m :
     rw [Erlang.program.«Elixir.Module.Types.Descr:upper_bound/1».pure]
     exact upper_bound_run (h a ma).ubG
 
+omit ap in
 theorem map_lower_gg {args : List Term} (h : ∀ a ∈ args, GG Nd L N j a) (m : Nat) :
     Erlang.lists.«map/2» (D (m + 1)) (.function false "Elixir.Module.Types.Descr" "lower_bound" 1 #[]) (Term.list args) =
       .ok (Term.list (args.map lower)) :=
@@ -688,9 +693,9 @@ theorem argsdom_sem_g {args : List Term} (hargs : ∀ a ∈ args, GG Nd L N j a)
   have lE : ∀ z ∈ args.map lower, TDA Nd L N j z := by
     intro z mz; obtain ⟨a, ma, rfl⟩ := List.mem_map.mp mz; exact (hargs a ma).lo
   have uS : ∀ z ∈ args.map upper, GA z ∧ isDynB z = Bool.false := by
-    intro z mz; obtain ⟨a, ma, rfl⟩ := List.mem_map.mp mz; exact garg_ga ap ((hargs a ma).upArg ap.pk0)
+    intro z mz; obtain ⟨a, ma, rfl⟩ := List.mem_map.mp mz; exact garg_ga ((hargs a ma).upArg ap.pk0)
   have lS : ∀ z ∈ args.map lower, GA z ∧ isDynB z = Bool.false := by
-    intro z mz; obtain ⟨a, ma, rfl⟩ := List.mem_map.mp mz; exact garg_ga ap (hargs a ma).loArg
+    intro z mz; obtain ⟨a, ma, rfl⟩ := List.mem_map.mp mz; exact garg_ga (hargs a ma).loArg
   obtain ⟨TU, rTU, dTU, aTU⟩ := tup_dom_g ap uE hU
   obtain ⟨TL, rTL, dTL, aTL⟩ := tup_dom_g ap lE hL
   rw [args_domain_static (fun z mz => (uS z mz).1) (fun z mz => (uS z mz).2) leafU] at rTU
@@ -727,7 +732,7 @@ theorem argsdom_sem_g {args : List Term} (hargs : ∀ a ∈ args, GG Nd L N j a)
       · rfl
       · simp only [isDynB, Option.isSome_eq_false_iff, Option.isNone_iff_eq_none] at nd
         simp [lower, upper, nd, rmDyn_static nd]
-    obtain ⟨g, lo, up⟩ := gg_static ap.pk dTU.1
+    obtain ⟨g, lo, up⟩ := gg_static dTU.1
     refine ⟨_, by simp, g, by rw [up]; exact dTU, ?_, _, rfl, fun _ => rfl⟩
     rw [lo, eq]; exact dTU
   · simp only [ite_true]
@@ -763,7 +768,7 @@ theorem argsdom_sem_g {args : List Term} (hargs : ∀ a ∈ args, GG Nd L N j a)
       obtain ⟨v, hv⟩ := inDomR_mem _ w h (lower a) (List.mem_map.mpr ⟨a, ma, rfl⟩)
       have cmp : Term.compare (Term.fuel (lower a) (.map [])) (lower a) (.map []) = .eq := by
         simpa [isNoneB] using ha
-      exact gdw_none ap.pk.gc v ((g_resp ap.pk (ap.up (hargs a ma).lo) ap.pk.gc.ops.none cmp v).mp hv)
+      exact gdw_none ap.pk.gc v ((g_resp ap.pk (tda_up (hargs a ma).lo) ap.pk.gc.ops.none cmp v).mp hv)
 
 end
 
@@ -807,17 +812,17 @@ theorem bounds_node (d : Dispatcher) {e : Term} {A : List (Term × Term)} (tr : 
   all_goals refine ⟨?_, ?_, ?_⟩
   all_goals first
     | (unfold Elixir.Module.Types.Descr.«upper_bound/1»
-       simp [getMapKeys_single, gt, rr, unfold_term, unfold_map, ta, sA])
+       simp [getMapKeys_single, gt, rr, unfold_term, ta, sA])
     | (unfold Elixir.Module.Types.Descr.«upper_bound/1»
        simp [getMapKeys_single, gt, rr, unfold_map, sA])
     | (unfold Elixir.Module.Types.Descr.«lower_bound/1»
-       simp [rr, unfold_term, unfold_map, ta, lower_bound_run (Or.inr ⟨A, rfl⟩), lower, rmDyn_static sA])
+       simp [rr, unfold_term, ta, lower_bound_run (Or.inr ⟨A, rfl⟩), lower, rmDyn_static sA])
     | (unfold Elixir.Module.Types.Descr.«lower_bound/1»
        simp [rr, unfold_map, lower_bound_run (Or.inr ⟨A, rfl⟩), lower, rmDyn_static sA])
     | (unfold Elixir.Module.Types.Descr.«dynamic/1»
-       simp [getMapKeys_single, gt, rr, unfold_term, unfold_map, ta, dX, sA])
+       simp [getMapKeys_single, gt, rr, unfold_term, ta, sA])
     | (unfold Elixir.Module.Types.Descr.«dynamic/1»
-       simp [getMapKeys_single, gt, rr, unfold_map, dX, sA])
+       simp [getMapKeys_single, gt, rr, unfold_map, sA])
 
 theorem sub_node_g (d : Dispatcher) {e : Term} {A : List (Term × Term)} (tr : IsTriple e) (uA : Unf d e A)
     (b : Term) :
@@ -859,7 +864,7 @@ theorem gg_union_node {e : Term} {A Y : List (Term × Term)} (tr : IsTriple e) (
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 2 := ⟨m - 2, by omega⟩
   have hK := pk.gc.hK
   have sA0 := (g_descr pk tA).static
-  have ga : GG Nd L N d (.map A) := (gg_static pk ⟨tA, Or.inr ⟨A, rfl, sA0⟩⟩).1
+  have ga : GG Nd L N d (.map A) := (gg_static ⟨tA, Or.inr ⟨A, rfl, sA0⟩⟩).1
   have nY : Y ≠ [] := by rintro rfl; simp [mapLookup] at gY
   have lX : TDA Nd L N d (.map (rmDyn A)) := ga.lo
   have lY : TDA Nd L N d (.map (rmDyn Y)) := gb.lo
@@ -908,7 +913,7 @@ theorem gg_union_node {e : Term} {A Y : List (Term × Term)} (tr : IsTriple e) (
     rcases shp with ⟨rfl, rfl⟩ | ⟨V, C, rfl, rfl, e⟩
     · exact ⟨hCu, fun _ => Iff.rfl, Or.inl rfl⟩
     · exact ⟨tda_lookup_congr (map_notin pk.gc) hCu e hDu, gdw_lookup_congr pk.gc e, Or.inr ⟨V, rfl⟩⟩
-  have eA : lower (.map A) = .map A ∧ upper (.map A) = .map A := (gg_static pk ⟨tA, Or.inr ⟨A, rfl, sA0⟩⟩).2
+  have eA : lower (.map A) = .map A ∧ upper (.map A) = .map A := (gg_static ⟨tA, Or.inr ⟨A, rfl, sA0⟩⟩).2
   have lo : ∀ w, GDen Nd L N d (lower (.map U)) w ↔
       GDen Nd L N d (.map A) w ∨ GDen Nd L N d (lower (.map Y)) w := fun w => by
     rw [← eA.1]; exact (eL w).trans (sUl w)
@@ -945,17 +950,17 @@ theorem union_res_g {e c : Term} (he : TDA Nd L N j e) (hc : GArg Nd L N j c) {m
     ∃ r, Elixir.Module.Types.Descr.«bare_union/2» (D m) e (.map [(.atom "dynamic", c)]) = .ok r ∧
       GG Nd L N (j + 1) r ∧ (∀ w, GDen Nd L N (j + 1) (lower r) w ↔ GDen Nd L N (j + 1) e w) ∧
       (∀ w, GDen Nd L N (j + 1) (upper r) w ↔ GDen Nd L N (j + 1) e w ∨ GDen Nd L N (j + 1) c w) := by
-  have hc' : GArg Nd L N (j + 1) c := ⟨ap.up hc.1, hc.2⟩
+  have hc' : GArg Nd L N (j + 1) c := ⟨tda_up hc.1, hc.2⟩
   obtain ⟨gd, ld, ud⟩ := dyn_gg ap.pk hc'
   have nn := fun w => gdw_none ap.pk.gc w
   obtain ⟨c', hc'', sem, h⟩ := el_canon_g ap he
   rcases h with rfl | ⟨tr, A, rfl, uA⟩
-  · obtain ⟨gc', lc', uc'⟩ := gg_static ap.pk ⟨ap.up hc''.1, hc''.2⟩
+  · obtain ⟨gc', lc', uc'⟩ := gg_static ⟨tda_up hc''.1, hc''.2⟩
     obtain ⟨r, run, gr, lr, ur⟩ := gg_union ap.pk gc' gd hm
     refine ⟨r, run, gr, fun w => ?_, fun w => ?_⟩
     · rw [lr, lc', ld]; exact ⟨fun h => h.elim id fun h => absurd h (nn w), Or.inl⟩
     · rw [ur, uc', ud]
-  · obtain ⟨r, run, gr, lr, ur⟩ := gg_union_node ap.pk tr uA (ap.up hc''.1) gd (by simp [mapLookup]) hm
+  · obtain ⟨r, run, gr, lr, ur⟩ := gg_union_node ap.pk tr uA (tda_up hc''.1) gd (by simp [mapLookup]) hm
     refine ⟨r, run, gr, fun w => ?_, fun w => ?_⟩
     · rw [lr, ld, sem]; exact ⟨fun h => h.elim id fun h => absurd h (nn w), Or.inl⟩
     · rw [ur, ud, sem]
@@ -970,7 +975,7 @@ theorem el_ops_g {e : Term} (he : TDA Nd L N j e) (m : Nat) :
         .ok (boolAtom (bp (GSub Nd L N (j + 1) c (lower b) ∧ GSub Nd L N (j + 1) c (upper b))))) := by
   obtain ⟨c, hc, sem, h⟩ := el_canon_g ap he
   refine ⟨c, hc, sem, ?_⟩
-  obtain ⟨g, lo, up⟩ := gg_static ap.pk ⟨ap.up hc.1, hc.2⟩
+  obtain ⟨g, lo, up⟩ := gg_static ⟨tda_up hc.1, hc.2⟩
   have subC : K ≤ m + 3 → ∀ b, GG Nd L N (j + 1) b → Elixir.Module.Types.Descr.«subtype?/2» (D (m + 3)) c b =
       .ok (boolAtom (bp (GSub Nd L N (j + 1) c (lower b) ∧ GSub Nd L N (j + 1) c (upper b)))) := by
     intro hm b gb
@@ -1030,6 +1035,7 @@ theorem apply_img_g {Z : List Term} (hZ : ∀ z ∈ Z, TDA Nd L N j z)
   rw [sem, ← app_imageP nQ (fun x hx => by simpa using FunSem.inDomR_length hx) ⟨w, hw⟩ v]
   exact ⟨fun ⟨q, mq, h⟩ => ⟨q, List.mem_reverse.mp mq, h⟩, fun ⟨q, mq, h⟩ => ⟨q, List.mem_reverse.mpr mq, h⟩⟩
 
+omit ap in
 theorem dyn_bounds {c : Term} (hc : GArg Nd L N (j + 1) c) (m : Nat) :
     Elixir.Module.Types.Descr.«upper_bound/1» (D m) (.map [(.atom "dynamic", c)]) = .ok c ∧
       Elixir.Module.Types.Descr.«lower_bound/1» (D m) (.map [(.atom "dynamic", c)]) = .ok (.map []) := by
@@ -1049,7 +1055,7 @@ theorem dyn_res {c : Term} (hc : GArg Nd L N (j + 1) c) {m : Nat} (hm : K ≤ m)
     (upSem : ∀ v, GDen Nd L N (j + 1) c v ↔ Up v) (hLo : s' = .atom "false" → ∀ v, ¬Lo v) :
     ResSemG Nd L N j m s' (.map [(.atom "dynamic", c)]) Lo Up := by
   obtain ⟨gd, ld, ud⟩ := dyn_gg ap.pk hc
-  obtain ⟨ub, lb⟩ := dyn_bounds ap hc m
+  obtain ⟨ub, lb⟩ := dyn_bounds hc m
   refine ⟨_, _, lb, ub, none_arg ap, hc, upSem, fun h v => ⟨fun h' => absurd h' (gdw_none ap.pk.gc v),
     fun h' => absurd h' (hLo h v)⟩, fun b gb => ?_, fun v h => absurd h (gdw_none ap.pk.gc v)⟩
   rw [gg_sub ap.pk gd gb hm, ld, ud]
@@ -1070,7 +1076,7 @@ theorem static_mixed_g {Fs : Term} {a : Nat} {q : List (Term × List Term × Ter
       Elixir.Module.Types.Descr.«bare_union/2» (D (m + 1)) sr (.map [(.atom "dynamic", c)]) = .ok r ∧
       ∀ s', ResSemG Nd L N j (m + 1) s' r
         (ImgP a (FunTG Nd L N j Fs a) (FunSem.InDomR (Z.map (GDen Nd L N (j + 1))))) Up := by
-  have hc' : GArg Nd L N (j + 1) c := ⟨ap.up hc.1, hc.2⟩
+  have hc' : GArg Nd L N (j + 1) c := ⟨tda_up hc.1, hc.2⟩
   cases hE : Z.any (fun z => bp (∀ v, ¬GDen Nd L N (j + 1) z v))
   · -- Every argument holds values: the static image, united with the dynamic one.
     have neZ : ∀ z ∈ Z, ∃ v, GDen Nd L N (j + 1) z v := fun z mz =>
@@ -1146,8 +1152,8 @@ theorem result_sem_g {Fs Fd : Term} {Qs Qd : List (List (Term × List Term × Te
   obtain ⟨dr, hdr, rdr, sdr⟩ := apply_img_g ap (Live := FunTG Nd L N j Fd args.length) uZ uNe
     (by rw [lenU]; exact nQd) (m := m + 1) (by omega)
   rw [lenU] at sdr
-  have mapU := map_upper_gg ap hargs m
-  have mapL := map_lower_gg ap hargs m
+  have mapU := map_upper_gg hargs m
+  have mapL := map_lower_gg hargs m
   rw [List.map_reverse] at rdr
   -- The dynamic image, as the static type its dynamic type wraps.
   obtain ⟨c, hc, sc, cases⟩ := el_canon_g ap hdr
@@ -1173,7 +1179,7 @@ theorem result_sem_g {Fs Fd : Term} {Qs Qd : List (List (Term × List Term × Te
     have cL : List.map (GDen Nd L N (j + 1) ∘ lower) args = List.map (GDen Nd L N (j + 1)) args := by
       rw [← List.map_map, eL]
     simp only [cU, cL]
-    exact ⟨c', c', lb, ub, ⟨ap.up hc'.1, hc'.2⟩, ⟨ap.up hc'.1, hc'.2⟩, fun v => (sc' v).symm.trans (sdr v),
+    exact ⟨c', c', lb, ub, ⟨tda_up hc'.1, hc'.2⟩, ⟨tda_up hc'.1, hc'.2⟩, fun v => (sc' v).symm.trans (sdr v),
       fun _ v => (sc' v).symm.trans
       ((sdr v).trans ⟨fun h => imgP_mono (fun g _ hg => (eqF g).mpr hg) (fun x hx => hx) h,
         fun h => imgP_mono (fun g _ hg => (eqF g).mp hg) (fun x hx => hx) h⟩), subE (by omega), fun _ h => h⟩
@@ -1221,7 +1227,7 @@ theorem result_sem_g {Fs Fd : Term} {Qs Qd : List (List (Term × List Term × Te
     simp [gt, rr, unfold_map, dX]
     rw [← hcd]
   all_goals
-    have hc' : GArg Nd L N (j + 1) c := ⟨ap.up hc.1, hc.2⟩
+    have hc' : GArg Nd L N (j + 1) c := ⟨tda_up hc.1, hc.2⟩
     have upSem : ∀ v, GDen Nd L N (j + 1) c v ↔ ImgP args.length (FunTG Nd L N j Fd args.length)
         (FunSem.InDomR ((args.map upper).map (GDen Nd L N (j + 1)))) v := fun v => (sc v).symm.trans (sdr v)
     -- A static image is in the dynamic one.
@@ -1484,7 +1490,7 @@ theorem strategy_core_g {Xs : List (Term × Term)} {fd Fd : Term} (fdNil : Bool)
         · simp [Erlang.erlang.«/=/2», Lynx.Except.andAlso, Elixir.Module.Types.Descr.«dynamic/0»]
           exact dynR _ _ (fun h => by simp at h)
         · simp [Erlang.erlang.«/=/2», Lynx.Except.andAlso, Elixir.Module.Types.Descr.«dynamic/0»,
-            map_lower_gg ap hargs m]
+            map_lower_gg hargs m]
           have lZ : ∀ z ∈ args.map lower, TDA Nd L N j z := by
             intro z mz; obtain ⟨x, mx, rfl⟩ := List.mem_map.mp mz; exact (hargs x mx).lo
           have lenL : (args.map lower).length = args.length := List.length_map ..
@@ -1837,8 +1843,8 @@ include ap
 /-- Gradual types of depth `j` are gradual types of depth `j + 1`. -/
 theorem gg_up {a : Term} (ga : GG Nd L N j a) : GG Nd L N (j + 1) a := by
   rcases ga with ⟨ha, sh⟩ | ⟨X, Dy, rfl, hD, hX, hDy, inv, hh, sh⟩
-  · exact Or.inl ⟨ap.up ha, sh⟩
-  · exact Or.inr ⟨X, Dy, rfl, hD, ap.up hX, ap.up hDy,
+  · exact Or.inl ⟨tda_up ha, sh⟩
+  · exact Or.inr ⟨X, Dy, rfl, hD, tda_up hX, tda_up hDy,
       fun w h => (ga_transfer ap hDy w).mp (inv w ((ga_transfer ap hX w).mpr h)), hh, sh⟩
 
 omit ap in
@@ -1858,6 +1864,7 @@ theorem funTG_mono {T T' : Term} (hT : T = .atom "term" ∨ ∃ X, T = .map X) (
     (h : FunTG Nd L N j T a g) : FunTG Nd L N j T' a g :=
   (funTG_gw ap hT' a g vg).mpr (sub _ ((funTG_gw ap hT a g vg).mp h))
 
+omit ap in
 theorem gg_lu {a : Term} (ga : GG Nd L N (j + 1) a) : GSub Nd L N (j + 1) (lower a) (upper a) := ga.inv
 
 theorem uppers_in_okG {m : Nat} (hm : K ≤ m) :
@@ -1870,7 +1877,7 @@ theorem uppers_in_okG {m : Nat} (hm : K ≤ m) :
     have ga := gl a List.mem_cons_self
     have gb := gl' b List.mem_cons_self
     simp only [upper_bound_run ga.ub, upper_bound_run gb.ub, Lynx.Except.ok_bind,
-      g_sub2 ap.pk (ap.up ga.up) (ap.up gb.up) hm] at h
+      g_sub2 ap.pk (tda_up ga.up) (tda_up gb.up) hm] at h
     obtain ⟨h₁, h₂⟩ := (Lynx.Except.andAlso_eq_true _ _ _).mp h
     exact .cons (bp_true.mp (by simpa [boolAtom] using h₁)) (uppers_in_okG hm (fun x mx => gl x (List.mem_cons_of_mem _ mx))
       (fun x mx => gl' x (List.mem_cons_of_mem _ mx)) h₂)
@@ -1910,7 +1917,7 @@ theorem all_materialize_okG {m : Nat} (hm : K ≤ m) :
   | a :: l, b :: l', gl, gl', h => by
     unfold «all_materialize?/2» at h
     obtain ⟨h₁, h₂⟩ := (Lynx.Except.andAlso_eq_true _ _ _).mp h
-    exact .cons (materializes_okG ap hm (ap.up (gl a List.mem_cons_self)) (gg_up ap (gl' b List.mem_cons_self)) h₁)
+    exact .cons (materializes_okG ap hm (tda_up (gl a List.mem_cons_self)) (gg_up ap (gl' b List.mem_cons_self)) h₁)
       (all_materialize_okG hm (fun x mx => gl x (List.mem_cons_of_mem _ mx))
         (fun x mx => gl' x (List.mem_cons_of_mem _ mx)) h₂)
   | [], _ :: _, _, _, h | _ :: _, [], _, _, h => by unfold «all_materialize?/2» at h; simp at h
@@ -1939,7 +1946,7 @@ theorem appC_monoG {f f₂ : Term} (hf : GG Nd L N (j + 1) f) (hf₂ : GG Nd L N
     fun a g vg h => funTG_mono ap (shU hf) (shU hf₂) pf.2 vg h
   have luF : ∀ a g, (∀ r ∈ g, FunSem.ValidRow a r) → FunTG Nd L N j (lower f) a g →
       FunTG Nd L N j (upper f) a g :=
-    fun a g vg h => funTG_mono ap (shL hf) (shU hf) (gg_lu ap hf) vg h
+    fun a g vg h => funTG_mono ap (shL hf) (shU hf) (gg_lu hf) vg h
   -- Tuples safe for either bound of `f` are safe for the lower bound of `f₂`.
   have P : ∀ w, (Safe l.length (FunTG Nd L N j (lower f) l.length) w ∨
       Safe l.length (FunTG Nd L N j (upper f) l.length) w) →
@@ -2033,6 +2040,7 @@ theorem gargs_of {m : Nat} (hm : K ≤ m) {t : Term} (ct : Canonical t)
     (hashD_list_mem (hx _ (by simp)) a ma), domH_of (hx _ (by simp)), domH_of (hx _ (by simp)),
     domH_of (hx _ (by simp)), domH_of (hx _ (by simp)), hx _ (by simp)⟩⟩
 
+omit ap in
 theorem sargs_of {t : Term} (ct : Canonical t)
     (ht : «arguments?/2» t (.tuple #[.integer (d : Int), node]) = .ok (.atom "true"))
     (hx : ∀ e ∈ argExtras t, HashD N (· ∈ L) e) :
@@ -2042,7 +2050,7 @@ theorem sargs_of {t : Term} (ct : Canonical t)
   have st : ∀ a ∈ l, GArg Nd L N (d + 1) a := fun a ma => by
     obtain ⟨ta, sh⟩ := arrows_static_tda cn mt d (hl a ma) (canon_list ct a ma) (hashD_list_mem (hx _ (by simp)) a ma)
     exact ⟨ta, sh⟩
-  refine ⟨l, rfl, ⟨fun a ma => (gg_static ap.pk0 (st a ma)).1, domH_of (hx _ (by simp)), domH_of (hx _ (by simp)),
+  refine ⟨l, rfl, ⟨fun a ma => (gg_static (st a ma)).1, domH_of (hx _ (by simp)), domH_of (hx _ (by simp)),
     domH_of (hx _ (by simp)), domH_of (hx _ (by simp)), hx _ (by simp)⟩, st⟩
 
 theorem gfun_of {m : Nat} (hm : K ≤ m) {f : Term} (cf : Canonical f)
@@ -2136,8 +2144,8 @@ theorem group_apply_modes_law {fn args : Term} (cf : Canonical fn) (ca : Canonic
   by_cases C : AppCG Nd L N (d + 1) fn l
   · obtain ⟨r₁, e₁, -, u₁, -, ub₁, -, gu₁, U₁, -⟩ := T₁ C
     obtain ⟨r₂, e₂, -, u₂, -, ub₂, -, gu₂, U₂, -⟩ := T₂ C
-    obtain ⟨g₁, lo₁, up₁⟩ := gg_static ap.pk gu₁
-    obtain ⟨g₂, lo₂, up₂⟩ := gg_static ap.pk gu₂
+    obtain ⟨g₁, lo₁, up₁⟩ := gg_static gu₁
+    obtain ⟨g₂, lo₂, up₂⟩ := gg_static gu₂
     have eq := gg_eq_true ap.pk g₁ g₂ (m := m) (by omega)
       (fun v => by rw [lo₁, lo₂]; exact (U₁ v).trans (U₂ v).symm)
       (fun v => by rw [up₁, up₂]; exact (U₁ v).trans (U₂ v).symm)
@@ -2216,9 +2224,9 @@ theorem group_apply_sound_law {fn args g ss : Term} (cf : Canonical fn) (ca : Ca
   refine ⟨K + 41, fun m hm hf ha hs hg hss hmg hmss r₁ r₂ run₁ run₂ => ?_⟩
   have gf := gfun_of cn mt ap (m := m) (by omega) cf hf (hx _ (by simp))
   obtain ⟨tg, sg⟩ := arrows_static_tda cn mt (d + 1) hg cg (hx g (by simp))
-  obtain ⟨ggG, lg, ug⟩ := gg_static ap.pk ⟨tg, sg⟩
+  obtain ⟨ggG, lg, ug⟩ := gg_static ⟨tg, sg⟩
   obtain ⟨l, rfl, al⟩ := gargs_of cn mt ap (m := m) (by omega) ca ha (fun e me => hx e (by simp [me]))
-  obtain ⟨sl, rfl, asl, stl⟩ := sargs_of cn mt ap css hss (fun e me => hx e (by simp [me]))
+  obtain ⟨sl, rfl, asl, stl⟩ := sargs_of cn mt css hss (fun e me => hx e (by simp [me]))
   have mg := materializes_okG ap (m := m) (by omega) tg gf hmg
   have mss := all_materialize_okG ap (m := m) (by omega) (fun a ma => (stl a ma).1) al.gg hmss
   obtain ⟨T₁, F₁⟩ := apply_law_g ap gf al.gg al.dU al.dL al.dA al.dT al.top hs (m := m) (by omega)
@@ -2240,8 +2248,8 @@ theorem group_apply_sound_law {fn args g ss : Term} (cf : Canonical fn) (ca : Ca
     refine imgP_mono (fun g' vg h => ?_) (fun w hw => inDomR_subG (pairwise2_imp_mem (fun a ma b h => ?_) mss) hw) h
     · rw [ug] at h
       exact funTG_mono ap (sg.imp id fun ⟨X, e, _⟩ => ⟨X, e⟩) gf.up_shape mg.2 vg h
-    · rw [(gg_static ap.pk0 (stl a ma)).2.2]; exact h.2
-  obtain ⟨gu, lu, uu⟩ := gg_static ap.pk gu₁
+    · rw [(gg_static (stl a ma)).2.2]; exact h.2
+  obtain ⟨gu, lu, uu⟩ := gg_static gu₁
   refine ⟨u₁, ub₁, ?_⟩
   rw [S₂ u₁ gu, lu, uu, bp_true.mpr (⟨fun v h => up v (LU₂ v h), up⟩ :
     GSub Nd L N (d + 1 + 1) l₂ u₁ ∧ GSub Nd L N (d + 1 + 1) u₂ u₁)]

@@ -109,7 +109,7 @@ theorem eq_of_compare_ff {a b : Term} (fa : FF a) (fb : FF b) (ca : Canonical a)
 
 theorem ff_list : ∀ {l : List Term}, (∀ a ∈ l, FF a) → FF (Term.list l)
   | [], _ => FF.nil
-  | a :: l, h => FF.cons (h a List.mem_cons_self) (ff_list fun x mx => h x (List.mem_cons_of_mem _ mx))
+  | a :: _l, h => FF.cons (h a List.mem_cons_self) (ff_list fun x mx => h x (List.mem_cons_of_mem _ mx))
 
 theorem ff_tuple {l : List Term} (h : ∀ a ∈ l, FF a) : FF (.tuple ⟨l⟩) := FF.tuple _ fun x mx => h x (by simpa using mx)
 
@@ -416,7 +416,7 @@ theorem contractive_spec : ∀ (names : List Term),
   | [], _ => by simp
   | x :: names, h => by
     rw [«contractive?/2».eq_def] at h
-    simp only [Term.list, Erlang.maps.«keys/1»] at h
+    simp only [Erlang.maps.«keys/1»] at h
     simp only [Lynx.Except.ok_bind, Term.true, Lynx.Except.andAlso_eq_true] at h
     intro n mn
     rcases List.mem_cons.mp mn with rfl | mn

@@ -278,6 +278,7 @@ variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Na
   (resp : ∀ {i j e e' v}, F i e → F j e' → compare (fuel e e') e e' = .eq → den e' v → den e v)
 include ob mz obT mono inB subB sub ops cv resp
 
+omit obT subB sub cv in
 /-- One line of the general clause of `map_update_named_key/5` deleting a key: the pairs of the line's maps whose key
 holds a value, as maps with the key removed, and with `:keep`, of those without the key; the old field climbs the cost
 of the line. -/
@@ -297,7 +298,7 @@ theorem dg_line_pairs_del {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool
         (∃ x, InMLine den (.tuple #[tag, fieldsTerm l, Term.list negs]) (setK a (some x) w)) ∨
         (keep = Bool.true ∧ InMLine den (.tuple #[tag, fieldsTerm l, Term.list negs]) (setK a none w))) ∧
       Q.length ≤ 2 * lineCost (.tuple #[tag, fieldsTerm l, Term.list negs]) := by
-  obtain ⟨k, P, acc', run, hacc, lP, sacc, hf, hb, rest, hP, sP⟩ := updk_split_line ob mz obT mono inB subB sub ops cv
+  obtain ⟨k, P, acc', run, hacc, lP, sacc, hf, hb, rest, hP, sP⟩ := updk_split_line ob mz mono inB ops
     resp hn a g sl lits ne ha hj
   obtain ⟨w₀, hw₀⟩ := ne
   have nr : ∃ w, denMF B den (.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]) w = Bool.true :=
@@ -338,6 +339,7 @@ theorem dg_line_pairs_del {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool
         · cases e
   · rw [lineCost_eq, ← lP]; omega
 
+omit obT subB sub cv in
 /-- The line fold of the general clause of `map_update_named_key/5` deleting a key: the old field climbs `fcost`
 levels, and the pairs are at most twice as many. -/
 theorem dg_del_fold_lines {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool)
@@ -368,7 +370,7 @@ theorem dg_del_fold_lines {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool
       have cpre : fcost (pre ++ [L]) = fcost pre + lineCost L := by
         rw [fcost_append, fcost_cons, show fcost [] = 0 from rfl, Nat.add_zero]
       obtain ⟨⟨tag, l, negs, rfl, g, sl, lits⟩, ne⟩ := hl _ mL
-      obtain ⟨k, P, acc', Q, rs, rp, hacc, sacc, uQ', sA', lQ⟩ := dg_line_pairs_del ob mz obT mono inB subB sub ops cv
+      obtain ⟨k, P, acc', Q, rs, rp, hacc, sacc, uQ', sA', lQ⟩ := dg_line_pairs_del ob mz mono inB ops
         resp hn a keep g sl lits ne hF (by omega)
       refine ⟨_, ⟨Q.reverse ++ pr, acc', rfl, by rw [cpre]; exact hacc, fun o => ?_, fun q mq => ?_, fun w => ?_,
         by simp only [List.length_append, List.length_reverse, cpre]; omega⟩, ?_⟩
@@ -408,6 +410,7 @@ theorem dg_del_fold_lines {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool
       fun w => by simp [withF_nil], by simp⟩
   exact ⟨pr, Fo, run, hF, sF, uQ, sA, lpr⟩
 
+omit mz resp in
 /-- The end of the general clause of `map_update_named_key/5` deleting a key: the single group of rests gets the
 absent field. -/
 theorem dg_del_tail {m : Nat} (hm : K + 2 ≤ m) (a : String) (keep : Bool)
@@ -431,7 +434,7 @@ theorem dg_del_tail {m : Nat} (hm : K + 2 ≤ m) (a : String) (keep : Bool)
     obtain ⟨f, b, rfl, hf, -⟩ := hp' q mq
     exact ⟨f, b, rfl, hf.elim Or.inl fun h => Or.inr h.2⟩
   obtain ⟨entries, rg, inv, len⟩ := updk_group_fold (m + 1) pairs hk
-  obtain ⟨bdds, rb, -, fb, sb⟩ := updk_group_bdds ob mz obT mono inB subB sub ops cv resp hm a ob.none pairs hp'
+  obtain ⟨bdds, rb, -, fb, sb⟩ := updk_group_bdds ob obT mono inB subB sub ops cv hm a ob.none pairs hp'
     entries inv len hJ hJM
   refine ⟨bdds, fun κ => ?_, fb, fun w => (sb w).trans ⟨fun h => h.elim (fun h' => absurd h'.1
     (fun ⟨x, _, hx⟩ => ob.den_none x hx)) id, Or.inr⟩⟩
@@ -474,7 +477,7 @@ theorem dg_del_lines {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool)
         w (.atom a) = none ∧ ((∃ L ∈ lines, ∃ x, InMLine den L (setK a (some x) w)) ∨
           (keep = Bool.true ∧ ∃ L ∈ lines, InMLine den L w)) := by
     intro pairs hp lp sA
-    obtain ⟨bdds, rb, fb, sb⟩ := dg_del_tail ob mz obT mono inB subB sub ops cv resp (m := n + 2) (by omega) a keep
+    obtain ⟨bdds, rb, fb, sb⟩ := dg_del_tail ob obT mono inB subB sub ops cv (m := n + 2) (by omega) a keep
       pairs hp lp hc
     refine ⟨bdds, rb, fb, fun w => (sb w).trans ?_⟩
     rw [sA]
@@ -500,7 +503,7 @@ theorem dg_del_lines {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool)
       | cons x xs => simp [Term.list] at en
     have ne : ∃ w, InMLine den (.tuple #[.atom "open", fieldsTerm l, Term.list []]) w := ne
     obtain ⟨k, rpop, -, rest', -⟩ := pop_pairO (den := den) ob g sl a
-    obtain ⟨k', P, acc', Q, rs, rp, -, -, uQ, sA, lQ⟩ := dg_line_pairs_del ob mz obT mono inB subB sub ops cv resp
+    obtain ⟨k', P, acc', Q, rs, rp, -, -, uQ, sA, lQ⟩ := dg_line_pairs_del ob mz mono inB ops resp
       (n := n + 1) (by omega) a keep g sl (by simp) ne (j := 0) (fvB 0 (none_fieldO (den := den) ob).1)
       (by rw [lineCost_eq]; simp [fcost, lineCost, tlen] at hc ⊢; omega)
     have hP : k' = k ∧ P = [] := by
@@ -530,7 +533,7 @@ theorem dg_del_lines {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool)
       exact ⟨fun ⟨w, hw, wa⟩ => ⟨w, (inMLine_iff (negs := [])).mpr ⟨hw, by simp⟩, wa⟩,
         fun ⟨w, hw, wa⟩ => ⟨w, ((inMLine_iff (negs := [])).mp hw).1, wa⟩⟩
   · -- Otherwise, the fold over the lines.
-    obtain ⟨pr, Fo, runF, hF, sF, uQ, sA, lpr⟩ := dg_del_fold_lines ob mz obT mono inB subB sub ops cv resp hn a keep
+    obtain ⟨pr, Fo, runF, hF, sF, uQ, sA, lpr⟩ := dg_del_fold_lines ob mz mono inB ops resp hn a keep
       lines hl (by omega)
     have revW : ∀ f u, WithF B den f pr.reverse u ↔ WithF B den f pr u := fun f u => by
       simp [WithF]
@@ -1430,7 +1433,7 @@ theorem g_flagDG {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
       (md ≠ "force" → rs = [] → (f = Bool.true ↔ ∃ x w, denMF (TDA Nd L N n) (TDen Nd Ty) b w = Bool.true ∧
         ∃ κ, SplitKey rs neg ds κ ∧ w κ = some x)) := by
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 8 := ⟨m - 8, by omega⟩
-  obtain ⟨ob, -, -, -, resp⟩ := fetch_base pl sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift
+  obtain ⟨ob, -, -, -, resp⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -1449,10 +1452,10 @@ theorem g_flagDG {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
   have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
   have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)

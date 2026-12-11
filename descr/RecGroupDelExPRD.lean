@@ -65,11 +65,11 @@ theorem foldl1_exPR (P : Term → Term → Prop) (Q : Term → Prop) (d : Dispat
       ∃ r₁, Erlang.lists.«foldl_1/3» d f₁ a (Term.list l) = .ok r₁ ∧ P r₁ r₂
   | [], a, b, r₂, _, hab, h₂ => by
     rw [Erlang.lists.«foldl_1/3».eq_def] at h₂ ⊢
-    simp only [Term.list, pure, Except.pure, Except.ok.injEq] at h₂ ⊢
+    simp only [pure, Except.pure, Except.ok.injEq] at h₂ ⊢
     subst h₂; exact ⟨a, rfl, hab⟩
   | x :: l, a, b, r₂, hq, hab, h₂ => by
     rw [Erlang.lists.«foldl_1/3».eq_def] at h₂ ⊢
-    simp only [Term.list] at h₂ ⊢
+    simp only [] at h₂ ⊢
     cases e₂ : d.pure f₂ #[x, b] with
     | error e => rw [e₂] at h₂; cases h₂
     | ok b' =>
@@ -106,8 +106,7 @@ theorem nk_step_exPR (d : Dispatcher) (dnf op req₁ req₂ st bld ov fo key : T
   rcases hfo with rfl | rfl <;> rcases hst with rfl | rfl <;> rcases hreq with rfl | rfl <;> cases o <;> cases f <;>
   cases he : Elixir.Module.Types.Descr.«empty?/1» d t <;>
   cases hu : Elixir.Module.Types.Descr.«opt_union/2» d t v <;>
-  simp [he, hu, boolAtom, Lynx.Except.andAlso, Lynx.Except.orElse, Lynx.Term.isMember, Erlang.erlang.«not/1»,
-    Lynx.Except.guard, Lynx.Except.tryWith] at h₂ ⊢
+  simp [he, hu, boolAtom, Lynx.Except.andAlso, Lynx.Except.orElse, Lynx.Term.isMember, Erlang.erlang.«not/1»] at h₂ ⊢
   all_goals
     try simp only [bind, Except.bind] at h₂
     repeat' (split at h₂ <;> (try (cases h₂; done)))
@@ -145,7 +144,7 @@ theorem nk_exPR (m' m : Nat) (hm : m' = m + 1) (dnf op req₁ req₂ st bo : Ter
     obtain ⟨fo, h₃, hfo⟩ : ∃ fo, Erlang.erlang.«==/2» o (.atom "force") = .ok fo ∧
         (fo = .atom "true" ∨ fo = .atom "false") := by
       by_cases h : compareExact (Term.fuel o (.atom "force")) o (.atom "force") = .eq <;>
-        simp [Erlang.erlang.«==/2», h]
+        simp [Erlang.erlang.«==/2»]
       all_goals exact Classical.em _
     simp only [h₁, h₃, Lynx.Except.ok_bind, orElse_true_l, pure, Except.pure, foldl_fun] at h₂ ⊢
     refine foldl1_exPR NkRelPR (fun k => ∃ a ∈ keys, k = .atom a) _ _ _ (fun k a b b' hq hab e => ?_)
@@ -161,17 +160,17 @@ theorem map_suffixPR (d : Dispatcher) (mo nm : String) (caps : Array Term) :
   have e : ∀ l : List Term, Erlang.lists.«map/2» d (.function false mo nm 1 caps) (Term.list l) =
       Erlang.lists.«map_1/2» d (.function false mo nm 1 caps) (Term.list l) := fun l => by
     cases l with
-    | nil => simp [Erlang.lists.«map/2», Erlang.erlang.«is_function/2», Term.list, Erlang.lists.«map_1/2»]
+    | nil => simp [Erlang.lists.«map/2», Erlang.erlang.«is_function/2», Erlang.lists.«map_1/2»]
     | cons x xs =>
       rw [Erlang.lists.«map_1/2».eq_def]
-      simp [Erlang.lists.«map/2», Erlang.erlang.«is_function/2», Term.list]
+      simp [Erlang.lists.«map/2», Erlang.erlang.«is_function/2»]
   intro A B r h
   rw [e] at h ⊢
   induction A generalizing r with
   | nil => exact ⟨r, h⟩
   | cons x xs ih =>
     rw [List.cons_append, Erlang.lists.«map_1/2».eq_def] at h
-    simp only [Term.list] at h
+    simp only [] at h
     cases h₁ : d.pure (.function false mo nm 1 caps) #[x] with
     | error e => rw [h₁] at h; cases h
     | ok y =>
@@ -190,7 +189,7 @@ theorem usort_swapPR (A B : List Term) (hA : ∀ x ∈ A ++ B, ∃ s, x = .atom 
 theorem eqnilPR (l : List Term) : Term.equal ((Term.list l).fuel .nil) (Term.list l) .nil = l.isEmpty := by
   cases l with
   | nil => rfl
-  | cons x xs => simp [Term.list, Term.equal]
+  | cons x xs => simp [Term.list]
 
 set_option maxHeartbeats 8000000 in
 theorem dnf_neg_exPR (m : Nat) (bdd dnf : Term) (rk : List String) (N : List (Term × Term)) (Dr Do : List Term)
@@ -290,7 +289,7 @@ theorem dnf_neg_exPR (m : Nat) (bdd dnf : Term) (rk : List String) (N : List (Te
     generalize (V₂ ++ V₁).isEmpty = b₂ at h₂ ⊢
     cases b₁ <;> cases b₂
   all_goals
-    simp [Lynx.Except.andAlso, Lynx.Except.orElse] at h₂ ⊢
+    simp [Lynx.Except.orElse] at h₂ ⊢
     simp only [bind, Except.bind] at h₂ ⊢
     repeat' (split at h₂ <;> (try (cases h₂; done)) <;> (try simp only [*]))
   all_goals
@@ -369,13 +368,13 @@ theorem dnf_nil_exPR (m : Nat) (bdd dnf : Term) (rs os : List String) (Dr Do : L
         (Term.list l) := fun cb l a => by
     simp only [Elixir.Module.Types.Descr.«map_update_get_domains/5», pure, Except.pure, Lynx.Except.ok_bind, foldl_fun]
   unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6» at h₂ ⊢
-  simp only [Elixir.Module.Types.Descr.«map_keys_from_negated_set/2», minus_nil, minus_nil0, app_nil_l, app_nil0,
+  simp only [Elixir.Module.Types.Descr.«map_keys_from_negated_set/2»,
     app_nil_r, append_list, Lynx.Except.ok_bind] at h₂ ⊢
   obtain ⟨H, hH⟩ : ∃ H, Elixir.Module.Types.Descr.«map_update_get_domains/5» (D (m + 2)) dnf (Term.list (Dr ++ Do))
       (.map []) (.atom "true") cb₂ = .ok H := by
     cases h : Elixir.Module.Types.Descr.«map_update_get_domains/5» (D (m + 2)) dnf (Term.list (Dr ++ Do))
       (.map []) (.atom "true") cb₂ with
-    | error e => rcases hmd with rfl | rfl | rfl <;> simp [cb₂, h, minus_nil, minus_nil0, app_nil_l, app_nil0, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Except.andAlso, Erlang.erlang.«not/1», Lynx.Term.isMember] at h₂
+    | error e => rcases hmd with rfl | rfl | rfl <;> simp [cb₂, h, minus_nil, minus_nil0, app_nil0, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Except.andAlso, Erlang.erlang.«not/1», Lynx.Term.isMember] at h₂
     | ok H => exact ⟨H, rfl⟩
   have hH' := hH
   rw [gdF, foldl1_list_append] at hH'
@@ -410,7 +409,7 @@ theorem dnf_nil_exPR (m : Nat) (bdd dnf : Term) (rs os : List String) (Dr Do : L
         .ok E := by
     cases h : Erlang.lists.«map/2» (D (m + 2))
       (.function false "Elixir.Module.Types.Descr" "-map_update_static_dnf/6-fun-1-" 1 #[]) (Term.list (M₂ ++ M₁)) with
-    | error e => rcases hmd with rfl | rfl | rfl <;> simp [cb₂, h, hH, gnil, minus_nil, minus_nil0, app_nil_l, app_nil0, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Except.andAlso, Erlang.erlang.«not/1», Lynx.Term.isMember] at h₂
+    | error e => rcases hmd with rfl | rfl | rfl <;> simp [cb₂, h, hH, gnil, minus_nil, minus_nil0, app_nil0, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Except.andAlso, Erlang.erlang.«not/1», Lynx.Term.isMember] at h₂
     | ok E => exact ⟨E, rfl⟩
   obtain ⟨E₁, hE₁⟩ := map_suffixPR _ _ _ _ M₂ M₁ hE₂
   obtain ⟨gH0, vH0, mH0, wH0, eH0, gbH, -⟩ := gd_bool (m + 1) _ _ _ _ _ hH
@@ -438,7 +437,7 @@ theorem dnf_nil_exPR (m : Nat) (bdd dnf : Term) (rs os : List String) (Dr Do : L
     generalize (V₂ ++ V₁).isEmpty = b₂ at h₂ ⊢
     cases b₁ <;> cases b₂
   all_goals
-    simp [Lynx.Except.andAlso, Lynx.Except.orElse] at h₂ ⊢
+    simp [Lynx.Except.orElse] at h₂ ⊢
     simp only [bind, Except.bind] at h₂ ⊢
     repeat' (split at h₂ <;> (try (cases h₂; done)) <;> (try simp only [*]))
   all_goals
@@ -512,7 +511,7 @@ theorem g_static_gs_exPR {X : List (Term × Term)} {b : Term} (hb : mapLookup X 
     {m : Nat} (hm : K₀ + K₀ + 3 + Kp + Kl + K + Kb + 10 ≤ m) (st : Bool) :
     ∃ res, Elixir.Module.Types.Descr.«map_update_static/5» (D m) (.map X) (gsT rk Os ng Ds Do)
       (cOp (.map []) Bool.true md) (.atom "true") (boolAtom st) = .ok res := by
-  obtain ⟨ob, -, -, -, resp⟩ := fetch_base pl sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift
+  obtain ⟨ob, -, -, -, resp⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -531,10 +530,10 @@ theorem g_static_gs_exPR {X : List (Term × Term)} {b : Term} (hb : mapLookup X 
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
   have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
   have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)
@@ -661,7 +660,7 @@ theorem g_static_drsPR {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
       .ok (.tuple #[T, Y, er, f])) :
     (∃ w, denMF Ty (TDen Nd Ty) b w = Bool.true) → MapsYL (F M') Ty (TDen Nd Ty) Y
       (DRS (TDen Nd Ty) (fun u => denMF Ty (TDen Nd Ty) b u = Bool.true) rs neg Ds A' md) := by
-  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC mono inF sub (fun i hi => ops [] i hi) lift
+  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
@@ -680,10 +679,10 @@ theorem g_static_drsPR {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
     rw [run' _ hm] at run; cases run; exact hc'
   have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down pl lift he v) (tda_term n) cI cD).mono (by omega)
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
   have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
     ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down pl lift he v) (by omega)
+      fun he v => lift_down lift he v) (by omega)
   have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
   have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
   have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)

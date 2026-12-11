@@ -40,40 +40,39 @@ theorem expand_node_of {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : In
   have tup := tuple_node_run h leaf
   subst h
   unfold Elixir.Module.Types.Descr.«expand_node/1»
-  simp [Erlang.erlang.«is_integer/1», Erlang.erlang.«is_map/1», Lynx.Except.andAlso, envT, Lynx.Except.guard]
+  simp [Erlang.erlang.«is_integer/1», Erlang.erlang.«is_map/1», Lynx.Except.andAlso, envT]
   have ev : ∀ (x : Term), (∀ n, x ≠ .integer n) → Erlang.erlang.«is_integer/1» x = .ok (.atom "false") := by
     intro x hx; cases x <;> simp_all [Erlang.erlang.«is_integer/1»]
   unfold Elixir.Module.Types.Descr.«rec_eval/3»
-  simp [Lynx.Except.guard, Lynx.Except.orElse, Lynx.Except.andAlso, Erlang.erlang.«is_map/1», varT,
-    Erlang.erlang.«==/2», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Except.tryWith,
-    Erlang.erlang.«is_integer/1», Erlang.erlang.«map_get/2», mapLookup]
+  simp [Lynx.Except.orElse, Lynx.Except.andAlso, Erlang.erlang.«is_map/1», varT,
+    Erlang.erlang.«==/2», Erlang.erlang.«tuple_size/1»,
+    Erlang.erlang.«map_get/2»]
   unfold Elixir.Module.Types.Descr.«rec_eval/3»
-  simp [Lynx.Except.guard, Lynx.Except.orElse, Lynx.Except.andAlso, Erlang.erlang.«is_map/1», eqT,
-    Erlang.erlang.«==/2», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Except.tryWith,
+  simp [Lynx.Except.orElse, Lynx.Except.andAlso, Erlang.erlang.«is_map/1», eqT,
+    Erlang.erlang.«==/2», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2»,
     Erlang.erlang.«is_integer/1»]
   have r₁ : Elixir.Module.Types.Descr.«rec_eval/3» (D (m + 1)) nilT (.integer nk) envT = .ok nilT := by
     unfold Elixir.Module.Types.Descr.«rec_eval/3»
-    simp [Lynx.Except.guard, Lynx.Except.orElse, Erlang.erlang.«is_map/1», nilT]
+    simp [Lynx.Except.orElse, Erlang.erlang.«is_map/1», nilT]
   have r₂ : Elixir.Module.Types.Descr.«rec_eval/3» (D (m + 1)) (.tuple #[.atom "tuple", Term.list [.atom "term", varT]])
       (.integer nk) envT = .ok (.map [(.atom "tuple", litN (.tuple #[.integer nk, varT, envT]) k)]) := by
     unfold Elixir.Module.Types.Descr.«rec_eval/3»
-    simp [Lynx.Except.guard, Lynx.Except.orElse, Lynx.Except.andAlso, Erlang.erlang.«is_map/1»,
-      Erlang.erlang.«==/2», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2», Except.tryWith,
-      Erlang.erlang.«is_integer/1»]
+    simp [Lynx.Except.orElse, Lynx.Except.andAlso, Erlang.erlang.«is_map/1»,
+      Erlang.erlang.«==/2», Erlang.erlang.«tuple_size/1»]
     have rn : Elixir.Module.Types.Descr.«rec_node/3» varT (.integer nk) envT = .ok (.tuple #[.integer nk, varT, envT]) := by
-      simp [Elixir.Module.Types.Descr.«rec_node/3», varT, Lynx.Except.guard, Lynx.Except.orElse, Lynx.Except.andAlso,
+      simp [Elixir.Module.Types.Descr.«rec_node/3», varT, Lynx.Except.orElse, Lynx.Except.andAlso,
         Erlang.erlang.«is_map/1», Erlang.erlang.«==/2», Erlang.erlang.«tuple_size/1»]
     have rt : Elixir.Module.Types.Descr.«rec_node/3» (.atom "term") (.integer nk) envT = .ok (.atom "term") := by
-      simp [Elixir.Module.Types.Descr.«rec_node/3», Lynx.Except.guard, Lynx.Except.orElse, Erlang.erlang.«==/2»]
-    simp [Erlang.lists.«map/2», Erlang.lists.«map_1/2», Erlang.erlang.«is_function/2», Term.list,
+      simp [Elixir.Module.Types.Descr.«rec_node/3», Lynx.Except.orElse, Erlang.erlang.«==/2»]
+    simp [Erlang.lists.«map/2», Erlang.lists.«map_1/2», Erlang.erlang.«is_function/2»,
       Erlang.program.«Elixir.Module.Types.Descr:-rec_eval/3-fun-0-/1».pure,
       Elixir.Module.Types.Descr.«-rec_eval/3-fun-0-/3», rn, rt]
     simpa [Term.list] using tup
   simp only [envT, eqT] at r₁ r₂
   simp only [r₁, r₂, Lynx.Except.ok_bind]
   unfold Elixir.Module.Types.Descr.«bare_union/2»
-  simp [expN, nilT, unfold_map, Erlang.erlang.«==/2», Lynx.Term.getMapKeys, Elixir.Module.Types.Descr.«symmetrical_merge/3»,
-    Erlang.maps.«merge_with/3», mapEntries_singleton, mapLookup, mapPutAll, mapPut, envT, eqT, varT]
+  simp [expN, nilT, Erlang.erlang.«==/2», Lynx.Term.getMapKeys, Elixir.Module.Types.Descr.«symmetrical_merge/3»,
+    Erlang.maps.«merge_with/3», mapEntries_singleton, mapLookup, mapPutAll, mapPut, varT]
 
 theorem expand_node_run {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) : ∃ k : Int,
     Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k) := by
@@ -152,9 +151,9 @@ theorem edsub_node_l {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
   cases b
   case atom name =>
     by_cases ht : name = "term"
-    · subst ht; simp [expN, getMapKeys, getMapKeys_single, mapLookup]
-    · simp [ht, run, unfold_map, expN, getMapKeys, getMapKeys_single, mapLookup]
-  all_goals simp [run, unfold_map, expN, getMapKeys, getMapKeys_single, mapLookup]
+    · subst ht; simp [expN, getMapKeys]
+    · simp [ht, run, unfold_map, expN, getMapKeys]
+  all_goals simp [run, unfold_map, expN, getMapKeys]
 
 theorem edsub_node_r {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k)) (a Sm : Term) :
@@ -163,7 +162,7 @@ theorem edsub_node_r {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
   subst h
   rw [Elixir.Module.Types.Descr.«empty_difference_subtype?/3».eq_def,
     Elixir.Module.Types.Descr.«empty_difference_subtype?/3».eq_def]
-  simp [run, unfold_map, expN, getMapKeys, getMapKeys_single, mapLookup]
+  simp [run, unfold_map, expN, getMapKeys]
 
 theorem node_ne_none {nk : Int} {e : Term} (h : NodeAt nk e) : Term.compare (Term.fuel e (.map [])) e (.map []) ≠ .eq := by
   subst h
@@ -328,13 +327,13 @@ theorem walk_pos_node {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) (S : Lis
   have els := els_node h m S
   cases hb : idIn e S <;> rw [hb] at els <;>
     simp [Elixir.Module.Types.Descr.«bdd_lines_empty?/6», Elixir.Module.Types.Descr.«bdd_line_empty?/4»,
-      Elixir.Module.Types.Descr.«bdd_line_intersection/4», Elixir.Module.Types.Descr.«tuple_line_empty?/4», els,
+      Elixir.Module.Types.Descr.«tuple_line_empty?/4», els,
       Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Except.andAlso, boolAtom]
 
 theorem walk_neg_node (e : Term) (k : Int) (d : Dispatcher) (S : Term) :
     Elixir.Module.Types.Descr.«bdd_lines_empty?/6» d (.atom "tuple") (.tuple #[.atom "open", .nil]) (.cons (litN e k) .nil) (.atom "bdd_top") (.atom "bdd_top") S = .ok (.atom "false") := by
   simp [litN, Elixir.Module.Types.Descr.«bdd_lines_empty?/6», Elixir.Module.Types.Descr.«bdd_line_empty?/4»,
-      Elixir.Module.Types.Descr.«bdd_line_intersection/4», Elixir.Module.Types.Descr.«tuple_line_empty?/4»,
+      Elixir.Module.Types.Descr.«tuple_line_empty?/4»,
     Elixir.Module.Types.Descr.«tuple_line_elements_empty?/2», any_nil, Erlang.erlang.«==/2»,
     Elixir.Module.Types.Descr.«tuple_line_negs_empty?/4», Erlang.erlang.«/=/2», Lynx.Except.andAlso]
 
@@ -343,14 +342,12 @@ theorem tuple_walk_top (d : Dispatcher) (S : Term) :
     Elixir.Module.Types.Descr.«bdd_lines_empty?/6» d (.atom "tuple") (.tuple #[.atom "open", .nil]) .nil (.atom "bdd_top") (.atom "bdd_top") S =
       .ok (.atom "false") := by
   simp [Elixir.Module.Types.Descr.«bdd_lines_empty?/6», Elixir.Module.Types.Descr.«bdd_line_empty?/4»,
-      Elixir.Module.Types.Descr.«bdd_line_intersection/4»,
     Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Except.andAlso, Elixir.Module.Types.Descr.«tuple_line_empty?/4»,
     Elixir.Module.Types.Descr.«tuple_line_elements_empty?/2», any_nil]
 
 theorem tuple_walk_bot (d : Dispatcher) (pos negs S : Term) :
     Elixir.Module.Types.Descr.«bdd_lines_empty?/6» d (.atom "tuple") pos negs (.atom "bdd_bot") (.atom "bdd_top") S = .ok (.atom "true") := by
-  simp [Elixir.Module.Types.Descr.«bdd_lines_empty?/6», Elixir.Module.Types.Descr.«bdd_line_empty?/4»,
-      Elixir.Module.Types.Descr.«bdd_line_intersection/4»]
+  simp [Elixir.Module.Types.Descr.«bdd_lines_empty?/6»]
 
 /-- The top or empty BDD. -/
 def bt (b : Bool) : Term := if b then .atom "bdd_top" else .atom "bdd_bot"
@@ -816,7 +813,7 @@ theorem diff_pureA (t : Term) (left : Term) (A B : List (Term × Term)) (bA : Pu
   · rw [lookC, find_atom]
     cases hy : mapLookup B (.atom "atom") <;> cases hx : mapLookup A (.atom "atom")
     · simp [amemV]
-    · simp [hx, amemV]
+    · simp [amemV]
     · simp [hx, amemV]
     rename_i y x
     have fx := fieldP_other (bA.fields _ _ hx) (by decide)
@@ -2595,7 +2592,7 @@ theorem fieldOk_key_nonempty {name : String} {x : Term} (fx : FieldOk name x) {S
     by_cases mp : name = "map"
     · subst mp; simp [topValue] at tx; subst tx
       simp [map_top_nonempty d (S := .map S) hS] at h
-    · simp [topValue, f, l, t, mp] at tx
+    · simp [topValue] at tx
 
 /-- On basic types, a field the right type covers is one whose difference is dropped. -/
 theorem keySub_basic {B : List (Term × Term)} (bB : Basic B) {S : List (Term × Term)} (hS : SafeF S) (m : Nat)
@@ -3233,8 +3230,8 @@ theorem intersect_with_congrU (d₁ d₂ : Dispatcher) (external : Bool) (module
   all_goals
     intro e me
     cases hr : Term.mapLookup r e.1 with
-    | none => simp [hr]
-    | some v => simp only [hr]; first | (rw [c₁ e me v hr]; rfl) | (rw [c₂ e me v hr]; rfl)
+    | none => simp
+    | some v => simp only []; first | (rw [c₁ e me v hr]; rfl) | (rw [c₂ e me v hr]; rfl)
 
 /-- `maps:filter/2` gives the same map under two dispatchers whose calls of the predicate agree. -/
 theorem filter_congrU (d₁ d₂ : Dispatcher) (external : Bool) (module name : String) (captures : Array Term)

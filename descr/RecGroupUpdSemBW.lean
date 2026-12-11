@@ -189,7 +189,7 @@ theorem box_domains_genBW {n : Nat} (hn : K + 3 ≤ n) (lines : List Term)
         have := before _ m
         rw [Lynx.Term.compare_self] at this
         cases this
-      obtain ⟨old, rold, hold, sold⟩ := get_domain1L obT mono sub fT fN ops inB (n := n) (by omega) lines hl (by omega) d
+      obtain ⟨old, rold, hold, sold⟩ := get_domain1L obT mono fT fN ops inB (n := n) (by omega) lines hl (by omega) d
       have pureE : ∀ a, (D (n + 1)).pure (.function false "Elixir.Module.Types.Descr" "-map_update_box/6-fun-7-" 2
           #[Term.list lines, Term.list (Ds.map Term.atom), cOp nt nopt md]) #[.atom d, a] =
           Elixir.Module.Types.Descr.«-map_update_box/6-fun-7-/5» (D n) (Term.list lines) (Term.list (Ds.map Term.atom))
@@ -1124,6 +1124,7 @@ variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Na
     Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (.atom "true"))
 include obT mono sub fT fN ops inB ob subcB
 
+omit ob subcB in
 /-- The update of one domain by `map_update_widen/3`, for any constant update: nothing when the new field is empty,
 otherwise the kind, the tag's type there, and the new type. -/
 theorem widen_update_genBW (h0 : 0 < M) {m : Nat} (hm : K ≤ m) {nt : Term} (hnt : B nt) (nopt : Bool)
@@ -1195,6 +1196,7 @@ theorem widen_update_genBW (h0 : 0 < M) {m : Nat} (hm : K ≤ m) {nt : Term} (hn
   · exact Or.inl ⟨bI.mp hb, by simp [hb]⟩
   · refine Or.inr ⟨Classical.not_not.mp fun h => hb (bI.mpr h), _, by simp [hb], t, rfl, ht, st⟩
 
+omit ob subcB in
 /-- The domain updates of a line, by `lists:flatmap/2` over the domains, for any constant update: the kinds whose new
 field is not empty. -/
 theorem widen_updates_genBW (h0 : 0 < M) {m : Nat} (hm : K ≤ m) {nt : Term} (hnt : B nt) (nopt : Bool)
@@ -1206,7 +1208,7 @@ theorem widen_updates_genBW (h0 : 0 < M) {m : Nat} (hm : K ≤ m) {nt : Term} (h
       ∀ d, d ∈ Ds' ↔ d ∈ Ds ∧ UpdNE den nt nopt md tag d
   | [] => ⟨[], [], by simp [Erlang.lists.«flatmap_1/2», Term.list], rfl, by simp, by simp⟩
   | d :: Ds => by
-    obtain ⟨r, rr, hr⟩ := widen_update_genBW obT mono sub fT fN ops inB ob subcB h0 hm hnt nopt hmd g d
+    obtain ⟨r, rr, hr⟩ := widen_update_genBW obT mono sub fT fN ops inB h0 hm hnt nopt hmd g d
     obtain ⟨Ds', U, rU, lU, fU, mU⟩ := widen_updates_genBW h0 hm hnt nopt hmd g Ds
     have step : ∀ r', (r' = [] ∨ ∃ u, r' = [u]) → r = Term.list r' → Erlang.lists.«flatmap_1/2» (D (m + 1))
         (.function false "Elixir.Module.Types.Descr" "-map_update_widen/3-fun-0-" 1 #[cOp nt nopt md, tag])
@@ -1481,7 +1483,7 @@ theorem widen_line_genBW (h1 : 1 < M) {n : Nat} (hn : K ≤ n) {nt : Term} (hnt 
   obtain ⟨rfl, e₂, e₃⟩ := tuple3_inj e
   obtain rfl := fieldsTerm_inj e₂
   obtain rfl := list_inj e₃
-  obtain ⟨Ds', U, rU, lU, fU, mU⟩ := widen_updates_genBW obT mono sub fT fN ops inB ob subcB (by omega) (m := n + 3)
+  obtain ⟨Ds', U, rU, lU, fU, mU⟩ := widen_updates_genBW obT mono sub fT fN ops inB (by omega) (m := n + 3)
     (by omega) hnt nopt hmd g Ds
   have hD' : ∀ d ∈ Ds', d ∈ domainKinds := fun d m' => hD d ((mU d).mp m').1
   have hA' : "atom" ∉ Ds' := fun m' => hA ((mU _).mp m').1
