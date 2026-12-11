@@ -2411,7 +2411,7 @@ theorem lookup_sorted_cons {b : String} {f : Term} {t : List (Term × Term)} (sr
   rw [lookup_cons_atom] at h
   by_cases e : b = s
   · exact Or.inl e.symm
-  · rw [if_neg e] at h
+  · rw [ite_eq_right e] at h
     exact Or.inr (keys_after srt h)
 
 theorem lookup_below_sorted {b : String} {f : Term} {t : List (Term × Term)} (srt : SortedAtoms ((.atom b, f) :: t))
@@ -2447,7 +2447,7 @@ theorem avoids_spec : ∀ (n : Nat) (l₁ l₂ : List (Term × Term)), l₁.leng
       intro s x hx
       have lt := keys_after s₂ hx
       refine ⟨?_, lt⟩
-      rw [lookup_cons_atom, if_neg]
+      rw [lookup_cons_atom, ite_eq_right]
       · exact hx
       · intro e; subst e; simp [Std.ReflCmp.compare_self] at lt
     rcases l₁ with _ | ⟨⟨k₁, f₁⟩, t₁⟩
@@ -2459,7 +2459,7 @@ theorem avoids_spec : ∀ (n : Nat) (l₁ l₂ : List (Term × Term)), l₁.leng
     obtain ⟨a, rfl⟩ := s₁.1 _ List.mem_cons_self
     have later : ∀ {s x}, mapLookup t₁ (.atom s) = some x → compare a s = .lt := fun hx => keys_after s₁ hx
     have skip : ∀ {s}, a ≠ s → mapLookup ((.atom a, f₁) :: t₁) (.atom s) = mapLookup t₁ (.atom s) := by
-      intro s ne; rw [lookup_cons_atom, if_neg ne]
+      intro s ne; rw [lookup_cons_atom, ite_eq_right ne]
     unfold avoidsNeg at h
     rw [atoms_cmp] at h
     by_cases lt : compare a b = .lt

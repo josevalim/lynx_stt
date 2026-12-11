@@ -6084,16 +6084,16 @@ theorem bdd_disjoint_total (kind top0 : Term) (Kb : Nat) (Inv L : Term → Prop)
       g (Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) kind x y (.map S)) := by
     intro m g h
     by_cases e : compareExact (fuel y x) y x = .eq
-    · rw [if_pos e] at h
+    · rw [ite_eq_left e] at h
       unfold Elixir.Module.Types.Descr.«bdd_disjoint?/4»
       split
       · exact absurd rfl xb
       · exact absurd rfl yb
       · simpa [Erlang.erlang.«=:=/2», Lynx.Except.guard, e, Term.true] using h
-    · rwa [if_neg e] at h
+    · rwa [ite_eq_right e] at h
   by_cases e : compareExact (fuel y x) y x = .eq
   · obtain ⟨b, hb⟩ := same
-    exact ⟨b, fun m hm => by dsimp only; exact unfold3 m (· = _) (by rw [if_pos e]; exact hb m hm)⟩
+    exact ⟨b, fun m hm => by dsimp only; exact unfold3 m (· = _) (by rw [ite_eq_left e]; exact hb m hm)⟩
   by_cases seen : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.tuple #[.atom "disjoint", kind]) (.cons x y)) e.1) (.cons (.tuple #[.atom "disjoint", kind]) (.cons x y)) e.1 = .eq)) = Bool.true
   · exact ⟨Bool.true, fun m _ => by
       dsimp only

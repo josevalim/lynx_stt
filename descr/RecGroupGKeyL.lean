@@ -2023,7 +2023,7 @@ theorem gsplitXGK {X : List (Term × Term)} {Dy : Term} (hD : mapLookup X (.atom
       have na : Term.atom "atom" ∉ rds ++ odds := fun m =>
         (datom.mp m).elim (noRat (Or.inl hx)) (noDat (Or.inr ⟨Dn, hy⟩))
       refine ⟨[], Dl.map Term.atom, .atom "nil", rds, odds, unf, tYd, sYd, fun m hm => ?_,
-        Or.inl rfl, okNil _ (by simpa using atomsOf Dl) na, single _ _ fun s => by simp [SplitKey, hy, amemV, mDl]⟩
+        Or.inl rfl, okNil _ (by simp) na, single _ _ fun s => by simp [SplitKey, hy, amemV, mDl]⟩
       rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
       rcases unf with ⟨rfl, ut⟩ | rfl
       · simp [getMapKeys_single, hD, ut, hx, hy, rem, rrd m hm, rdd m hm, rod, rDl]
@@ -2039,7 +2039,7 @@ theorem gsplitXGK {X : List (Term × Term)} {Dy : Term} (hD : mapLookup X (.atom
       have na : Term.atom "atom" ∉ rds ++ odds := fun m =>
         (datom.mp m).elim (noRat (Or.inr ⟨S, hx⟩)) (noDat (Or.inl hy))
       refine ⟨Sl.map Term.atom, [], .atom "nil", rds, odds, unf, tYd, sYd, fun m hm => ?_,
-        Or.inl rfl, okNil _ (by simpa using atomsOf Sl) na, single _ _ fun s => ?_⟩
+        Or.inl rfl, okNil _ (by simp) na, single _ _ fun s => ?_⟩
       · rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
         rcases unf with ⟨rfl, ut⟩ | rfl
         · simp [getMapKeys_single, hD, ut, hx, hy, rem, rrd m hm, rdd m hm, rod, rSl]
@@ -2096,7 +2096,7 @@ theorem gsplitXGK {X : List (Term × Term)} {Dy : Term} (hD : mapLookup X (.atom
           have := mR (.atom a)
           rw [(mSl a).mp ma, Bool.or_true] at this
           exact Option.isSome_iff_ne_none.mp this⟩,
-        okNeg _ (by simpa using atomsOf Sl) R ha, single _ _ fun s => ?_⟩
+        okNeg _ (by simp) R ha, single _ _ fun s => ?_⟩
       · rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
         rcases unf with ⟨rfl, ut⟩ | rfl
         · simp [getMapKeys_single, hD, ut, hx, hy, rem, rrd m hm, rdd m hm, rod, rSl, rR]

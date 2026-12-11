@@ -2365,8 +2365,8 @@ theorem eld_tail {e : Term} (he : Ty e) :
   refine ⟨.map (noList A), runT, ty runT, fun w => ?_⟩
   rw [eA, gdw_map_iff gc, gdw_map_iff gc, tlw_iff (E := Ty) (Nd := Nd) (exp := exp), lookup_noList]
   by_cases nl : (gptW Ty Nd exp w).1.1 = "list"
-  · rw [if_pos nl, dn_none]; simp [nl]
-  · rw [if_neg nl]; simp [nl]
+  · rw [ite_eq_left nl, dn_none]; simp [nl]
+  · rw [ite_eq_right nl]; simp [nl]
 
 end
 

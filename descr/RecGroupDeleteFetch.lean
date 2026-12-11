@@ -200,13 +200,13 @@ theorem g_delete_fetch {node : Term} (cn : Canonical node) (rn : «recursive_nod
     constructor
     · rintro ⟨w, hw, lw⟩
       obtain ⟨x, hx', lx, rfl⟩ := (tz w).mp hw
-      rw [List.length_eraseIdx, if_pos lx] at lw
+      rw [List.length_eraseIdx, ite_eq_left lx] at lw
       refine ⟨x, hx', ?_⟩
       split <;> omega
     · rintro ⟨x, hx', lx⟩
       have := longX x hx'
       refine ⟨_, (tz _).mpr ⟨x, hx', this, rfl⟩, ?_⟩
-      rw [List.length_eraseIdx, if_pos this]
+      rw [List.length_eraseIdx, ite_eq_left this]
       split at lx <;> omega
   have el : ∀ y, ElG Nd L N (Bz + n + 1) [(.atom "tuple", r)] o y ↔
       ElG Nd L N (Bz + n + 1) X (if o < i then o else o + 1) y := by

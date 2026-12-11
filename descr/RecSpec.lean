@@ -453,13 +453,13 @@ theorem leastN_spec (P : Nat → Prop) : ∀ b, leastN P b ≤ b ∧ ((∃ j ≤
   | b + 1 => by
     obtain ⟨le, ex, least⟩ := leastN_spec P b
     by_cases h : P (leastN P b)
-    · have e : leastN P (b + 1) = leastN P b := if_pos h
+    · have e : leastN P (b + 1) = leastN P b := ite_eq_left h
       rw [e]
       refine ⟨by omega, fun _ => h, fun j hj pj => ?_⟩
       by_cases jb : j ≤ b
       · exact least j jb pj
       · omega
-    · have e : leastN P (b + 1) = b + 1 := if_neg h
+    · have e : leastN P (b + 1) = b + 1 := ite_eq_right h
       rw [e]
       refine ⟨Nat.le_refl _, fun ⟨j, hj, pj⟩ => ?_, fun j hj pj => ?_⟩
       · by_cases jb : j ≤ b

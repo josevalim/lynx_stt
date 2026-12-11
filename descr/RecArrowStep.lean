@@ -4255,10 +4255,10 @@ theorem fun_exactT (dc : DomClosed N L) {n : Nat} (hn : n + 1 ≤ d') (IH : ∀ 
     if h : ArrB n b then Classical.choose (least_nat (P := fun j => ArrB j b) h) else n
   have hJn : ∀ b, J b ≤ n := fun b => by
     by_cases h : ArrB n b
-    · simp only [J, dif_pos h]; exact (Classical.choose_spec (least_nat (P := fun j => ArrB j b) h)).2.1
-    · simp only [J, dif_neg h]; exact Nat.le_refl _
+    · simp only [J, dite_eq_left h]; exact (Classical.choose_spec (least_nat (P := fun j => ArrB j b) h)).2.1
+    · simp only [J, dite_eq_right h]; exact Nat.le_refl _
   have hJ : ∀ b, ArrB n b → ArrB (J b) b ∧ ∀ i, i < J b → ¬ArrB i b := fun b h => by
-    simp only [J, dif_pos h]
+    simp only [J, dite_eq_left h]
     exact ⟨(Classical.choose_spec (least_nat (P := fun j => ArrB j b) h)).1,
       (Classical.choose_spec (least_nat (P := fun j => ArrB j b) h)).2.2⟩
   have info : ∀ k b, mapLookup R k = some b → ∃ i : Nat, k = .integer i ∧

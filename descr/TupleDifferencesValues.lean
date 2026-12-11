@@ -1857,7 +1857,7 @@ theorem disj_step {d : Dispatcher} {kind : String} {x y top : Term} {S : List (T
       simp only [Term.equalExact_eq_decide] at he
       exact this he
     simp [Erlang.erlang.«=:=/2», ne, Term.false, Erlang.erlang.«is_map_key/2»]
-    rw [if_neg (by rw [fresh']; simp)]
+    rw [ite_eq_right (by rw [fresh']; simp)]
     simp [Erlang.maps.«put/3», htop, disjKey, mapPut_fresh fresh]
 
 /-! Disjointness checks of tuple types. -/
@@ -3120,7 +3120,7 @@ theorem nl_oi_leaf_atom {d : Dispatcher} {S k a b : Term} {n : String} (nx : NoT
   split
   all_goals first | exact absurd ‹_› (nx _) | skip
   all_goals (try simp only [leaf_guard])
-  all_goals (try rw [if_neg ne])
+  all_goals (try rw [ite_eq_right ne])
   all_goals (repeat' split)
   all_goals first
     | rfl

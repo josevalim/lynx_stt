@@ -47,7 +47,7 @@ theorem holdMA_eq {map : Term} {a : String} {c : Term} {B : Nat}
   have ex : ∃ c B, ∀ m, B ≤ m → Elixir.Module.Types.Descr.«opt_intersection/2» (D m) map (hkMA a) = .ok c :=
     ⟨c, B, h⟩
   unfold holdMA
-  rw [dif_pos ex]
+  rw [dite_eq_left ex]
   obtain ⟨B', h'⟩ := Classical.choose_spec ex
   exact Except.ok.inj ((h' (B + B') (by omega)).symm.trans (h (B + B') (by omega)))
 

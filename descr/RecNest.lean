@@ -355,8 +355,8 @@ theorem rn_run {k : Int} {S : List (Term × Term)} {A : List Term} {F : Prop} {a
     (ma : a ∈ A) :
     Elixir.Module.Types.Descr.«rec_node/3» a (.integer k) (.map S) = .ok (rn k S a) ∧ REl k S A (rn k S a) := by
   by_cases b : ElemTerm a
-  · simp only [rn, b, if_true]; exact ⟨rec_node_leaf b _ _, Or.inl b⟩
-  · simp only [rn, b, if_false]; exact ⟨rec_node_head (h.head b) _ _, Or.inr ⟨a, ma, h.any, b, rfl⟩⟩
+  · simp only [rn, b, ite_true]; exact ⟨rec_node_leaf b _ _, Or.inl b⟩
+  · simp only [rn, b, ite_false]; exact ⟨rec_node_head (h.head b) _ _, Or.inr ⟨a, ma, h.any, b, rfl⟩⟩
 
 theorem el_term (k : Int) (S : List (Term × Term)) : REl k S A (.atom "term") := Or.inl (Or.inl rfl)
 
@@ -785,11 +785,11 @@ theorem band_mask_bound {z r : Term} (h : Erlang.erlang.«band/2» z (.integer 4
     cases x with
     | ofNat x =>
       have := Nat.lt_of_le_of_lt (Nat.and_le_right (n := x) (m := 4294967295)) (by decide : 4294967295 < 2 ^ 32)
-      simp only [bandI, Int.ofNat_eq_coe]; omega
+      simp only [bandI, Int.ofNat_eq_natCast]; omega
     | negSucc x =>
       have := Nat.xor_lt_two_pow (x := 4294967295) (y := 4294967295 &&& x) (n := 32) (by decide)
         (Nat.lt_of_le_of_lt Nat.and_le_left (by decide))
-      simp only [bandI, Int.ofNat_eq_coe]; omega
+      simp only [bandI, Int.ofNat_eq_natCast]; omega
   | _ => simp [Erlang.erlang.«band/2»] at h
 
 /-- Nodes `bdd_node_new/4` builds have hashes in `[0, 2^32)`. -/
@@ -2370,16 +2370,16 @@ theorem bdd_disjoint_totalP (kind top0 : Term) (Kb : Nat) (Inv L : Term → Prop
       g (Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) kind x y (.map S)) := by
     intro m g h
     by_cases e : compareExact (fuel y x) y x = .eq
-    · rw [if_pos e] at h
+    · rw [ite_eq_left e] at h
       unfold Elixir.Module.Types.Descr.«bdd_disjoint?/4»
       split
       · exact absurd rfl xb
       · exact absurd rfl yb
       · simpa [Erlang.erlang.«=:=/2», Lynx.Except.guard, e, Term.true] using h
-    · rwa [if_neg e] at h
+    · rwa [ite_eq_right e] at h
   by_cases e : compareExact (fuel y x) y x = .eq
   · obtain ⟨b, hb⟩ := same
-    exact ⟨b, fun m hm => by dsimp only; exact unfold3 m (· = _) (by rw [if_pos e]; exact hb m hm)⟩
+    exact ⟨b, fun m hm => by dsimp only; exact unfold3 m (· = _) (by rw [ite_eq_left e]; exact hb m hm)⟩
   by_cases seen : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.tuple #[.atom "disjoint", kind]) (.cons x y)) e.1) (.cons (.tuple #[.atom "disjoint", kind]) (.cons x y)) e.1 = .eq)) = Bool.true
   · exact ⟨Bool.true, fun m _ => by
       dsimp only
@@ -3598,7 +3598,7 @@ theorem expOf_spec {k : Int} {S : List (Term × Term)} {A : List Term} {F : Prop
     · exact .var _ hn
     · exact env.2.1 a (List.mem_filter.mp ma).1
   have ex : ∃ r, ExpOf k S A a r := rexpand_node_run env syn
-  simp only [expOf, ex, dif_pos]
+  simp only [expOf, ex, dite_eq_left]
   exact Classical.choose_spec ex
 
 /-- Contractive equations give a group that terminates its checks. -/

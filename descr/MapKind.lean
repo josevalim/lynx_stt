@@ -8542,7 +8542,7 @@ theorem diff_nodes_empty {e e' : Term} (he : IsT t e) (he' : IsT t e') (S : List
       obtain h | ⟨-, -, q, hq⟩ | h := k kw
       · exact absurd h.1 (by decide)
       · have := am rfl q
-        rw [kw, if_pos rfl, hq] at this
+        rw [kw, ite_eq_left rfl, hq] at this
         revert this
         cases amemV (some (.tuple #[.atom "union", .map [(.atom "nil", .nil)]])) q <;> simp
       · exact h.2.1 rfl

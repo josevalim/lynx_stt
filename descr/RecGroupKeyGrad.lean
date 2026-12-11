@@ -444,7 +444,7 @@ theorem split_mapKG {Y : List (Term × Term)} (hY : TDA Nd L N (d + 1) (.map Y))
     obtain ⟨⟨pos, S, rfl, -⟩, -⟩ := fieldC_atom (sY.fields _ _ ha)
     cases pos
     · refine ⟨[], .map S, ds, fun m hm => ?_, ⟨by simp, Or.inr ⟨S, rfl⟩, hds, ?_⟩, fun _ _ => rfl,
-        fun N e => by cases e; simpa using ha, fun κ => ?_⟩
+        fun N e => by cases e; simp, fun κ => ?_⟩
       · rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
         simp [getMapKeys_single, sD, ha, rd m hm, splitT, Term.list]
       · rw [hat, ha]; simp
@@ -679,7 +679,7 @@ theorem gsplitKG {X : List (Term × Term)} {Dy : Term} (hD : mapLookup X (.atom 
       have na : Term.atom "atom" ∉ rds ++ odds := fun m =>
         (datom.mp m).elim (noRat (Or.inl hx)) (noDat (Or.inr ⟨Dn, hy⟩))
       refine ⟨[], Dl.map Term.atom, .atom "nil", rds, odds, unf, tYd, sYd, fun m hm => ?_,
-        okNil _ (by simpa using atomsOf Dl) na, single _ _ fun s => by simp [SplitKey, hy, amemV, mDl]⟩
+        okNil _ (by simp) na, single _ _ fun s => by simp [SplitKey, hy, amemV, mDl]⟩
       rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
       rcases unf with ⟨rfl, ut⟩ | rfl
       · simp [getMapKeys_single, hD, ut, hx, hy, rem, rrd m hm, rdd m hm, rod, rDl]
@@ -695,7 +695,7 @@ theorem gsplitKG {X : List (Term × Term)} {Dy : Term} (hD : mapLookup X (.atom 
       have na : Term.atom "atom" ∉ rds ++ odds := fun m =>
         (datom.mp m).elim (noRat (Or.inr ⟨S, hx⟩)) (noDat (Or.inl hy))
       refine ⟨Sl.map Term.atom, [], .atom "nil", rds, odds, unf, tYd, sYd, fun m hm => ?_,
-        okNil _ (by simpa using atomsOf Sl) na, single _ _ fun s => ?_⟩
+        okNil _ (by simp) na, single _ _ fun s => ?_⟩
       · rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
         rcases unf with ⟨rfl, ut⟩ | rfl
         · simp [getMapKeys_single, hD, ut, hx, hy, rem, rrd m hm, rdd m hm, rod, rSl]
@@ -746,7 +746,7 @@ theorem gsplitKG {X : List (Term × Term)} {Dy : Term} (hD : mapLookup X (.atom 
       obtain ⟨R, rR, aR, mR⟩ := aset_union aDD aSS
       have ha : Term.atom "atom" ∈ rds ++ odds := datom.mpr (Or.inr (hdat.mpr ⟨Dn, hy⟩))
       refine ⟨Sl.map Term.atom, [], .map R, rds, odds, unf, tYd, sYd, fun m hm => ?_,
-        okNeg _ (by simpa using atomsOf Sl) R ha, single _ _ fun s => ?_⟩
+        okNeg _ (by simp) R ha, single _ _ fun s => ?_⟩
       · rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
         rcases unf with ⟨rfl, ut⟩ | rfl
         · simp [getMapKeys_single, hD, ut, hx, hy, rem, rrd m hm, rdd m hm, rod, rSl, rR]
