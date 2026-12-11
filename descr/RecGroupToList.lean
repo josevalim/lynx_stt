@@ -601,7 +601,8 @@ theorem fetch_stepG {Mc : Nat} (hM : Kf + 4 + Ke + Kh ≤ Mc) (lines : List Term
   · refine ⟨S, acc, ?_, hS, (seen_lookup hS.1 s).mp seen, fun e me => me, ha, hlev⟩
     simp [Elixir.Module.Types.Descr.«-map_to_list_static/3-fun-2-/5», Erlang.erlang.«is_map_key/2», any_key, seen,
       Lynx.Term.isMember, Term.true]
-  obtain ⟨Fv, rF, hF, sF⟩ := mdnf_fetch ob mz mono inB ops resp (n := Mc) (by omega) s lines hl hc
+  obtain ⟨Fv, rF, hF, sF⟩ := mdnf_fetch ob mz mono inB ops resp s lines hl hc
+  have rF := rF Mc (by omega)
   obtain ⟨vt, hvt, ⟨o', rfl⟩, svt⟩ := fieldValue_den (den := TDen Nd Ty) hF
   have vals : ∀ x, TDen Nd Ty vt x ↔ ∃ L ∈ lines, LongM (TDen Nd Ty) L s (some x) :=
     fun x => (svt x).trans (sF _)

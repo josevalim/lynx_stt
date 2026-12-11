@@ -173,8 +173,8 @@ theorem flag_staticUG (esem : ElemSemS B K V den (fun S => S = [])) (jops : Elem
       rcases fb with ⟨k, rfl⟩ | wb
       · exact absurd ⟨_, _, _, rfl⟩ three
       · exact wb
-    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl
-      (m := n + 6) (by omega) wb
+    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl wb
+    have rl := rl (n + 6) (by omega)
     have inB' : ∀ w, denMF B den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := fun w => by
       rw [denMF_bdd wb]; exact sl w
     cases lines with
@@ -226,7 +226,8 @@ theorem hk_valUG {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v) (vne : ∃ x
       ∀ o, FieldSem den Fo o ↔ ∃ L ∈ lines, LongM den L a o := by
   cases bd
   · obtain ⟨Fo, rF, hF, sF⟩ := mdnf_fetch ob mz mono inB (fun i hi => (ops [] i hi).toU)
-      (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) hn a lines hl (by omega)
+      (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) a lines hl (by omega)
+    have rF := rF n hn
     exact ⟨[], Fo, by simp [Elixir.Module.Types.Descr.«map_update_named_key/5», boolAtom, Lynx.Term.isMember,
       Term.list, rF], hF, sF⟩
   · obtain ⟨ba, Fo, rb, -, -, hF, sF, -⟩ := updk_keep_lines ob mz obT mono inB (fun h => sub (inB h)) sub
@@ -243,13 +244,14 @@ theorem hk_forceUG {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
         (boolAtom bd) (.atom "true") = .ok (.tuple #[Term.list ba, Fo]) ∧ FieldValue (F (fcost lines)) Fo ∧
       ∀ o, FieldSem den Fo o ↔ ∃ L ∈ lines, LongM den L a o := by
   obtain ⟨Fo, rF, hF, sF⟩ := mdnf_fetch ob mz mono inB (fun i hi => (ops [] i hi).toU)
-    (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) hn a lines hl (by omega)
+    (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) a lines hl (by omega)
+  have rF := rF n hn
   cases bd
   · exact ⟨[], Fo, by simp [Elixir.Module.Types.Descr.«map_update_named_key/5», boolAtom, Lynx.Term.isMember,
       Term.list, rF], hF, sF⟩
   · obtain ⟨ba, rba, -, -, -⟩ := put_linesLm ob mz obT mono inB (fun h => sub (inB h)) sub
-      (fun S i hi => (ops S i hi).toU) cv hn a hv (Or.inl rfl) (leafPut_put obT a (sub (inB hv))) lines hl (by omega)
-    exact ⟨ba, Fo, by simpa [boolAtom] using rba Bool.true Fo fun _ => rF, hF, sF⟩
+      (fun S i hi => (ops S i hi).toU) cv a hv (Or.inl rfl) (leafPut_put obT a (sub (inB hv))) lines hl (by omega)
+    exact ⟨ba, Fo, by simpa [boolAtom] using rba n hn Bool.true Fo fun _ => rF, hF, sF⟩
 
 end
 

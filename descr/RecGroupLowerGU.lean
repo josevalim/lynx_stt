@@ -118,11 +118,11 @@ theorem g_static_shGU {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.a
     · have sv' : v = .atom "term" ∨ ∃ Z, v = .map Z := sv.imp id fun ⟨Z, e, _⟩ => ⟨Z, e⟩
       have nr' : ∀ N', neg = .map N' → rk.map Term.atom = [] := fun N' e => by rw [nr N' e]; rfl
       obtain ⟨res, run, hres⟩ := dput_update_staticL ob' esem jops jsem (Ty := Ty)
-        (P := fun Ms w => PutSem (TDen Nd Ty) Ms (rk.map Term.atom) neg (Ds.map Term.atom) v w) hNa (n := k + 4)
-        (by omega) (v := v) hb fb
-        (fun lines hl hne hc hneg => dnf_put ob' mz obT' mono sub fT fN opsA inB subcB cv (n := k + 4) (by omega) b
+        (P := fun Ms w => PutSem (TDen Nd Ty) Ms (rk.map Term.atom) neg (Ds.map Term.atom) v w) hNa (v := v) hb fb
+        (fun lines hl hne hc hneg => dnf_put ob' mz obT' mono sub fT fN opsA inB subcB cv b
           lines hl hne hv sv' ok nr' hneg
           (Nat.le_trans (dputLvl_le (fun Ln mL => (hl Ln mL).1) hc _) (by simpa using hMb)))
+      have run := run (k + 4) (by omega)
       rcases hres with ⟨rfl, emp⟩ | ⟨Y, f, rfl, ⟨w₀, hw₀⟩, -, hY⟩
       · rcases upd_old_staticUG ob' mz obT' mono sub fT fN opsA inB cv esem jops jsem (n := k + 4) (by omega) hv ok nr
           hb fb (fun R hR => hMo R hR) run (Or.inl ⟨rfl, emp⟩) with ⟨-, run'⟩ | ⟨Y, f, e, -⟩

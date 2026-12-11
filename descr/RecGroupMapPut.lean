@@ -36,17 +36,28 @@ variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Na
   (cv : ∀ {x}, MField B x → ∀ w, denMF B den x w = denMF Ty den x w)
 include ob mz obT mono inB subB sub ops cv
 
-theorem put_static_dnfL {n : Nat} (hn : K + 4 ≤ n) (a : String) {v ov : Term} {P : MW V → Prop}
+theorem put_static_dnfL (a : String) {v ov : Term} {P : MW V → Prop}
     (lp : LeafPut Ty den a v ov P) (bdd : Term) (lines : List Term)
     (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) (hc : fcost lines ≤ M) :
-    ∃ Y, Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (n + 4)) bdd (Term.list lines)
+    ∃ Y, (∀ m, K + 8 ≤ m → Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D m) bdd (Term.list lines)
         (.tuple #[Term.list [.atom a], .nil, .atom "nil", .nil, .nil])
         (.tuple #[.tuple #[.atom "constant", .tuple #[v, ov]], .atom "force"]) (.atom "false") (.atom "true") =
-        .ok (.tuple #[.map [], Y, .nil, .atom "true"]) ∧ PutMaps Ty den a P lines Y := by
-  obtain ⟨bdds, rb, lb, fb, sb⟩ := put_lines ob mz obT mono inB subB sub ops cv hn a lp lines hl hc
+        .ok (.tuple #[.map [], Y, .nil, .atom "true"])) ∧ PutMaps Ty den a P lines Y := by
+  obtain ⟨bdds, rb, lb, fb, sb⟩ := put_lines ob mz obT mono inB subB sub ops cv a lp lines hl hc
+  obtain ⟨r, rr, fr, sr⟩ := munion_le1 (den := den) bdds lb fb
+  have sem : ∀ w, denMF Ty den r w = Bool.true ↔ P w ∧ ∃ L ∈ lines, ∃ o, InMLine den L (setK a o w) :=
+    fun w => (sr w).trans (sb w)
+  obtain ⟨Y, hY, pY⟩ : ∃ Y, (r = .atom "bdd_bot" ∧ Y = .map [] ∨ r ≠ .atom "bdd_bot" ∧ Y = .map [(.atom "map", r)]) ∧
+      PutMaps Ty den a P lines Y := by
+    by_cases bot : r = .atom "bdd_bot"
+    · subst bot
+      exact ⟨.map [], Or.inl ⟨rfl, rfl⟩, .atom "bdd_bot", fr, Or.inr ⟨rfl, fun w => denMF_bot w⟩, sem⟩
+    · exact ⟨.map [(.atom "map", r)], Or.inr ⟨bot, rfl⟩, r, fr, Or.inl rfl, sem⟩
+  refine ⟨Y, fun m hm => ?_, pY⟩
+  obtain ⟨n, rfl⟩ : ∃ n, m = n + 4 := ⟨m - 4, by omega⟩
   have rb : Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 3)) (Term.list lines) (.atom a)
       (.tuple #[.tuple #[.atom "constant", .tuple #[v, ov]], .atom "force"]) (.atom "true") (.atom "false") =
-      .ok (.tuple #[Term.list bdds, .atom "nil"]) := by simpa [boolAtom] using rb Bool.false .nil (by simp)
+      .ok (.tuple #[Term.list bdds, .atom "nil"]) := by simpa [boolAtom] using rb n (by omega) Bool.false .nil (by simp)
   have nk₁ : Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (n + 4)) (.tuple #[.map [], .nil, .nil, .atom "false"])
       (Term.list lines) (.cons (.atom a) .nil) (.tuple #[.tuple #[.atom "constant", .tuple #[v, ov]], .atom "force"])
       (.atom "true") (.atom "true") (.atom "false") (.atom "true") =
@@ -67,15 +78,9 @@ theorem put_static_dnfL {n : Nat} (hn : K + 4 ≤ n) (a : String) {v ov : Term} 
   simp [Elixir.Module.Types.Descr.«map_keys_from_negated_set/2», Erlang.erlang.«==/2», Erlang.erlang.«/=/2»,
     Lynx.Term.isMember, Erlang.erlang.«--/2», Erlang.erlang.«++/2», Erlang.erlang.«not/1», Term.list, Term.properList?, nk₁,
     nk₂]
-  obtain ⟨r, rrU, fr, sr⟩ := munion_le1 (den := den) bdds lb fb
-  have rr := rrU (n + 4)
-  have sem : ∀ w, denMF Ty den r w = Bool.true ↔ P w ∧ ∃ L ∈ lines, ∃ o, InMLine den L (setK a o w) :=
-    fun w => (sr w).trans (sb w)
-  by_cases bot : r = .atom "bdd_bot"
-  · subst bot
-    refine ⟨.map [], by simp [rr], .atom "bdd_bot", fr, Or.inr ⟨rfl, fun w => denMF_bot w⟩, sem⟩
-  · refine ⟨.map [(.atom "map", r)], ?_, r, fr, Or.inl rfl, sem⟩
-    simp only [rr, Lynx.Except.ok_bind]
+  rcases hY with ⟨rfl, rfl⟩ | ⟨bot, rfl⟩
+  · simp [rr]
+  · simp only [rr, Lynx.Except.ok_bind]
 
 end
 
@@ -124,8 +129,9 @@ theorem put_update_staticL (esem : ElemSemS B K V den (fun S => S = [])) (jops :
         exact ⟨⟨tag, l, [], rfl, g, sl, by simp⟩, w₀, inMLine_iff.mpr ⟨h₀, fun N mN => by simp at mN⟩⟩
       have hc : fcost [Term.tuple #[tag, fieldsTerm l, Term.list []]] ≤ M := by
         rw [fcost_cons, lineCost_eq]; simp [fcost]; omega
-      obtain ⟨Y, rY, pY⟩ := put_static_dnfL ob mz obT mono inB subB sub ops cv hn a lp
+      obtain ⟨Y, rY, pY⟩ := put_static_dnfL ob mz obT mono inB subB sub ops cv a lp
         (.tuple #[.integer k, tag, fieldsTerm l]) _ hl hc
+      have rY := rY (n + 4) (by omega)
       refine ⟨_, ?_, Or.inr ⟨Y, rfl, ⟨w₀, (sem w₀).mpr h₀⟩, pf (fun w => ?_) pY⟩⟩
       · unfold Elixir.Module.Types.Descr.«map_update_static/5»
         simp [getMapKeys_single, hb, Elixir.Module.Types.Descr.«map_leaf_empty?/1»,
@@ -147,8 +153,8 @@ theorem put_update_staticL (esem : ElemSemS B K V den (fun S => S = [])) (jops :
       rcases fb with ⟨k, rfl⟩ | wb
       · exact absurd ⟨_, _, _, rfl⟩ three
       · exact wb
-    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl (m := n + 4)
-      (by omega) wb
+    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl wb
+    have rl := rl (n + 4) (by omega)
     have inBd : ∀ w, denMF B den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := fun w => by
       rw [denMF_bdd wb]; exact sl w
     cases lines with
@@ -166,7 +172,8 @@ theorem put_update_staticL (esem : ElemSemS B K V den (fun S => S = [])) (jops :
     | cons L rest =>
       have cost := (dnf_neg_map_fcost (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl (m := n + 4) (by omega) wb
         rl).1
-      obtain ⟨Y, rY, pY⟩ := put_static_dnfL ob mz obT mono inB subB sub ops cv hn a lp b (L :: rest) hl (by omega)
+      obtain ⟨Y, rY, pY⟩ := put_static_dnfL ob mz obT mono inB subB sub ops cv a lp b (L :: rest) hl (by omega)
+      have rY := rY (n + 4) (by omega)
       obtain ⟨w₀, h₀⟩ := (hl L List.mem_cons_self).2
       refine ⟨_, ?_, Or.inr ⟨Y, rfl, ⟨w₀, (inBd w₀).mpr ⟨L, List.mem_cons_self, h₀⟩⟩, pf inBd pY⟩⟩
       unfold Elixir.Module.Types.Descr.«map_update_static/5»

@@ -44,7 +44,8 @@ theorem get_keysL {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
       have le1 : (pre.length + 1) * (c + 1) ≤ rs.length * (c + 1) := Nat.mul_le_mul_right _ (by omega)
       rw [Nat.succ_mul] at le1
       obtain ⟨s, rfl⟩ := hr r mr
-      obtain ⟨Fv, rF, hF, sF⟩ := mdnf_fetch ob mz mono inB ops resp (n := n) hn s lines hl (by omega)
+      obtain ⟨Fv, rF, hF, sF⟩ := mdnf_fetch ob mz mono inB ops resp s lines hl (by omega)
+      have rF := rF n hn
       obtain ⟨t, ht, ⟨o, rfl⟩, st⟩ := fieldValue_den (den := den) hF
       obtain ⟨c', hc', rc, sc⟩ := (ops (j + pre.length * (c + 1) + c) (by omega)).opt_union
         (lvl_le mono (by omega) ht) (lvl_le mono (by omega) ha') (m := n + 3) (by omega)
@@ -241,7 +242,8 @@ theorem mstatic_getL (esem : ElemSemS B K V den (fun S => S = [])) (jops : ElemD
       rcases fb with ⟨k, rfl⟩ | wb
       · exact absurd ⟨_, _, _, rfl⟩ three
       · exact wb
-    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl (m := n + 4) (by omega) wb
+    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl wb
+    have rl := rl (n + 4) (by omega)
     have inBd : ∀ w, denMF B den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := fun w => by
       rw [denMF_bdd wb]; exact sl w
     cases lines with

@@ -71,7 +71,8 @@ theorem named_oldUG {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v) (lines : 
       intro Bs f T0 Er0 T Er c hT hcl hcM
       have hlen : c + (a :: rest).length = c + 1 + rest.length := by simp; omega
       obtain ⟨Fv, rF, hF, sF⟩ := mdnf_fetch ob mz mono inB (fun i hi => (ops [] i hi).toU)
-        (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) hn a lines hl (by omega)
+        (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) a lines hl (by omega)
+      have rF := rF n hn
       obtain ⟨ty, o, rfl, hty⟩ := hF
       obtain ⟨u, hu, ru, su⟩ := (ops [] c (by omega)).opt_union (lvl_le mono hcl hty) hT (m := n + 3) (by omega)
       obtain ⟨ba, rba⟩ : ∃ ba : List Term, ∀ (ow : Bool),
@@ -83,8 +84,8 @@ theorem named_oldUG {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v) (lines : 
           · simp [Elixir.Module.Types.Descr.«map_update_named_key/5», boolAtom, Lynx.Term.isMember, Term.list]
           · simp [Elixir.Module.Types.Descr.«map_update_named_key/5», boolAtom, Lynx.Term.isMember, Term.list, rF]
         · obtain ⟨ba, rba, -, -, -⟩ := put_linesLm ob mz obT mono inB (fun h => sub (inB h)) sub
-            (fun S i hi => (ops S i hi).toU) cv hn a hv (Or.inl rfl) (leafPut_put obT a (sub (inB hv))) lines hl (by omega)
-          exact ⟨ba, fun ow => rba ow _ fun _ => rF⟩
+            (fun S i hi => (ops S i hi).toU) cv a hv (Or.inl rfl) (leafPut_put obT a (sub (inB hv))) lines hl (by omega)
+          exact ⟨ba, fun ow => rba n hn ow _ fun _ => rF⟩
       have rb₀ : Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 3)) (Term.list lines) (.atom a) (forceOp v)
           (boolAtom bd) (.atom "false") = .ok (.tuple #[Term.list ba, .atom "nil"]) := by simpa using rba Bool.false
       have rb₁ : Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 3)) (Term.list lines) (.atom a) (forceOp v)
@@ -172,9 +173,13 @@ theorem dnf_oldUG {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v) (bdd : Term
       #[Term.list lines, Term.list (OK.map Term.atom), Term.list (rk.map Term.atom)]) #[] = .ok (boolAtom c) := by
     rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_static_dnf/6-fun-0-/0».pure]
     simpa [Elixir.Module.Types.Descr.«-map_update_static_dnf/6-fun-0-/3», append_list] using hc
-  obtain ⟨f₁, val₁, mis₁, T₁, r₁, hT₁, sT₁, fD₁, mD₁⟩ := upd_domains obT mono sub fT fN ops inB (n := n + 2) (by omega) lines
+  obtain ⟨f₁, val₁, mis₁, T₁, r₁, hT₁, sT₁, fD₁, mD₁⟩ := upd_domains obT mono sub (F := F)
+    (fun g s => tagType_valueP (fT 0) (fN 0) (TagV.mono (fun _ h => inB h) g) s) (fN 0) (fun i hi => (ops [] i hi).toU)
+    (n := n + 2) (by omega) lines
     (fun L mL => (hl L mL).1) _ ⟨c, hcb⟩ Ds (fN (fcost lines)) hlen (by omega)
-  obtain ⟨f₂, val₂, mis₂, T₂, r₂, hT₂, sT₂, fD₂, mD₂⟩ := upd_domains obT mono sub fT fN ops inB (n := n + 2) (by omega) lines
+  obtain ⟨f₂, val₂, mis₂, T₂, r₂, hT₂, sT₂, fD₂, mD₂⟩ := upd_domains obT mono sub (F := F)
+    (fun g s => tagType_valueP (fT 0) (fN 0) (TagV.mono (fun _ h => inB h) g) s) (fN 0) (fun i hi => (ops [] i hi).toU)
+    (n := n + 2) (by omega) lines
     (fun L mL => (hl L mL).1) _ ⟨c, hcb⟩ [] hT₁ (by omega) (by first | omega | (simp <;> omega))
   obtain ⟨errs, rE⟩ := domain_errors_ok (n + 5) mis₁ fun d md => by
     obtain ⟨s, ms, rfl⟩ := mD₁ d md; exact ⟨s, hDs s ms, rfl⟩
@@ -462,8 +467,8 @@ theorem upd_old_staticUG (esem : ElemSemS B K V den (fun S => S = [])) (jops : E
       rcases fb with ⟨k, rfl⟩ | wb
       · exact absurd ⟨_, _, _, rfl⟩ three
       · exact wb
-    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl
-      (m := n + 6) (by omega) wb
+    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl wb
+    have rl := rl (n + 6) (by omega)
     have inB' : ∀ w, denMF B den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := fun w => by
       rw [denMF_bdd wb]; exact sl w
     cases lines with
@@ -661,11 +666,11 @@ theorem g_update_put_oldUG {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.
       have cvb : (fun u => denMF (TDA Nd L N n) (TDen Nd Ty) b u = Bool.true) =
           (fun u => denMF Ty (TDen Nd Ty) b u = Bool.true) := funext fun u => by rw [cv fb u]
       obtain ⟨res, run, hres⟩ := dput_update_staticL ob' esem jops jsem (Ty := Ty)
-        (P := fun Ms w => PutSem (TDen Nd Ty) Ms (rk.map Term.atom) neg (Ds.map Term.atom) v w) hNa (n := k + 4)
-        (by omega) (v := v) hb fb
-        (fun lines hl hne hc hneg => dnf_put ob' mz obT' mono sub fT fN opsA inB subcB cv (n := k + 4) (by omega) b
+        (P := fun Ms w => PutSem (TDen Nd Ty) Ms (rk.map Term.atom) neg (Ds.map Term.atom) v w) hNa (v := v) hb fb
+        (fun lines hl hne hc hneg => dnf_put ob' mz obT' mono sub fT fN opsA inB subcB cv b
           lines hl hne hv sv' ok nr' hneg
           (Nat.le_trans (dputLvl_le (fun Ln mL => (hl Ln mL).1) hc _) (by simpa using hMb b hb)))
+      have run := run (k + 4) (by omega)
       rcases hres with ⟨rfl, emp⟩ | ⟨Y, f, rfl, ⟨w₀, hw₀⟩, hf, hY⟩
       · rcases upd_old_staticUG ob' mz obT' mono sub fT fN opsA inB cv esem jops jsem (n := k + 4) (by omega) hv ok nr
           hb fb (fun R hR => hMo b R hb hR) run (Or.inl ⟨rfl, emp⟩) with ⟨-, run'⟩ | ⟨Y, f, e, -⟩

@@ -80,9 +80,10 @@ theorem g_dput_domain_subtype {node : Term} (cn : Canonical node) (rn : «recurs
     obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
     obtain ⟨res, run, ⟨rfl, -⟩ | ⟨Y, b, rfl, -, hb, fb, pY⟩⟩ := g_dputS pl sp sp' up tr mapC mono inF sub
       (M := ML + MR) (fun S i hi => ops S i hi) lift obT fT fN tm sD tv sv ok nr na
-      (fun b hb => by have := hM b (by simpa [gMapsOf] using hb); omega) (m := m' + 1) (by omega) (rk m' (by omega))
-    · exact ⟨_, run, Or.inl rfl⟩
-    · exact ⟨_, run, Or.inr ⟨X, Y, b, rfl, rfl, hb, fb, pY⟩⟩
+      (fun b hb => by have := hM b (by simpa [gMapsOf] using hb); omega) (B := m' + 1) (by omega)
+      (fun k hk => by obtain ⟨k, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩; exact rk k (by omega))
+    · exact ⟨_, run _ (Nat.le_refl _), Or.inl rfl⟩
+    · exact ⟨_, run _ (Nat.le_refl _), Or.inr ⟨X, Y, b, rfl, rfl, hb, fb, pY⟩⟩
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kb + 10 + K₀ + 1, fun m hm hLR hKK hSG => ?_⟩
   obtain ⟨resL, runL, rfl | ⟨XL, YL, bL, rfl, rfl, hbL, fbL, pL⟩⟩ :=
     runs tL stL tS svS rk₁ ok₁ nr₁ na₁ hML (by omega) m hm
@@ -170,12 +171,16 @@ theorem g_dput_within {node : Term} (cn : Canonical node) (rn : «recursive_node
     (fun b hb => by have := hM₁ b (by simpa [gMapsOf] using hb); omega) (m := m' + 1) (by omega)
   · obtain ⟨res₂, run₂, -⟩ := g_dputS pl sp sp' up tr mapC mono inF sub
       (M := M₁ + M₂) (fun S i hi => ops S i hi) lift obT fT fN tM sD tV svV ok nr na
-      (fun b hb => by have := hM₂ b (by simpa [gMapsOf] using hb); omega) (m := m' + 1) (by omega) (rk m' (by omega))
+      (fun b hb => by have := hM₂ b (by simpa [gMapsOf] using hb); omega) (B := m' + 1) (by omega)
+      (fun k hk => by obtain ⟨k, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩; exact rk k (by omega))
+    have run₂ := run₂ _ (Nat.le_refl _)
     exact ⟨_, _, run₁, run₂, Or.inl rfl⟩
   obtain ⟨res₂, run₂, ⟨rfl, -⟩ | ⟨Y₂, b', rfl, -, hb', -, p₂⟩⟩ := g_dputS pl sp sp' up tr mapC mono inF sub
     (M := M₁ + M₂) (fun S i hi => ops S i hi) lift obT fT fN tM sD tV svV ok nr na
-    (fun b hb => by have := hM₂ b (by simpa [gMapsOf] using hb); omega) (m := m' + 1) (by omega) (rk m' (by omega))
-  · exact ⟨_, _, run₁, run₂, Or.inr (Or.inl rfl)⟩
+    (fun b hb => by have := hM₂ b (by simpa [gMapsOf] using hb); omega) (B := m' + 1) (by omega)
+    (fun k hk => by obtain ⟨k, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩; exact rk k (by omega))
+  · exact ⟨_, _, run₁, run₂ _ (Nat.le_refl _), Or.inr (Or.inl rfl)⟩
+  have run₂ := run₂ _ (Nat.le_refl _)
   rw [hb] at hb'
   cases hb'
   refine ⟨_, _, run₁, run₂, Or.inr (Or.inr ⟨Y₁, Y₂, rfl, rfl, ?_⟩)⟩

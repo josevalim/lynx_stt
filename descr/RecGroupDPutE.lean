@@ -63,9 +63,9 @@ theorem g_dputS {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
     (hNa : ∀ N', neg = .map N' → ∀ e ∈ mapEntries N', ∃ s, e.1 = .atom s)
     (hMb : ∀ b, mapLookup X (.atom "map") = some b →
       dputBound (sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2) rs.length ≤ M)
-    {m : Nat} (hm : K₀ + K₀ + 3 + Kp + Kl + K + Kb + 10 ≤ m)
-    (hk : Elixir.Module.Types.Descr.«map_split_keys_and_domains/1» (D m) key = .ok (splitT rs neg ds)) :
-    ∃ res, Elixir.Module.Types.Descr.«map_put/3» (D m) (.map X) key v = .ok res ∧
+    {B : Nat} (hB : K₀ + K₀ + 3 + Kp + Kl + K + Kb + 10 ≤ B)
+    (hk : ∀ m, B ≤ m → Elixir.Module.Types.Descr.«map_split_keys_and_domains/1» (D m) key = .ok (splitT rs neg ds)) :
+    ∃ res, (∀ m, B ≤ m → Elixir.Module.Types.Descr.«map_put/3» (D m) (.map X) key v = .ok res) ∧
       ((res = .atom "badmap" ∧ ¬MOnlyT Nd Tp X) ∨
         ∃ Y b, res = .tuple #[.atom "ok", Y] ∧ MOnlyT Nd Tp X ∧ mapLookup X (.atom "map") = some b ∧
           MField (TDA Nd L N n) b ∧ DPut Ty (TDen Nd Ty)
@@ -113,8 +113,8 @@ theorem g_dputS {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
   have sv' : v = .atom "term" ∨ ∃ Z, v = .map Z := sv.imp id fun ⟨Z, e, _⟩ => ⟨Z, e⟩
   exact g_dput pl sp sp' up tr mapC inF sub ops lift obT hX sD
     (P := fun Ms w => PutSem (TDen Nd Ty) Ms rs neg ds v w) sv hNa
-    (fun b hb fb n' hn' lines hl hne hc hneg => dnf_put ob' mz obT' mono sub fT fN opsA inB subcB cv hn' b lines hl
-      hne hv sv' ok nr hneg (Nat.le_trans (dputLvl_le (fun Ln mL => (hl Ln mL).1) hc rs) (hMb b hb))) hm hk
+    (fun b hb fb lines hl hne hc hneg => dnf_put ob' mz obT' mono sub fT fN opsA inB subcB cv b lines hl
+      hne hv sv' ok nr hneg (Nat.le_trans (dputLvl_le (fun Ln mL => (hl Ln mL).1) hc rs) (hMb b hb))) hB hk
 
 end
 

@@ -32,12 +32,13 @@ theorem updf_force_static_dnf {n : Nat} (hn : K + 4 ≤ n) (a : String) {v : Ter
         (.tuple #[.tuple #[.atom "constant", .tuple #[v, .atom "false"]], .atom "force"]) (.atom "true")
         (.atom "true") = .ok (.tuple #[T, Y, .nil, .atom "true"]) ∧ F M T ∧
       (∀ x, den T x ↔ ∃ L ∈ lines, LongM den L a (some x)) ∧ PutMaps Ty den a (PutAt den v a) lines Y := by
-  obtain ⟨Fo, rF, hF, sF⟩ := mdnf_fetch ob mz mono inB (fun i hi => ops [] i hi) resp hn a lines hl (by omega)
-  obtain ⟨bdds, rb, lb, fb, sb⟩ := put_lines ob mz obT mono inB subB sub ops cv hn a (leafPut_put obT a hv)
+  obtain ⟨Fo, rF, hF, sF⟩ := mdnf_fetch ob mz mono inB (fun i hi => ops [] i hi) resp a lines hl (by omega)
+  have rF := rF n hn
+  obtain ⟨bdds, rb, lb, fb, sb⟩ := put_lines ob mz obT mono inB subB sub ops cv a (leafPut_put obT a hv)
     lines hl (by omega)
   have rb : Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 3)) (Term.list lines) (.atom a)
       (.tuple #[.tuple #[.atom "constant", .tuple #[v, .atom "false"]], .atom "force"]) (.atom "true") (.atom "true") =
-      .ok (.tuple #[Term.list bdds, Fo]) := by simpa [boolAtom] using rb Bool.true Fo (fun _ => rF)
+      .ok (.tuple #[Term.list bdds, Fo]) := by simpa [boolAtom] using rb n hn Bool.true Fo (fun _ => rF)
   obtain ⟨ty, o, rfl, hty⟩ := hF
   obtain ⟨T, hT, rT, sT⟩ := (ops [] (fcost lines) (by omega)).opt_unionU hty
     (lvl_le mono (Nat.zero_le _) (inB ob.none))
@@ -149,8 +150,8 @@ theorem updf_force_update_static (esem : ElemSemS B K V den (fun S => S = [])) (
       rcases fb with ⟨k, rfl⟩ | wb
       · exact absurd ⟨_, _, _, rfl⟩ three
       · exact wb
-    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl (m := n + 4)
-      (by omega) wb
+    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl wb
+    have rl := rl (n + 4) (by omega)
     have inBd : ∀ w, denMF B den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := fun w => by
       rw [denMF_bdd wb]; exact sl w
     cases lines with
@@ -553,7 +554,8 @@ theorem updk_project5 (ob : OptBase E V den K) (mz : MapEx E V den (K + 4)) {n :
     simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at e
     obtain ⟨rfl, rfl⟩ := e
     exact ⟨_, _, rfl, oField_litA fb na⟩
-  obtain ⟨b₀, rb₀, sb₀⟩ := field_empty_val (den := den) ob (m := n + 2) (by omega) (putFieldV hv)
+  obtain ⟨b₀, rb₀, sb₀⟩ := field_empty_val (den := den) ob (putFieldV hv)
+  have rb₀ := rb₀ (n + 2) (by omega)
   have b₀f : b₀ = Bool.false := by
     cases b₀
     · rfl
@@ -561,10 +563,12 @@ theorem updk_project5 (ob : OptBase E V den K) (mz : MapEx E V den (K + 4)) {n :
       exact absurd ((putField_sem (some x)).mpr ⟨x, rfl, hx⟩) (sb₀.mp rfl (some x))
   subst b₀f
   obtain ⟨e, re, se⟩ := ob.empty1 (m := n + 2) (by omega) ht
-  obtain ⟨s₁, rs₁, ss₁⟩ := mkeeps_snd (den := den) ob (m := n + 1) (by omega) P hP' (field := .tuple #[t, .atom "false"])
+  obtain ⟨s₁, rs₁, ss₁⟩ := mkeeps_snd (den := den) ob P hP' (field := .tuple #[t, .atom "false"])
     ⟨t, Bool.false, rfl, ht⟩
+  have rs₁ := rs₁ (n + 2) (by omega)
   have hA : FieldValue E absF := ⟨.map [], Bool.true, rfl, ob.none⟩
-  obtain ⟨s₂, rs₂, ss₂⟩ := mkeeps_snd (den := den) ob (m := n + 1) (by omega) P hP' hA
+  obtain ⟨s₂, rs₂, ss₂⟩ := mkeeps_snd (den := den) ob P hP' hA
+  have rs₂ := rs₂ (n + 2) (by omega)
   -- The shortcuts: the full rest with the new field, and with the absent field.
   let s₁₇ := !e && s₁
   let s₂₇ := keep && o && s₂
@@ -573,8 +577,10 @@ theorem updk_project5 (ob : OptBase E V den K) (mz : MapEx E V den (K + 4)) {n :
   let pairs₁ := (if s₂₇ then [Term.tuple #[absF, rest]] else []) ++
     (if s₁₇ then [Term.tuple #[.tuple #[v, .atom "false"], rest]] else [])
   have ht₂ : E t₂ := by simp only [t₂]; split; exact ob.none; exact ht
-  obtain ⟨fe, rfe, sfe⟩ := field_empty_val (den := den) ob (m := n + 2) (by omega) (⟨t₂, o₂, rfl, ht₂⟩ : FieldValue E _)
-  obtain ⟨Q', rQ', qQ', kQ', fQ', lQ', sQ'⟩ := mproject_pairs ob mz hn P hP' ⟨t₂, o₂, rfl, ht₂⟩ hr nr
+  obtain ⟨fe, rfe, sfe⟩ := field_empty_val (den := den) ob (⟨t₂, o₂, rfl, ht₂⟩ : FieldValue E _)
+  have rfe := rfe (n + 2) (by omega)
+  obtain ⟨Q', rQ', qQ', kQ', fQ', lQ', sQ'⟩ := mproject_pairs ob mz P hP' ⟨t₂, o₂, rfl, ht₂⟩ hr nr
+  have rQ' := rQ' (n + 2) (by omega)
   have up₁ : UpdQ E a (.tuple #[v, .atom "false"]) keep pairs₁ := by
     intro q mq
     simp only [pairs₁, List.mem_append] at mq
@@ -1216,7 +1222,8 @@ theorem updk_keep_update_static (esem : ElemSemS B K V den (fun S => S = [])) (j
       rcases fb with ⟨k, rfl⟩ | wb
       · exact absurd ⟨_, _, _, rfl⟩ three
       · exact wb
-    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl (m := n + 4) (by omega) wb
+    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl wb
+    have rl := rl (n + 4) (by omega)
     have inBd : ∀ w, denMF B den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := fun w => by
       rw [denMF_bdd wb]; exact sl w
     cases lines with

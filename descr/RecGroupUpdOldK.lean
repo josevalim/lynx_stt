@@ -73,7 +73,8 @@ theorem named_keepUG {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v) (vne : �
           (∀ o, FieldSem den Fo o ↔ ∃ L ∈ lines, LongM den L a o) ∧ (bd = Bool.false → ba = []) := by
         cases bd
         · obtain ⟨Fo, rF, hF, sF⟩ := mdnf_fetch ob mz mono inB (fun i hi => (ops [] i hi).toU)
-            (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) hn a lines hl (by omega)
+            (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) a lines hl (by omega)
+          have rF := rF n hn
           exact ⟨[], Fo, by simp [Elixir.Module.Types.Descr.«map_update_named_key/5», boolAtom, Lynx.Term.isMember,
             Term.list, rF], hF, sF, fun _ => rfl⟩
         · obtain ⟨ba, Fo, rb, -, -, hF, sF, -⟩ := updk_keep_lines ob mz obT mono inB (fun h => sub (inB h)) sub
@@ -199,7 +200,9 @@ theorem dnf_keep_oldUG {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
       #[Term.list lines, Term.list (R.map Term.atom), Term.list (rk.map Term.atom)]) #[] = .ok (boolAtom c) := by
     rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_static_dnf/6-fun-0-/0».pure]
     simpa [Elixir.Module.Types.Descr.«-map_update_static_dnf/6-fun-0-/3», append_list] using hc
-  obtain ⟨f₁, val₁, mis₁, T₁, r₁, hT₁, sT₁, -, mD₁⟩ := upd_domains obT mono sub fT fN ops inB (n := n + 2) (by omega) lines
+  obtain ⟨f₁, val₁, mis₁, T₁, r₁, hT₁, sT₁, -, mD₁⟩ := upd_domains obT mono sub (F := F)
+    (fun g s => tagType_valueP (fT 0) (fN 0) (TagV.mono (fun _ h => inB h) g) s) (fN 0) (fun i hi => (ops [] i hi).toU)
+    (n := n + 2) (by omega) lines
     (fun L mL => (hl L mL).1) _ ⟨c, hcb⟩ Ds (fN (fcost lines)) hlen (by omega)
   obtain ⟨errs, rE⟩ := domain_errors_ok (n + 5) mis₁ fun d md => by
     obtain ⟨s, ms, rfl⟩ := mD₁ d md; exact ⟨s, hDs s ms, rfl⟩
@@ -640,8 +643,8 @@ theorem keep_old_staticUG (esem : ElemSemS B K V den (fun S => S = [])) (jops : 
       rcases fb with ⟨k, rfl⟩ | wb
       · exact absurd ⟨_, _, _, rfl⟩ three
       · exact wb
-    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl
-      (m := n + 6) (by omega) wb
+    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl wb
+    have rl := rl (n + 6) (by omega)
     have inB' : ∀ w, denMF B den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := fun w => by
       rw [denMF_bdd wb]; exact sl w
     cases lines with

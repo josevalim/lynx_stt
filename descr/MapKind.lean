@@ -1366,6 +1366,17 @@ theorem bare_ifun (ops : ElemOk E K) (_dops : ElemDiff E K) (esem : ElemSound E 
   rw [bareIntersection, Erlang.program.«Elixir.Module.Types.Descr:bare_intersection/2».pure]
   exact run n (by omega)
 
+/-- Bare intersections of element types, one result at every call depth from `K + 1`. -/
+theorem bare_ifunU (ops : ElemOk E K) (esem : ElemSound E K V den Safe) {c : Nat} :
+    IFunIU E E den (fun n => K + 1 ≤ n) (fun n => n + c) bareIntersection := by
+  intro a b ha hb
+  obtain ⟨r, hr, run⟩ := ops.inter ha hb
+  refine ⟨r, hr, esem.inter ha hb (Nat.le_refl K) (run K (Nat.le_refl K)), fun n hn => ?_⟩
+  obtain ⟨k, e⟩ : ∃ k, n + c = k + 1 := ⟨n + c - 1, by omega⟩
+  simp only at e ⊢
+  rw [e, bareIntersection, Erlang.program.«Elixir.Module.Types.Descr:bare_intersection/2».pure]
+  exact run k (by omega)
+
 /-- Fields that compare equal allow the same values. -/
 theorem fields_compare (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSound E K V den Safe) : ∀ {l l' : List (Term × Term)}, FieldsV E l → FieldsV E l' →
     compare (fuel (fieldsTerm l) (fieldsTerm l')) (fieldsTerm l) (fieldsTerm l') = .eq → ∀ (tag : Term) s o, FSem den tag l s o ↔ FSem den tag l' s o
@@ -1493,24 +1504,29 @@ theorem valM_iff (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSem E K V 
   ⟨valM_lit ops dops esem.sound ht, valM_true ht⟩
 
 /-- `map_line_intersection/3` on value maps. -/
-theorem inter_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSound E K V den Safe) {m : Nat} (hm : K + 2 ≤ m) {S : List (Term × Term)} (hS : Safe S) {pos lit : Term}
-    (hp : MapPosV E pos) (hl : MapLitV E lit) :
-    (Elixir.Module.Types.Descr.«map_line_intersection/3» (D m) pos lit (.map S) = .ok (.atom "empty") ∧
-      ∀ w, InPosM den pos w → ¬NSem den lit w) ∨
-    ∃ pos', Elixir.Module.Types.Descr.«map_line_intersection/3» (D m) pos lit (.map S) = .ok pos' ∧ MapPosV E pos' ∧
-      ∀ w, InPosM den pos' w ↔ InPosM den pos w ∧ NSem den lit w := by
+theorem inter_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSound E K V den Safe)
+    {S : List (Term × Term)} (hS : Safe S) {pos lit : Term} (hp : MapPosV E pos) (hl : MapLitV E lit) :
+    ((∀ m, K + 2 ≤ m → Elixir.Module.Types.Descr.«map_line_intersection/3» (D m) pos lit (.map S) =
+        .ok (.atom "empty")) ∧ ∀ w, InPosM den pos w → ¬NSem den lit w) ∨
+    ∃ pos', (∀ m, K + 2 ≤ m → Elixir.Module.Types.Descr.«map_line_intersection/3» (D m) pos lit (.map S) =
+        .ok pos') ∧ MapPosV E pos' ∧ ∀ w, InPosM den pos' w ↔ InPosM den pos w ∧ NSem den lit w := by
   obtain ⟨tag, l, rfl, gt, sl⟩ := hp
   obtain ⟨k, ntag, nl, rfl, gn, snl⟩ := hl
-  rcases literal_val ops dops esem (Kf := K + 1) (show K + 1 + 1 ≤ m by omega) (by omega) (bare_ifun ops dops esem) hS gt gn sl snl with
+  rcases literal_valIU ops dops esem (fun n => K + 1 ≤ n) (fun n => n) (fun _ h => by omega) id id ops.term ops.none
+    (bare_ifunU (c := 0) ops esem) (bare_ifunU (c := 1) ops esem) ops.bi hS gt gn sl snl with
     ⟨tR, l', run, gR, sl', sem⟩ | ⟨disj, run⟩
   · right
-    refine ⟨_, ?_, ⟨tR, l', rfl, gR, sl'⟩, fun w => ?_⟩
-    · unfold Elixir.Module.Types.Descr.«map_line_intersection/3»
+    refine ⟨_, fun m hm => ?_, ⟨tR, l', rfl, gR, sl'⟩, fun w => ?_⟩
+    · obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
+      have run := run n (by omega)
+      unfold Elixir.Module.Types.Descr.«map_line_intersection/3»
       simp [Lynx.Except.tryWith, bareIntersection] at run ⊢
       simp [run]
     · rw [inPosM_iff, inPosM_iff, nsem_lit]; exact sem w
   · left
-    refine ⟨?_, fun w hw hn => disj w ⟨inPosM_iff.mp hw, nsem_lit.mp hn⟩⟩
+    refine ⟨fun m hm => ?_, fun w hw hn => disj w ⟨inPosM_iff.mp hw, nsem_lit.mp hn⟩⟩
+    obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
+    have run := run n (by omega)
     unfold Elixir.Module.Types.Descr.«map_line_intersection/3»
     simp [Lynx.Except.tryWith, bareIntersection] at run ⊢
     simp [run, Lynx.Exception.classTerm, Lynx.Exception.reason]
@@ -1543,7 +1559,7 @@ theorem map_bdd_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSemS E 
   · intro ok k x y okl okLit pos negs hp lits g
     have hl := okLit _ okl
     rw [lines_leaf, line_inter_map]
-    rcases inter_val ops dops esem.toElemSem.sound (m := m) (by omega) hS hp hl with ⟨empty, -⟩ | ⟨pos', run, hp', sem'⟩
+    rcases (inter_val ops dops esem.toElemSem.sound hS hp hl).imp (And.imp_left fun e => e m (by omega)) (Exists.imp fun _ => And.imp_left fun r => r m (by omega)) with ⟨empty, -⟩ | ⟨pos', run, hp', sem'⟩
     · simp [empty]
     obtain ⟨tag, l, rfl, gt, sl⟩ := hp'
     simp [run, line_empty_map]
@@ -1580,7 +1596,7 @@ theorem map_bdd_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSemS E 
     obtain ⟨tag, l, rfl, gt, sl⟩ := hp
     rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
     simp only [line_inter_map]
-    rcases inter_val ops dops esem.toElemSem.sound (m := m) (by omega) hS ⟨tag, l, rfl, gt, sl⟩ hl with ⟨empty, -⟩ | ⟨pos2, run, hp2, sem2⟩
+    rcases (inter_val ops dops esem.toElemSem.sound hS ⟨tag, l, rfl, gt, sl⟩ hl).imp (And.imp_left fun e => e m (by omega)) (Exists.imp fun _ => And.imp_left fun r => r m (by omega)) with ⟨empty, -⟩ | ⟨pos2, run, hp2, sem2⟩
     · simp [empty, dPart, uPart, Lynx.Except.andAlso]
     have cRes := ic okLit' pos2 negs hp2 lits fun w hw nn => by
       obtain ⟨hpos, hlit⟩ := (sem2 w).mp hw
@@ -6686,7 +6702,7 @@ theorem map_bdd_sound (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSound
     exfalso
     have hlit := valM_lit ops dops esem.toElemSound hl e
     rw [lines_leaf, line_inter_map] at run
-    rcases inter_val ops dops esem.toElemSound (m := m) (by omega) hS hp hl with ⟨empty, disj⟩ | ⟨pos', r', hp', sem'⟩
+    rcases (inter_val ops dops esem.toElemSound hS hp hl).imp (And.imp_left fun e => e m (by omega)) (Exists.imp fun _ => And.imp_left fun r => r m (by omega)) with ⟨empty, disj⟩ | ⟨pos', r', hp', sem'⟩
     · exact disj w hw hlit
     obtain ⟨tag, l, rfl, gt, sl⟩ := hp'
     simp [r', line_empty_map] at run
@@ -6700,7 +6716,7 @@ theorem map_bdd_sound (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSound
     obtain ⟨tag, l, rfl, gt, sl⟩ := hp
     rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def] at run
     simp only [line_inter_map] at run
-    rcases inter_val ops dops esem.toElemSound (m := m) (by omega) hS hp₀ hl with ⟨empty, disj⟩ | ⟨pos2, r2, hp2, sem2⟩
+    rcases (inter_val ops dops esem.toElemSound hS hp₀ hl).imp (And.imp_left fun e => e m (by omega)) (Exists.imp fun _ => And.imp_left fun r => r m (by omega)) with ⟨empty, disj⟩ | ⟨pos2, r2, hp2, sem2⟩
     · simp only [empty, Lynx.Except.andAlso_eq_true, Lynx.Except.ok_bind] at run
       obtain ⟨⟨rd, -⟩, ru⟩ := run
       have nl : valM E den w lit = Bool.false := by
@@ -7259,7 +7275,7 @@ theorem map_walk_exact {C : Term → Prop} {Safe : List (Term × Term) → Prop}
           ∀ w : MW V, True → (InPosM den p' w ↔ InPosM den p w ∧ NSem den t w) := by
     intro p t hp ht
     rw [line_inter_map]
-    rcases inter_val ops dops esem.toElemSem.sound (m := m) (by omega) hS hp ht with ⟨run, none⟩ | ⟨p', run, hp', sem'⟩
+    rcases (inter_val ops dops esem.toElemSem.sound hS hp ht).imp (And.imp_left fun e => e m (by omega)) (Exists.imp fun _ => And.imp_left fun r => r m (by omega)) with ⟨run, none⟩ | ⟨p', run, hp', sem'⟩
     · exact Or.inl ⟨run, fun w _ => none w⟩
     · refine Or.inr ⟨p', hp', ?_, run, fun w _ => sem' w⟩
       obtain ⟨tag, l, rfl, -⟩ := hp'

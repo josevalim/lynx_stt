@@ -1,7 +1,7 @@
 module
 
 public import Erlang.program
-public import RecGroupDPutUE
+public import RecGroupDPutE
 public import RecGroupPutFetch
 public import RecGroupDPutLaws
 
@@ -11,7 +11,7 @@ namespace Elixir.STTDescrProofsTest.Nest
 open Lynx Lynx.Term BddProofs
 
 /-! Laws reading the results of `map_put/3` at any static key type, for any recursive node. The put is fixed at every
-call depth from a bound on (`g_dputSPK`), so a second deep invariant covers its result, a map type of the group of a
+call depth from a bound on (`g_dputS`), so a second deep invariant covers its result, a map type of the group of a
 larger depth where `map_get/2` runs (`g_get`). -/
 
 theorem putSem_denPK {V : Type} {den₁ den₂ : Term → V → Prop} {M : MW V → Prop} {rs ds : List Term} {neg v : Term}
@@ -70,8 +70,8 @@ theorem g_dput_setupPK {node : Term} (cn : Canonical node) (rn : «recursive_nod
   obtain ⟨M₀, hM₀⟩ := dput_bound X rs.length
   obtain ⟨K', Kp', Kl', Kb', Fn', Ty', Tp', F', sp₀, sp₀', up₀, tr₀, mapC₀, mono₀, fT₀, fN₀, inF₀, sub₀, ops₀, lift₀,
     obT₀⟩ := lev₀ (n + 1 + 1) M₀
-  obtain ⟨res₀, rr, ⟨rfl, -⟩ | ⟨Y', b₀, rfl, -, -, -, pY₀⟩⟩ := g_dputSPK pl₀ sp₀ sp₀' up₀ tr₀ mapC₀ mono₀ inF₀ sub₀ ops₀
-    lift₀ obT₀ fT₀ fN₀ tT₀ sD tV₀ sV ok nr na hM₀ (fun m hm => rk' m (by omega))
+  obtain ⟨res₀, rr, ⟨rfl, -⟩ | ⟨Y', b₀, rfl, -, -, -, pY₀⟩⟩ := g_dputS pl₀ sp₀ sp₀' up₀ tr₀ mapC₀ mono₀ inF₀ sub₀ ops₀
+    lift₀ obT₀ fT₀ fN₀ tT₀ sD tV₀ sV ok nr na hM₀ (Nat.le_refl _) (fun m hm => rk' m (by omega))
   · exact ⟨_, rs, neg, ds, ok, nr, fun m hm => rk' m (by omega), Or.inl fun m hm => rr m hm⟩
   obtain ⟨Y₀, rfl⟩ : ∃ Y₀, Y' = .map Y₀ := by
     rcases pY₀ with ⟨rfl, -⟩ | ⟨r, rfl, -⟩
@@ -87,9 +87,11 @@ theorem g_dput_setupPK {node : Term} (cn : Canonical node) (rn : «recursive_nod
     lev (n + 1 + 1) M
   obtain ⟨res, run, ⟨rfl, -⟩ | ⟨Y, b, rfl, onlyX, hb, fb, pY⟩⟩ := g_dputS pl sp sp' up tr mapC mono inF sub ops lift obT
     fT fN tX sD tV sV ok nr na hM
-    (m := K₀' + 1 + (K₀' + K₀' + 3 + Kp' + Kl' + K' + Kb' + 10) + (K₁ + K₁ + 3 + Kp + Kl + K + Kb + 10)) (by omega)
-    (rk' _ (by omega))
-  · rw [rr _ (by omega)] at run; cases run
+    (B := K₀' + 1 + (K₀' + K₀' + 3 + Kp' + Kl' + K' + Kb' + 10) + (K₁ + K₁ + 3 + Kp + Kl + K + Kb + 10)) (by omega)
+    (fun m hm => rk' m (by omega))
+  · have run := run _ (Nat.le_refl _)
+    rw [rr _ (by omega)] at run; cases run
+  have run := run _ (Nat.le_refl _)
   have eY := Except.ok.inj ((rr _ (by omega)).symm.trans run)
   cases eY
   -- The put is a type of the group of depth `J + 1`, and the classes meet in a class above them at depth `J`.

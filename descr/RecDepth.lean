@@ -1954,7 +1954,7 @@ theorem map_walk_sound (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSoun
           ∀ w : MW V, True → (InPosM den p' w ↔ InPosM den p w ∧ NSem den t w) := by
     intro p t hp ht
     rw [line_inter_map]
-    rcases inter_val ops dops esem.toElemSound (m := m) (by omega) hS hp ht with ⟨run, none⟩ | ⟨p', run, hp', sem'⟩
+    rcases (inter_val ops dops esem.toElemSound hS hp ht).imp (And.imp_left fun e => e m (by omega)) (Exists.imp fun _ => And.imp_left fun r => r m (by omega)) with ⟨run, none⟩ | ⟨p', run, hp', sem'⟩
     · exact Or.inl ⟨run, fun w _ => none w⟩
     · refine Or.inr ⟨p', hp', ?_, run, fun w _ => sem' w⟩
       obtain ⟨tag, l, rfl, -⟩ := hp'

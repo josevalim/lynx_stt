@@ -210,8 +210,9 @@ theorem dnf_lit_map (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E K
     ∃ lines : List Term, Elixir.Module.Types.Descr.«map_bdd_to_dnf_remove_empty/1» (D m) r =
         .ok (Term.list lines) ∧ (∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w) ∧
       ∀ w, eval (valM E den w) r = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := by
-  obtain ⟨all, run, tl, sl⟩ := dnf_map (den := den) ops dops sem.toElemSem (m := m) (by omega) hS wr (fun t h => h) []
+  obtain ⟨all, run, tl, sl⟩ := dnf_map (den := den) ops dops sem.toElemSem hS wr (fun t h => h) []
     (.tuple #[.atom "open", .nil]) [] ⟨.atom "open", [], rfl, Or.inl rfl, by simp [FieldsV]⟩ (by simp)
+  have run := run m (by omega)
   have keeps : ∀ L ∈ all, ∃ keep : Bool, (∀ m acc, K + 4 ≤ m →
       (D m).pure (.function false "Elixir.Module.Types.Descr" "-map_bdd_to_dnf_remove_empty/1-fun-0-" 2 #[]) #[L, acc] =
         .ok (if keep then .cons L acc else acc)) ∧ (keep = Bool.true ↔ ∃ w, InMLine den L w) :=

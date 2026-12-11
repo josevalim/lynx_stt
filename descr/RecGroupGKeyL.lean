@@ -90,9 +90,9 @@ theorem g_dupdGP {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.atom "
     rw [sub2_eq, g_sub3T sp (subB ha) (subB hb) (by omega), bp_true.mpr (show TSub Nd Ty a b from incl)]
     rfl
   have sv' : v = .atom "term" ∨ ∃ Z, v = .map Z := sv.imp id fun ⟨Z, e, _⟩ => ⟨Z, e⟩
-  obtain ⟨res, run, h⟩ := dput_update_staticPK ob' esem jops jsem (Ty := Ty)
+  obtain ⟨res, run, h⟩ := dput_update_staticL ob' esem jops jsem (Ty := Ty)
     (P := fun Ms w => PutSem (TDen Nd Ty) Ms rs neg ds v w) hNa (v := v) hb fb
-    (fun lines hl hne hc hneg => dnf_putPK ob' mz obT' mono sub fT fN opsA inB subcB cv b lines hl
+    (fun lines hl hne hc hneg => dnf_put ob' mz obT' mono sub fT fN opsA inB subcB cv b lines hl
       hne hv sv' ok nr hneg (Nat.le_trans (dputLvl_le (fun Ln mL => (hl Ln mL).1) hc rs) hMb))
   have cvb : (fun u => denMF (TDA Nd L N n) (TDen Nd Ty) b u = Bool.true) =
       (fun u => denMF Ty (TDen Nd Ty) b u = Bool.true) := funext fun u => by rw [cv fb u]
@@ -1208,7 +1208,7 @@ theorem negreq_finGK {v : Term} (hv : B v) (lines : List Term) (hl : ∀ L ∈ l
           UnionS den (fun u => ∃ L ∈ lines, InMLine den L u) (fun a => a ∈ A) v w ∨ S w) := by
   have fty : ∀ {j : Nat} {c : Term}, MField (F j) c → MField Ty c := fun h =>
     OField.mono (fun _ h => MLit.mono (fun _ h => sub h) h) h
-  obtain ⟨bs, rbs, fbs, lbs, sbs⟩ := union_namedPK ob mz obT mono inB (fun h => sub (inB h)) sub
+  obtain ⟨bs, rbs, fbs, lbs, sbs⟩ := union_named ob mz obT mono inB (fun h => sub (inB h)) sub
     (fun S i hi => (ops S i hi).toU) cv hv lines hl (by omega) A oc.toList Bool.true
   have lo : (bs ++ oc.toList).length ≤ A.length + 1 := by
     cases oc <;> simp <;> omega
@@ -1358,7 +1358,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
   by_cases full : FullDs ds
   · have hL : Ks.length = 12 := lenKs.mpr full
     have hL' : ((Ks.length : Int) = 12) := by omega
-    obtain ⟨NK, oR, hRb, akNK, lnNK, orNK⟩ := box_runAllPK ob mz obT mono sub fT fN ops inB lines bdd hl hne hv vne ks
+    obtain ⟨NK, oR, hRb, akNK, lnNK, orNK⟩ := box_runAll ob mz obT mono sub fT fN ops inB lines bdd hl hne hv vne ks
       AK Ks subKs aK hL (by unfold negLvl at hM'; omega)
     have bridge : ∀ w, (BoxSynD den lines ks NK Ks v w ∧ w ≠ wNone) ↔
         NegSem den (fun u => ∃ L ∈ lines, InMLine den L u) (setStrs N) ds v w := fun w => by
@@ -1375,7 +1375,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
       simp [hL', rR, Erlang.erlang.«element/2»]
       cases oR with
       | none =>
-        obtain rfl := mapsD_nonePK MM lU
+        obtain rfl := mapsD_none MM lU
         simp only [Option.toList, List.append_nil] at rbs rr
         simp [Term.list] at rbs rr ⊢
         simp [rbs, runs, rr]
@@ -1400,7 +1400,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
     have hL' : ¬((Ks.length : Int) = 12) := by omega
     let Ws := Ks.filter (· ≠ "atom")
     have mWs : ∀ s, s ∈ Ws ↔ s ∈ Ks ∧ s ≠ "atom" := fun s => by simp [Ws]
-    obtain ⟨NK, res, rres, akNK, lnNK, orNK, hres⟩ := box_runDPK ob mz obT mono sub fT fN ops inB lines bdd hl hne hv sv
+    obtain ⟨NK, res, rres, akNK, lnNK, orNK, hres⟩ := box_runD ob mz obT mono sub fT fN ops inB lines bdd hl hne hv sv
       vne ks AK ["atom"] (by simp [domainKinds]) (by simp) (by simp) (by unfold negLvl at hM'; omega)
     obtain ⟨R₁, rfl, m₁⟩ := mapsD_box hres
     -- The box at atoms is the box updating no other kind.
@@ -1434,7 +1434,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
         generalize hoc : mapLookup R₁ (.atom "map") = oc at rbs rr
         cases oc with
         | none =>
-          obtain rfl := mapsD_nonePK m₁ hoc
+          obtain rfl := mapsD_none m₁ hoc
           simp only [Option.toList, List.append_nil] at rbs rr
           simp [Term.list] at rbs rr ⊢
           simp [rbs, runs, rr]
@@ -1457,7 +1457,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
             · rfl
     · have hD' : ∀ d ∈ Ws, d ∈ domainKinds := fun d md => subKs d ((mWs d).mp md).1
       have hA' : "atom" ∉ Ws := fun m => ((mWs _).mp m).2 rfl
-      obtain ⟨oW, hW⟩ := widen_runPK obT mono sub fT fN ops inB ob subcB hv vne Ws hA' hD' wn lines
+      obtain ⟨oW, hW⟩ := widen_run obT mono sub fT fN ops inB ob subcB hv vne Ws hA' hD' wn lines
         (fun L mL => (hl L mL).1) (by unfold negLvl at hM'; omega)
       have j₁ : ∀ x, mapLookup R₁ (.atom "map") = some x →
           MField (F (boxLvl lines + mapClimb 1 1 + wlev lines)) x := fun x e =>
@@ -1465,7 +1465,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
       have j₂ : ∀ y, oW = some y → MField (F (boxLvl lines + mapClimb 1 1 + wlev lines)) y := fun y e => by
         obtain ⟨R, -, mR, lR⟩ := hW K (Nat.le_refl _)
         exact (mR.mono fun h => lvl_le mono (by omega) h).2.1 y (lR.trans e)
-      obtain ⟨oU, hU⟩ := mapsD_unionPK obT mono sub ops (j := boxLvl lines + mapClimb 1 1 + wlev lines)
+      obtain ⟨oU, hU⟩ := mapsD_unionU obT mono sub ops (j := boxLvl lines + mapClimb 1 1 + wlev lines)
         (by unfold negLvl at hM'; omega) _ oW j₁ j₂
       have wsCmp : Term.compare ((Term.list (Ws.map Term.atom)).fuel .nil) (Term.list (Ws.map Term.atom)) .nil ≠ .eq := by
         cases h : Ws with
@@ -1516,7 +1516,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
         simp [wsCmp, rW, rU]
         cases oU with
         | none =>
-          obtain rfl := mapsD_nonePK MM lU
+          obtain rfl := mapsD_none MM lU
           simp only [Option.toList, List.append_nil] at rbs rr
           simp [Term.list] at rbs rr ⊢
           simp [rbs, runs, rr]
@@ -1678,9 +1678,9 @@ theorem negreq_static_dnf_emptyGK (bdd : Term) (lines : List Term)
         split
         · exact absurd rfl bot
         · rfl
-    · obtain ⟨oW, hW⟩ := widen_run_emptyPK obT mono sub fT fN ops inB hv nv Ws lines
+    · obtain ⟨oW, hW⟩ := widen_run_empty obT mono sub fT fN ops inB hv nv Ws lines
         (fun L mL => (hl L mL).1) (by unfold negLvl at hM'; omega)
-      obtain ⟨oU, hU⟩ := mapsD_unionPK obT mono sub ops (j := wlev lines) (by unfold negLvl at hM'; omega) none oW
+      obtain ⟨oU, hU⟩ := mapsD_unionU obT mono sub ops (j := wlev lines) (by unfold negLvl at hM'; omega) none oW
         (fun x e => by cases e) (fun y e => by
           obtain ⟨R, -, mR, lR⟩ := hW K (Nat.le_refl _)
           exact mR.2.1 y (lR.trans e))
@@ -1715,7 +1715,7 @@ theorem negreq_static_dnf_emptyGK (bdd : Term) (lines : List Term)
       simp [wsCmp, rW, rU]
       cases oU with
       | none =>
-        obtain rfl := mapsD_nonePK MM lU
+        obtain rfl := mapsD_none MM lU
         simp only [Option.toList, List.append_nil] at rbs rr
         simp [Term.list] at rbs rr ⊢
         simp [rbs, runs, rr]
@@ -1807,7 +1807,7 @@ theorem gdnf_split {rs : List Term} {neg : Term} {ds : List Term} (ok : SplitOk 
     (nr : ∀ N, neg = .map N → rs = []) :
     GDnf (splitT rs neg ds) neg rs.length (fun den M v w => PutSem den M rs neg ds v w) :=
   ⟨fun ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hne _ hv sv hneg hM =>
-    dnf_putPK ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hne hv sv ok nr hneg
+    dnf_put ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hne hv sv ok nr hneg
       (by unfold dputLvl; exact hM)⟩
 
 /-- Splits without a negated set put their optional atoms as required ones. -/
@@ -2362,7 +2362,7 @@ theorem g_dupdGK {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.atom "
     rw [sub2_eq, g_sub3T sp (subB ha) (subB hb) (by omega), bp_true.mpr (show TSub Nd Ty a b from incl)]
     rfl
   have sv' : v = .atom "term" ∨ ∃ Z, v = .map Z := sv.imp id fun ⟨Z, e, _⟩ => ⟨Z, e⟩
-  obtain ⟨res, run, h⟩ := dput_update_staticPK ob' esem jops jsem (Ty := Ty) (s := s)
+  obtain ⟨res, run, h⟩ := dput_update_staticL ob' esem jops jsem (Ty := Ty) (s := s)
     (P := fun Ms w => P (TDen Nd Ty) Ms v w) hNa (v := v) hb fb
     (fun lines hl hne hc hneg => hP.run ob' mz obT' mono sub fT fN opsA inB subcB cv b lines hl
       hne hv sv' hneg (by

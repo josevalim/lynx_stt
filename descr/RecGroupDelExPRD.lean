@@ -184,7 +184,7 @@ theorem usort_swapPR (A B : List Term) (hA : ∀ x ∈ A ++ B, ∃ s, x = .atom 
   obtain ⟨R₁, r₁, s₁, m₁⟩ := usort_atoms (A ++ B) hA
   obtain ⟨R₂, r₂, s₂, m₂⟩ := usort_atoms (B ++ A) (fun x m => hA x (by
     simp only [List.mem_append] at m ⊢; exact m.symm))
-  rw [r₁, r₂, sak_uniqPK s₁ s₂ (fun x => by rw [m₁, m₂]; simp only [List.mem_append]; exact Or.comm)]
+  rw [r₁, r₂, sak_uniq s₁ s₂ (fun x => by rw [m₁, m₂]; simp only [List.mem_append]; exact Or.comm)]
 
 theorem eqnilPR (l : List Term) : Term.equal ((Term.list l).fuel .nil) (Term.list l) .nil = l.isEmpty := by
   cases l with

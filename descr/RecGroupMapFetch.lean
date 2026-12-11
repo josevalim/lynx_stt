@@ -64,7 +64,8 @@ theorem mstatic_fetchL (esem : ElemSemS B K V den (fun S => S = [])) (jops : Ele
       rcases fb with ⟨k, rfl⟩ | wb
       · exact absurd ⟨_, _, _, rfl⟩ three
       · exact wb
-    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl (m := n + 3) (by omega) wb
+    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl wb
+    have rl := rl (n + 3) (by omega)
     have inBd : ∀ w, denMF B den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := fun w => by
       rw [denMF_bdd wb]; exact sl w
     cases lines with
@@ -81,7 +82,8 @@ theorem mstatic_fetchL (esem : ElemSemS B K V den (fun S => S = [])) (jops : Ele
         · simpa using (inBd w).mp h
     | cons L rest =>
       have cost := (dnf_neg_map_fcost (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl (m := n + 3) (by omega) wb rl).1
-      obtain ⟨F', rF, hF, sF⟩ := mdnf_fetch ob mz mono inB ops resp hn a (L :: rest) hl (by omega)
+      obtain ⟨F', rF, hF, sF⟩ := mdnf_fetch ob mz mono inB ops resp a (L :: rest) hl (by omega)
+      have rF := rF n hn
       obtain ⟨w₀, h₀⟩ := (hl L List.mem_cons_self).2
       refine ⟨F', ?_, Or.inr ⟨fv_lvl mono (by omega) hF, ⟨w₀, (inBd w₀).mpr ⟨L, List.mem_cons_self, h₀⟩⟩, fun o => ?_⟩⟩
       · unfold Elixir.Module.Types.Descr.«map_fetch_key_static/3»

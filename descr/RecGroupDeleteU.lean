@@ -13,57 +13,6 @@ bound on: the optimized operations are uniform in the call depth (`OptAt.opt_*U`
 chains give one result for all depths. A second deep invariant can then cover the results (laws fetching from them or
 operating on them again). Booleans the walks compute are uniform for free (`bool_unif`): their meaning fixes them. -/
 
-/-- A Boolean computed at every call depth from `K` on, whose meaning is fixed, is the same at all of them. -/
-theorem bool_unif {K : Nat} {f : Nat → Except Exception Term} {P : Prop}
-    (h : ∀ n, K ≤ n → ∃ s : Bool, f n = .ok (boolAtom s) ∧ (s = Bool.true ↔ P)) :
-    ∃ s : Bool, (s = Bool.true ↔ P) ∧ ∀ n, K ≤ n → f n = .ok (boolAtom s) := by
-  classical
-  refine ⟨decide P, by simp, fun n hn => ?_⟩
-  obtain ⟨s, hs, ps⟩ := h n hn
-  have : s = decide P := by
-    cases s
-    · have : ¬P := fun p => by cases ps.mpr p
-      simp [this]
-    · simp [ps.mp rfl]
-  rw [hs, this]
-
-theorem foldl1_rel_atBU {K : Nat} (f : Term) (R : List Term → Term → Prop) (l : List Term)
-    (step : ∀ pre x a, (∃ rest, pre ++ x :: rest = l) → R pre a → ∃ a', R (pre ++ [x]) a' ∧
-      ∀ m, K ≤ m → (D m).pure f #[x, a] = .ok a') :
-    ∀ (rest pre : List Term) acc, pre ++ rest = l → R pre acc →
-      ∃ r, R (pre ++ rest) r ∧ ∀ m, K ≤ m → Erlang.lists.«foldl_1/3» (D m) f acc (Term.list rest) = .ok r := by
-  intro rest
-  induction rest with
-  | nil => intro pre acc _ h; exact ⟨acc, by simpa using h, fun m _ => by simp [Erlang.lists.«foldl_1/3»]⟩
-  | cons x xs ih =>
-    intro pre acc e h
-    obtain ⟨a', h', run⟩ := step pre x acc ⟨xs, e⟩ h
-    obtain ⟨r, hr, rest⟩ := ih (pre ++ [x]) a' (by simpa using e) h'
-    refine ⟨r, by simpa using hr, fun m hm => ?_⟩
-    have rest := rest m hm
-    rw [Erlang.lists.«foldl_1/3».eq_def]
-    simp only at rest ⊢
-    simp only [run m hm, Lynx.Except.ok_bind]
-    exact rest
-
-/-- Folds whose steps keep a relation between the elements folded so far and the accumulator, knowing the elements
-still to fold, with the same steps at every call depth from `K`. -/
-theorem foldl_rel_atBU {K : Nat} (mo nm : String) (caps : Array Term) (R : List Term → Term → Prop) (l : List Term)
-    (step : ∀ pre x a, (∃ rest, pre ++ x :: rest = l) → R pre a → ∃ a', R (pre ++ [x]) a' ∧
-      ∀ m, K ≤ m → (D m).pure (.function false mo nm 2 caps) #[x, a] = .ok a') (acc : Term) (h : R [] acc) :
-    ∃ r, R l r ∧ ∀ m, K ≤ m → Erlang.lists.«foldl/3» (D m) (.function false mo nm 2 caps) acc (Term.list l) = .ok r := by
-  obtain ⟨r, hr, run⟩ := foldl1_rel_atBU (.function false mo nm 2 caps) R l step l [] acc (by simp) h
-  refine ⟨r, by simpa using hr, fun m hm => ?_⟩
-  have run := run m hm
-  cases l with
-  | nil =>
-    have e : acc = r := by simpa [Term.list, Erlang.lists.«foldl_1/3», pure, Except.pure] using run
-    subst e
-    simp [Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2»]
-  | cons x xs =>
-    rw [Erlang.lists.«foldl_1/3».eq_def] at run
-    simpa [Erlang.lists.«foldl/3», Lynx.Except.guard, Erlang.erlang.«is_function/2», Term.list] using run
-
 /-! The projections of tuple lines at an index, uniform in the call depth. -/
 
 section
@@ -378,9 +327,8 @@ include ob mono inB ops emp
 /-- `tuple_pair_projection_keeps_full_snd?/2`, the same at every call depth from `K` on. -/
 theorem keeps_sndLU (P : List Term) (hP : ∀ p ∈ P, PairOk B p) (hPM : P.length + 1 ≤ M)
     {value : Term} (hv : F 0 value) : ∃ s : Bool,
-      (s = Bool.true ↔ ∃ y, den value y ∧ ∀ p ∈ P, ∀ f nb, p = .tuple #[f, nb] → ¬den f y) ∧
-      ∀ n, K ≤ n → Elixir.Module.Types.Descr.«tuple_pair_projection_keeps_full_snd?/2» (D (n + 1)) (Term.list P) value =
-        .ok (boolAtom s) :=
+      (∀ n, K ≤ n → Elixir.Module.Types.Descr.«tuple_pair_projection_keeps_full_snd?/2» (D (n + 1)) (Term.list P) value =
+        .ok (boolAtom s)) ∧ (s = Bool.true ↔ ∃ y, den value y ∧ ∀ p ∈ P, ∀ f nb, p = .tuple #[f, nb] → ¬den f y) :=
   bool_unif (f := fun n => Elixir.Module.Types.Descr.«tuple_pair_projection_keeps_full_snd?/2» (D (n + 1))
     (Term.list P) value) fun _n hn => keeps_sndL ob mono inB ops emp hn P hP hPM hv
 
@@ -461,7 +409,7 @@ theorem delete_stepLU (i : Nat) {L : Term} (hL : TLine B L)
     simp only [List.length_cons] at lenP hLM hjU ⊢
     have p2 : 2 ^ P.length ≤ 2 ^ (negs.length + 1) := Nat.pow_le_pow_right (by omega) lenP
     have p1 := Nat.two_pow_pos P.length
-    obtain ⟨s, ss, rs⟩ := keeps_sndLU ob mono inB ops emp P okP (by omega) (inB hv)
+    obtain ⟨s, rs, ss⟩ := keeps_sndLU ob mono inB ops emp P okP (by omega) (inB hv)
     have line : ∀ v₁ y v₂, List.length v₁ = i → (InLine den (.tuple #[.atom tag, Term.list l, Term.list (N :: negs)])
         (v₁ ++ y :: v₂) ↔ (den value y ∧ denTF B den rest (v₁ ++ v₂) = Bool.true) ∧
           ¬∃ p ∈ P, PairIn B den p y (v₁ ++ v₂)) := by

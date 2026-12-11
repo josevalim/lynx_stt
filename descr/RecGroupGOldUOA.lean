@@ -88,7 +88,8 @@ theorem dnf_val_gUO {n : Nat} (hn : K + 4 ≤ n) (fld : Term) (md : String)
       #[Term.list lines, Term.list (R2.map Term.atom ++ Os.map Term.atom), Term.list (rk.map Term.atom)]) #[] = .ok (boolAtom c) := by
     rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_static_dnf/6-fun-0-/0».pure]
     simpa [Elixir.Module.Types.Descr.«-map_update_static_dnf/6-fun-0-/3», append_list] using hc'
-  obtain ⟨f₁, val₁, mis₁, T₁, r₁, hT₁, sT₁, -, mD₁⟩ := upd_domainsU ob obT mono inB sub ops (n := n + 2) (by omega)
+  obtain ⟨f₁, val₁, mis₁, T₁, r₁, hT₁, sT₁, -, mD₁⟩ := upd_domains obT mono sub (F := F) (fun g s => inB (tagType_value ob.mopsE g s)) (inB ob.none)
+    (fun i hi => ops [] i hi) (n := n + 2) (by omega)
     lines (fun L mL => (hl L mL).1) _ ⟨c, hcb⟩ Ds (lvl_le mono (Nat.zero_le cl) (inB ob.none)) hlc (by omega)
   obtain ⟨errs, rE⟩ := domain_errors_ok (n + 5) mis₁ fun d md => by
     obtain ⟨s, ms, rfl⟩ := mD₁ d md; exact ⟨s, hDs s ms, rfl⟩
@@ -97,7 +98,8 @@ theorem dnf_val_gUO {n : Nat} (hn : K + 4 ≤ n) (fld : Term) (md : String)
         "-map_update_static_dnf/6-fun-0-" 0 #[Term.list lines, Term.list (R2.map Term.atom ++ Os.map Term.atom),
           Term.list (rk.map Term.atom)]) =
       .ok (.tuple #[boolAtom f₁, Term.list val₁, Term.list mis₁, T₁]) := r₁
-  obtain ⟨f₂, val₂, mis₂, T₂, r₂, hT₂, sT₂, -, -⟩ := upd_domainsU ob obT mono inB sub ops (n := n + 2) (by omega)
+  obtain ⟨f₂, val₂, mis₂, T₂, r₂, hT₂, sT₂, -, -⟩ := upd_domains obT mono sub (F := F) (fun g s => inB (tagType_value ob.mopsE g s)) (inB ob.none)
+    (fun i hi => ops [] i hi) (n := n + 2) (by omega)
     lines (fun L mL => (hl L mL).1) _ ⟨c, hcb⟩ Do hT₁ (by omega) (by omega)
   have r₂' : Elixir.Module.Types.Descr.«map_update_get_domains/5» (D (n + 6)) (Term.list lines)
       (Term.list (Do.map Term.atom)) T₁ (.atom "true") (.function false "Elixir.Module.Types.Descr"
@@ -560,8 +562,8 @@ theorem gvf_staticUO (esem : ElemSemS B K V den (fun S => S = [])) (jops : ElemD
       rcases fb with ⟨k, rfl⟩ | wb
       · exact absurd ⟨_, _, _, rfl⟩ three
       · exact wb
-    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl
-      (m := n + 6) (by omega) wb
+    obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl wb
+    have rl := rl (n + 6) (by omega)
     have inBd : ∀ w, denMF B den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := fun w => by
       rw [denMF_bdd wb]; exact sl w
     cases lines with

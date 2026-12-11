@@ -305,11 +305,11 @@ theorem LC.opt_diff (ef : LC E E' Ty V den K) {a b : Term} (S : List (Term × Te
     Elixir.Module.Types.Descr.«opt_difference/3» (D m) a b (.map S) = .ok c ∧ ∀ v, den c v ↔ den a v ∧ ¬den b v :=
   (ef.opt S).opt_diff ha hb hm
 
-theorem field_empty_valB (ef : LB E Ty V den K) {m : Nat} (hm : K ≤ m) {f : Term} (hf : FieldValue E f) :
-    ∃ b : Bool, Elixir.Module.Types.Descr.«field_empty?/1» (D m) f = .ok (boolAtom b) ∧
+theorem field_empty_valB (ef : LB E Ty V den K) {f : Term} (hf : FieldValue E f) :
+    ∃ b : Bool, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«field_empty?/1» (D m) f = .ok (boolAtom b)) ∧
       (b = Bool.true ↔ ∀ o, ¬FieldSem den f o) := by
   obtain ⟨t, o, rfl, ht⟩ := hf
-  exact field_empty1_val ef.ob hm (ef.up ht) o
+  exact field_empty1_valU ef.ob (ef.up ht) o
 
 theorem OptBase.lb (ob : OptBase E V den K) : LB E E V den K := ⟨ob, id, ob.term, ob.none⟩
 theorem LEF.lb {tl : V → Prop} (ef : LEF E V den tl K) : LB E E V den K := ⟨ef.optBase, id, ef.term, ef.none⟩
@@ -3279,6 +3279,53 @@ theorem foldl_rel_at {m : Nat} (mo nm : String) (caps : Array Term) (R : List Te
     ∃ r, R l r ∧ Erlang.lists.«foldl/3» (D m) (.function false mo nm 2 caps) acc (Term.list l) = .ok r :=
   foldl_rel_atB mo nm caps R l (fun pre x a ⟨rest, e⟩ hr => step pre x a (by rw [← e]; simp) hr) acc h
 
+/-- Booleans exact for one proposition at every call depth from a bound are the same at all of them. -/
+theorem bool_unif {f : Nat → Except Exception Term} {K : Nat} {Q : Prop}
+    (h : ∀ m, K ≤ m → ∃ b : Bool, f m = .ok (boolAtom b) ∧ (b = Bool.true ↔ Q)) :
+    ∃ b : Bool, (∀ m, K ≤ m → f m = .ok (boolAtom b)) ∧ (b = Bool.true ↔ Q) := by
+  classical
+  refine ⟨decide Q, fun m hm => ?_, by simp⟩
+  obtain ⟨b, r, s⟩ := h m hm
+  rw [r]
+  cases b <;> by_cases q : Q <;> simp_all
+
+theorem foldl1_rel_atBU {K : Nat} (f : Term) (R : List Term → Term → Prop) (l : List Term)
+    (step : ∀ pre x a, (∃ rest, pre ++ x :: rest = l) → R pre a → ∃ a', R (pre ++ [x]) a' ∧
+      ∀ m, K ≤ m → (D m).pure f #[x, a] = .ok a') :
+    ∀ (rest pre : List Term) acc, pre ++ rest = l → R pre acc →
+      ∃ r, R (pre ++ rest) r ∧ ∀ m, K ≤ m → Erlang.lists.«foldl_1/3» (D m) f acc (Term.list rest) = .ok r := by
+  intro rest
+  induction rest with
+  | nil => intro pre acc _ h; exact ⟨acc, by simpa using h, fun m _ => by simp [Erlang.lists.«foldl_1/3»]⟩
+  | cons x xs ih =>
+    intro pre acc e h
+    obtain ⟨a', h', run⟩ := step pre x acc ⟨xs, e⟩ h
+    obtain ⟨r, hr, rest⟩ := ih (pre ++ [x]) a' (by simpa using e) h'
+    refine ⟨r, by simpa using hr, fun m hm => ?_⟩
+    have rest := rest m hm
+    rw [Erlang.lists.«foldl_1/3».eq_def]
+    simp only at rest ⊢
+    simp only [run m hm, Lynx.Except.ok_bind]
+    exact rest
+
+/-- Folds whose steps keep a relation between the elements folded so far and the accumulator, knowing the elements
+still to fold, with the same steps at every call depth from `K`. -/
+theorem foldl_rel_atBU {K : Nat} (mo nm : String) (caps : Array Term) (R : List Term → Term → Prop) (l : List Term)
+    (step : ∀ pre x a, (∃ rest, pre ++ x :: rest = l) → R pre a → ∃ a', R (pre ++ [x]) a' ∧
+      ∀ m, K ≤ m → (D m).pure (.function false mo nm 2 caps) #[x, a] = .ok a') (acc : Term) (h : R [] acc) :
+    ∃ r, R l r ∧ ∀ m, K ≤ m → Erlang.lists.«foldl/3» (D m) (.function false mo nm 2 caps) acc (Term.list l) = .ok r := by
+  obtain ⟨r, hr, run⟩ := foldl1_rel_atBU (.function false mo nm 2 caps) R l step l [] acc (by simp) h
+  refine ⟨r, by simpa using hr, fun m hm => ?_⟩
+  have run := run m hm
+  cases l with
+  | nil =>
+    have e : acc = r := by simpa [Term.list, Erlang.lists.«foldl_1/3», pure, Except.pure] using run
+    subst e
+    simp [Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2»]
+  | cons x xs =>
+    rw [Erlang.lists.«foldl_1/3».eq_def] at run
+    simpa [Erlang.lists.«foldl/3», Lynx.Except.guard, Erlang.erlang.«is_function/2», Term.list] using run
+
 theorem foldl1_lists_at {m : Nat} (f : Term) (h : Term → List Term) :
     ∀ l : List Term, (∀ x ∈ l, ∀ (A : List Term), (D m).pure f #[x, Term.list A] = .ok (Term.list (h x ++ A))) →
       ∀ A, Erlang.lists.«foldl_1/3» (D m) f (Term.list A) (Term.list l) =
@@ -3965,40 +4012,41 @@ theorem inMLine_iff {tag : Term} {l : List (Term × Term)} {negs : List Term} {w
   · intro h; exact ⟨tag, l, negs, rfl, h⟩
 
 /-- `map_bdd_to_dnf/5` lists the lines of a map BDD. -/
-theorem dnf_map (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E K V den Safe) {m : Nat} (hm : K + 2 ≤ m)
-    {S : List (Term × Term)} (hS : Safe S) {ok : Term → Prop} {r : Term} (wr : Bdd ok r) (okT : ∀ t, ok t → MapLitV E t) :
+theorem dnf_map (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E K V den Safe)
+    {S : List (Term × Term)} (hS : Safe S) {ok : Term → Prop} {r : Term} (wr : Bdd ok r)
+    (okT : ∀ t, ok t → MapLitV E t) :
     ∀ (acc : List Term) (pos : Term) (negs : List Term), MapPosV E pos → (∀ t ∈ negs, MapLitV E t) →
-      ∃ lines : List Term, Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6» (D m) (.atom "map") (Term.list acc) pos (Term.list negs) r (.map S) =
-          .ok (Term.list (lines ++ acc)) ∧ (∀ L ∈ lines, MLine E L) ∧
+      ∃ lines : List Term, (∀ m, K + 2 ≤ m → Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6» (D m) (.atom "map")
+          (Term.list acc) pos (Term.list negs) r (.map S) = .ok (Term.list (lines ++ acc))) ∧ (∀ L ∈ lines, MLine E L) ∧
         ∀ v, (∃ L ∈ lines, InMLine den L v) ↔
           (InPosM den pos v ∧ (∀ N ∈ negs, ¬NSem den N v) ∧ eval (valM E den v) r = Bool.true) := by
   refine Bdd.induction (P := fun ok r => (∀ t, ok t → MapLitV E t) →
     ∀ (acc : List Term) (pos : Term) (negs : List Term), MapPosV E pos → (∀ t ∈ negs, MapLitV E t) →
-      ∃ lines : List Term, Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6» (D m) (.atom "map") (Term.list acc) pos (Term.list negs) r (.map S) =
-          .ok (Term.list (lines ++ acc)) ∧ (∀ L ∈ lines, MLine E L) ∧
+      ∃ lines : List Term, (∀ m, K + 2 ≤ m → Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6» (D m) (.atom "map")
+          (Term.list acc) pos (Term.list negs) r (.map S) = .ok (Term.list (lines ++ acc))) ∧ (∀ L ∈ lines, MLine E L) ∧
         ∀ v, (∃ L ∈ lines, InMLine den L v) ↔
           (InPosM den pos v ∧ (∀ N ∈ negs, ¬NSem den N v) ∧ eval (valM E den v) r = Bool.true))
     ?_ ?_ ?_ ?_ ok r wr okT
   · intro ok _ acc pos negs hp lits
     obtain ⟨tag, l, rfl, gt, el⟩ := hp
-    refine ⟨[.tuple #[tag, fieldsTerm l, Term.list negs]], ?_, ?_, fun v => ?_⟩
+    refine ⟨[.tuple #[tag, fieldsTerm l, Term.list negs]], fun m _ => ?_, ?_, fun v => ?_⟩
     · rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]; simp [Term.list]
     · intro L mL; simp at mL; subst mL; exact ⟨tag, l, negs, rfl, gt, el, lits⟩
     · simp [inMLine_iff, inPosM_iff]
   · intro ok _ acc pos negs _ _
-    refine ⟨[], ?_, by simp, fun v => by simp⟩
+    refine ⟨[], fun m _ => ?_, by simp, fun v => by simp⟩
     rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]; simp
   · intro ok k x y okl okLit acc pos negs hp lits
     have hl := okLit _ okl
-    rcases inter_val ops dops sem.sound hm hS hp hl with ⟨empty, none⟩ | ⟨pos', run, hp', sem'⟩
-    · refine ⟨[], ?_, by simp, fun v => ?_⟩
-      · rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]; simp [line_inter_map, empty]
+    rcases inter_val ops dops sem.sound hS hp hl with ⟨empty, none⟩ | ⟨pos', run, hp', sem'⟩
+    · refine ⟨[], fun m hm => ?_, by simp, fun v => ?_⟩
+      · rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]; simp [line_inter_map, empty m hm]
       · simp only [List.not_mem_nil, false_and, exists_false, false_iff, not_and, eval_leaf]
         intro hv _ e
         exact none v hv ((valM_iff ops dops sem hl).mp e)
     obtain ⟨tag, l, rfl, gt, el⟩ := hp'
-    refine ⟨[.tuple #[tag, fieldsTerm l, Term.list negs]], ?_, ?_, fun v => ?_⟩
-    · rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]; simp [line_inter_map, run, Term.list]
+    refine ⟨[.tuple #[tag, fieldsTerm l, Term.list negs]], fun m hm => ?_, ?_, fun v => ?_⟩
+    · rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]; simp [line_inter_map, run m hm, Term.list]
     · intro L mL; simp at mL; subst mL; exact ⟨tag, l, negs, rfl, gt, el, lits⟩
     · simp only [List.mem_singleton, exists_eq_left, inMLine_iff, eval_leaf, valM_iff ops dops sem hl]
       rw [← inPosM_iff, sem' v]
@@ -4012,30 +4060,34 @@ theorem dnf_map (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSem E K V de
       · exact hl
       · exact lits t mt
     obtain ⟨Lc, runC, tc, sc⟩ : ∃ Lc,
-        ((Elixir.Module.Types.Descr.«map_line_intersection/3» (D m) pos lit (.map S) = .ok (.atom "empty") ∧ Lc = []) ∨
-          ∃ tag2 l2, Elixir.Module.Types.Descr.«map_line_intersection/3» (D m) pos lit (.map S) =
+        (((∀ m, K + 2 ≤ m → Elixir.Module.Types.Descr.«map_line_intersection/3» (D m) pos lit (.map S) =
+            .ok (.atom "empty")) ∧ Lc = []) ∨
+          ∃ tag2 l2, ∀ m, K + 2 ≤ m → Elixir.Module.Types.Descr.«map_line_intersection/3» (D m) pos lit (.map S) =
               .ok (.tuple #[tag2, fieldsTerm l2]) ∧
-            Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6» (D m) (.atom "map") (Term.list (Lu ++ acc)) (.tuple #[tag2, fieldsTerm l2]) (Term.list negs) c (.map S) = .ok (Term.list (Lc ++ (Lu ++ acc)))) ∧ (∀ L ∈ Lc, MLine E L) ∧
+            Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6» (D m) (.atom "map") (Term.list (Lu ++ acc))
+              (.tuple #[tag2, fieldsTerm l2]) (Term.list negs) c (.map S) = .ok (Term.list (Lc ++ (Lu ++ acc)))) ∧
+          (∀ L ∈ Lc, MLine E L) ∧
           ∀ v, (∃ L ∈ Lc, InMLine den L v) ↔
             (InPosM den pos v ∧ NSem den lit v ∧ (∀ N ∈ negs, ¬NSem den N v) ∧ eval (valM E den v) c = Bool.true) := by
-      rcases inter_val ops dops sem.sound hm hS hp hl with ⟨empty, none⟩ | ⟨pos2, run, hp2, sem2⟩
+      rcases inter_val ops dops sem.sound hS hp hl with ⟨empty, none⟩ | ⟨pos2, run, hp2, sem2⟩
       · exact ⟨[], Or.inl ⟨empty, rfl⟩, by simp, fun v => by
           simp only [List.not_mem_nil, false_and, exists_false, false_iff, not_and]
           exact fun hv hlit => absurd hlit (none v hv)⟩
       obtain ⟨Lc, rc, tc, sc⟩ := ic okLit' (Lu ++ acc) pos2 negs hp2 lits
       obtain ⟨tag2, l2, rfl, -⟩ := hp2
-      refine ⟨Lc, Or.inr ⟨tag2, l2, run, rc⟩, tc, fun v => ?_⟩
+      refine ⟨Lc, Or.inr ⟨tag2, l2, fun m hm => ⟨run m hm, rc m hm⟩⟩, tc, fun v => ?_⟩
       rw [sc v, sem2 v]
       exact ⟨fun ⟨⟨a, b⟩, c, d⟩ => ⟨a, b, c, d⟩, fun ⟨a, b, c, d⟩ => ⟨⟨a, b⟩, c, d⟩⟩
     obtain ⟨Ld, rd, td, sd⟩ := idd okLit' (Lc ++ (Lu ++ acc)) pos (lit :: negs) hp lits'
-    rw [list_cons] at rd
-    refine ⟨Ld ++ Lc ++ Lu, ?_, ?_, fun v => ?_⟩
-    · rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]
+    refine ⟨Ld ++ Lc ++ Lu, fun m hm => ?_, ?_, fun v => ?_⟩
+    · have rd := rd m hm
+      rw [list_cons] at rd
+      rw [Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6».eq_def]
       obtain ⟨tag, l, rfl, -⟩ := hp
-      rcases runC with ⟨e, rfl⟩ | ⟨tag2, l2, e, rc⟩
+      rcases runC with ⟨e, rfl⟩ | ⟨tag2, l2, e⟩
       · simp only [List.nil_append] at rd
-        simp [line_inter_map, ru, e, rd]
-      · simp [line_inter_map, ru, e, rc, rd]
+        simp [line_inter_map, ru m hm, e m hm, rd]
+      · simp [line_inter_map, ru m hm, (e m hm).1, (e m hm).2, rd]
     · intro L mL
       simp only [List.mem_append] at mL
       rcases mL with (mL | mL) | mL
@@ -4100,12 +4152,11 @@ theorem mline_keep (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E K 
 
 /-- `map_bdd_to_dnf_remove_empty/1` lists the non-empty lines of a map BDD. -/
 theorem dnf_neg_map (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E K V den Safe) (jops : ElemDisj E K)
-    (jsem : ElemDisjSem E K V den Safe) (hS : Safe []) {m : Nat}
-    (hm : K + 4 ≤ m) {r : Term} (wr : Bdd (MLit E) r) :
-    ∃ lines : List Term, Elixir.Module.Types.Descr.«map_bdd_to_dnf_remove_empty/1» (D m) r =
-        .ok (Term.list lines) ∧ (∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w) ∧
+    (jsem : ElemDisjSem E K V den Safe) (hS : Safe []) {r : Term} (wr : Bdd (MLit E) r) :
+    ∃ lines : List Term, (∀ m, K + 4 ≤ m → Elixir.Module.Types.Descr.«map_bdd_to_dnf_remove_empty/1» (D m) r =
+        .ok (Term.list lines)) ∧ (∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w) ∧
       ∀ w, eval (valM E den w) r = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := by
-  obtain ⟨all, run, tl, sl⟩ := dnf_map (den := den) ops dops sem.toElemSem (m := m) (by omega) hS wr (fun t h => h.1) []
+  obtain ⟨all, run, tl, sl⟩ := dnf_map (den := den) ops dops sem.toElemSem hS wr (fun t h => h.1) []
     (.tuple #[.atom "open", .nil]) [] ⟨.atom "open", [], rfl, Or.inl rfl, by simp [FieldsV]⟩ (by simp)
   have keeps : ∀ L ∈ all, ∃ keep : Bool, (∀ m acc, K + 4 ≤ m →
       (D m).pure (.function false "Elixir.Module.Types.Descr" "-map_bdd_to_dnf_remove_empty/1-fun-0-" 2 #[]) #[L, acc] =
@@ -4119,15 +4170,15 @@ theorem dnf_neg_map (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E K
     intro L mL
     simp only [keep, dite_eq_left mL]
     exact Classical.choose_spec (keeps L mL)
-  have fold := foldl_det (K := K + 4) "Elixir.Module.Types.Descr" "-map_bdd_to_dnf_remove_empty/1-fun-0-" #[]
-    (fun x a => if keep x then .cons x a else a) all (fun x mx a m hm => (hk x mx).1 m a hm) .nil hm
   have e := foldl_filter keep all []
   simp only [List.append_nil] at e
   simp only [Term.list] at e
-  refine ⟨(all.filter keep).reverse, ?_, fun L mL => ?_, fun w => ?_⟩
-  · unfold Elixir.Module.Types.Descr.«map_bdd_to_dnf_remove_empty/1»
-    have run' : Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6» (D m) (.atom "map") .nil (.tuple #[.atom "open", .nil]) .nil r (.map []) =
-        .ok (Term.list all) := by simpa using run
+  refine ⟨(all.filter keep).reverse, fun m hm => ?_, fun L mL => ?_, fun w => ?_⟩
+  · have fold := foldl_det (K := K + 4) "Elixir.Module.Types.Descr" "-map_bdd_to_dnf_remove_empty/1-fun-0-" #[]
+      (fun x a => if keep x then .cons x a else a) all (fun x mx a m hm => (hk x mx).1 m a hm) .nil hm
+    unfold Elixir.Module.Types.Descr.«map_bdd_to_dnf_remove_empty/1»
+    have run' : Elixir.Module.Types.Descr.«bdd_lines_to_dnf/6» (D m) (.atom "map") .nil (.tuple #[.atom "open", .nil])
+        .nil r (.map []) = .ok (Term.list all) := by simpa using run m (by omega)
     simp only [run', Lynx.Except.ok_bind]
     rw [show (do
         let f ← (pure (Term.function false "Elixir.Module.Types.Descr" "-map_bdd_to_dnf_remove_empty/1-fun-0-" 2 #[]) :
