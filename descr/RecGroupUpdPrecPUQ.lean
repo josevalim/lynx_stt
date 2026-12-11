@@ -999,7 +999,7 @@ theorem g_kr_map_precPU {node : Term} (cn : Canonical node) (rn : «recursive_no
   rcases hP with ⟨sX, cX, hXs⟩ | ⟨Dy, hD, cS, hS, cDy, hDy⟩ <;>
     rcases hP₂ with ⟨sX₂, cX₂, hXs₂⟩ | ⟨Dy₂, hD₂, cS₂, hS₂, cDy₂, hDy₂⟩
   · -- Static map types.
-    obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setupUO cn rn [.map X, .map X₂, v₁, v₂]
+    obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setup cn rn [.map X, .map X₂, v₁, v₂]
     obtain ⟨tX, -⟩ := arrows_static_tda cn mt (d + 1) hXs cX (hx _ (by simp))
     obtain ⟨tX₂, -⟩ := arrows_static_tda cn mt (d + 1) hXs₂ cX₂ (hx _ (by simp))
     obtain ⟨tV₁, sV₁⟩ := arrows_static_tda cn mt d hv₁ cv₁ (hx _ (by simp))
@@ -1038,7 +1038,7 @@ theorem g_kr_map_precPU {node : Term} (cn : Canonical node) (rn : «recursive_no
       (by omega) run
     exact ⟨T₂, R₂, er₂, by rw [keepOp_cOp]; exact run₂, pT, pR⟩
   · -- A static map type and a less precise gradual one.
-    obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setupUO cn rn [.map X, .map (rmDyn X₂), Dy₂, v₁, v₂]
+    obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setup cn rn [.map X, .map (rmDyn X₂), Dy₂, v₁, v₂]
     obtain ⟨tX, -⟩ := arrows_static_tda cn mt (d + 1) hXs cX (hx _ (by simp))
     have tS₂ := tSof mt (hx _ (by simp)) cS₂ hS₂
     obtain ⟨tD₂, shD₂⟩ := arrows_static_tda cn mt (d + 1) hDy₂ cDy₂ (hx _ (by simp))
@@ -1083,7 +1083,7 @@ theorem g_kr_map_precPU {node : Term} (cn : Canonical node) (rn : «recursive_no
     rw [sX₂] at h; cases h
   · -- Gradual map types.
     obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ :=
-      group_put_setupUO cn rn [.map (rmDyn X), Dy, .map (rmDyn X₂), Dy₂, v₁, v₂]
+      group_put_setup cn rn [.map (rmDyn X), Dy, .map (rmDyn X₂), Dy₂, v₁, v₂]
     have tS := tSof mt (hx _ (by simp)) cS hS
     obtain ⟨tD, shD⟩ := arrows_static_tda cn mt (d + 1) hDy cDy (hx _ (by simp))
     have tS₂ := tSof mt (hx _ (by simp)) cS₂ hS₂
@@ -2267,7 +2267,7 @@ theorem g_force_map_precPU {node : Term} (cn : Canonical node) (rn : «recursive
   rcases hP with ⟨sX, cX, hXs⟩ | ⟨Dy, hD, cS, hS, cDy, hDy⟩ <;>
     rcases hP₂ with ⟨sX₂, cX₂, hXs₂⟩ | ⟨Dy₂, hD₂, cS₂, hS₂, cDy₂, hDy₂⟩
   · -- Static map types.
-    obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setupUO cn rn [.map X, .map X₂, v₁, v₂]
+    obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setup cn rn [.map X, .map X₂, v₁, v₂]
     obtain ⟨tX, -⟩ := arrows_static_tda cn mt (d + 1) hXs cX (hx _ (by simp))
     obtain ⟨tX₂, -⟩ := arrows_static_tda cn mt (d + 1) hXs₂ cX₂ (hx _ (by simp))
     obtain ⟨tV₁, sV₁⟩ := arrows_static_tda cn mt d hv₁ cv₁ (hx _ (by simp))
@@ -2291,7 +2291,7 @@ theorem g_force_map_precPU {node : Term} (cn : Canonical node) (rn : «recursive
       sX₂ s21 s12 gs tV₁ sV₁ tV₂ sV₂ (J := J₁ + J₂) (by omega) (part_bound_monoFPU (by omega) hB₁)
       (part_bound_monoFPU (by omega) hB₂) (m := m') (by omega) run
   · -- A static map type and a less precise gradual one.
-    obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setupUO cn rn [.map X, .map (rmDyn X₂), Dy₂, v₁, v₂]
+    obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setup cn rn [.map X, .map (rmDyn X₂), Dy₂, v₁, v₂]
     obtain ⟨tX, -⟩ := arrows_static_tda cn mt (d + 1) hXs cX (hx _ (by simp))
     have tS₂ := tSof mt (hx _ (by simp)) cS₂ hS₂
     obtain ⟨tD₂, shD₂⟩ := arrows_static_tda cn mt (d + 1) hDy₂ cDy₂ (hx _ (by simp))
@@ -2325,7 +2325,7 @@ theorem g_force_map_precPU {node : Term} (cn : Canonical node) (rn : «recursive
     rw [sX₂] at h; cases h
   · -- Gradual map types.
     obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ :=
-      group_put_setupUO cn rn [.map (rmDyn X), Dy, .map (rmDyn X₂), Dy₂, v₁, v₂]
+      group_put_setup cn rn [.map (rmDyn X), Dy, .map (rmDyn X₂), Dy₂, v₁, v₂]
     have tS := tSof mt (hx _ (by simp)) cS hS
     obtain ⟨tD, shD⟩ := arrows_static_tda cn mt (d + 1) hDy cDy (hx _ (by simp))
     have tS₂ := tSof mt (hx _ (by simp)) cS₂ hS₂

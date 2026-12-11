@@ -910,7 +910,7 @@ theorem g_kr_mapUP {node : Term} (cn : Canonical node) (rn : «recursive_node?/1
         RelB r₁ r₂ := fun m bdd dnf st₁ st₂ r₁ r₂ h₁ h₂ =>
     HR m bdd dnf _ st₁ st₂ (by rw [keepOp_cOp] at h₁; exact h₁) (by rw [keepOp_cOp] at h₂; exact h₂)
   rcases hP with ⟨sX, cX, hXs⟩ | ⟨Dy, hD, cS, hS, cDy, hDy⟩
-  · obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setupUO cn rn [.map X, v]
+  · obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [.map X, v]
     obtain ⟨tX, -⟩ := arrows_static_tda cn mt (d + 1) hXs cX (hx _ (by simp))
     obtain ⟨tV, sV⟩ := arrows_static_tda cn mt d hv cv (hx _ (by simp))
     obtain ⟨K₀, pl⟩ := pkL (d + 1)
@@ -926,7 +926,7 @@ theorem g_kr_mapUP {node : Term} (cn : Canonical node) (rn : «recursive_node?/1
       · exact Classical.byContradiction fun e => h fun w hw => e ⟨w, hw⟩
     exact g_kr_static_coreUP pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX sX gs ok₂ nr₂ na₂ hkey hsf hKP
       tV vne sV keep HR' (J := J) (by omega) hB hm run
-  · obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setupUO cn rn [.map (rmDyn X), Dy, v]
+  · obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setup cn rn [.map (rmDyn X), Dy, v]
     have tS : TDA Nd L N (d + 1 + 1) (.map (rmDyn X)) := by
       rcases hS with e | hS
       · rw [e]; exact tda_map descrC_nil hashD_none

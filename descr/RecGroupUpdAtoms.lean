@@ -142,7 +142,7 @@ theorem g_update_force_atomsUG {node : Term} (cn : Canonical node) (rn : «recur
     obtain ⟨a, ma⟩ := List.exists_mem_of_ne_nil _ hA
     have := (mem a).mpr ma
     rw [e] at this; cases this
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn [map, value]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [map, value]
   obtain ⟨tM, stM⟩ := arrows_static_tda cn mt (n + 1) hmp cm (hx _ (by simp))
   obtain ⟨tV, svV⟩ := arrows_static_tda cn mt n hv cv (hx _ (by simp))
   rcases stM with rfl | ⟨X, rfl, sD⟩
@@ -152,7 +152,7 @@ theorem g_update_force_atomsUG {node : Term} (cn : Canonical node) (rn : «recur
   obtain ⟨M₂, hM₂⟩ := old_boundUG X rk [] (.atom "nil")
   obtain ⟨M₃, hM₃⟩ := get_bound X (rk.map Term.atom) [] (.atom "nil")
   obtain ⟨M₄, hM₄⟩ := put_bound X
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (n + 1 + 1) (M₁ + M₂ + M₃ + M₄)
   have tyV : Ty value := sub (inF (tda_mono (Nat.le_succ _) tV))
   refine ⟨Bk + K₀ + K₀ + 3 + Kp + Kl + K + Kb + 10, fun m hm => ⟨_, rA, ?_⟩⟩

@@ -392,7 +392,7 @@ theorem g_update_lowerGU {node : Term} (cn : Canonical node) (rn : «recursive_n
       Elixir.Module.Types.Descr.«map_update/5» (D m) l key value mode (.atom "true") = .ok (.tuple #[T', Y, er']) →
       ∃ R₀, Elixir.Module.Types.Descr.«lower_bound/1» (D m) R = .ok R₀ ∧
         Elixir.Module.Types.Descr.«equal?/2» (D m) R₀ Y = .ok (.atom "true") := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn [map, key, value]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [map, key, value]
   obtain ⟨tK, stK⟩ := arrows_static_tda cn mt n hk ck (hx _ (by simp))
   obtain ⟨tV, svV⟩ := arrows_static_tda cn mt n hv cv (hx _ (by simp))
   obtain ⟨K₀, pl⟩ := pkL (n + 1)
@@ -418,7 +418,7 @@ theorem g_update_lowerGU {node : Term} (cn : Canonical node) (rn : «recursive_n
   obtain ⟨M₄, hM₄⟩ := dput_bound Dfl A.length
   obtain ⟨M₅, hM₅⟩ := old_boundUG Dfl A Ds neg
   obtain ⟨M₆, hM₆⟩ := kr_boundBW Dfl A Ds neg
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (n + 1 + 1) (M₁ + M₂ + M₃ + M₄ + M₅ + M₆)
   have tyV : Ty value := sub (inF (tda_mono (Nat.le_succ _) tV))
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kb + 10 + K₀ + 1,
@@ -468,7 +468,7 @@ theorem g_delete_lowerGU {node : Term} (cn : Canonical node) (rn : «recursive_n
         .ok (.tuple #[T', Y, er']) →
       ∃ R₀, Elixir.Module.Types.Descr.«lower_bound/1» (D m) R = .ok R₀ ∧
         Elixir.Module.Types.Descr.«equal?/2» (D m) R₀ Y = .ok (.atom "true") := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn [map, key]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [map, key]
   obtain ⟨tK, stK⟩ := arrows_static_tda cn mt n hk ck (hx _ (by simp))
   obtain ⟨K₀, pl⟩ := pkL (n + 1)
   obtain ⟨rs, neg, ds, rk, ok, nr, na, -⟩ := g_key_splitD pl.pk (tda_mono (Nat.le_succ _) tK) stK
@@ -493,7 +493,7 @@ theorem g_delete_lowerGU {node : Term} (cn : Canonical node) (rn : «recursive_n
   obtain ⟨M₄, hM₄⟩ := dput_bound Dfl A.length
   obtain ⟨M₅, hM₅⟩ := old_boundUG Dfl A Ds neg
   obtain ⟨M₆, hM₆⟩ := kr_boundBW Dfl A Ds neg
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (n + 1 + 1) (M₁ + M₂ + M₃ + M₄ + M₅ + M₆)
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kb + 10 + K₀ + 1, fun m hm _ md hmd T R er l T' Y er' run hl runL => ?_⟩
   obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩

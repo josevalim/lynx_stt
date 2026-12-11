@@ -43,20 +43,24 @@ theorem gpkgL_of {Nd L : List Term} {N : Nat} (G : GrpOk Nd L N) (d : Nat) : ∃
 /-- The laws folding optimized operations, for any recursive node: a deep invariant covering the inputs gives the
 packages of the types with arrows of every depth, and, for any depth `d` and number of steps `M`, leveled classes
 above the types with arrows of depth `d` whose optimized operations climb one level up to level `M`, inside a semantic
-class `Ty` with exact checks, itself inside a semantic class `Tp` holding the maps over `Ty`. -/
+class `Ty` with exact checks, itself inside a semantic class `Tp` holding the maps over `Ty`; the levels are closed
+under maps with the same lookups, and types with arrows unfold to maps of the same depth. -/
 theorem group_fold_setup {node : Term} (cn : Canonical node) (rn : «recursive_node?/1» node = .ok Term.true)
     (ins : List Term) :
     ∃ (Nd L : List Term) (N : Nat), node ∈ Nd ∧ (∀ a ∈ ins, HashD N (· ∈ L) a) ∧
-      (∀ d, ∃ K, GPkgL Nd L N d K) ∧ ∀ d M, ∃ (K Kp Kl : Nat) (Fn Ty Tp : Term → Prop) (F : Nat → Term → Prop),
+      (∀ d, ∃ K, GPkgL Nd L N d K) ∧
+      (∀ {j a} {A : List (Term × Term)}, TDA Nd L N j a → (∀ m, 3 ≤ m → Unf (D m) a A) → TDA Nd L N j (.map A)) ∧
+      ∀ d M, ∃ (K Kp Kl : Nat) (Fn Ty Tp : Term → Prop) (F : Nat → Term → Prop),
         SPkg Fn Nd Ty nodeExp K ∧ SPkg Fn Nd Tp nodeExp Kp ∧ (∀ {x}, Ty x → Tp x) ∧
         (∀ {x}, Ty x → ∀ w, TDen Nd Ty x w ↔ TDen Nd Tp x w) ∧ (∀ {x}, MapC Fn Ty x → Tp x) ∧
         (∀ {i a}, F i a → F (i + 1) a) ∧ (∀ i, F i (.atom "term")) ∧ (∀ i, F i (.map [])) ∧
         (∀ {a}, TDA Nd L N d a → F 0 a) ∧ (∀ {i a}, F i a → Ty a) ∧
+        (∀ i {A B : List (Term × Term)}, F i (.map B) → (∀ q, mapLookup A q = mapLookup B q) → F i (.map A)) ∧
         (∀ i, i < M → OptAt (F i) (F i) (F (i + 1)) GW (gdw Ty Nd nodeExp) Kl []) ∧
         (∀ {x}, TDA Nd L N d x → ∀ w, GDen Nd L N d x w ↔ TDen Nd Ty x w) := by
   obtain ⟨k, v, S, A, rfl, env, hn, dis⟩ := recursive_node_spec cn rn
   obtain ⟨L, N, G, hx⟩ := grp_covers (k := k) env hn dis ins
-  refine ⟨_, L, N, root_mem, hx, gpkgL_of G, fun d M => ?_⟩
+  refine ⟨_, L, N, root_mem, hx, gpkgL_of G, fun ha uA => unfA G.g G.no ha uA, fun d M => ?_⟩
   obtain ⟨C, K, Kl, F, sp, mono, fT, fN, inF, sub, cg, ops⟩ := env_levelsFAC env hn dis G.g G.no d M
   have acov := acov_env (k := k) env hn dis
   obtain ⟨Kp, sp'⟩ := spkg_FA G.g G.no acov d (C + 1)
@@ -66,7 +70,7 @@ theorem group_fold_setup {node : Term} (cn : Canonical node) (rn : «recursive_n
       TD (FA (groupNodes k S A v) L N d) (groupNodes k S A v) L N (d + 1 + C + 1) x :=
     fun h => td_monoNA (Nat.le_succ _) h
   refine ⟨K, Kp, Kl, _, _, _, F, sp, sp', up, fun hx w => gdw_transferA sp.gc sp'.gc up hx w,
-    fun h => Or.inr h, mono, fT, fN, inF, sub, fun i hi => ?_, fun hx w => (tda_liftFA G.g G.no sp.gc hx).2 w⟩
+    fun h => Or.inr h, mono, fT, fN, inF, sub, cg, fun i hi => ?_, fun hx w => (tda_liftFA G.g G.no sp.gc hx).2 w⟩
   obtain ⟨od, oi, ou⟩ := ops [] i hi
   exact OptAt.mk3 ou oi od
 
@@ -447,7 +451,7 @@ theorem g_values_badtuple {node : Term} (cn : Canonical node) (rn : «recursive_
       Elixir.Module.Types.Descr.«empty?/1» (D m) tuple = .ok (boolAtom e) ∧
       Elixir.Module.Types.Descr.«subtype?/2» (D m) tuple tupTop = .ok (boolAtom s) ∧
       ((res = .atom "badtuple" ∧ (e = Bool.true ∨ s = Bool.false)) ∨ (Static res ∧ e = Bool.false ∧ s = Bool.true)) := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_fold_setup cn rn [tuple, tupTop]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_fold_setup cn rn [tuple, tupTop]
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt n h ct (hx _ (by simp))
   obtain ⟨K₀, pl⟩ := pkL n
   have pk := pl.pk
@@ -471,7 +475,7 @@ theorem g_values_badtuple {node : Term} (cn : Canonical node) (rn : «recursive_
       refine ⟨vcost P, fun b' h => ?_⟩
       cases h
       exact ⟨P, rP, tP, sP, Nat.le_refl _⟩
-  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, -, -, -, -, mono, fT, fN, inF, sub, ops, lift⟩ := lev (n + 1) M
+  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, -, -, -, -, mono, fT, fN, inF, sub, -, ops, lift⟩ := lev (n + 1) M
   refine ⟨K₀ + K₀ + K + Kl + 17, fun m hm => ?_⟩
   obtain ⟨res, run, ⟨rfl, nonly⟩ | ⟨only, hres, -⟩⟩ := g_values pl sp mono fT fN inF sub (fun i hi => (ops i hi).toU)
     lift tT sD hP hm
@@ -596,7 +600,7 @@ theorem g_values_least {node : Term} (cn : Canonical node) (rn : «recursive_nod
         Elixir.Module.Types.Descr.«subtype?/2» (D m) tuple C = .ok (.atom "true")) →
       ∃ r, Elixir.Module.Types.Descr.«tuple_values/1» (D m) tuple = .ok r ∧
         Elixir.Module.Types.Descr.«subtype?/2» (D m) r value = .ok (.atom "true") := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_fold_setup cn rn [tuple, value]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_fold_setup cn rn [tuple, value]
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt (n + 1) ht ct (hx _ (by simp))
   have tV := (arrows_static_tda cn mt n hv cv (hx _ (by simp))).1
   obtain ⟨K₀, pl⟩ := pkL (n + 1)
@@ -618,7 +622,7 @@ theorem g_values_least {node : Term} (cn : Canonical node) (rn : «recursive_nod
       refine ⟨vcost P, fun b' h => ?_⟩
       cases h
       exact ⟨P, rP, tP, sP, Nat.le_refl _⟩
-  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift⟩ := lev (n + 1 + 1) M
+  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift⟩ := lev (n + 1 + 1) M
   have tyV : Ty value := sub (inF (tda_mono (Nat.le_succ _) tV))
   have tyX : Ty (.map X) := sub (inF tT)
   obtain ⟨C, tC, rC, sC⟩ := g_closed_tuples sp.gc sp'.gc mapC up tr tyV ns
@@ -688,7 +692,7 @@ theorem g_values_sound {node : Term} (cn : Canonical node) (rn : «recursive_nod
         Elixir.Module.Types.Descr.«subtype?/2» (D m) c O₂ = .ok (.atom "true") := by
   obtain ⟨k₁, rot₁, key₁⟩ := open_tuple_run (List.replicate (i + 1) (.atom "term"))
     fun x mx => by rw [List.eq_of_mem_replicate mx]; exact Or.inl rfl
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_fold_setup cn rn [tuple,
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_fold_setup cn rn [tuple,
     .map [(.atom "tuple", .tuple #[.integer k₁, .atom "open", Term.list (List.replicate (i + 1) (.atom "term"))])]]
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt n h ct (hx _ (by simp))
   obtain ⟨K₀, pl⟩ := pkL n
@@ -713,7 +717,7 @@ theorem g_values_sound {node : Term} (cn : Canonical node) (rn : «recursive_nod
       refine ⟨vcost P, fun b' h => ?_⟩
       cases h
       exact ⟨P, rP, tP, sP, Nat.le_refl _⟩
-  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift⟩ := lev (n + 1) (M + 1)
+  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift⟩ := lev (n + 1) (M + 1)
   refine ⟨K₀ + K₀ + K + Kp + Kl + 17, fun m hm ⟨r₀, run₀, nb⟩ => ?_⟩
   obtain ⟨res, run, ⟨rfl, -⟩ | ⟨onlyX, hres, P, tP, sP, sr⟩⟩ := g_values pl sp mono fT fN inF sub
     (fun i hi => (ops i (by omega)).toU) lift tT sD (fun b hb => let ⟨P, h₁, h₂, h₃, h₄⟩ := hP b hb;
@@ -1976,13 +1980,13 @@ theorem g_fetch_sound {node : Term} (cn : Canonical node) (rn : «recursive_node
       (res = .atom "badtuple" ∨ res = .atom "badindex" ∨ ∃ e O, res = .tuple #[.atom "false", e] ∧
         Elixir.Module.Types.Descr.«open_tuple/1» (Term.list (List.replicate i (.atom "term") ++ [e])) = .ok O ∧
         Elixir.Module.Types.Descr.«subtype?/2» (D m) tuple O = .ok (.atom "true")) := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_fold_setup cn rn [tuple]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_fold_setup cn rn [tuple]
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt n h ct (hx _ (by simp))
   obtain ⟨K₀, pl⟩ := pkL n
   rcases st with rfl | ⟨X, rfl, sD⟩
   · exact ⟨0, fun m _ => ⟨_, fetch_term _ i, Or.inl rfl⟩⟩
   obtain ⟨M, hM⟩ := fetch_bound pl X
-  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift⟩ := lev (n + 1) M
+  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift⟩ := lev (n + 1) M
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + 4, fun m hm => ?_⟩
   obtain ⟨res, run, ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨e, rfl, he, only, long, s₁, -⟩⟩ :=
     g_fetch pl sp sp' up tr mapC mono inF sub ops lift tT sD i (fun b hb wb lines r => hM b hb wb _ lines r) hm
@@ -2021,14 +2025,14 @@ theorem g_fetch_least {node : Term} (cn : Canonical node) (rn : «recursive_node
         Elixir.Module.Types.Descr.«open_tuple/1» (Term.list (List.replicate i (.atom "term") ++ [element])) = .ok O ∧
         (Elixir.Module.Types.Descr.«subtype?/2» (D m) tuple O = .ok (.atom "true") →
           Elixir.Module.Types.Descr.«subtype?/2» (D m) e element = .ok (.atom "true"))) := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_fold_setup cn rn [tuple, element]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_fold_setup cn rn [tuple, element]
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt (n + 1) h ct (hx _ (by simp))
   have tE := (arrows_static_tda cn mt n he ce (hx _ (by simp))).1
   obtain ⟨K₀, pl⟩ := pkL (n + 1)
   rcases st with rfl | ⟨X, rfl, sD⟩
   · exact ⟨0, fun m _ => ⟨_, fetch_term _ i, Or.inl rfl⟩⟩
   obtain ⟨M, hM⟩ := fetch_bound pl X
-  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift⟩ := lev (n + 1 + 1) M
+  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift⟩ := lev (n + 1 + 1) M
   have tyE : Ty element := sub (inF (tda_mono (Nat.le_succ _) tE))
   have hl : ∀ x ∈ List.replicate i (.atom "term") ++ [element], Ty x := by
     intro x mx
@@ -2071,7 +2075,7 @@ theorem g_fetch_badindex {node : Term} (cn : Canonical node) (rn : «recursive_n
         ((res = .atom "badindex" ∧ s = Bool.false) ∨ (s = Bool.true ∧ ∃ e, res = .tuple #[.atom "false", e])) := by
   obtain ⟨k₁, rot₁, key₁⟩ := open_tuple_run (List.replicate (i + 1) (.atom "term"))
     fun x mx => by rw [List.eq_of_mem_replicate mx]; exact Or.inl rfl
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_fold_setup cn rn [tuple, tupTop,
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_fold_setup cn rn [tuple, tupTop,
     .map [(.atom "tuple", .tuple #[.integer k₁, .atom "open", Term.list (List.replicate (i + 1) (.atom "term"))])]]
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt n h ct (hx _ (by simp))
   obtain ⟨K₀, pl⟩ := pkL n
@@ -2085,7 +2089,7 @@ theorem g_fetch_badindex {node : Term} (cn : Canonical node) (rn : «recursive_n
     rw [g_sub2 pk tT tTop hm, bp_false.mpr (not_gsub_term_tupTop pk)] at hT
     simp [boolAtom] at hT
   obtain ⟨M, hM⟩ := fetch_bound pl X
-  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift⟩ := lev (n + 1) M
+  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift⟩ := lev (n + 1) M
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + 4, fun m hm hT hE => ?_⟩
   rw [g_sub2 pk tT tTop (by omega)] at hT
   have onlyT := bp_true.mp (boolAtom_inj (q := Bool.true) (Except.ok.inj hT))
@@ -2241,13 +2245,13 @@ theorem g_insert_fetch {node : Term} (cn : Canonical node) (rn : «recursive_nod
     exact absurd ⟨Y, Except.ok.inj ((rres k (by omega)).symm.trans srun)⟩ hres
   obtain ⟨Y₀, rfl⟩ := hres
   -- A second hash invariant covering the inserted map, and the levels of its fetch.
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_fold_setup cn rn [.map X, value, .map Y₀]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_fold_setup cn rn [.map X, value, .map Y₀]
   obtain ⟨K₁, pl⟩ := pkL (n + 1)
   have pk := pl.pk
   have tX := (arrows_static_tda cn mt (n + 1) ht ct (hx _ (by simp))).1
   have tV := (arrows_static_tda cn mt n hv cv (hx _ (by simp))).1
   obtain ⟨M, hM⟩ := fetch_bound pl Y₀
-  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift⟩ := lev (n + 1 + 1) M
+  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift⟩ := lev (n + 1 + 1) M
   have tV' : TDA Nd L N (n + 1 + 1) value := tda_mono (Nat.le_succ _) tV
   refine ⟨K₀ + K₀ + 6 + K₁ + K₁ + 6 + Kp + Kl + K + 4, fun m hm hne ⟨Y, h⟩ => ?_⟩
   have h₀ := h
@@ -2416,14 +2420,14 @@ theorem g_insert_other {node : Term} (cn : Canonical node) (rn : «recursive_nod
     exact absurd ⟨Y, Except.ok.inj ((rres k (by omega)).symm.trans srun)⟩ hres
   obtain ⟨Y₀, rfl⟩ := hres
   -- A second hash invariant covering the inserted map, and the levels of both fetches.
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_fold_setup cn rn [.map X, value, .map Y₀]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_fold_setup cn rn [.map X, value, .map Y₀]
   obtain ⟨K₁, pl⟩ := pkL (n + 1)
   have pk := pl.pk
   have tX := (arrows_static_tda cn mt (n + 1) ht ct (hx _ (by simp))).1
   have tV := (arrows_static_tda cn mt n hv cv (hx _ (by simp))).1
   obtain ⟨M₁, hM₁⟩ := fetch_bound pl X
   obtain ⟨M₂, hM₂⟩ := fetch_bound pl Y₀
-  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift⟩ :=
+  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift⟩ :=
     lev (n + 1 + 1) (M₁ + M₂)
   have tV' : TDA Nd L N (n + 1 + 1) value := tda_mono (Nat.le_succ _) tV
   refine ⟨K₀ + K₀ + 6 + K₁ + K₁ + 6 + Kp + Kl + K + 4, fun m hm hne ⟨Y, h⟩ => ?_⟩

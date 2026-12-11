@@ -37,8 +37,8 @@ theorem dnf_atoms_errKU {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v) (vne 
       (splitT (A.map Term.atom) (.atom "nil") (([] : List String).map Term.atom)) (keepOp v keep) (.atom "true")
       (.atom "true") = .ok r) :
     ∃ T Y f, r = .tuple #[T, Y, errsKU A lk, boolAtom f] ∧ (f = Bool.true ↔ ∃ a ∈ A, ¬Lacking den lines a) := by
-  obtain ⟨B', f', T', Er', e0, -, -, fT', eT', -⟩ := named_keepUG ob mz obT mono sub fT fN ops inB cv (n := n + 2)
-    (by omega) hv vne keep lines hl hne Bool.true Bool.true lk hlk (by omega) A [] Bool.false (.map []) .nil
+  obtain ⟨B', f', T', Er', e0, -, -, fT', eT', -, -⟩ := named_keepUG ob mz obT mono sub fT fN ops inB cv (n := n + 2)
+    (by omega) hv vne keep lines hl hne Bool.true Bool.true lk hlk (by omega) _ (Nat.le_refl _) A [] Bool.false (.map []) .nil
     (fcost lines) (fN _) (Nat.le_refl _) (by omega)
   have eE := eT' [] rfl
   simp only [ite_true, List.append_nil] at eE

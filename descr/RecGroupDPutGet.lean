@@ -123,7 +123,7 @@ theorem g_dput_setupPK {node : Term} (cn : Canonical node) (rn : «recursive_nod
             .ok (.tuple #[.atom "ok", .map Y])) ∧ DPutOut Nd L N X Y value rs neg ds J ∧ LevKPB Nd L N ∧
           TDA Nd L N (J + 1) key ∧ ∀ κ, SplitKey rs neg ds κ ↔ GKeyD Nd L N (J + 1) key κ) := by
   -- The put, fixed at every call depth by a first deep invariant.
-  obtain ⟨Nd₀, L₀, N₀, mt₀, hx₀, pkL₀, lev₀⟩ := group_put_setup cn rn [map, key, value]
+  obtain ⟨Nd₀, L₀, N₀, mt₀, hx₀, pkL₀, -, lev₀⟩ := group_put_setup cn rn [map, key, value]
   obtain ⟨tT₀, st₀⟩ := arrows_static_tda cn mt₀ (n + 1) h ct (hx₀ _ (by simp))
   obtain ⟨tK₀, stK₀⟩ := arrows_static_tda cn mt₀ n hk ck (hx₀ _ (by simp))
   obtain ⟨tV₀, sV⟩ := arrows_static_tda cn mt₀ n hv cv (hx₀ _ (by simp))
@@ -137,7 +137,7 @@ theorem g_dput_setupPK {node : Term} (cn : Canonical node) (rn : «recursive_nod
   rcases st₀ with rfl | ⟨X, rfl, sD⟩
   · exact ⟨K₀' + 1, rs, neg, ds, ok, nr, rk', Or.inl fun m _ => by simp [Elixir.Module.Types.Descr.«map_put/3»]⟩
   obtain ⟨M₀, hM₀⟩ := dput_bound X rs.length
-  obtain ⟨K', Kp', Kl', Kb', Fn', Ty', Tp', F', sp₀, sp₀', up₀, tr₀, mapC₀, mono₀, fT₀, fN₀, inF₀, sub₀, ops₀, lift₀,
+  obtain ⟨K', Kp', Kl', Kb', Fn', Ty', Tp', F', sp₀, sp₀', up₀, tr₀, mapC₀, mono₀, fT₀, fN₀, inF₀, sub₀, -, ops₀, lift₀,
     obT₀⟩ := lev₀ (n + 1 + 1) M₀
   obtain ⟨res₀, rr, ⟨rfl, -⟩ | ⟨Y', b₀, rfl, -, -, -, pY₀⟩⟩ := g_dputS pl₀ sp₀ sp₀' up₀ tr₀ mapC₀ mono₀ inF₀ sub₀ ops₀
     lift₀ obT₀ fT₀ fN₀ tT₀ sD tV₀ sV ok nr na hM₀ (Nat.le_refl _) (fun m hm => rk' m (by omega))

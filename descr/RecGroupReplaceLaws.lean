@@ -9,7 +9,7 @@ namespace Elixir.STTDescrProofsTest.Nest
 open Lynx Lynx.Term BddProofs
 
 /-! `tuple_delete_at/2` on a gradual type of a group, with its result fixed at every call depth from a bound on (the
-union of the parts is `g_dyn_unionGTU`), so a deep invariant can name it; once hashed, the result is a gradual type of
+union of the parts is `g_dyn_unionGT`), so a deep invariant can name it; once hashed, the result is a gradual type of
 the group of every large enough depth. -/
 
 /-- When `tuple_delete_at/2` at `i` gives a map on a gradual type of a group: the values of its lower bound are tuples
@@ -143,7 +143,7 @@ theorem g_del_gradU {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL Nd L
   have semSR : ∀ w, TDen Nd Ty₂ (.map SR) w ↔ ∃ u, w = gwTup u ∧ ∃ v₁ y v₂, u = v₁ ++ v₂ ∧ v₁.length = i ∧
       GDen Nd L N (n + 1) (.map (rmDyn X)) (gwTup (v₁ ++ y :: v₂)) := fun w => by
     rw [← lift₂ tSR w, ← sSR' w]; exact tup_iff tupr ssr w
-  obtain ⟨R', rR, gR, lR, uR, slR, suR⟩ := g_dyn_unionGTU pl₂.pk sp₂ mono₂ fT₂ fN₂ inF₂ sub₂ cg₂ ops₂ lift₂ unf
+  obtain ⟨R', rR, gR, lR, uR, slR, suR⟩ := g_dyn_unionGT pl₂.pk sp₂ mono₂ fT₂ fN₂ inF₂ sub₂ cg₂ ops₂ lift₂ unf
     (M := 0) (inF₂ tC₂) (Or.inr ⟨C₂, rfl, sC₂⟩) (inF₂ tSR)
   have wrap : getMapKeys [.atom "dynamic"] (.map C₂) = [] := by simp [getMapKeys_single, sC₂]
   -- The run, from a bound on: the union or the same error at every call depth.
@@ -543,7 +543,8 @@ theorem g_ins_lower_core {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL
       · cases h
       · exact h
     obtain ⟨R', rR', gR', lR', -, slR', -⟩ := g_dyn_unionGT pl₂.pk sp mono fT fN inF sub cg ops lift unf (M := 0)
-      (inF tC₂) (Or.inr ⟨C₂, rfl, sC₂⟩) (inF tSR) (m := m) (by omega)
+      (inF tC₂) (Or.inr ⟨C₂, rfl, sC₂⟩) (inF tSR)
+    have rR' := rR' m (by omega)
     have eR := Except.ok.inj (rR'.symm.trans ru)
     subst eR
     have tR₂J : TDA Nd L N (Jn + n + jR + 1 + 1) (.map R₂) := tda_mono (by omega) tR₂

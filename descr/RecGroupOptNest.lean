@@ -1120,8 +1120,9 @@ variable {k : Int} {S : List (Term × Term)} {A : List Term} (env : EnvOk False 
   (dis : ArgsDistinct A v)
 include env hn dis
 
-/-- Leveled optimized operations above the types with arrows of every depth (as `env_levelsFA`), whose classes are
-closed under maps with the same lookups. -/
+/-- Leveled optimized operations above the types with arrows of every depth: for any number of levels `M`, classes
+from the types with arrows of depth `d` up, closed under maps with the same lookups, inside a semantic class with exact
+checks at the empty seen set, whose optimized operations climb one class. -/
 theorem env_levelsFAC {L : List Term} {N : Nat} (g : GroupOk (groupNodes k S A v) L N 3)
     (no : NodesOk FunTop (groupNodes k S A v) L N nodeExp) (d M : Nat) :
     ∃ C K Kl, ∃ F : Nat → Term → Prop,

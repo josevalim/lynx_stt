@@ -32,7 +32,7 @@ theorem g_replace_upper {node : Term} (cn : Canonical node) (rn : «recursive_no
   let U₀ : List (Term × Term) := mapsOf (upper tuple)
   let Rd₀ : List (Term × Term) := mapsOf (delU X₀ i)
   let RU₀ : List (Term × Term) := mapsOf (delU U₀ i)
-  obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_del_setupXC cn rn
+  obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_del_setup cn rn
     ([tuple, value, insSU i (.map RU₀) (upper value)] ++
       (delNames X₀ i k ++ (delNames U₀ i k ++ insNames Rd₀ value i k')))
   have hA : ∀ a ∈ [tuple, value, insSU i (.map RU₀) (upper value)], HashD N (· ∈ L) a := fun a ma =>
@@ -152,7 +152,7 @@ theorem g_replace_lower {node : Term} (cn : Canonical node) (rn : «recursive_no
   let S₀ : List (Term × Term) := rmDyn X₀
   let Rd₀ : List (Term × Term) := mapsOf (delU X₀ i)
   let RS₀ : List (Term × Term) := mapsOf (delU S₀ i)
-  obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_del_setupXC cn rn
+  obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_del_setup cn rn
     ([tuple, value, insSU i (.map RS₀) value] ++
       (delNames X₀ i k ++ (delNames S₀ i k ++ insNames Rd₀ value i k')))
   have hA : ∀ a ∈ [tuple, value, insSU i (.map RS₀) value], HashD N (· ∈ L) a := fun a ma =>

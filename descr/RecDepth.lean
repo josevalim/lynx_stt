@@ -3172,7 +3172,7 @@ theorem lazy_disj_total {K' : Nat} (ops : ElemOk Ty K') (dops : ElemDiff Ty K')
       · exact Bdd.leaf_iff.mpr ⟨k, .atom "open", [], rfl, MapTag.atom_open, by simp⟩
       · exact wx.mono fun _ h => h.1
     obtain ⟨b, run⟩ := map_total ops dops jops S (mf (fieldC_map fx))
-    refine bdd_disjoint_totalP (.atom "map") (.tuple #[.atom "open", .nil]) (K' + 5) (MapPos Ty)
+    refine bdd_disjoint_total (.atom "map") (.tuple #[.atom "open", .nil]) (K' + 5) (MapPos Ty)
       (MapLit Ty) rfl ⟨.atom "open", [], rfl, MapTag.atom_open, by simp⟩ S
       (fun _ S' _ p t hp ht => ?_) (fun _ S' _ p negs hp hn => ?_) (wl (mf (fieldC_map fx))) (fun _ h => h)
       (wl (mf (fieldC_map fy))) (fun _ h => h)
@@ -3196,7 +3196,7 @@ theorem lazy_disj_total {K' : Nat} (ops : ElemOk Ty K') (dops : ElemDiff Ty K')
       obtain ⟨⟨⟨k, tag, l, rfl, gt, el⟩, nt⟩, -⟩ := ht
       exact ⟨⟨k, tag, l, rfl, gt, fun e me => id (el e me)⟩, nt⟩
     obtain ⟨b, run⟩ := tuple_total ops dops S field
-    refine bdd_disjoint_totalP (.atom "tuple") (.tuple #[.atom "open", .nil]) (K' + 5) (TuplePos Ty)
+    refine bdd_disjoint_total (.atom "tuple") (.tuple #[.atom "open", .nil]) (K' + 5) (TuplePos Ty)
       (TupleLit Ty) rfl ⟨"open", [], rfl, Or.inl rfl, by simp⟩ S (fun _ S' _ p t hp ht => ?_)
       (fun _ S' _ p negs hp hn => ?_) (tf (fieldC_tuple fx)) (fun _ h => h) (tf (fieldC_tuple fy)) (fun _ h => h)
       ⟨b, fun m hm => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using run m (by omega)⟩
@@ -3213,7 +3213,7 @@ theorem lazy_disj_total {K' : Nat} (ops : ElemOk Ty K') (dops : ElemDiff Ty K')
       obtain ⟨k, a, b, rfl, ha, hb⟩ := ht
       exact ⟨k, a, b, rfl, id ha, id hb⟩
     obtain ⟨b, run⟩ := list_total ops dops tail S (lf (fieldC_list fx))
-    refine bdd_disjoint_totalP (.atom "list") (.tuple #[.atom "term", .atom "term"]) (K' + 5)
+    refine bdd_disjoint_total (.atom "list") (.tuple #[.atom "term", .atom "term"]) (K' + 5)
       (ListPos Ty) (LLit Ty) rfl ⟨_, _, rfl, ops.term, ops.term⟩ S
       (fun _ S' _ p t hp ht => ?_) (fun _ S' _ p negs hp hn => ?_) (lf (fieldC_list fx)) (fun _ h => h)
       (lf (fieldC_list fy)) (fun _ h => h)
@@ -3933,34 +3933,13 @@ theorem kind_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
 
 end
 
-
 section
-variable {Nd : List Term} {Ty : Term → Prop} {K : Nat} {exp : Term → Term} (gc : GClass FunTop Nd Ty exp K)
-  {U : List Term} {H : Term → Prop} (gu : GUniv Nd Ty U H)
-include gc gu
+variable {Fn : Term → Prop} {Nd : List Term} {Ty : Term → Prop} {exp : Term → Term} {K : Nat}
+  (gc : GClass Fn Nd Ty exp K)
+include gc
 
-omit gu gc in
-/-- Tuple fields hold the tuple of values that their walks' valuation satisfies. -/
-theorem tuple_point_eval (v : List GW) {x : Term} (fx : TField Ty x) :
-    dn "tuple" (some x) (gptW Ty Nd exp (gwTup v)).1.2 =
-      eval (valT Ty (gdw Ty Nd exp) v) x := by
-  rw [gptW_tup, dn_tuple]
-  rcases fx with ⟨k, rfl⟩ | wx
-  · rw [denO_top, eval_leaf, vT_top]
-  · rw [denO_bdd tlit_not wx]
-
-omit gu in
-/-- List fields hold the list of values that their walks' valuation satisfies. -/
-theorem list_point_eval (xs : List GW) (last : GW) (ne : xs ≠ []) (nl : ¬tlw last) {x : Term}
-    (fx : LF Ty x) :
-    dn "list" (some x) (gptW Ty Nd exp (gwLst xs last ne nl)).1.2 =
-      eval (valL Ty (gdw Ty Nd exp) ⟨xs, last⟩) x := by
-  rw [gptW_lst, dn_listL (tyBase gc) fx rfl, dL]
-
-omit gu in
 /-- Map fields hold some finite map of values exactly when their walks' valuation satisfies them. -/
-theorem map_point_eval {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
-    (dops : ElemDiff Ty K') (w : MW GW) (xs : List Term) (hxs : ∀ x ∈ xs, MField Ty x) :
+theorem map_point_eval (w : MW GW) (xs : List Term) (hxs : ∀ x ∈ xs, MField Ty x) :
     ∃ fs, ∀ x ∈ xs, dn "map" (some x) (gptW Ty Nd exp (gwMp fs)).1.2 =
       eval (valM Ty (gdw Ty Nd exp) w) x := by
   classical
@@ -3985,11 +3964,11 @@ theorem map_point_eval {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
   have agree : ∀ t ∈ Ts, valM Ty (gdw Ty Nd exp) (restrictMW w Q) t =
       valM Ty (gdw Ty Nd exp) w t := fun t mt => by
     have i := hQ t mt
-    have sGW := semGW gc hK
+    have sGW := semGW gc (Nat.le_refl _)
     have v₁ : ∀ w' : MW GW, valM Ty (gdw Ty Nd exp) w' t = Bool.true →
         NSem (gdw Ty Nd exp) t w' := fun w' h =>
-      valM_lit ops dops sGW (mapLitV_mono (fun e he => id he) (oT t mt))
-        h
+      valM_lit (gc.ops.mono (by omega)) ((⟨gc.diff⟩ : ElemDiff Ty K).mono (by omega)) sGW
+        (mapLitV_mono (fun e he => id he) (oT t mt)) h
     cases h₁ : valM Ty (gdw Ty Nd exp) (restrictMW w Q) t <;>
       cases h₂ : valM Ty (gdw Ty Nd exp) w t <;> try rfl
     · rw [valM_true (oT t mt) (i.mpr (v₁ _ h₂))] at h₁; cases h₁
@@ -4000,6 +3979,31 @@ theorem map_point_eval {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
     exact (valM_true (E := Ty) ⟨k, .atom "open", [], rfl, Or.inl rfl, by simp [FieldsV]⟩
       (by rw [nsem_lit]; exact msem_open_top _)).symm
   · rw [denO_bdd mlit_not wx]
+
+end
+
+section
+variable {Nd : List Term} {Ty : Term → Prop} {K : Nat} {exp : Term → Term} (gc : GClass FunTop Nd Ty exp K)
+  {U : List Term} {H : Term → Prop} (gu : GUniv Nd Ty U H)
+include gc gu
+
+omit gu gc in
+/-- Tuple fields hold the tuple of values that their walks' valuation satisfies. -/
+theorem tuple_point_eval (v : List GW) {x : Term} (fx : TField Ty x) :
+    dn "tuple" (some x) (gptW Ty Nd exp (gwTup v)).1.2 =
+      eval (valT Ty (gdw Ty Nd exp) v) x := by
+  rw [gptW_tup, dn_tuple]
+  rcases fx with ⟨k, rfl⟩ | wx
+  · rw [denO_top, eval_leaf, vT_top]
+  · rw [denO_bdd tlit_not wx]
+
+omit gu in
+/-- List fields hold the list of values that their walks' valuation satisfies. -/
+theorem list_point_eval (xs : List GW) (last : GW) (ne : xs ≠ []) (nl : ¬tlw last) {x : Term}
+    (fx : LF Ty x) :
+    dn "list" (some x) (gptW Ty Nd exp (gwLst xs last ne nl)).1.2 =
+      eval (valL Ty (gdw Ty Nd exp) ⟨xs, last⟩) x := by
+  rw [gptW_lst, dn_listL (tyBase gc) fx rfl, dL]
 
 end
 
@@ -4094,7 +4098,7 @@ theorem lazy_disj_comp {K' : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
       cases ex₁ : eval (valM Ty (gdw Ty Nd exp) w) x <;>
         cases ex₂ : eval (valM Ty (gdw Ty Nd exp) w) y <;> try rfl
       exfalso
-      obtain ⟨fs, hfs⟩ := map_point_eval gc hK ops dops w [x, y] (by simp [fieldC_map fx, fieldC_map fy])
+      obtain ⟨fs, hfs⟩ := map_point_eval gc w [x, y] (by simp [fieldC_map fx, fieldC_map fy])
       refine both (gwMp fs) (Or.inr (Or.inl ⟨"map", x, rfl, by rw [gptW_mp], ?_⟩))
         (Or.inr (Or.inl ⟨"map", y, rfl, by rw [gptW_mp], ?_⟩))
       · rw [hfs x (by simp)]; exact ex₁
@@ -5137,17 +5141,20 @@ theorem td_le {Fn : Term → Prop} {Nd L : List Term} {N n : Nat} {x : Term} :
 
 def TDH (Nd L : List Term) (N n : Nat) (x : Term) : Prop := TD FunTop Nd L N n x ∧ HashD N (· ∈ L) x
 
+/-! Checks with no seen set are exact on every semantic class of a group whose nodes and top type are under the deep
+invariant of some literals covering any given terms: the types of the class under that invariant make a semantic
+class with finitely many seen keys, exact by completeness, and hold the same values as in the whole class. -/
+
 section
-variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
-  (no : NodesOk FunTop Nd L N exp)
-include g no
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} {Ty : Term → Prop} {K' : Nat}
+  (g : GroupOk Nd L N K) (gc : GClass FunTop Nd Ty exp K')
+include g gc
 
-theorem exp_hashD {nd : Term} (mn : nd ∈ Nd) : HashD N (· ∈ L) (exp nd) := by
+theorem exp_hashG {nd : Term} (mn : nd ∈ Nd) : HashD N (· ∈ L) (exp nd) := by
   obtain ⟨-, -, -, r, run, hr, -⟩ := g.nodes nd mn
-  have := (run 3 (Nat.le_refl _)).symm.trans (no.run nd mn 3 (Nat.le_refl _)); cases this; exact hr
+  have := (run 3 (Nat.le_refl _)).symm.trans (gc.run nd mn 3 (Nat.le_refl _)); cases this; exact hr
 
-theorem tdh_hu {n K' : Nat} (gc : GClass FunTop Nd (TD FunTop Nd L N n) exp K') {x : Term} (h : TDH Nd L N n x) :
-    HU N L x := by
+theorem tyh_hu {x : Term} (h : Ty x ∧ HashD N (· ∈ L) x) : HU N L x := by
   refine ⟨h.2, fun nt => ?_⟩
   obtain ⟨A, uA, sA, -⟩ := eld_unf gc h.1 nt
   refine ⟨A, uA, ?_, sA.static, fun ne => eld_ne_none gc h.1 nt ne⟩
@@ -5162,21 +5169,21 @@ theorem tdh_hu {n K' : Nat} (gc : GClass FunTop Nd (TD FunTop Nd L N n) exp K') 
     have er := ra.symm.trans (gc.run x mn 3 (Nat.le_refl _)); cases er
     rcases rr with ⟨-, ta⟩ | rr
     · exact g.term A ta
-    · rw [← rr]; exact exp_hashD g no mn
+    · rw [← rr]; exact exp_hashG g gc mn
 
-/-- The types nested over a group to some depth, under the deep invariant, make a semantic class. -/
-theorem gclassH {n K' : Nat} (gc : GClass FunTop Nd (TD FunTop Nd L N n) exp K') :
-    GClass FunTop Nd (TDH Nd L N n) exp K' := by
+/-- The types of a semantic class under the deep invariant of the literals of a group make a semantic class. -/
+theorem gclassHG : GClass FunTop Nd (fun x => Ty x ∧ HashD N (· ∈ L) x) exp K' := by
   have hK := gc.hK
-  have inter : ∀ {a b}, TDH Nd L N n a → TDH Nd L N n b → ∃ c, TDH Nd L N n c ∧ ∀ m, K' ≤ m →
+  have inter : ∀ {a b}, (Ty a ∧ HashD N (· ∈ L) a) → (Ty b ∧ HashD N (· ∈ L) b) →
+      ∃ c, (Ty c ∧ HashD N (· ∈ L) c) ∧ ∀ m, K' ≤ m →
       Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c := fun ha hb =>
     let ⟨c, hc, run⟩ := gc.inter ha.1 hb.1
-    ⟨c, ⟨hc, hu_inter g.hN g.leaf hK (tdh_hu g no gc ha) (tdh_hu g no gc hb) run⟩, run⟩
+    ⟨c, ⟨hc, hu_inter g.hN g.leaf hK (tyh_hu g gc ha) (tyh_hu g gc hb) run⟩, run⟩
   exact {
     fn := funTop_class
     shape := gc.shape
     distinct := gc.distinct
-    expd := fun nd mn => ⟨⟨(gc.expd nd mn).1, exp_hashD g no mn⟩, (gc.expd nd mn).2⟩
+    expd := fun nd mn => ⟨⟨(gc.expd nd mn).1, exp_hashG g gc mn⟩, (gc.expd nd mn).2⟩
     run := gc.run
     cases := fun {x} h => by
       rcases gc.cases h.1 with h' | h' | ⟨M, rfl, sM⟩
@@ -5188,10 +5195,10 @@ theorem gclassH {n K' : Nat} (gc : GClass FunTop Nd (TD FunTop Nd L N n) exp K')
     inter := inter
     union := fun ha hb =>
       let ⟨c, hc, run⟩ := gc.union ha.1 hb.1
-      ⟨c, ⟨hc, hu_union g.hN g.leaf hK (tdh_hu g no gc ha) (tdh_hu g no gc hb) run⟩, run⟩
+      ⟨c, ⟨hc, hu_union g.hN g.leaf hK (tyh_hu g gc ha) (tyh_hu g gc hb) run⟩, run⟩
     diff := fun ha hb =>
       let ⟨c, hc, run⟩ := gc.diff ha.1 hb.1
-      ⟨c, ⟨hc, hu_diff g.hN g.leaf g.term hK (tdh_hu g no gc ha) (tdh_hu g no gc hb) run⟩, run⟩
+      ⟨c, ⟨hc, hu_diff g.hN g.leaf g.term hK (tyh_hu g gc ha) (tyh_hu g gc hb) run⟩, run⟩
     ops := ElemOk.restrict gc.ops (fun h => h.1) ⟨gc.ops.term, .atom _⟩ ⟨gc.ops.none, hashD_none⟩ inter
     jops := ElemDisj.restrict gc.jops (fun h => h.1)
     tail := fun {e} he => by
@@ -5202,13 +5209,14 @@ theorem gclassH {n K' : Nat} (gc : GClass FunTop Nd (TD FunTop Nd L N n) exp K')
         obtain ⟨T, rT, -⟩ := tail_term
         have := (run K' (Nat.le_refl _)).symm.trans (rT _); cases this
         exact g.tail T rT
-      · obtain ⟨A, uA, hA, -, -⟩ := (tdh_hu g no gc he).2 te
+      · obtain ⟨A, uA, hA, -, -⟩ := (tyh_hu g gc he).2 te
         have := (run K' (Nat.le_refl _)).symm.trans (tail_unf_run (uA K' hK) te); cases this
         exact hashD_map.mpr ((hashD_map.mp hA).sub fun _ me => (List.mem_filter.mp me).1) }
 
-/-- The seen keys of the checks on the types nested over a group, under the deep invariant, are finitely many. -/
-theorem univH {n K' : Nat} (gc : GClass FunTop Nd (TD FunTop Nd L N n) exp K') :
-    GUniv Nd (TDH Nd L N n) (univ Nd L N) (HashD N (· ∈ L)) where
+/-- The seen keys of the checks on the types of a semantic class under the deep invariant of the literals of a group
+are finitely many. -/
+theorem univHG (tyT : ∀ T, Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T) → Ty (.map T)) :
+    GUniv Nd (fun x => Ty x ∧ HashD N (· ∈ L) x) (univ Nd L N) (HashD N (· ∈ L)) where
   node := fun _ mn => univ_node mn
   kind := fun fx lz hx => lazy_univ fx lz hx
   disj := fun fx fy lz hx hy => lazy_disj_univ fx fy lz hx hy
@@ -5223,13 +5231,34 @@ theorem univH {n K' : Nat} (gc : GClass FunTop Nd (TD FunTop Nd L N n) exp K') :
       · exact hashD_mapLookup (hashD_map.mp (g.term A t)) hx
       · cases h
       · cases h
-    obtain ⟨A', uA', hA', -⟩ := (tdh_hu g no gc ha).2 ta
+    obtain ⟨A', uA', hA', -⟩ := (tyh_hu g gc ha).2 ta
     obtain rfl := unf_det (uA 3 (Nat.le_refl _)) (uA' 3 (Nat.le_refl _))
     exact hashD_mapLookup (hashD_map.mp hA') hx
-  top := fun {T} t => by
+  top := fun {T} t => ⟨tyT T t, g.term T t⟩
+
+end
+
+section
+variable {Nd L : List Term} {N K : Nat} {exp : Term → Term} (g : GroupOk Nd L N K)
+  (no : NodesOk FunTop Nd L N exp)
+include g no
+
+theorem exp_hashD {nd : Term} (mn : nd ∈ Nd) : HashD N (· ∈ L) (exp nd) := by
+  obtain ⟨-, -, -, r, run, hr, -⟩ := g.nodes nd mn
+  have := (run 3 (Nat.le_refl _)).symm.trans (no.run nd mn 3 (Nat.le_refl _)); cases this; exact hr
+
+omit no in
+/-- The types nested over a group to some depth, under the deep invariant, make a semantic class. -/
+theorem gclassH {n K' : Nat} (gc : GClass FunTop Nd (TD FunTop Nd L N n) exp K') :
+    GClass FunTop Nd (TDH Nd L N n) exp K' :=
+  gclassHG g gc
+
+/-- The seen keys of the checks on the types nested over a group, under the deep invariant, are finitely many. -/
+theorem univH {n K' : Nat} (gc : GClass FunTop Nd (TD FunTop Nd L N n) exp K') :
+    GUniv Nd (TDH Nd L N n) (univ Nd L N) (HashD N (· ∈ L)) :=
+  univHG g gc fun T t => by
     obtain ⟨T', t', sT⟩ := unfC_term (Fn := FunTop) e0_term (e0_shape no) rfl
     rw [t] at t'; cases t'
-    refine ⟨?_, g.term T t⟩
     have h0 : TD FunTop Nd L N 0 (.map T) := ⟨g.term T t, Or.inr (Or.inr ⟨T, rfl, sT⟩)⟩
     simpa using td_le n h0
 
@@ -5250,6 +5279,6 @@ theorem depth_exact {k : Int} {S : List (Term × Term)} {A : List Term} (env : E
   have no := nodesOk_of env hn dis g
   refine ⟨L, N, hx, fun d => ?_⟩
   obtain ⟨K', gc, -⟩ := gclass_depth g no d
-  exact ⟨_, group_exact_nil (gclassH g no gc) (univH g no gc)⟩
+  exact ⟨_, group_exact_nil (gclassH g gc) (univH g no gc)⟩
 
 end Elixir.STTDescrProofsTest.Nest

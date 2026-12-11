@@ -186,7 +186,7 @@ theorem gclassA : ∀ n, ∃ K', GClass (FunA (TDA Nd L N n)) Nd (TDA Nd L N n) 
     ∀ {x}, TDA Nd L N n x → CN Nd L N n x
   | 0 =>
     let ⟨K', gc, sub⟩ := gclass_depth g no 0
-    ⟨K', (gclassH g no gc).fn_up funA_class fun f => funTop_funA f, fun h => sub h.1⟩
+    ⟨K', (gclassH g gc).fn_up funA_class fun f => funTop_funA f, fun h => sub h.1⟩
   | n + 1 =>
     let ⟨_, gc, sub⟩ := gclassA n
     let ⟨_, cn⟩ := cn_classOk g (n + 1)
@@ -196,7 +196,7 @@ include no in
 /-- The pure types of a depth make a semantic class with the top function type. -/
 theorem gclassP (n : Nat) : ∃ K', GClass FunTop Nd (TDH Nd L N n) exp K' :=
   let ⟨K', gc, _⟩ := gclass_depth g no n
-  ⟨K', gclassH g no gc⟩
+  ⟨K', gclassH g gc⟩
 
 include no in
 /-- Membership in a pure type does not depend on whether the semantics of the pure types or of the types with arrows
@@ -252,7 +252,7 @@ theorem pure_exact {d d' : Nat} (le : d ≤ d') : ∃ K', ∀ {S : List (Term ×
         Elixir.Module.Types.Descr.«subtype?/3» (D m) a b (.map S) = .ok (boolAtom s) →
         (s = Bool.true ↔ ∀ w, gdw (TDA Nd L N d') Nd exp a w → gdw (TDA Nd L N d') Nd exp b w) := by
   obtain ⟨K', gcd, -⟩ := gclass_depth g no d
-  have gc := gclassH g no gcd
+  have gc := gclassH g gcd
   have gu := univH g no gcd
   have hK := gc.hK
   have h : ∀ {a}, TDH Nd L N d a → ∀ w, gdw (TDH Nd L N d) Nd exp a w ↔ gdw (TDA Nd L N d') Nd exp a w :=
@@ -521,7 +521,7 @@ theorem pure_funElem {d d₁ d' : Nat} (h₁ : d ≤ d₁) (le : d₁ ≤ d') : 
     AllEmpty Nd (TDH Nd L N d₁) exp S → FunElem (TDH Nd L N d) (gdw (TDA Nd L N d') Nd exp) K' (.map S) := by
   obtain ⟨KA, gcA, -⟩ := gclassA g no d'
   obtain ⟨KP, gcd, -⟩ := gclass_depth g no d
-  have gcP := gclassH g no gcd
+  have gcP := gclassH g gcd
   have guP := univH g no gcd
   obtain ⟨KE, ex⟩ := pure_exact g no le
   refine ⟨KA + 3 + KP + KE + 3, fun hS => ?_⟩
@@ -687,9 +687,9 @@ theorem pure_funDom {d d₁ d' : Nat} (h₁ : d + 1 ≤ d₁) (le : d₁ ≤ d')
       (fun t x => gdw (TDA Nd L N d') Nd exp t (gwTup x)) K' (.map S) (DomH N L) := by
   obtain ⟨KA, gcA, -⟩ := gclassA g no d'
   obtain ⟨K1, gcd1, -⟩ := gclass_depth g no (d + 1)
-  have gc1 := gclassH g no gcd1
+  have gc1 := gclassH g gcd1
   obtain ⟨Kd, gcdd, -⟩ := gclass_depth g no d
-  have gcd := gclassH g no gcdd
+  have gcd := gclassH g gcdd
   obtain ⟨KE, ex⟩ := pure_exact g no le
   have hK1 := gc1.hK
   have hKA := gcA.hK
@@ -1111,9 +1111,9 @@ theorem arrow_empty1 (dc : DomClosed N L) {d₁ d' : Nat} (h₁ : 1 ≤ d₁) (l
   obtain ⟨KE, ex⟩ := pure_exact g no le
   obtain ⟨KF, fex⟩ := pure_fun_exact g no (d := 0) (by omega : 0 + 1 ≤ d₁) le
   obtain ⟨KD, gcdD, -⟩ := gclass_depth g no d₁
-  have gcD := gclassH g no gcdD
+  have gcD := gclassH g gcdD
   obtain ⟨K0, gcd0, -⟩ := gclass_depth g no 0
-  have gc0 := gclassH g no gcd0
+  have gc0 := gclassH g gcd0
   have hKA := gcA.hK
   refine ⟨KA + KE + KF + KD + 4, fun {S} hS hN {a} ha => ?_⟩
   rcases ha with ha | ⟨⟨M, rfl, sM⟩, hM⟩
@@ -1597,7 +1597,7 @@ theorem field_exactQ (dc : DomClosed N L) {d₁ d' : Nat} (h₁ : j + 1 ≤ d₁
   obtain ⟨KE, ex⟩ := pure_exact g no le
   obtain ⟨KF, fex⟩ := pure_fun_exact g no (d := j) h₁ le
   obtain ⟨K0, gcd0, -⟩ := gclass_depth g no j
-  have gc0 := gclassH g no gcd0
+  have gc0 := gclassH g gcd0
   have hKA := gcA.hK
   refine ⟨KA + KE + KF + 4, fun {S} hS hN {name x} fx hx => ?_⟩
   have toA0 : ∀ {y}, TDH Nd L N j y → TDA Nd L N d' y := fun h => tda_mono (by omega) (tdh_tda h)
@@ -1633,7 +1633,7 @@ theorem unfQ {d' : Nat} (le : j ≤ d') {a : Term} (ha : TDQ Nd L N j a) :
       HashD N (· ∈ L) (.map A) ∧ (∀ w, gdw (TDA Nd L N d') Nd exp a w ↔ gdw (TDA Nd L N d') Nd exp (.map A) w) := by
   obtain ⟨KA, gcA, -⟩ := gclassA g no d'
   obtain ⟨K0, gcd0, -⟩ := gclass_depth g no j
-  have gc0 := gclassH g no gcd0
+  have gc0 := gclassH g gcd0
   by_cases ta : a = .atom "term"
   · subst ta
     obtain ⟨T, term, -⟩ := unfolded_term_fields
@@ -1642,7 +1642,7 @@ theorem unfQ {d' : Nat} (le : j ≤ d') {a : Term} (ha : TDQ Nd L N j a) :
       ⟨fun _ => (gdw_unfolded_term gcA term w).1, fun _ => (tyBase gcA).den_term w⟩⟩
   rcases ha with ha | ⟨⟨M, rfl, sM⟩, hM⟩
   · obtain ⟨A, uA, sA, -⟩ := eld_unf gc0 ha ta
-    obtain ⟨A', uA', hA', -⟩ := (tdh_hu g no gcd0 ha).2 ta
+    obtain ⟨A', uA', hA', -⟩ := (tyh_hu g gcd0 ha).2 ta
     obtain rfl := unf_det (uA 3 (Nat.le_refl _)) (uA' 3 (Nat.le_refl _))
     obtain ⟨A'', uA'', -, eA⟩ := eld_unf gcA (tda_mono le (tdh_tda ha)) ta
     obtain rfl := unf_det (uA 3 (Nat.le_refl _)) (uA'' 3 (Nat.le_refl _))
@@ -1666,7 +1666,7 @@ theorem tdq_inter : ∃ K', ∀ {a b : Term}, TDQ Nd L N j a → TDQ Nd L N j b 
     ∀ m, K' ≤ m → Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c := by
   obtain ⟨KB, gcB, -⟩ := gclassA g no (j + 1)
   obtain ⟨Kj, gcdj, -⟩ := gclass_depth g no j
-  have gcj := gclassH g no gcdj
+  have gcj := gclassH g gcdj
   refine ⟨KB + 3, fun {a b} ha hb => ?_⟩
   obtain ⟨c, hc, run⟩ := gcB.inter (tdq_tda ha) (tdq_tda hb)
   have unf : ∀ {x}, TDQ Nd L N j x → x ≠ .atom "term" → UnfC (FunA (TDH Nd L N j)) (TDH Nd L N j) x :=
@@ -1689,7 +1689,7 @@ theorem arrow_emptyQ (dc : DomClosed N L) {d₁ d' : Nat} (h₁ : j + 1 ≤ d₁
   obtain ⟨KA, gcA, -⟩ := gclassA g no d'
   obtain ⟨KE, ex⟩ := pure_exact g no le
   obtain ⟨KD, gcdD, -⟩ := gclass_depth g no d₁
-  have gcD := gclassH g no gcdD
+  have gcD := gclassH g gcdD
   obtain ⟨KF, fe⟩ := field_exactQ g no dc h₁ le
   refine ⟨KE + KD + KF, fun {S} hS hN {a} ha => ?_⟩
   rcases ha with ha | ⟨⟨M, rfl, sM⟩, hM⟩
@@ -1814,7 +1814,7 @@ theorem arrow_subQ (dc : DomClosed N L) {d₁ d' : Nat} (h₁ : j + 1 ≤ d₁) 
     (s = Bool.true ↔ ∀ w, gdw (TDA Nd L N d') Nd exp a w → gdw (TDA Nd L N d') Nd exp b w) := by
   obtain ⟨KA, gcA, -⟩ := gclassA g no d'
   obtain ⟨K0, gcd0, -⟩ := gclass_depth g no j
-  have gc0 := gclassH g no gcd0
+  have gc0 := gclassH g gcd0
   obtain ⟨KF, fe⟩ := field_exactQ g no dc h₁ le
   refine ⟨KF + 3, fun {S} hS hN {a b m s} ha hb hm run => ?_⟩
   by_cases tb : b = .atom "term"
@@ -1944,7 +1944,7 @@ theorem field_inter_exactQ (dc : DomClosed N L) {d₁ d' : Nat} (h₁ : j + 1 �
           gdw (TDA Nd L N d') Nd exp (.map [(.atom name, y)]) v → False)) := by
   obtain ⟨KA, gcA, -⟩ := gclassA g no d'
   obtain ⟨K0, gcd0, -⟩ := gclass_depth g no j
-  have gc0 := gclassH g no gcd0
+  have gc0 := gclassH g gcd0
   obtain ⟨KF, fe⟩ := field_exactQ g no dc h₁ le
   refine ⟨KF + 2, fun {S} hS hN {name x y} fx fy hx hy m hm => ?_⟩
   obtain ⟨w, run0, k0, -⟩ := fieldC_inter (FV := fun _ _ => True)
@@ -1995,9 +1995,9 @@ theorem lazy_single_exact {d₁ d' : Nat} (h₁ : j + 1 ≤ d₁) (le : d₁ ≤
       (b = Bool.true ↔ ∀ v, gdw (TDA Nd L N d') Nd exp (.map [(.atom name, x)]) v →
         gdw (TDA Nd L N d') Nd exp (.map [(.atom name, y)]) v → False) := by
   obtain ⟨K0, gcd0, -⟩ := gclass_depth g no j
-  have gc0 := gclassH g no gcd0
+  have gc0 := gclassH g gcd0
   obtain ⟨KD, gcdD, -⟩ := gclass_depth g no d₁
-  have gcD := gclassH g no gcdD
+  have gcD := gclassH g gcdD
   obtain ⟨KE, ex⟩ := pure_exact g no le
   refine ⟨K0 + 5, fun {S} hS {name x y} lz fx fy hx hy => ?_⟩
   have nf : name ≠ "fun" := by rcases lazyKey_iff.mp lz with rfl | rfl | rfl <;> simp
@@ -2086,7 +2086,7 @@ theorem arrow_disjQ (dc : DomClosed N L) {d₁ d' : Nat} (h₁ : j + 1 ≤ d₁)
   obtain ⟨KA, gcA, -⟩ := gclassA g no d'
   obtain ⟨K1, qi⟩ := tdq_inter g no (j := j)
   obtain ⟨K0, gcd0, -⟩ := gclass_depth g no j
-  have gc0 := gclassH g no gcd0
+  have gc0 := gclassH g gcd0
   obtain ⟨KM, em⟩ := arrow_emptyQ g no dc h₁ le
   obtain ⟨KI, fi⟩ := field_inter_exactQ g no dc h₁ le
   obtain ⟨KL, ls⟩ := lazy_single_exact g no h₁ le
@@ -2686,48 +2686,6 @@ variable {Fn : Term → Prop} {Nd : List Term} {Ty : Term → Prop} {exp : Term 
   (gc : GClass Fn Nd Ty exp K)
 include gc
 
-/-- Map fields hold some finite map of values exactly when their walks' valuation satisfies them. -/
-theorem map_point_evalG (w : MW GW) (xs : List Term) (hxs : ∀ x ∈ xs, MField Ty x) :
-    ∃ fs, ∀ x ∈ xs, dn "map" (some x) (gptW Ty Nd exp (gwMp fs)).1.2 =
-      eval (valM Ty (gdw Ty Nd exp) w) x := by
-  classical
-  have fin : ∀ x ∈ xs, ∃ Ts : List Term, (∀ t ∈ Ts, MapLitV Ty t) ∧
-      ∀ ρ ρ' : Term → Bool, (∀ t ∈ Ts, ρ t = ρ' t) → denO x ρ = denO x ρ' := by
-    intro x mx
-    rcases hxs x mx with ⟨k, rfl⟩ | wx
-    · exact ⟨[], by simp, fun ρ ρ' _ => by rw [denO_top, denO_top]⟩
-    · obtain ⟨Ts, oT, eT⟩ := bdd_finite wx
-      exact ⟨Ts, fun t mt => (oT t mt).1, fun ρ ρ' h => by rw [denO_bdd mlit_not wx, denO_bdd mlit_not wx]; exact eT ρ ρ' h⟩
-  let Ts : List Term := xs.attach.flatMap fun x => Classical.choose (fin x.1 x.2)
-  have sub : ∀ x (mx : x ∈ xs), ∀ t ∈ Classical.choose (fin x mx), t ∈ Ts := fun x mx t mt =>
-    List.mem_flatMap.mpr ⟨⟨x, mx⟩, List.mem_attach _ _, mt⟩
-  have oT : ∀ t ∈ Ts, MapLitV Ty t := fun t mt => by
-    obtain ⟨⟨x, mx⟩, -, mt⟩ := List.mem_flatMap.mp mt
-    exact (Classical.choose_spec (fin x mx)).1 t mt
-  obtain ⟨Q, hQ⟩ := finite_nsem (den := gdw Ty Nd exp) Ts oT w
-  refine ⟨keepMW w Q, fun x mx => ?_⟩
-  rw [gptW_mp, dn_map]
-  dsimp only
-  rw [gmwW_keep]
-  have agree : ∀ t ∈ Ts, valM Ty (gdw Ty Nd exp) (restrictMW w Q) t =
-      valM Ty (gdw Ty Nd exp) w t := fun t mt => by
-    have i := hQ t mt
-    have sGW := semGW gc (Nat.le_refl _)
-    have v₁ : ∀ w' : MW GW, valM Ty (gdw Ty Nd exp) w' t = Bool.true →
-        NSem (gdw Ty Nd exp) t w' := fun w' h =>
-      valM_lit (gc.ops.mono (by omega)) ((⟨gc.diff⟩ : ElemDiff Ty K).mono (by omega)) sGW
-        (mapLitV_mono (fun e he => id he) (oT t mt)) h
-    cases h₁ : valM Ty (gdw Ty Nd exp) (restrictMW w Q) t <;>
-      cases h₂ : valM Ty (gdw Ty Nd exp) w t <;> try rfl
-    · rw [valM_true (oT t mt) (i.mpr (v₁ _ h₂))] at h₁; cases h₁
-    · rw [valM_true (oT t mt) (i.mp (v₁ _ h₁))] at h₂; cases h₂
-  rw [(Classical.choose_spec (fin x mx)).2 _ _ fun t mt => agree t (sub x mx t mt)]
-  rcases hxs x mx with ⟨k, rfl⟩ | wx
-  · rw [denO_top, eval_leaf]
-    exact (valM_true (E := Ty) ⟨k, .atom "open", [], rfl, Or.inl rfl, by simp [FieldsV]⟩
-      (by rw [nsem_lit]; exact msem_open_top _)).symm
-  · rw [denO_bdd mlit_not wx]
-
 variable {C : Term → Prop} (sub : ∀ {a}, C a → Ty a)
 include sub
 
@@ -2749,7 +2707,7 @@ theorem list_evalC (xs : List GW) (last : GW) (ne : xs ≠ []) (nl : ¬tlw last)
 theorem map_evalC {K' : Nat} (hK : K + 3 ≤ K') (opsC : ElemOk C K') (dopsC : ElemDiff C K') (w : MW GW)
     (xs : List Term) (hxs : ∀ x ∈ xs, MField C x) :
     ∃ fs, ∀ x ∈ xs, dn "map" (some x) (gptW Ty Nd exp (gwMp fs)).1.2 = eval (valM C (gdw Ty Nd exp) w) x := by
-  obtain ⟨fs, hfs⟩ := map_point_evalG gc w xs fun x mx => (hxs x mx).imp id fun wx =>
+  obtain ⟨fs, hfs⟩ := map_point_eval gc w xs fun x mx => (hxs x mx).imp id fun wx =>
     wx.mono fun t ht => MLit.mono (fun _ h => sub h) ht
   refine ⟨fs, fun x mx => ?_⟩
   rw [hfs x mx]
@@ -3866,9 +3824,9 @@ theorem lazy_exactT {m : Nat} (hm : m + 1 ≤ d') (IH : ∀ j, j ≤ m → Claim
   obtain ⟨Kc, hc⟩ := claims_uniform m IH
   obtain ⟨Kg, gu⟩ := gclassA_uniform g no m
   obtain ⟨K0, gcd0, -⟩ := gclass_depth g no m
-  have gc0 := gclassH g no gcd0
+  have gc0 := gclassH g gcd0
   obtain ⟨KD, gcdD, -⟩ := gclass_depth g no d'
-  have gcD := gclassH g no gcdD
+  have gcD := gclassH g gcdD
   obtain ⟨KE, ex⟩ := pure_exact g no (Nat.le_refl d')
   have hKA := gcA.hK
   have shape := gcA.shape
@@ -4017,7 +3975,7 @@ theorem unfA {j : Nat} : ∀ {a : Term} {A : List (Term × Term)}, TDA Nd L N j 
   | zero =>
     intro a A ha uA
     obtain ⟨K0, gcd0, -⟩ := gclass_depth g no 0
-    exact unf_ty (gclassH g no gcd0) (univH g no gcd0) ha uA
+    exact unf_ty (gclassH g gcd0) (univH g no gcd0) ha uA
   | succ j ih =>
     intro a A ha uA
     rcases ha with ha | ⟨⟨M, rfl, sM⟩, hM⟩

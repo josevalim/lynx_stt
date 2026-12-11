@@ -189,7 +189,7 @@ theorem g_deleteOldDG {node : Term} (cn : Canonical node) (rn : «recursive_node
         (.atom "true") = .ok (.tuple #[T, Y, e]) →
       ∃ G T', Elixir.Module.Types.Descr.«map_get/2» (D m) map key = .ok G ∧ «got/1» G = .ok T' ∧
         Elixir.Module.Types.Descr.«equal?/2» (D m) T T' = .ok (.atom "true") := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn [map, key]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [map, key]
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt (n + 1) hmp cm (hx _ (by simp))
   obtain ⟨tK, stK⟩ := arrows_static_tda cn mt n hk ck (hx _ (by simp))
   obtain ⟨K₀, pl⟩ := pkL (n + 1)
@@ -203,7 +203,7 @@ theorem g_deleteOldDG {node : Term} (cn : Canonical node) (rn : «recursive_node
         Erlang.erlang.«=:=/2», rk m' (by omega), Elixir.Module.Types.Descr.«map_update_unchecked/4»] at run
   obtain ⟨M₂, hM₂⟩ := get_bound X rs ds neg
   obtain ⟨M₃, hM₃⟩ := del_boundDG X rs ds neg
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (n + 1 + 1) (M₂ + M₃)
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kb + 10 + K₀ + 1, fun m hm T Y e run => ?_⟩
   obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩

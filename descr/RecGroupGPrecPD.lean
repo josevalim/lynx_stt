@@ -83,7 +83,7 @@ theorem g_gupd_rev2PA {X : List (Term × Term)} {Dy value rd₁ rS₂ Sd₂ fs�
         ∀ B, Dy = .map B → ∃ r, Elixir.Module.Types.Descr.«map_update_unchecked/4» (D m) (.map B) s₁ (forceOp value)
           (.atom "false") = .ok r ∧ (r = .atom "badmap" ∨ ∃ Y, putRes r = .ok (.tuple #[.atom "ok", Y]) ∧
             Elixir.Module.Types.Descr.«subtype?/2» (D m) Y u = .ok (.atom "true"))) := by
-  obtain ⟨bS, res, mo, run, cs⟩ := g_gupd_run2GK plJ sp mono fT fN inF sub cg ops lift hD tS shD eS₂ tSd₂ sSd₂ dd₂
+  obtain ⟨bS, res, mo, run, cs⟩ := g_gupd_runGP plJ sp mono fT fN inF sub cg ops lift hD tS shD eS₂ tSd₂ sSd₂ dd₂
     (m := m) (by omega) hS₂ hd₂
   rcases cs with ⟨rfl, -⟩ | ⟨rfl, hbD, Yd₂, fd₂, erd₂, hres⟩
   · exact ⟨_, run, Or.inl rfl⟩
@@ -316,9 +316,9 @@ theorem atom_inPA {node : Term} (cn : Canonical node) (rn : «recursive_node?/1�
       .ok (.atom "true")) : AtomInPA (upper key) s := by
   obtain ⟨BK, hK⟩ := hGk
   obtain ⟨Bs, hs⟩ := hsub
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn [key, atomT s]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [key, atomT s]
   obtain ⟨K₀, pl⟩ := pkL d
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, -, -, -, -, -, -, -, inF, sub, -, lift, -⟩ := lev (d + 1) 0
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, -, -, -, -, -, -, -, inF, sub, -, -, lift, -⟩ := lev (d + 1) 0
   obtain ⟨tU, sU, -⟩ := upper_keyPA cn mt d ck (hx _ (by simp)) (fun m hm => hK m hm)
   have hA : HashD N (· ∈ L) (atomT s) := hx _ (by simp)
   have tA : TDA Nd L N (d + 1) (atomT s) :=
@@ -670,9 +670,9 @@ theorem g_jobs_setupPA {node : Term} (cn : Canonical node) (rn : «recursive_nod
       · have := hM jb' mj b hb; omega
   obtain ⟨M, hM⟩ := bnd jobs
   -- A first deep invariant fixing the updates.
-  obtain ⟨Nd₀, L₀, N₀, mt₀, hx₀, pkL₀, lev₀⟩ := group_put_setup cn rn (jobs.map Prod.fst ++ jobs.map Prod.snd)
+  obtain ⟨Nd₀, L₀, N₀, mt₀, hx₀, pkL₀, -, lev₀⟩ := group_put_setup cn rn (jobs.map Prod.fst ++ jobs.map Prod.snd)
   obtain ⟨K₀', pl₀⟩ := pkL₀ (n + 1)
-  obtain ⟨K', Kp', Kl', Kb', Fn', Ty', Tp', F', sp₀, sp₀', up₀, tr₀, mapC₀, mono₀, fT₀, fN₀, inF₀, sub₀, ops₀, lift₀,
+  obtain ⟨K', Kp', Kl', Kb', Fn', Ty', Tp', F', sp₀, sp₀', up₀, tr₀, mapC₀, mono₀, fT₀, fN₀, inF₀, sub₀, -, ops₀, lift₀,
     obT₀⟩ := lev₀ (n + 1 + 1) M
   have ex₀ : ∀ jb : Term × Term, ∃ r' : Term, jb ∈ jobs → ∀ m, K₀' + K₀' + 3 + Kp' + Kl' + K' + Kb' + 11 ≤ m →
       ∀ st, Elixir.Module.Types.Descr.«map_update_static/5» (D m) jb.1 s (forceOp jb.2) (.atom "false")
@@ -688,7 +688,7 @@ theorem g_jobs_setupPA {node : Term} (cn : Canonical node) (rn : «recursive_nod
     · exact ⟨.nil, fun h => absurd h mj⟩
   obtain ⟨res, hres⟩ := Classical.axiomOfChoice ex₀
   -- A second deep invariant covering the updates.
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setupXGP cn rn
+  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setupX cn rn
     (jobs.map Prod.fst ++ jobs.map Prod.snd ++ jobs.map (fun jb => r2GP (res jb)) ++ extra)
   obtain ⟨K₁, pl⟩ := pkL (n + 1)
   obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT, Bz, top⟩ :=
@@ -943,7 +943,7 @@ theorem g_gpathPA {X : List (Term × Term)} {Dy value rS rd s : Term}
     simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, Term.map.injEq, and_true, true_and] at e₂
     obtain ⟨rfl, -⟩ := e₂
     exact hw₂
-  obtain ⟨bS, res, mo, run, cs⟩ := g_gupd_run2GK plJ sp mono fT fN inF sub cg ops lift hD tS shD eS tSd sSd dd
+  obtain ⟨bS, res, mo, run, cs⟩ := g_gupd_runGP plJ sp mono fT fN inF sub cg ops lift hD tS shD eS tSd sSd dd
     (m := m) (by omega) hS hd
   refine ⟨res, run, ?_⟩
   rcases cs with ⟨rfl, why⟩ | ⟨rfl, hbD, Yd, fd, erd, hres⟩

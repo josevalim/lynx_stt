@@ -371,7 +371,7 @@ theorem g_update_force {node : Term} (cn : Canonical node) (rn : «recursive_nod
         Elixir.Module.Types.Descr.«equal?/2» (D m) Y' Y = .ok (.atom "true") ∧
         Elixir.Module.Types.Descr.«map_get/2» (D m) map (atomT a) = .ok G ∧ «got/1» G = .ok T' ∧
         Elixir.Module.Types.Descr.«equal?/2» (D m) T T' = .ok (.atom "true")) := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn [map, value]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [map, value]
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt (n + 1) h ct (hx _ (by simp))
   obtain ⟨tV, sV⟩ := arrows_static_tda cn mt n hv cv (hx _ (by simp))
   rcases st with rfl | ⟨X, rfl, sD⟩
@@ -379,7 +379,7 @@ theorem g_update_force {node : Term} (cn : Canonical node) (rn : «recursive_nod
   obtain ⟨K₀, pl⟩ := pkL (n + 1)
   obtain ⟨M₁, hM₁⟩ := put_bound X
   obtain ⟨M₂, hM₂⟩ := get_bound X [.atom a] [] (.atom "nil")
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (n + 1 + 1) (M₁ + M₂ + 1)
   have tyV : Ty value := sub (inF (tda_mono (Nat.le_succ _) tV))
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kb + 8, fun m hm => ?_⟩
@@ -1451,7 +1451,7 @@ theorem g_update_missing {node : Term} (cn : Canonical node) (rn : «recursive_n
           Elixir.Module.Types.Descr.«equal?/2» (D m) Y' Y = .ok (.atom "true") ∧
           Elixir.Module.Types.Descr.«map_get/2» (D m) map (atomT a) = .ok G ∧ «got/1» G = .ok T' ∧
           Elixir.Module.Types.Descr.«equal?/2» (D m) T T' = .ok (.atom "true")))) := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn [map, value]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [map, value]
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt (n + 1) h ct (hx _ (by simp))
   obtain ⟨tV, sV⟩ := arrows_static_tda cn mt n hv cv (hx _ (by simp))
   rcases st with rfl | ⟨X, rfl, sD⟩
@@ -1460,7 +1460,7 @@ theorem g_update_missing {node : Term} (cn : Canonical node) (rn : «recursive_n
   obtain ⟨M₁, hM₁⟩ := put_bound X
   obtain ⟨M₂, hM₂⟩ := get_bound X [.atom a] [] (.atom "nil")
   obtain ⟨M₃, hM₃⟩ := fetch_key_bound X
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (n + 1 + 1) (2 * M₁ + M₂ + M₃ + 2)
   have tyV : Ty value := sub (inF (tda_mono (Nat.le_succ _) tV))
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kb + 8, fun m hm hne => ?_⟩

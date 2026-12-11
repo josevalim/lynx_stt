@@ -271,7 +271,7 @@ theorem g_force_mapUP {node : Term} (cn : Canonical node) (rn : «recursive_node
     obtain ⟨KJ, plJ⟩ := po.one.pkL J'
     obtain ⟨K', Kp', Kl', Kb', Fn', Ty', Tp', F', sp'', -, -, -, -, mono', fT', fN', inF', sub', cg', ops', lift', -⟩ :=
       po.one.lev (J' + 1) 1
-    obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setupUO cn rn [.map X, v]
+    obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [.map X, v]
     obtain ⟨tX, shX⟩ := arrows_static_tda cn mt (d + 1) hXs cX (hx _ (by simp))
     obtain ⟨tV, sV⟩ := arrows_static_tda cn mt d hv cv (hx _ (by simp))
     obtain ⟨K₀, pl⟩ := pkL (d + 1)
@@ -300,7 +300,7 @@ theorem g_force_mapUP {node : Term} (cn : Canonical node) (rn : «recursive_node
     obtain ⟨KJ, plJ⟩ := po.one.pkL J'
     obtain ⟨K', Kp', Kl', Kb', Fn', Ty', Tp', F', sp'', -, -, -, -, mono', fT', fN', inF', sub', cg', ops', lift', -⟩ :=
       po.one.lev (J' + 1) 1
-    obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setupUO cn rn [.map (rmDyn X), Dy, v]
+    obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setup cn rn [.map (rmDyn X), Dy, v]
     have tS : TDA Nd L N (d + 1 + 1) (.map (rmDyn X)) := by
       rcases hS with e | hS
       · rw [e]; exact tda_map descrC_nil hashD_none

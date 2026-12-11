@@ -1065,7 +1065,7 @@ theorem g_gupd_kr_midUK {node : Term} (cn : Canonical node) (rn : «recursive_no
         Elixir.Module.Types.Descr.«subtype?/2» (D m) u R' = .ok (.atom "true") := by
   obtain ⟨A₁, Ds₁, neg₁, sf₁, kp₁, HR₁⟩ := fk Bool.true
   obtain ⟨A₀, Ds₀, neg₀, sf₀, kp₀, HR₀⟩ := fk Bool.false
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn [.map (rmDyn X), .map U, v]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [.map (rmDyn X), .map U, v]
   have tS : TDA Nd L N (d + 1 + 1) (.map (rmDyn X)) := by
     rcases hS with e | hS
     · rw [e]; exact tda_map descrC_nil hashD_none
@@ -1082,7 +1082,7 @@ theorem g_gupd_kr_midUK {node : Term} (cn : Canonical node) (rn : «recursive_no
   obtain ⟨M₃, hM₃⟩ := kr_boundBW (rmDyn X) A₀ Ds₀ neg₀
   obtain ⟨M₄, hM₄⟩ := kr_boundBW U A₀ Ds₀ neg₀
   obtain ⟨M₅, hM₅⟩ := kr_boundBW U rk₂ Ds₂ neg₂
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (d + 1 + 1) (M₁ + M₂ + M₃ + M₄ + M₅ + 1)
   have tyV : Ty v := sub (inF (tda_mono (Nat.le_succ _) tV))
   -- The maps of the parts are maps of `U`.
@@ -1180,7 +1180,7 @@ theorem g_gupd_del_midUK {node : Term} (cn : Canonical node) (rn : «recursive_n
   obtain ⟨A₁, Ds₁, neg₁, sf₁, kp₁, HR₁⟩ := fk "keep" (Or.inr (Or.inl rfl))
   obtain ⟨A₀, Ds₀, neg₀, sf₀, kp₀, HR₀⟩ := fk "reject" (Or.inr (Or.inr rfl))
   obtain ⟨A₂, Ds₂', neg₂', sf₂, kp₂, HR₂⟩ := fk "force" (Or.inl rfl)
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn [.map (rmDyn X), .map U]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [.map (rmDyn X), .map U]
   have tS : TDA Nd L N (d + 1 + 1) (.map (rmDyn X)) := by
     rcases hS with e | hS
     · rw [e]; exact tda_map descrC_nil hashD_none
@@ -1198,7 +1198,7 @@ theorem g_gupd_del_midUK {node : Term} (cn : Canonical node) (rn : «recursive_n
   obtain ⟨M₅, hM₅⟩ := kr_boundBW U rk₂ Ds₂ neg₂
   obtain ⟨M₆, hM₆⟩ := kr_boundBW (rmDyn X) A₂ Ds₂' neg₂'
   obtain ⟨M₇, hM₇⟩ := kr_boundBW U A₂ Ds₂' neg₂'
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (d + 1 + 1) (M₁ + M₂ + M₃ + M₄ + M₆ + M₇ + M₅ + 1)
   -- The maps of the parts are maps of `U`.
   have fT' : ∀ {b}, MField (TDA Nd L N (d + 1)) b → MField Ty b := fun fb =>

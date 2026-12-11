@@ -387,29 +387,66 @@ theorem TupEx.mono {E : Term → Prop} {V : Type} {den : Term → V → Prop} {K
     (le : K ≤ K') : TupEx E V den K' := fun fx =>
   let ⟨b, run, ex⟩ := tz fx; ⟨b, fun m hm => run m (by omega), ex⟩
 
-/-- The deletion over a recursive node: the levels of `group_fold_setup` and, for any number of unions `U`, union
-levels `G` above the semantic class `Ty`, each a class with the optimized operations' facts and element fusions into
-the next, with the semantics of the top level, and a semantic class `Tz` holding the maps over the top level. -/
+section
+variable {Nd L : List Term} {N : Nat}
+
+/-- Hashed nested types whose arrows are between types of a depth are types of the group of a larger depth. -/
+theorem tdFA_tda {a : Nat} : ∀ {k : Nat} {x : Term}, TD (FA Nd L N a) Nd L N k x → HashD N (· ∈ L) x →
+    TDA Nd L N (a + 1 + k) x
+  | 0, x, h, hx => by
+    rcases h.2 with rfl | mn | ⟨M, rfl, sM⟩
+    · exact tda_term _
+    · exact tda_mono (Nat.zero_le _) (tda_zero ⟨h.1, Or.inr (Or.inl mn)⟩)
+    · exact tda_map (d := a) (sM.mono_el fun e he => tda_mono (Nat.zero_le a) (tda_zero (e0_eld he))) hx
+  | k + 1, x, Or.inl h, hx => tda_mono (by omega) (tdFA_tda h hx)
+  | k + 1, x, Or.inr h, hx => by
+    obtain ⟨M, e, sM⟩ := h
+    subst e
+    have s2 := descrC_hashD sM hx
+    exact tda_map (d := a + 1 + k) ((s2.mono_el fun e he => tdFA_tda he.1 he.2).mono_fun
+      fun f => FunA.mono (fun e he => tda_mono (by omega) he) f) hx
+
+/-- The values of a type of a group do not depend on the depth giving the semantics. -/
+theorem gden_up (pkL : ∀ d, ∃ K, GPkgL Nd L N d K) {d d' : Nat} (le : d ≤ d') {x : Term} (hx : TDA Nd L N d x)
+    (w : GW) : GDen Nd L N d x w ↔ GDen Nd L N d' x w := by
+  obtain ⟨K, pl⟩ := pkL d
+  obtain ⟨K', pl'⟩ := pkL d'
+  exact gdw_transferA pl.gc pl'.gc (fun h => tda_mono le h) hx w
+
+end
+
+/-- The levels of the deletion over a group, with lookup-congruent fold levels, and the maps over the top union level
+types of the group of any large enough depth. -/
+def DLevC (Nd L : List Term) (N : Nat) : Prop :=
+  ∀ d M U, ∃ (K Kp Kl Kg Kz : Nat) (Fn Ty Tp Tz : Term → Prop)
+    (F G : Nat → Term → Prop),
+    SPkg Fn Nd Ty nodeExp K ∧ SPkg Fn Nd Tp nodeExp Kp ∧ (∀ {x}, Ty x → Tp x) ∧
+    (∀ {x}, Ty x → ∀ w, TDen Nd Ty x w ↔ TDen Nd Tp x w) ∧ (∀ {x}, MapC Fn Ty x → Tp x) ∧
+    (∀ {i a}, F i a → F (i + 1) a) ∧ (∀ i, F i (.atom "term")) ∧ (∀ i, F i (.map [])) ∧
+    (∀ {a}, TDA Nd L N d a → F 0 a) ∧ (∀ {i a}, F i a → Ty a) ∧
+    (∀ i {A B : List (Term × Term)}, F i (.map B) → (∀ q, mapLookup A q = mapLookup B q) → F i (.map A)) ∧
+    (∀ i, i < M → OptAt (F i) (F i) (F (i + 1)) GW (gdw Ty Nd nodeExp) Kl []) ∧
+    (∀ {x}, TDA Nd L N d x → ∀ w, GDen Nd L N d x w ↔ TDen Nd Ty x w) ∧
+    (∀ {j a}, G j a → G (j + 1) a) ∧ (∀ {a}, Ty a → G 0 a) ∧
+    (∀ j, j ≤ U → OptBase (G j) GW (TDen Nd (G U)) Kg) ∧
+    (∀ j, j < U → FuseAt (G j) (G (j + 1)) GW (TDen Nd (G U)) Kg) ∧
+    (∀ {x}, Ty x → ∀ w, TDen Nd Ty x w ↔ TDen Nd (G U) x w) ∧
+    SPkg Fn Nd Tz nodeExp Kz ∧ (∀ {x}, G U x → Tz x) ∧ (∀ {x}, MapC Fn (G U) x → Tz x) ∧
+    (∀ {x}, G U x → ∀ w, TDen Nd (G U) x w ↔ TDen Nd Tz x w) ∧
+    ∃ Bz, ∀ {x}, Tz x → HashD N (· ∈ L) x → ∀ j, Bz ≤ j → TDA Nd L N j x ∧
+      ∀ w, TDen Nd Tz x w ↔ GDen Nd L N j x w
+
+/-- The levels of the deletion over a group, with lookup-congruent fold levels and unfolding of nodes, and hashed maps
+over the top union level are types of the group of any large enough depth, with the same values. -/
 theorem group_del_setup {node : Term} (cn : Canonical node) (rn : «recursive_node?/1» node = .ok Term.true)
     (ins : List Term) :
     ∃ (Nd L : List Term) (N : Nat), node ∈ Nd ∧ (∀ a ∈ ins, HashD N (· ∈ L) a) ∧
-      (∀ d, ∃ K, GPkgL Nd L N d K) ∧ ∀ d M U, ∃ (K Kp Kl Kg Kz : Nat) (Fn Ty Tp Tz : Term → Prop)
-        (F G : Nat → Term → Prop),
-        SPkg Fn Nd Ty nodeExp K ∧ SPkg Fn Nd Tp nodeExp Kp ∧ (∀ {x}, Ty x → Tp x) ∧
-        (∀ {x}, Ty x → ∀ w, TDen Nd Ty x w ↔ TDen Nd Tp x w) ∧ (∀ {x}, MapC Fn Ty x → Tp x) ∧
-        (∀ {i a}, F i a → F (i + 1) a) ∧ (∀ i, F i (.atom "term")) ∧ (∀ i, F i (.map [])) ∧
-        (∀ {a}, TDA Nd L N d a → F 0 a) ∧ (∀ {i a}, F i a → Ty a) ∧
-        (∀ i, i < M → OptAt (F i) (F i) (F (i + 1)) GW (gdw Ty Nd nodeExp) Kl []) ∧
-        (∀ {x}, TDA Nd L N d x → ∀ w, GDen Nd L N d x w ↔ TDen Nd Ty x w) ∧
-        (∀ {j a}, G j a → G (j + 1) a) ∧ (∀ {a}, Ty a → G 0 a) ∧
-        (∀ j, j ≤ U → OptBase (G j) GW (TDen Nd (G U)) Kg) ∧
-        (∀ j, j < U → FuseAt (G j) (G (j + 1)) GW (TDen Nd (G U)) Kg) ∧
-        (∀ {x}, Ty x → ∀ w, TDen Nd Ty x w ↔ TDen Nd (G U) x w) ∧
-        SPkg Fn Nd Tz nodeExp Kz ∧ (∀ {x}, G U x → Tz x) ∧ (∀ {x}, MapC Fn (G U) x → Tz x) ∧
-        (∀ {x}, G U x → ∀ w, TDen Nd (G U) x w ↔ TDen Nd Tz x w) := by
+      (∀ d, ∃ K, GPkgL Nd L N d K) ∧
+      (∀ {j a} {A : List (Term × Term)}, TDA Nd L N j a → (∀ m, 3 ≤ m → Unf (D m) a A) → TDA Nd L N j (.map A)) ∧
+      DLevC Nd L N := by
   obtain ⟨k, v, S, A, rfl, env, hn, dis⟩ := recursive_node_spec cn rn
   obtain ⟨L, N, G, hx⟩ := grp_covers (k := k) env hn dis ins
-  refine ⟨_, L, N, root_mem, hx, gpkgL_of G, fun d M U => ?_⟩
+  refine ⟨_, L, N, root_mem, hx, gpkgL_of G, fun ha uA => unfA G.g G.no ha uA, fun d M U => ?_⟩
   obtain ⟨C, K, Kl, F, sp, mono, fT, fN, inF, sub, cg, ops⟩ := env_levelsFAC env hn dis G.g G.no d M
   have acov := acov_env (k := k) env hn dis
   have fo := fnOk_FA G.g G.no acov d
@@ -449,12 +486,25 @@ theorem group_del_setup {node : Term} (cn : Canonical node) (rn : «recursive_no
     fun h => Or.inl h
   refine ⟨K, Kp, Kl, Kg, Kz, _, _, _, _, F, Gl, sp, sp',
     fun h => td_monoNA (Nat.le_succ _) h, fun hx w => gdw_transferA sp.gc sp'.gc (fun h => td_monoNA (Nat.le_succ _) h) hx w,
-    fun h => Or.inr h, mono, fT, fN, inF, sub, fun i hi => ?_,
+    fun h => Or.inr h, mono, fT, fN, inF, sub, cg, fun i hi => ?_,
     fun hx w => (tda_liftFA G.g G.no sp.gc hx).2 w, gmono, gTy, fun j hj => (hg j hj).1 hj,
     fun j hj => (hg j (by omega)).2 hj, fun hx w => gdw_transferA sp.gc spU.gc (fun h => gle (Nat.zero_le _) (gTy h)) hx w,
-    spZ, zU, fun h => Or.inr h, fun hx w => gdw_transferA spU.gc spZ.gc zU hx w⟩
-  obtain ⟨od, oi, ou⟩ := ops [] i hi
-  exact OptAt.mk3 ou oi od
+    spZ, zU, fun h => Or.inr h, fun hx w => gdw_transferA spU.gc spZ.gc zU hx w,
+    d + 1 + (d + 1 + (dep U + 1)), fun {x} hz hh j hj => ?_⟩
+  · obtain ⟨od, oi, ou⟩ := ops [] i hi
+    exact OptAt.mk3 ou oi od
+  · -- Hashed maps over the top level are types of the group of a larger depth, with the same values: both classes
+    -- lie in a class of nested types whose arrows are those of that depth.
+    have hA : TDA (groupNodes k S A v) L N j x := tda_mono (by omega) (tdFA_tda hz hh)
+    obtain ⟨KA, gcA, -⟩ := gclassA G.g G.no (exp := nodeExp) j
+    obtain ⟨KB, spB⟩ := spkg_FA G.g G.no acov j (d + 1 + (dep U + 1))
+    have subA : ∀ {y}, TDA (groupNodes k S A v) L N j y →
+        TD (FA (groupNodes k S A v) L N j) (groupNodes k S A v) L N (j + 1 + (d + 1 + (dep U + 1))) y :=
+      fun h => td_monoNA (by omega) (tda_tdFA (Nat.le_succ j) h)
+    have subZ : ∀ {y}, TD (FA (groupNodes k S A v) L N d) (groupNodes k S A v) L N (d + 1 + (dep U + 1)) y →
+        TD (FA (groupNodes k S A v) L N j) (groupNodes k S A v) L N (j + 1 + (d + 1 + (dep U + 1))) y :=
+      fun h => td_monoNA (by omega) (td_monoFA (fun f => FunA.mono (fun e he => tda_mono (by omega) he) f) h)
+    exact ⟨hA, fun w => (gdw_transferA spZ.gc spB.gc subZ hz w).trans (gdw_transferA gcA spB.gc subA hA w).symm⟩
 
 /-! `tuple_delete_at/2` on the static types of a group. -/
 
@@ -667,7 +717,7 @@ theorem g_delete_sound {node : Term} (cn : Canonical node) (rn : «recursive_nod
         Elixir.Module.Types.Descr.«subtype?/2» (D m) I Y = .ok (.atom "true") := by
   obtain ⟨k₁, rot₁, key₁⟩ := open_tuple_run (List.replicate (i + 1) (.atom "term"))
     fun x mx => by rw [List.eq_of_mem_replicate mx]; exact Or.inl rfl
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_del_setup cn rn [tuple,
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_del_setup cn rn [tuple,
     .map [(.atom "tuple", .tuple #[.integer k₁, .atom "open", Term.list (List.replicate (i + 1) (.atom "term"))])]]
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt n h ct (hx _ (by simp))
   obtain ⟨K₀, pl⟩ := pkL n
@@ -680,8 +730,8 @@ theorem g_delete_sound {node : Term} (cn : Canonical node) (rn : «recursive_nod
     rw [Elixir.Module.Types.Descr.«tuple_delete_at/2».eq_def] at hZ
     simp at hZ
   obtain ⟨M, U, hM⟩ := del_bound pl X
-  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift,
-    gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ⟩ := lev (n + 1) (M + 1) U
+  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift,
+    gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ, -⟩ := lev (n + 1) (M + 1) U
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kg + Kz + 5, fun m hm ⟨Z₀, hZ₀⟩ => ?_⟩
   obtain ⟨res, run, ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨only, short, r, rfl, tr', sr⟩⟩ :=
     exU_at (g_delete pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG tT sD i
@@ -854,7 +904,7 @@ theorem g_delete_subtype {node : Term} (cn : Canonical node) (rn : «recursive_n
       ∃ ZL ZR, Elixir.Module.Types.Descr.«tuple_delete_at/2» (D m) left (.integer i) = .ok (.map ZL) ∧
         Elixir.Module.Types.Descr.«tuple_delete_at/2» (D m) right (.integer i) = .ok (.map ZR) ∧
         Elixir.Module.Types.Descr.«subtype?/2» (D m) (.map ZL) (.map ZR) = .ok (.atom "true") := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_del_setup cn rn [left, right]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_del_setup cn rn [left, right]
   obtain ⟨tL, stL⟩ := arrows_static_tda cn mt n hl cl (hx _ (by simp))
   obtain ⟨tR, stR⟩ := arrows_static_tda cn mt n hr cr (hx _ (by simp))
   obtain ⟨K₀, pl⟩ := pkL n
@@ -869,8 +919,8 @@ theorem g_delete_subtype {node : Term} (cn : Canonical node) (rn : «recursive_n
     simp at hZ
   obtain ⟨ML, UL, hML⟩ := del_bound pl XL
   obtain ⟨MR, UR, hMR⟩ := del_bound pl XR
-  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift,
-    gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ⟩ := lev (n + 1) (ML + MR) (UL + UR)
+  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift,
+    gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ, -⟩ := lev (n + 1) (ML + MR) (UL + UR)
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kg + Kz + 5, fun m hm hs ⟨ZL₀, hZL⟩ ⟨ZR₀, hZR⟩ => ?_⟩
   obtain ⟨resL, runL, ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨onlyL, shortL, rL, rfl, tL', sL⟩⟩ :=
     exU_at (g_delete pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG tL sDL i
@@ -910,7 +960,7 @@ theorem g_delete_badindex {node : Term} (cn : Canonical node) (rn : «recursive_
         ((res = .atom "badindex" ∧ s = Bool.false) ∨ (s = Bool.true ∧ ∃ Z, res = .map Z)) := by
   obtain ⟨k₁, rot₁, key₁⟩ := open_tuple_run (List.replicate (i + 1) (.atom "term"))
     fun x mx => by rw [List.eq_of_mem_replicate mx]; exact Or.inl rfl
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_del_setup cn rn [tuple, tupTop,
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_del_setup cn rn [tuple, tupTop,
     .map [(.atom "tuple", .tuple #[.integer k₁, .atom "open", Term.list (List.replicate (i + 1) (.atom "term"))])]]
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt n h ct (hx _ (by simp))
   obtain ⟨K₀, pl⟩ := pkL n
@@ -924,8 +974,8 @@ theorem g_delete_badindex {node : Term} (cn : Canonical node) (rn : «recursive_
     rw [g_sub2 pk tT tTop hm, bp_false.mpr (not_gsub_term_tupTop pk)] at hT
     simp [boolAtom] at hT
   obtain ⟨M, U, hM⟩ := del_bound pl X
-  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift,
-    gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ⟩ := lev (n + 1) M U
+  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift,
+    gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ, -⟩ := lev (n + 1) M U
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kg + 5, fun m hm hT hE => ?_⟩
   rw [g_sub2 pk tT tTop (by omega)] at hT
   have onlyT := bp_true.mp (boolAtom_inj (q := Bool.true) (Except.ok.inj hT))
@@ -977,7 +1027,7 @@ theorem g_replace_subtype {node : Term} (cn : Canonical node) (rn : «recursive_
       ∃ YL YR, Elixir.Module.Types.Descr.«tuple_replace_at/3» (D m) left (.integer i) small = .ok (.map YL) ∧
         Elixir.Module.Types.Descr.«tuple_replace_at/3» (D m) right (.integer i) large = .ok (.map YR) ∧
         Elixir.Module.Types.Descr.«subtype?/2» (D m) (.map YL) (.map YR) = .ok (.atom "true") := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_del_setup cn rn [left, right, small, large]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_del_setup cn rn [left, right, small, large]
   obtain ⟨tL, stL⟩ := arrows_static_tda cn mt (n + 1) hl cl (hx _ (by simp))
   obtain ⟨tR, stR⟩ := arrows_static_tda cn mt (n + 1) hr cr (hx _ (by simp))
   obtain ⟨tS, sS⟩ := arrows_static_tda cn mt n hs cs (hx _ (by simp))
@@ -992,8 +1042,8 @@ theorem g_replace_subtype {node : Term} (cn : Canonical node) (rn : «recursive_
     rw [replace_term] at hY; cases hY
   obtain ⟨ML, UL, hML⟩ := del_bound pl XL
   obtain ⟨MR, UR, hMR⟩ := del_bound pl XR
-  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift,
-    gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ⟩ := lev (n + 1 + 1) (ML + MR) (UL + UR)
+  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift,
+    gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ, -⟩ := lev (n + 1 + 1) (ML + MR) (UL + UR)
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kg + Kz + 5, fun m hm hsub hsv ⟨YL₀, hYL⟩ ⟨YR₀, hYR⟩ => ?_⟩
   obtain ⟨resL, runL, ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨-, -, rL, rfl, tL', sL⟩⟩ :=
     exU_at (g_replace pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG spZ zU mapZ trZ tL sDL i tS sS
@@ -1037,7 +1087,7 @@ theorem g_replace_badindex {node : Term} (cn : Canonical node) (rn : «recursive
         ((res = .atom "badindex" ∧ s = Bool.false) ∨ (s = Bool.true ∧ ∃ Z, res = .map Z)) := by
   obtain ⟨k₁, rot₁, key₁⟩ := open_tuple_run (List.replicate (i + 1) (.atom "term"))
     fun x mx => by rw [List.eq_of_mem_replicate mx]; exact Or.inl rfl
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_del_setup cn rn [tuple, value, tupTop,
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_del_setup cn rn [tuple, value, tupTop,
     .map [(.atom "tuple", .tuple #[.integer k₁, .atom "open", Term.list (List.replicate (i + 1) (.atom "term"))])]]
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt (n + 1) h ct (hx _ (by simp))
   obtain ⟨tV, sV⟩ := arrows_static_tda cn mt n hv cv (hx _ (by simp))
@@ -1052,8 +1102,8 @@ theorem g_replace_badindex {node : Term} (cn : Canonical node) (rn : «recursive
     rw [g_sub2 pk tT tTop hm, bp_false.mpr (not_gsub_term_tupTop pk)] at hT
     simp [boolAtom] at hT
   obtain ⟨M, U, hM⟩ := del_bound pl X
-  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift,
-    gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ⟩ := lev (n + 1 + 1) M U
+  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift,
+    gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ, -⟩ := lev (n + 1 + 1) M U
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kg + Kz + 5, fun m hm hT hE => ?_⟩
   rw [g_sub2 pk tT tTop (by omega)] at hT
   have onlyT := bp_true.mp (boolAtom_inj (q := Bool.true) (Except.ok.inj hT))
@@ -1110,7 +1160,7 @@ theorem g_replace_hold {node : Term} (cn : Canonical node) (rn : «recursive_nod
       rcases sV₀ with e | e
       · exact Or.inl e
       · exact Or.inr (Or.inl e)
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_del_setup cn rn [tuple, value,
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_del_setup cn rn [tuple, value,
     .map [(.atom "tuple", .tuple #[.integer k₁, .atom "open", Term.list (List.replicate i (.atom "term") ++ [value])])]]
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt (n + 1) h ct (hx _ (by simp))
   obtain ⟨tV, sV⟩ := arrows_static_tda cn mt n hv cv (hx _ (by simp))
@@ -1125,8 +1175,8 @@ theorem g_replace_hold {node : Term} (cn : Canonical node) (rn : «recursive_nod
   · refine ⟨0, fun m _ ⟨Y, hY⟩ => ?_⟩
     rw [replace_term] at hY; cases hY
   obtain ⟨M, U, hM⟩ := del_bound pl X
-  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift,
-    gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ⟩ := lev (n + 1 + 1) (M + 1) U
+  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift,
+    gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ, -⟩ := lev (n + 1 + 1) (M + 1) U
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kg + Kz + 5, fun m hm ⟨Y₀, hY₀⟩ => ?_⟩
   obtain ⟨res, run, ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨only, short, r, rfl, tr', sr⟩⟩ :=
     exU_at (g_replace pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG spZ zU mapZ trZ tT sD i tV sV
@@ -1202,14 +1252,14 @@ theorem g_insert_delete {node : Term} (cn : Canonical node) (rn : «recursive_no
     exact absurd ⟨Y, Except.ok.inj ((rres k (by omega)).symm.trans srun)⟩ hres
   obtain ⟨Y₀, rfl⟩ := hres
   -- A second hash invariant covering the inserted map, and the levels of its deletion.
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_del_setup cn rn [.map X, value, .map Y₀]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_del_setup cn rn [.map X, value, .map Y₀]
   obtain ⟨K₁, pl⟩ := pkL (n + 1)
   have pk := pl.pk
   have tX := (arrows_static_tda cn mt (n + 1) ht ct (hx _ (by simp))).1
   have tV := (arrows_static_tda cn mt n hv cv (hx _ (by simp))).1
   obtain ⟨M, U, hM⟩ := del_bound pl Y₀
-  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift,
-    gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ⟩ := lev (n + 1 + 1) M U
+  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift,
+    gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ, -⟩ := lev (n + 1 + 1) M U
   have tV' : TDA Nd L N (n + 1 + 1) value := tda_mono (Nat.le_succ _) tV
   refine ⟨K₀ + K₀ + 6 + K₁ + K₁ + 6 + Kp + Kl + K + Kg + Kz + 5, fun m hm hne ⟨Y, h⟩ => ?_⟩
   have h₀ := h
@@ -1310,7 +1360,7 @@ theorem g_delete_least {node : Term} (cn : Canonical node) (rn : «recursive_nod
     exact absurd ⟨Y, Except.ok.inj ((rres k (by omega)).symm.trans srun)⟩ hres
   obtain ⟨Y₀, rfl⟩ := hres
   -- A second hash invariant covering the inserted map, and the levels of the deletion.
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_del_setup cn rn [tuple, .map S, .map Y₀]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_del_setup cn rn [tuple, .map S, .map Y₀]
   obtain ⟨K₁, pl⟩ := pkL n
   have pk := pl.pk
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt n ht ct (hx _ (by simp))
@@ -1320,8 +1370,8 @@ theorem g_delete_least {node : Term} (cn : Canonical node) (rn : «recursive_nod
     rw [Elixir.Module.Types.Descr.«tuple_delete_at/2».eq_def] at hZ
     simp at hZ
   obtain ⟨M, U, hM⟩ := del_bound pl X
-  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift,
-    gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ⟩ := lev (n + 1) M U
+  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift,
+    gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ, -⟩ := lev (n + 1) M U
   refine ⟨K₀ + K₀ + 6 + K₁ + K₁ + 6 + Kp + Kl + K + Kg + Kz + 5, fun m hm ⟨Z₀, hZ₀⟩ ⟨Y, h, hsub⟩ => ?_⟩
   rw [insert_at_static _ _ _ (Or.inl rfl)] at h
   obtain ⟨-, -, srun, b', eY, tb', sb'⟩ := g_insert_tuple pl tS sDS (tda_term n) i (by omega) h

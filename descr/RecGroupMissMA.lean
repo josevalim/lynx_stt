@@ -591,11 +591,11 @@ theorem atoms_splitMA (A : List String) (hA : A ≠ []) :
     have := (mem a).mpr ma
     rw [e] at this; cases this
   -- No duplicates, by the split of the same key type over the levels of a node.
-  obtain ⟨Y', rY', dY'⟩ := key_type_runU (t := .nil) (n := 0) (A.map Term.atom) [] ha (by simp)
+  obtain ⟨Y', rY', dY'⟩ := key_type_run (t := .nil) (n := 0) (A.map Term.atom) [] ha (by simp)
   have eY := (rK (Bk + (level .nil 0).K + 24) (by omega)).1.symm.trans (rY' _ (by omega))
   simp only [Except.ok.injEq, Term.map.injEq] at eY
   subst eY
-  have nd := split_nodup (t := .nil) (n := 0) dY' (m := Bk + 1) ((rK (Bk + 1 + 1) (by omega)).2)
+  have nd := split_nodup (t := .nil) (n := 0) dY'.de (m := Bk + 1) ((rK (Bk + 1 + 1) (by omega)).2)
   exact ⟨Yk, rk, Bk, fun m hm => (rK m hm).2, ok, mem, (List.pairwise_map.mp nd).imp fun h e => h (by rw [e]), hrk, rA⟩
 
 /-- `map_update/5` with `:keep` or `:reject` of a non-empty static value at the type of a non-empty list of atoms, on
@@ -636,7 +636,7 @@ theorem g_update_missing_atomsMA {node : Term} (cn : Canonical node) (rn : «rec
   rcases stM with rfl | ⟨X, rfl, sD⟩
   · exact ⟨0, fun m _ => ⟨_, rA, rk, ndk, mem, _, by simp [Elixir.Module.Types.Descr.«map_put/3»], Or.inl rfl⟩⟩
   -- The holders are types of the group from a depth on.
-  obtain ⟨-, -, Kl₁, -, -, Ty₁, Tp₁, F₁, -, -, up₁, -, -, -, -, -, inF₁, sub₁, ops₁, -, -, Bz, top⟩ :=
+  obtain ⟨-, -, Kl₁, -, -, Ty₁, Tp₁, F₁, -, -, up₁, -, -, -, -, -, inF₁, sub₁, -, ops₁, -, -, Bz, top⟩ :=
     lev (n + 1 + 1) 1
   have tdH : ∀ a ∈ A, ∀ j, Bz ≤ j → TDA Nd L N j (holdMA (.map X) a) := by
     intro a ma j hj
@@ -655,7 +655,7 @@ theorem g_update_missing_atomsMA {node : Term} (cn : Canonical node) (rn : «rec
   obtain ⟨M₄, hM₄⟩ := kr_boundBW X rk [] (.atom "nil")
   obtain ⟨M₅, hM₅⟩ := put_bound X
   obtain ⟨M₆, hM₆⟩ := hold_boundMA (.map X) A
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT, -⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT, -⟩ :=
     lev (Bz + n + 1 + 1) (M₁ + M₂ + M₃ + M₄ + 2 * M₅ + rk.length + M₆ + 1)
   have tX : TDA Nd L N (Bz + n + 1 + 1) (.map X) := tda_mono (by omega) tM
   have tVJ : TDA Nd L N (Bz + n + 1) value := tda_mono (by omega) tV

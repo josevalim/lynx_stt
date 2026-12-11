@@ -1198,7 +1198,7 @@ theorem fieldP_disjoint {t x y : Term} {name : String} (hx : FieldP t name x) (h
     have ops := pureOk t
     have dops := pureDiff t
     refine bdd_disjoint_total (.atom "tuple") (.tuple #[.atom "open", .nil]) 3 (TuplePos (Pure t)) (TupleLit (Pure t))
-      rfl ⟨"open", [], rfl, Or.inl rfl, by simp⟩ (fun S p t' hp ht => ?_) (fun S p negs hp hn => ?_) S
+      rfl ⟨"open", [], rfl, Or.inl rfl, by simp⟩ S (fun _ S _ p t' hp ht => ?_) (fun _ S _ p negs hp hn => ?_)
       (wl (fieldP_tuple hx)) (fun _ h => h) (wl (fieldP_tuple hy)) (fun _ h => h) same
     · simp only [line_inter_tuple]
       rcases line_ok ops hp ht with line | ⟨p', hp', line⟩

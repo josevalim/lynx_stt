@@ -160,7 +160,7 @@ theorem g_deleteFoundDG {node : Term} (cn : Canonical node) (rn : «recursive_no
         ((∃ er, r = .tuple #[.atom "error", er]) ↔ e = Bool.true) := by
   have hmd' : Mode md := by rcases hmd with rfl | rfl <;> simp [Mode]
   have nf : md ≠ "force" := by rcases hmd with rfl | rfl <;> simp
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn [map, key]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [map, key]
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt (n + 1) hmp cm (hx _ (by simp))
   obtain ⟨tK, stK⟩ := arrows_static_tda cn mt n hk ck (hx _ (by simp))
   obtain ⟨K₀, pl⟩ := pkL (n + 1)
@@ -175,7 +175,7 @@ theorem g_deleteFoundDG {node : Term} (cn : Canonical node) (rn : «recursive_no
       exact absurd run.symm nb
   obtain ⟨M₂, hM₂⟩ := get_bound X rs ds neg
   obtain ⟨M₃, hM₃⟩ := del_boundDG X rs ds neg
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (n + 1 + 1) (M₂ + 2 * M₃ + 1)
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kb + 10 + K₀ + 1, fun m hm atoms hun r run nb => ?_⟩
   obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩

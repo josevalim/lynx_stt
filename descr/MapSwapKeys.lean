@@ -304,7 +304,7 @@ theorem term_split {m : Nat} (hm : (level t n).K + 23 ≤ m) :
   · cases κ with
     | atom s => exact (sa s).mpr (allT _)
     | dom kk i =>
-      obtain ⟨K₀, -, kT⟩ := kind_run (t := t) (n := n) (domKind_mem kk) (m := (level t n).K + 23) (Nat.le_refl _)
+      obtain ⟨K₀, -, kT⟩ := kind_run (t := t) (n := n) (domKind_mem kk)
       obtain ⟨v, -, pv⟩ := kT.wit (domKind_ne_atom kk)
       exact (sd kk i).mpr ⟨v, allT v, pv⟩
 

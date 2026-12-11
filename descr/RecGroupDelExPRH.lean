@@ -644,7 +644,7 @@ theorem g_delete_precise_mdPR {node : Term} (cn : Canonical node) (rn : «recurs
       ⟨X₂, Dy₂, rfl, hD₂, cS₂, cDy₂, hS₂, hDy₂, hI₂⟩
     · rcases sm₂ with rfl | ⟨X₂, rfl, sX₂⟩
       · -- A less precise top type: the map type holds maps only, a contradiction.
-        obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setupUO cn rn [.map X]
+        obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setup cn rn [.map X]
         obtain ⟨tX, -⟩ := arrows_static_tda cn mt (d + 1) hsS cm (hx _ (by simp))
         obtain ⟨K₀, pl⟩ := pkL (d + 1)
         obtain ⟨J, hB⟩ := part_boundPR (.map X) rk Os ng Ds Do A Df nf
@@ -661,7 +661,7 @@ theorem g_delete_precise_mdPR {node : Term} (cn : Canonical node) (rn : «recurs
           exact h _ _ _ _ _ pl.pk (tda_term _) tX
         exact (map_only_termPA pl tX sT (m := m' + 1) (by omega) mo).elim
       · -- Static map types.
-        obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setupUO cn rn [.map X, .map X₂]
+        obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setup cn rn [.map X, .map X₂]
         obtain ⟨tX, -⟩ := arrows_static_tda cn mt (d + 1) hsS cm (hx _ (by simp))
         obtain ⟨tX₂, -⟩ := arrows_static_tda cn mt (d + 1) hsS₂ cm₂ (hx _ (by simp))
         obtain ⟨K₀, pl⟩ := pkL (d + 1)
@@ -686,7 +686,7 @@ theorem g_delete_precise_mdPR {node : Term} (cn : Canonical node) (rn : «recurs
           (part_bound_monoPR (by omega) hB₁) (part_bound_monoPR (by omega) hB₂) (m := m') (by omega) run
         exact ⟨T₂, R₂, er₂, by rw [upd5_del _ hk.1 hmd]; exact run₂, pT, pR⟩
     · -- A static map type and a less precise gradual one.
-      obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setupUO cn rn [.map X, .map (rmDyn X₂), Dy₂]
+      obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setup cn rn [.map X, .map (rmDyn X₂), Dy₂]
       obtain ⟨tX, -⟩ := arrows_static_tda cn mt (d + 1) hsS cm (hx _ (by simp))
       obtain ⟨tS₂, -⟩ := arrows_static_tda cn mt (d + 1) hS₂ cS₂ (hx _ (by simp))
       obtain ⟨tD₂, shD₂⟩ := arrows_static_tda cn mt (d + 1) hDy₂ cDy₂ (hx _ (by simp))
@@ -723,7 +723,7 @@ theorem g_delete_precise_mdPR {node : Term} (cn : Canonical node) (rn : «recurs
       · cases e; exact hD₂' sB
     cases e₂
     obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ :=
-      group_put_setupUO cn rn [.map (rmDyn X), Dy, .map (rmDyn X₂), Dy₂]
+      group_put_setup cn rn [.map (rmDyn X), Dy, .map (rmDyn X₂), Dy₂]
     obtain ⟨tS, -⟩ := arrows_static_tda cn mt (d + 1) hS cS (hx _ (by simp))
     obtain ⟨tD, shD⟩ := arrows_static_tda cn mt (d + 1) hDy cDy (hx _ (by simp))
     obtain ⟨tS₂, -⟩ := arrows_static_tda cn mt (d + 1) hS₂ cS₂ (hx _ (by simp))

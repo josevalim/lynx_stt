@@ -978,7 +978,7 @@ theorem g_delete_subtypeBW {node : Term} (cn : Canonical node) (rn : «recursive
       Elixir.Module.Types.Descr.«map_update/5» (D m) right lk (.atom "delete") mode (.atom "true") =
         .ok (.tuple #[T₂, Y₂, e₂]) →
       Elixir.Module.Types.Descr.«subtype?/2» (D m) Y₁ Y₂ = .ok (.atom "true") := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn [left, right, sk, lk]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [left, right, sk, lk]
   obtain ⟨tL, stL⟩ := arrows_static_tda cn mt (n + 1) hl cl (hx _ (by simp))
   obtain ⟨tR, stR⟩ := arrows_static_tda cn mt (n + 1) hr cr (hx _ (by simp))
   obtain ⟨tSK, stSK⟩ := arrows_static_tda cn mt n hsk csk (hx _ (by simp))
@@ -1015,7 +1015,7 @@ theorem g_delete_subtypeBW {node : Term} (cn : Canonical node) (rn : «recursive
       absurd run₂ (noTerm rk₂ hmode m hm T₂ Y₂ e₂)⟩
   obtain ⟨M₁, hM₁⟩ := kr_boundBW XL A₁ Ds₁ neg₁
   obtain ⟨M₂, hM₂⟩ := kr_boundBW XR A₂ Ds₂ neg₂
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (n + 1 + 1) (M₁ + M₂)
   have tySK : Ty sk := sub (inF (tda_mono (Nat.le_succ _) tSK))
   have tyLK : Ty lk := sub (inF (tda_mono (Nat.le_succ _) tLK))
@@ -1052,7 +1052,7 @@ theorem g_delete_withinBW {node : Term} (cn : Canonical node) (rn : «recursive_
       Elixir.Module.Types.Descr.«map_update/5» (D m) map key (.atom "delete") mode (.atom "true") =
         .ok (.tuple #[T₂, Y₂, e₂]) →
       Elixir.Module.Types.Descr.«subtype?/2» (D m) Y₁ Y₂ = .ok (.atom "true") := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn [map, key]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [map, key]
   obtain ⟨tM, stM⟩ := arrows_static_tda cn mt (n + 1) hmp cm (hx _ (by simp))
   obtain ⟨tK, stK⟩ := arrows_static_tda cn mt n hk ck (hx _ (by simp))
   obtain ⟨K₀, pl⟩ := pkL (n + 1)
@@ -1075,7 +1075,7 @@ theorem g_delete_withinBW {node : Term} (cn : Canonical node) (rn : «recursive_
         Erlang.erlang.«=:=/2», hk, Elixir.Module.Types.Descr.«map_update_unchecked/4»] at run₁
   obtain ⟨M₁, hM₁⟩ := kr_boundBW X [s] [] (.atom "nil")
   obtain ⟨M₂, hM₂⟩ := kr_boundBW X A₂ Ds₂ neg
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (n + 1 + 1) (M₁ + M₂)
   -- The atom type, a type of the group holding the atom.
   have hA : HashD N (· ∈ L) (atomT s) := by

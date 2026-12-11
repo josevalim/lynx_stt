@@ -7247,8 +7247,8 @@ theorem map_disj_exact (ef : EF nd E V den tl K) {x y : Term} (fx : MField E x) 
     obtain ⟨b, hb⟩ := init_total ops dops jops S gt hl hn
     exact ⟨b, fun m hm => by dsimp only; rw [line_empty_map]; exact hb m (by omega)⟩
   obtain ⟨b, hb⟩ := bdd_disjoint_total (.atom "map") (.tuple #[.atom "open", .nil]) (K + 4) (MapPos E)
-    (MapLit E) rfl ⟨.atom "open", [], rfl, MapTag.atom_open, by simp⟩ hinter hline
-    S (wl fx) (fun _ h => h) (wl fy) (fun _ h => h) ⟨be, re⟩
+    (MapLit E) rfl ⟨.atom "open", [], rfl, MapTag.atom_open, by simp⟩ S (fun _ S' _ => hinter S')
+    (fun _ S' _ => hline S') (wl fx) (fun _ h => h) (wl fy) (fun _ h => h) ⟨be, re⟩
   refine ⟨b, hb, fun N hx hy hS => ?_⟩
   have run := hb (K + 4) (Nat.le_refl _)
   dsimp only at run

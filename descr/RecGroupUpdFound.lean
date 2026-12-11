@@ -602,7 +602,7 @@ theorem g_update_foundUG {node : Term} (cn : Canonical node) (rn : «recursive_n
         Elixir.Module.Types.Descr.«empty?/1» (D m) T' = .ok (boolAtom e) ∧
         (((∃ er, r = .tuple #[.atom "error", er]) ∧ e = Bool.true) ∨
           ((∃ T Y er, r = .tuple #[T, Y, er]) ∧ e = Bool.false)) := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn [map, key, value]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [map, key, value]
   obtain ⟨tM, stM⟩ := arrows_static_tda cn mt (n + 1) hmp cm (hx _ (by simp))
   obtain ⟨tK, stK⟩ := arrows_static_tda cn mt n hk ck (hx _ (by simp))
   obtain ⟨tV, svV⟩ := arrows_static_tda cn mt n hv cv (hx _ (by simp))
@@ -629,7 +629,7 @@ theorem g_update_foundUG {node : Term} (cn : Canonical node) (rn : «recursive_n
         exact run.symm
   obtain ⟨M₂, hM₂⟩ := old_boundUG X rk' Ds' neg
   obtain ⟨M₃, hM₃⟩ := get_bound X (rk'.map Term.atom) (Ds'.map Term.atom) neg
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (n + 1 + 1) (M₂ + M₃ + 1)
   have tyV : Ty value := sub (inF (tda_mono (Nat.le_succ _) tV))
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kb + 10 + K₀ + 1, fun m hm keep hun hne r run nb => ?_⟩

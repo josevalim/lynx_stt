@@ -16,21 +16,7 @@ the tuples with the element at the index replaced (`g_replace_setup`). -/
 the type `X`, the replaced map `Y` and the value as types of the group of depth `j + 1`, and the tuples of `Y`. -/
 structure RepOut (Nd L : List Term) (N : Nat) (X Y : List (Term × Term)) (value : Term) (i j : Nat) : Prop where
   pkL : ∀ d, ∃ K, GPkgL Nd L N d K
-  lev : ∀ d M U, ∃ (K Kp Kl Kg Kz : Nat) (Fn Ty Tp Tz : Term → Prop) (F G : Nat → Term → Prop),
-    SPkg Fn Nd Ty nodeExp K ∧ SPkg Fn Nd Tp nodeExp Kp ∧ (∀ {x}, Ty x → Tp x) ∧
-    (∀ {x}, Ty x → ∀ w, TDen Nd Ty x w ↔ TDen Nd Tp x w) ∧ (∀ {x}, MapC Fn Ty x → Tp x) ∧
-    (∀ {i a}, F i a → F (i + 1) a) ∧ (∀ i, F i (.atom "term")) ∧ (∀ i, F i (.map [])) ∧
-    (∀ {a}, TDA Nd L N d a → F 0 a) ∧ (∀ {i a}, F i a → Ty a) ∧
-    (∀ i, i < M → OptAt (F i) (F i) (F (i + 1)) GW (gdw Ty Nd nodeExp) Kl []) ∧
-    (∀ {x}, TDA Nd L N d x → ∀ w, GDen Nd L N d x w ↔ TDen Nd Ty x w) ∧
-    (∀ {j a}, G j a → G (j + 1) a) ∧ (∀ {a}, Ty a → G 0 a) ∧
-    (∀ j, j ≤ U → OptBase (G j) GW (TDen Nd (G U)) Kg) ∧
-    (∀ j, j < U → FuseAt (G j) (G (j + 1)) GW (TDen Nd (G U)) Kg) ∧
-    (∀ {x}, Ty x → ∀ w, TDen Nd Ty x w ↔ TDen Nd (G U) x w) ∧
-    SPkg Fn Nd Tz nodeExp Kz ∧ (∀ {x}, G U x → Tz x) ∧ (∀ {x}, MapC Fn (G U) x → Tz x) ∧
-    (∀ {x}, G U x → ∀ w, TDen Nd (G U) x w ↔ TDen Nd Tz x w) ∧
-    ∃ Bz, ∀ {x}, Tz x → HashD N (· ∈ L) x → ∀ j, Bz ≤ j → TDA Nd L N j x ∧
-      ∀ w, TDen Nd Tz x w ↔ GDen Nd L N j x w
+  lev : DLevC Nd L N
   tX : TDA Nd L N (j + 1) (.map X)
   sDX : mapLookup X (.atom "dynamic") = none
   tY : TDA Nd L N (j + 1) (.map Y)
@@ -55,15 +41,15 @@ theorem g_replace_setup {node : Term} (cn : Canonical node) (rn : «recursive_no
         (∀ m, B₀ ≤ m → Elixir.Module.Types.Descr.«tuple_replace_at/3» (D m) tuple (.integer i) value =
           .ok (.map Y)) ∧ RepOut Nd L N X Y value i j := by
   -- The replacement, fixed at every call depth by a first deep invariant.
-  obtain ⟨Nd₀, L₀, N₀, mt₀, hx₀, pkL₀, lev₀⟩ := group_del_setup cn rn [tuple, value]
+  obtain ⟨Nd₀, L₀, N₀, mt₀, hx₀, pkL₀, -, lev₀⟩ := group_del_setup cn rn [tuple, value]
   obtain ⟨tT₀, st₀⟩ := arrows_static_tda cn mt₀ (n + 1) ht ct (hx₀ _ (by simp))
   obtain ⟨tV₀, sV⟩ := arrows_static_tda cn mt₀ n hv cv (hx₀ _ (by simp))
   rcases st₀ with rfl | ⟨X, rfl, sD⟩
   · exact ⟨0, Or.inl fun m _ ⟨Y, hY⟩ => by rw [replace_term] at hY; cases hY⟩
   obtain ⟨K₀', pl₀⟩ := pkL₀ (n + 1)
   obtain ⟨M₀, U₀, hM₀⟩ := del_bound pl₀ X
-  obtain ⟨K', Kp', Kl', Kg', Kz', Fn', Ty', Tp', Tz', F', G', sp₀, sp₀', up₀, tr₀, mapC₀, mono₀, -, -, inF₀, sub₀,
-    ops₀, lift₀, gmono₀, gTy₀, gob₀, gfu₀, tG₀, spZ₀, zU₀, mapZ₀, trZ₀⟩ := lev₀ (n + 1 + 1) M₀ U₀
+  obtain ⟨K', Kp', Kl', Kg', Kz', Fn', Ty', Tp', Tz', F', G', sp₀, sp₀', up₀, tr₀, mapC₀, mono₀, -, -, inF₀, sub₀, -,
+    ops₀, lift₀, gmono₀, gTy₀, gob₀, gfu₀, tG₀, spZ₀, zU₀, mapZ₀, trZ₀, -⟩ := lev₀ (n + 1 + 1) M₀ U₀
   obtain ⟨rres, rr, -⟩ := g_replace pl₀ sp₀ sp₀' up₀ tr₀ mapC₀ mono₀ inF₀ sub₀ ops₀ lift₀ gmono₀ gTy₀ gob₀ gfu₀ tG₀
     spZ₀ zU₀ mapZ₀ trZ₀ tT₀ sD i tV₀ sV (fun b hb wb lines r => hM₀ b hb wb _ lines r)
   by_cases hres : ∃ Y₀, rres = .map Y₀
@@ -72,12 +58,12 @@ theorem g_replace_setup {node : Term} (cn : Canonical node) (rn : «recursive_no
       hres ⟨Y, Except.ok.inj ((rr m hm).symm.trans hY)⟩⟩
   obtain ⟨Y₀, rfl⟩ := hres
   -- A second deep invariant covering the replaced map.
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_del_setupX cn rn [.map X, value, .map Y₀]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_del_setup cn rn [.map X, value, .map Y₀]
   have tX := (arrows_static_tda cn mt (n + 1) ht ct (hx _ (by simp))).1
   have tV := (arrows_static_tda cn mt n hv cv (hx _ (by simp))).1
   obtain ⟨K₁, pl⟩ := pkL (n + 1)
   obtain ⟨M, U, hM⟩ := del_bound pl X
-  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, -, -, inF, sub, ops, lift,
+  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, -, -, inF, sub, -, ops, lift,
     gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ, Bz, hBz⟩ := lev (n + 1 + 1) M U
   obtain ⟨res, run, ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨onlyX, short, r, rfl, tr', sr⟩⟩ :=
     exU_at (g_replace pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG spZ zU mapZ trZ tX sD i tV sV
@@ -138,7 +124,7 @@ theorem g_replace_fetch {node : Term} (cn : Canonical node) (rn : «recursive_no
   · exact ⟨B₀, fun m hm _ h => absurd h (none m hm)⟩
   obtain ⟨Kf₀, plf⟩ := ro.pkL j
   obtain ⟨M, hM⟩ := fetch_bound plf Y
-  obtain ⟨K, Kp, Kl, -, -, Fn, Ty, Tp, -, F, -, sp, sp', up, tr, mapC, mono, -, -, inF, sub, ops, lift, -⟩ :=
+  obtain ⟨K, Kp, Kl, -, -, Fn, Ty, Tp, -, F, -, sp, sp', up, tr, mapC, mono, -, -, inF, sub, -, ops, lift, -⟩ :=
     ro.lev (j + 1) M 0
   have tV : TDA Nd L N (j + 1) value := tda_mono (Nat.le_succ _) ro.tV
   refine ⟨B₀ + Kf₀ + Kf₀ + 3 + Kp + Kl + K + 4, fun m hm hne _ => ?_⟩
@@ -182,7 +168,7 @@ theorem g_replace_other {node : Term} (cn : Canonical node) (rn : «recursive_no
   obtain ⟨Kf₀, plf⟩ := ro.pkL j
   obtain ⟨M₁, hM₁⟩ := fetch_bound plf X
   obtain ⟨M₂, hM₂⟩ := fetch_bound plf Y
-  obtain ⟨K, Kp, Kl, -, -, Fn, Ty, Tp, -, F, -, sp, sp', up, tr, mapC, mono, -, -, inF, sub, ops, lift, -⟩ :=
+  obtain ⟨K, Kp, Kl, -, -, Fn, Ty, Tp, -, F, -, sp, sp', up, tr, mapC, mono, -, -, inF, sub, -, ops, lift, -⟩ :=
     ro.lev (j + 1) (M₁ + M₂) 0
   refine ⟨B₀ + Kf₀ + Kf₀ + 3 + Kp + Kl + K + 4, fun m hm hne _ => ?_⟩
   obtain ⟨y₀, hy₀⟩ := ro.value_ne plf.pk (m := m) (by have := plf.pk.gc.hK; omega) hne
@@ -226,7 +212,7 @@ theorem g_replace_idempotent {node : Term} (cn : Canonical node) (rn : «recursi
   · exact ⟨B₀, fun m hm _ h => absurd h (none m hm)⟩
   obtain ⟨K₀, pl⟩ := ro.pkL j
   obtain ⟨M, U, hM⟩ := del_bound pl Y
-  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, -, -, inF, sub, ops, lift,
+  obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, -, -, inF, sub, -, ops, lift,
     gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ, -⟩ := ro.lev (j + 1) M U
   refine ⟨B₀ + K₀ + K₀ + 3 + Kp + Kl + K + Kg + Kz + 5, fun m hm hne _ => ?_⟩
   obtain ⟨y₀, hy₀⟩ := ro.value_ne pl.pk (m := m) (by have := pl.pk.gc.hK; omega) hne

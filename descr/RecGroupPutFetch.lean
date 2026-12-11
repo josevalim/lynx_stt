@@ -15,23 +15,29 @@ class one up of the levels, so a type of the group of a larger depth (`tdFA_tda`
 `map_put_key/3` run again. The values of map fields over different classes are compared in a class above both
 (`denMF_bridge`). -/
 
+/-- The levels of the group, with classes closed under maps of the same fields, and above them hashed maps over the
+class one up are types of the group of any large enough depth. -/
+def LevGP (Nd L : List Term) (N : Nat) : Prop :=
+  ∀ d M, ∃ (K Kp Kl Kb : Nat) (Fn Ty Tp : Term → Prop) (F : Nat → Term → Prop),
+    SPkg Fn Nd Ty nodeExp K ∧ SPkg Fn Nd Tp nodeExp Kp ∧ (∀ {x}, Ty x → Tp x) ∧
+    (∀ {x}, Ty x → ∀ w, TDen Nd Ty x w ↔ TDen Nd Tp x w) ∧ (∀ {x}, MapC Fn Ty x → Tp x) ∧
+    (∀ {i a}, F i a → F (i + 1) a) ∧ (∀ i, F i (.atom "term")) ∧ (∀ i, F i (.map [])) ∧
+    (∀ {a}, TDA Nd L N d a → F 0 a) ∧ (∀ {i a}, F i a → Ty a) ∧
+    (∀ i {A B : List (Term × Term)}, F i (.map B) → (∀ q, mapLookup A q = mapLookup B q) → F i (.map A)) ∧
+    (∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) GW (gdw Ty Nd nodeExp) Kl S) ∧
+    (∀ {x}, TDA Nd L N d x → ∀ w, GDen Nd L N d x w ↔ TDen Nd Ty x w) ∧
+    OptBase Ty GW (gdw Ty Nd nodeExp) Kb ∧
+    ∃ Bz, ∀ j, Bz ≤ j → (∀ {x}, Tp x → HashD N (· ∈ L) x → TDA Nd L N j x) ∧
+      ∃ (Fj T : Term → Prop) (KT : Nat), SPkg Fj Nd T nodeExp KT ∧ (∀ {x}, Tp x → T x) ∧
+        (∀ {x}, TDA Nd L N j x → T x) ∧ (∀ {x}, Tp x → ∀ w, TDen Nd Tp x w ↔ TDen Nd T x w) ∧
+        ∀ {x}, TDA Nd L N j x → ∀ w, GDen Nd L N j x w ↔ TDen Nd T x w
+
 /-- The levels of `group_put_setup`, and above them: hashed maps over the class one up are types of the group of any
 large enough depth, and that class and the types of the group of such a depth lie in a class with the same values. -/
 theorem group_put_setupX {node : Term} (cn : Canonical node) (rn : «recursive_node?/1» node = .ok Term.true)
     (ins : List Term) :
     ∃ (Nd L : List Term) (N : Nat), node ∈ Nd ∧ (∀ a ∈ ins, HashD N (· ∈ L) a) ∧
-      (∀ d, ∃ K, GPkgL Nd L N d K) ∧ ∀ d M, ∃ (K Kp Kl Kb : Nat) (Fn Ty Tp : Term → Prop) (F : Nat → Term → Prop),
-        SPkg Fn Nd Ty nodeExp K ∧ SPkg Fn Nd Tp nodeExp Kp ∧ (∀ {x}, Ty x → Tp x) ∧
-        (∀ {x}, Ty x → ∀ w, TDen Nd Ty x w ↔ TDen Nd Tp x w) ∧ (∀ {x}, MapC Fn Ty x → Tp x) ∧
-        (∀ {i a}, F i a → F (i + 1) a) ∧ (∀ i, F i (.atom "term")) ∧ (∀ i, F i (.map [])) ∧
-        (∀ {a}, TDA Nd L N d a → F 0 a) ∧ (∀ {i a}, F i a → Ty a) ∧
-        (∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) GW (gdw Ty Nd nodeExp) Kl S) ∧
-        (∀ {x}, TDA Nd L N d x → ∀ w, GDen Nd L N d x w ↔ TDen Nd Ty x w) ∧
-        OptBase Ty GW (gdw Ty Nd nodeExp) Kb ∧
-        ∃ Bz, ∀ j, Bz ≤ j → (∀ {x}, Tp x → HashD N (· ∈ L) x → TDA Nd L N j x) ∧
-          ∃ (Fj T : Term → Prop) (KT : Nat), SPkg Fj Nd T nodeExp KT ∧ (∀ {x}, Tp x → T x) ∧
-            (∀ {x}, TDA Nd L N j x → T x) ∧ (∀ {x}, Tp x → ∀ w, TDen Nd Tp x w ↔ TDen Nd T x w) ∧
-            ∀ {x}, TDA Nd L N j x → ∀ w, GDen Nd L N j x w ↔ TDen Nd T x w := by
+      (∀ d, ∃ K, GPkgL Nd L N d K) ∧ LevGP Nd L N := by
   obtain ⟨k, v, S, A, rfl, env, hn, dis⟩ := recursive_node_spec cn rn
   obtain ⟨L, N, G, hx⟩ := grp_covers (k := k) env hn dis ins
   refine ⟨_, L, N, root_mem, hx, gpkgL_of G, fun d M => ?_⟩
@@ -46,13 +52,11 @@ theorem group_put_setupX {node : Term} (cn : Canonical node) (rn : «recursive_n
     fun h => td_monoNA (Nat.le_succ _) h
   have ob := fo.base sp.gc (fun h => h) (fun h => td_monoNA (by omega) h) sp.tyT
   refine ⟨K, Kp, Kl, _, _, _, _, F, sp, sp', up, fun hx w => gdw_transferA sp.gc sp'.gc up hx w,
-    fun h => Or.inr h, mono, fT, fN, inF, sub, fun S' i hi => ?_, fun hx w => (tda_liftFA G.g G.no sp.gc hx).2 w, ob,
+    fun h => Or.inr h, mono, fT, fN, inF, sub, cg, fun S' i hi => ?_, fun hx w => (tda_liftFA G.g G.no sp.gc hx).2 w, ob,
     d + 1 + (d + 1 + C + 1), fun j hj => ⟨fun {x} hz hh => tda_mono (by omega) (tdFA_tda hz hh), ?_⟩⟩
   · obtain ⟨od, oi, ou⟩ := ops S' i hi
     exact OptAt.mk3 ou oi od
-  · -- The class one up and the types of the group of depth `j` lie in a class of nested types whose arrows are those
-    -- of that depth.
-    obtain ⟨KA, gcA, -⟩ := gclassA G.g G.no (exp := nodeExp) j
+  · obtain ⟨KA, gcA, -⟩ := gclassA G.g G.no (exp := nodeExp) j
     obtain ⟨KB, spB⟩ := spkg_FA G.g G.no acov j (d + 1 + C + 1)
     have subA : ∀ {y}, TDA (groupNodes k S A v) L N j y →
         TD (FA (groupNodes k S A v) L N j) (groupNodes k S A v) L N (j + 1 + (d + 1 + C + 1)) y :=
@@ -62,6 +66,7 @@ theorem group_put_setupX {node : Term} (cn : Canonical node) (rn : «recursive_n
       fun h => td_monoNA (by omega) (td_monoFA (fun f => FunA.mono (fun e he => tda_mono (by omega) he) f) h)
     exact ⟨_, _, KB, spB, subZ, subA, fun hz w => gdw_transferA sp'.gc spB.gc subZ hz w,
       fun hA w => gdw_transferA gcA spB.gc subA hA w⟩
+
 
 /-- The kind of a value does not depend on the class giving the semantics. -/
 theorem gptW_kind {E E' : Term → Prop} {Nd : List Term} {exp : Term → Term} (w : GW) :
@@ -130,14 +135,14 @@ theorem g_put_setup {node : Term} (cn : Canonical node) (rn : «recursive_node?/
         (∀ m, B₀ ≤ m → Elixir.Module.Types.Descr.«map_put_key/3» (D m) map (.atom a) value =
           .ok (.tuple #[.atom "ok", .map Y])) ∧ PutOut Nd L N X Y value a J := by
   -- The put, fixed at every call depth by a first deep invariant.
-  obtain ⟨Nd₀, L₀, N₀, mt₀, hx₀, pkL₀, lev₀⟩ := group_put_setup cn rn [map, value]
+  obtain ⟨Nd₀, L₀, N₀, mt₀, hx₀, pkL₀, -, lev₀⟩ := group_put_setup cn rn [map, value]
   obtain ⟨tT₀, st₀⟩ := arrows_static_tda cn mt₀ (n + 1) h ct (hx₀ _ (by simp))
   obtain ⟨tV₀, sV⟩ := arrows_static_tda cn mt₀ n hv cv (hx₀ _ (by simp))
   rcases st₀ with rfl | ⟨X, rfl, sD⟩
   · exact ⟨0, Or.inl fun m _ => by simp [Elixir.Module.Types.Descr.«map_put_key/3»]⟩
   obtain ⟨K₀', pl₀⟩ := pkL₀ (n + 1)
   obtain ⟨M₀, hM₀⟩ := put_bound X
-  obtain ⟨K', Kp', Kl', Kb', Fn', Ty', Tp', F', sp₀, sp₀', up₀, tr₀, mapC₀, mono₀, -, -, inF₀, sub₀, ops₀, lift₀,
+  obtain ⟨K', Kp', Kl', Kb', Fn', Ty', Tp', F', sp₀, sp₀', up₀, tr₀, mapC₀, mono₀, -, -, inF₀, sub₀, -, ops₀, lift₀,
     obT₀⟩ := lev₀ (n + 1 + 1) M₀
   have tyV₀ : Ty' value := sub₀ (inF₀ (tda_mono (Nat.le_succ _) tV₀))
   obtain ⟨res₀, rr, ⟨rfl, -⟩ | ⟨Y', b₀, rfl, -, -, -, pY₀⟩⟩ :=
@@ -154,7 +159,7 @@ theorem g_put_setup {node : Term} (cn : Canonical node) (rn : «recursive_node?/
   have tV := (arrows_static_tda cn mt n hv cv (hx _ (by simp))).1
   obtain ⟨K₁, pl⟩ := pkL (n + 1)
   obtain ⟨M, hM⟩ := put_bound X
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, -, -, inF, sub, ops, lift, obT, Bz, top⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, -, -, inF, sub, -, ops, lift, obT, Bz, top⟩ :=
     lev (n + 1 + 1) M
   have tyV : Ty value := sub (inF (tda_mono (Nat.le_succ _) tV))
   obtain ⟨res, run, ⟨rfl, -⟩ | ⟨Y, b, rfl, onlyX, hb, fb, pY⟩⟩ :=
@@ -193,7 +198,7 @@ theorem g_put_setup {node : Term} (cn : Canonical node) (rn : «recursive_node?/
     simp only [PutAt, vals, mX]
   obtain ⟨r, fr, hY, sr⟩ := pY
   refine ⟨_, Or.inr ⟨Nd, L, N, Bz + n + 1, X, Y₀, rfl, rr, ⟨pkL, fun d M => by
-      obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃, -⟩ := lev d M
+      obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, -, h₁₁, h₁₂, h₁₃, -⟩ := lev d M
       exact ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃⟩, tda_mono (by omega) tX, sD, tY, ?_, tda_mono (by omega) tV, sV,
     monly_transfer (fun w => (tr (sub (inF tX)) w).symm.trans ((lift tX w).symm.trans
       (gden_up pkL (by omega) tX w))) onlyX, ?_, ?_⟩⟩⟩

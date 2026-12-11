@@ -34,7 +34,7 @@ theorem g_delete_precise {node : Term} (cn : Canonical node) (rn : «recursive_n
       .ok (tszG k (i + 1)) := by simpa using rk
   let X₀ : List (Term × Term) := mapsOf tuple
   let X₂₀ : List (Term × Term) := mapsOf tuple₂
-  obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_del_setupXC cn rn
+  obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_del_setup cn rn
     ([tuple, tuple₂] ++ (delNames X₀ i k ++ delNames X₂₀ i k))
   have hA : ∀ a ∈ [tuple, tuple₂], HashD N (· ∈ L) a := fun a ma => hx a (List.mem_append_left _ ma)
   have hB : ∀ a ∈ delNames X₀ i k, HashD N (· ∈ L) a := fun a ma =>
@@ -177,7 +177,8 @@ theorem g_ins_grad_iff {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL N
   have uni : ∀ m, Kl₃ + 3 ≤ m → ∃ U, Elixir.Module.Types.Descr.«opt_union/2» (D m)
       (.map [(.atom "dynamic", .map C₂)]) (.map SR) = .ok (.map U) := fun m hm => by
     obtain ⟨c, rc, -⟩ := g_dyn_unionGT pl₁.pk sp₃ mono₃ fT₃ fN₃ inF₃ sub₃ cg₃ ops₃ lift₃ (fun h u => unf h u) (M := 0)
-      (inF₃ tC₂) (Or.inr ⟨C₂, rfl, sC₂⟩) (inF₃ tSR') (m := m) hm
+      (inF₃ tC₂) (Or.inr ⟨C₂, rfl, sC₂⟩) (inF₃ tSR')
+    have rc := rc m hm
     obtain ⟨U, rfl⟩ := opt_union_wrap_out rc
     exact ⟨U, rc⟩
   -- The checks of the gradual branch.
@@ -688,7 +689,7 @@ theorem g_insert_precise {node : Term} (cn : Canonical node) (rn : «recursive_n
   obtain ⟨k, rk, key⟩ := tszG_run i
   let X₀ : List (Term × Term) := mapsOf tuple
   let X₂₀ : List (Term × Term) := mapsOf tuple₂
-  obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_del_setupXC cn rn
+  obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_del_setup cn rn
     ([tuple, value, tuple₂, value₂] ++ (insNames X₀ value i k ++ insNames X₂₀ value₂ i k))
   have hA : ∀ a ∈ [tuple, value, tuple₂, value₂], HashD N (· ∈ L) a := fun a ma => hx a (List.mem_append_left _ ma)
   have hI : ∀ a ∈ insNames X₀ value i k, HashD N (· ∈ L) a := fun a ma =>
@@ -747,7 +748,7 @@ theorem g_replace_precise {node : Term} (cn : Canonical node) (rn : «recursive_
   let X₂₀ : List (Term × Term) := mapsOf tuple₂
   let Rd₀ : List (Term × Term) := mapsOf (delU X₀ i)
   let Rd₂₀ : List (Term × Term) := mapsOf (delU X₂₀ i)
-  obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_del_setupXC cn rn
+  obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_del_setup cn rn
     ([tuple, value, tuple₂, value₂] ++ (delNames X₀ i k ++ (delNames X₂₀ i k ++
       (insNames Rd₀ value i k' ++ insNames Rd₂₀ value₂ i k'))))
   have hA : ∀ a ∈ [tuple, value, tuple₂, value₂], HashD N (· ∈ L) a := fun a ma => hx a (List.mem_append_left _ ma)

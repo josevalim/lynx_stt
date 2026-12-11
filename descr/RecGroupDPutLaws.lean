@@ -39,7 +39,7 @@ theorem g_dput_domain_subtype {node : Term} (cn : Canonical node) (rn : «recurs
         (resL = .atom "badmap" ∨ resR = .atom "badmap" ∨ ∃ YL YR, resL = .tuple #[.atom "ok", YL] ∧
           resR = .tuple #[.atom "ok", YR] ∧
           Elixir.Module.Types.Descr.«subtype?/2» (D m) YL YR = .ok (.atom "true")) := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn [left, right, sk, lk, small, large]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [left, right, sk, lk, small, large]
   obtain ⟨tL, stL⟩ := arrows_static_tda cn mt (n + 1) hl cl (hx _ (by simp))
   obtain ⟨tR, stR⟩ := arrows_static_tda cn mt (n + 1) hr cr (hx _ (by simp))
   obtain ⟨tSK, stSK⟩ := arrows_static_tda cn mt n hsk csk (hx _ (by simp))
@@ -53,7 +53,7 @@ theorem g_dput_domain_subtype {node : Term} (cn : Canonical node) (rn : «recurs
     (fun Y e => by subst e; exact static_atom_set hlk)
   obtain ⟨ML, hML⟩ := dput_bound (gMapsOf left) rs₁.length
   obtain ⟨MR, hMR⟩ := dput_bound (gMapsOf right) rs₂.length
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (n + 1 + 1) (ML + MR)
   have tyS : Ty small := sub (inF (tda_mono (Nat.le_succ _) tS))
   have tyG : Ty large := sub (inF (tda_mono (Nat.le_succ _) tG))
@@ -129,7 +129,7 @@ theorem g_dput_within {node : Term} (cn : Canonical node) (rn : «recursive_node
         (res₁ = .atom "badmap" ∨ res₂ = .atom "badmap" ∨ ∃ Y₁ Y₂, res₁ = .tuple #[.atom "ok", Y₁] ∧
           res₂ = .tuple #[.atom "ok", Y₂] ∧
           Elixir.Module.Types.Descr.«subtype?/2» (D m) Y₁ Y₂ = .ok (.atom "true")) := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn [map, key, value]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [map, key, value]
   obtain ⟨tM, stM⟩ := arrows_static_tda cn mt (n + 1) hmp cm (hx _ (by simp))
   obtain ⟨tK, stK⟩ := arrows_static_tda cn mt n hk ck (hx _ (by simp))
   obtain ⟨tV, svV⟩ := arrows_static_tda cn mt n hv cv (hx _ (by simp))
@@ -138,7 +138,7 @@ theorem g_dput_within {node : Term} (cn : Canonical node) (rn : «recursive_node
     (fun Y e => by subst e; exact static_atom_set hk)
   obtain ⟨M₁, hM₁⟩ := put_bound (gMapsOf map)
   obtain ⟨M₂, hM₂⟩ := dput_bound (gMapsOf map) rs.length
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (n + 1 + 1) (M₁ + M₂)
   have tyV : Ty value := sub (inF (tda_mono (Nat.le_succ _) tV))
   have tyK : Ty key := sub (inF (tda_mono (Nat.le_succ _) tK))

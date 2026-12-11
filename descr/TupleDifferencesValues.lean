@@ -1999,8 +1999,8 @@ theorem tuple_disj_exact (ef : EF nd E V den tl K) {x y : Term} (fx : TField E x
     obtain ⟨b, hb⟩ := line_seen_total (tag := tag) ops dops S el hn
     exact ⟨b, fun m hm => by dsimp only; rw [line_empty_tuple]; exact hb m hm⟩
   obtain ⟨b, hb⟩ := bdd_disjoint_total (.atom "tuple") (.tuple #[.atom "open", .nil]) (K + 1) (TuplePos E)
-    (TupleLit E) rfl ⟨"open", [], rfl, Or.inl rfl, by simp⟩ hinter hline
-    S (wl fx) (fun _ h => h) (wl fy) (fun _ h => h)
+    (TupleLit E) rfl ⟨"open", [], rfl, Or.inl rfl, by simp⟩ S (fun _ S' _ => hinter S')
+    (fun _ S' _ => hline S') (wl fx) (fun _ h => h) (wl fy) (fun _ h => h)
     ⟨be, fun m hm => by simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using re m hm⟩
   refine ⟨b, hb, fun N hx hy hS => ?_⟩
   have run := hb (K + 1) (Nat.le_refl _)
@@ -3601,8 +3601,8 @@ theorem nl_disj_exact (ef : EF nd E V den tl K) {x y : Term} (wx : LF E x) (wy :
   have dops := ef.dopsU
   obtain ⟨be, re, ee⟩ := nl_empty_key ef wx S
   obtain ⟨b, hb⟩ := bdd_disjoint_total (.atom "list") (.tuple #[.atom "term", .atom "term"]) (K + 2) (ListPos E)
-    (LLit E) rfl ⟨_, _, rfl, ops.term, ops.term⟩
-    (fun S p t hp ht => by
+    (LLit E) rfl ⟨_, _, rfl, ops.term, ops.term⟩ S
+    (fun _ S _ p t hp ht => by
       simp only [line_inter_list]
       obtain ⟨q, hq, run⟩ := list_line_ok ops hp ht S
       rcases hq with rfl | hq
@@ -3610,11 +3610,11 @@ theorem nl_disj_exact (ef : EF nd E V den tl K) {x y : Term} (wx : LF E x) (wy :
       · refine Or.inr ⟨q, hq, ?_, fun m hm => run m (by omega)⟩
         obtain ⟨a, b, rfl, -⟩ := hq
         exact ⟨a, b, rfl⟩)
-    (fun S p negs hp hn => by
+    (fun _ S _ p negs hp hn => by
       obtain ⟨a, b, rfl, ha, hb⟩ := hp
       obtain ⟨bl, hbl⟩ := line_list_total ops dops ef.tailE S ha hb hn
       exact ⟨bl, fun m hm => by dsimp only; rw [line_empty_list]; exact hbl m (by omega)⟩)
-    S wx (fun _ h => h) wy (fun _ h => h) ⟨be, re⟩
+    wx (fun _ h => h) wy (fun _ h => h) ⟨be, re⟩
   refine ⟨b, hb, fun N hx hy hS => ?_⟩
   have run := hb (K + 2) (Nat.le_refl _)
   dsimp only at run

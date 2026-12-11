@@ -433,13 +433,13 @@ theorem g_fetch_key_sound {node : Term} (cn : Canonical node) (rn : «recursive_
         Elixir.Module.Types.Descr.«open_map/1» (D m) (Term.list [.tuple #[.atom a, .tuple #[e, .atom "false"]]]) =
           .ok O ∧
         Elixir.Module.Types.Descr.«subtype?/2» (D m) map O = .ok (.atom "true")) := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_fold_setup cn rn [map]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_fold_setup cn rn [map]
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt n h ct (hx _ (by simp))
   obtain ⟨K₀, pl⟩ := pkL n
   rcases st with rfl | ⟨X, rfl, sD⟩
   · exact ⟨0, fun m _ => ⟨_, fetch_map_term _ a, Or.inl rfl⟩⟩
   obtain ⟨M, hM⟩ := fetch_key_bound X
-  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift⟩ := lev (n + 1) M
+  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift⟩ := lev (n + 1) M
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have tyX : Tp (.map X) := up (sub (inF tT))
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + 7, fun m hm => ?_⟩
@@ -487,14 +487,14 @@ theorem g_fetch_key_least {node : Term} (cn : Canonical node) (rn : «recursive_
           .ok O ∧
         (Elixir.Module.Types.Descr.«subtype?/2» (D m) map O = .ok (.atom "true") →
           Elixir.Module.Types.Descr.«subtype?/2» (D m) e value = .ok (.atom "true"))) := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_fold_setup cn rn [map, value]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_fold_setup cn rn [map, value]
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt (n + 1) h ct (hx _ (by simp))
   have tV := (arrows_static_tda cn mt n hv cv (hx _ (by simp))).1
   obtain ⟨K₀, pl⟩ := pkL (n + 1)
   rcases st with rfl | ⟨X, rfl, sD⟩
   · exact ⟨0, fun m _ => ⟨_, fetch_map_term _ a, Or.inl rfl⟩⟩
   obtain ⟨M, hM⟩ := fetch_key_bound X
-  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift⟩ := lev (n + 1 + 1) M
+  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift⟩ := lev (n + 1 + 1) M
   have subB : ∀ {a}, TDA Nd L N (n + 1) a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ _) h))
   have tyX : Tp (.map X) := up (sub (inF tT))
   have tyV : Ty value := subB tV
@@ -550,11 +550,11 @@ theorem g_fetch_key_badkey {node : Term} (cn : Canonical node) (rn : «recursive
           (Term.list [.tuple #[.atom a, .tuple #[.atom "term", .atom "false"]]]) = .ok O ∧
         Elixir.Module.Types.Descr.«subtype?/2» (D m) map O = .ok (boolAtom s) ∧
         ((res = .atom "badkey" ∧ s = Bool.false) ∨ (s = Bool.true ∧ ∃ e, res = .tuple #[.atom "false", e])) := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_fold_setup cn rn [map]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_fold_setup cn rn [map]
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt n h ct (hx _ (by simp))
   obtain ⟨K₀, pl⟩ := pkL n
   obtain ⟨M, hM⟩ := fetch_key_bound (match map with | .map X => X | _ => [])
-  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift⟩ := lev (n + 1) M
+  obtain ⟨K, Kp, Kl, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift⟩ := lev (n + 1) M
   have tTop : Tp gMapTop := mapC ⟨_, rfl, descrC_single_map (Or.inl ⟨_, rfl⟩)⟩
   rcases st with rfl | ⟨X, rfl, sD⟩
   · refine ⟨Kp, fun m hm hT _ => ?_⟩

@@ -192,17 +192,20 @@ operations for the semantic class above them. -/
 theorem group_put_setup {node : Term} (cn : Canonical node) (rn : «recursive_node?/1» node = .ok Term.true)
     (ins : List Term) :
     ∃ (Nd L : List Term) (N : Nat), node ∈ Nd ∧ (∀ a ∈ ins, HashD N (· ∈ L) a) ∧
-      (∀ d, ∃ K, GPkgL Nd L N d K) ∧ ∀ d M, ∃ (K Kp Kl Kb : Nat) (Fn Ty Tp : Term → Prop) (F : Nat → Term → Prop),
+      (∀ d, ∃ K, GPkgL Nd L N d K) ∧
+      (∀ {j a} {A : List (Term × Term)}, TDA Nd L N j a → (∀ m, 3 ≤ m → Unf (D m) a A) → TDA Nd L N j (.map A)) ∧
+      ∀ d M, ∃ (K Kp Kl Kb : Nat) (Fn Ty Tp : Term → Prop) (F : Nat → Term → Prop),
         SPkg Fn Nd Ty nodeExp K ∧ SPkg Fn Nd Tp nodeExp Kp ∧ (∀ {x}, Ty x → Tp x) ∧
         (∀ {x}, Ty x → ∀ w, TDen Nd Ty x w ↔ TDen Nd Tp x w) ∧ (∀ {x}, MapC Fn Ty x → Tp x) ∧
         (∀ {i a}, F i a → F (i + 1) a) ∧ (∀ i, F i (.atom "term")) ∧ (∀ i, F i (.map [])) ∧
         (∀ {a}, TDA Nd L N d a → F 0 a) ∧ (∀ {i a}, F i a → Ty a) ∧
+        (∀ i {A B : List (Term × Term)}, F i (.map B) → (∀ q, mapLookup A q = mapLookup B q) → F i (.map A)) ∧
         (∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) GW (gdw Ty Nd nodeExp) Kl S) ∧
         (∀ {x}, TDA Nd L N d x → ∀ w, GDen Nd L N d x w ↔ TDen Nd Ty x w) ∧
         OptBase Ty GW (gdw Ty Nd nodeExp) Kb := by
   obtain ⟨k, v, S, A, rfl, env, hn, dis⟩ := recursive_node_spec cn rn
   obtain ⟨L, N, G, hx⟩ := grp_covers (k := k) env hn dis ins
-  refine ⟨_, L, N, root_mem, hx, gpkgL_of G, fun d M => ?_⟩
+  refine ⟨_, L, N, root_mem, hx, gpkgL_of G, fun ha uA => unfA G.g G.no ha uA, fun d M => ?_⟩
   obtain ⟨C, K, Kl, F, sp, mono, fT, fN, inF, sub, cg, ops⟩ := env_levelsFAC env hn dis G.g G.no d M
   have acov := acov_env (k := k) env hn dis
   have fo := fnOk_FA G.g G.no acov d
@@ -214,7 +217,8 @@ theorem group_put_setup {node : Term} (cn : Canonical node) (rn : «recursive_no
     fun h => td_monoNA (Nat.le_succ _) h
   have ob := fo.base sp.gc (fun h => h) (fun h => td_monoNA (by omega) h) sp.tyT
   refine ⟨K, Kp, Kl, _, _, _, _, F, sp, sp', up, fun hx w => gdw_transferA sp.gc sp'.gc up hx w,
-    fun h => Or.inr h, mono, fT, fN, inF, sub, fun S' i hi => ?_, fun hx w => (tda_liftFA G.g G.no sp.gc hx).2 w, ob⟩
+    fun h => Or.inr h, mono, fT, fN, inF, sub, cg, fun S' i hi => ?_, fun hx w => (tda_liftFA G.g G.no sp.gc hx).2 w,
+    ob⟩
   obtain ⟨od, oi, ou⟩ := ops S' i hi
   exact OptAt.mk3 ou oi od
 
@@ -415,12 +419,12 @@ theorem g_put_badmap {node : Term} (cn : Canonical node) (rn : «recursive_node?
       Elixir.Module.Types.Descr.«empty?/1» (D m) map = .ok (boolAtom eE) ∧
       ((res = .atom "badmap" ∧ ¬(sT = Bool.true ∧ eE = Bool.false)) ∨
         (∃ Y, res = .tuple #[.atom "ok", Y]) ∧ sT = Bool.true ∧ eE = Bool.false) := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn [map, value]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [map, value]
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt (n + 1) h ct (hx _ (by simp))
   obtain ⟨tV, sv⟩ := arrows_static_tda cn mt n hv cv (hx _ (by simp))
   obtain ⟨K₀, pl⟩ := pkL (n + 1)
   obtain ⟨M, hM⟩ := put_bound (match map with | .map X => X | _ => [])
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (n + 1 + 1) M
   have tTop : Tp gMapTop := mapC ⟨_, rfl, descrC_single_map (Or.inl ⟨_, rfl⟩)⟩
   have tyV : Ty value := sub (inF (tda_mono (Nat.le_succ _) tV))
@@ -538,7 +542,7 @@ theorem g_put_subtype {node : Term} (cn : Canonical node) (rn : «recursive_node
         (resL = .atom "badmap" ∨ resR = .atom "badmap" ∨ ∃ YL YR, resL = .tuple #[.atom "ok", YL] ∧
           resR = .tuple #[.atom "ok", YR] ∧
           Elixir.Module.Types.Descr.«subtype?/2» (D m) YL YR = .ok (.atom "true")) := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn [left, right, small, large]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [left, right, small, large]
   obtain ⟨tL, stL⟩ := arrows_static_tda cn mt (n + 1) hl cl (hx _ (by simp))
   obtain ⟨tR, stR⟩ := arrows_static_tda cn mt (n + 1) hr cr (hx _ (by simp))
   obtain ⟨tS, svS⟩ := arrows_static_tda cn mt n hs cs (hx _ (by simp))
@@ -546,7 +550,7 @@ theorem g_put_subtype {node : Term} (cn : Canonical node) (rn : «recursive_node
   obtain ⟨K₀, pl⟩ := pkL (n + 1)
   obtain ⟨ML, hML⟩ := put_bound (gMapsOf left)
   obtain ⟨MR, hMR⟩ := put_bound (gMapsOf right)
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (n + 1 + 1) (ML + MR)
   have tyS : Ty small := sub (inF (tda_mono (Nat.le_succ _) tS))
   have tyG : Ty large := sub (inF (tda_mono (Nat.le_succ _) tG))
@@ -618,13 +622,13 @@ theorem g_put_hold {node : Term} (cn : Canonical node) (rn : «recursive_node?/1
   obtain ⟨Nd₀, L₀, N₀, mt₀, hx₀, -⟩ := recursive_group_pkgL cn rn [value]
   have sv₀ := (arrows_static_tda cn mt₀ n hv cv (hx₀ _ (by simp))).2
   obtain ⟨k, rom, keyk⟩ := open_map_runU a (show Static value from sv₀.imp id Or.inl)
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn
     [map, value, .map [(.atom "map", .tuple #[.integer k, .atom "open", fieldsTerm [(.atom a, .tuple #[value, .atom "false"])]])]]
   obtain ⟨tT, st⟩ := arrows_static_tda cn mt (n + 1) h ct (hx _ (by simp))
   obtain ⟨tV, sv⟩ := arrows_static_tda cn mt n hv cv (hx _ (by simp))
   obtain ⟨K₀, pl⟩ := pkL (n + 1)
   obtain ⟨M, hM⟩ := put_bound (gMapsOf map)
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (n + 1 + 1) (M + 1)
   rcases st with rfl | ⟨X, rfl, sD⟩
   · exact ⟨0, fun m _ => ⟨_, by simp [Elixir.Module.Types.Descr.«map_put_key/3»], Or.inl rfl⟩⟩

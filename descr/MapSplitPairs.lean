@@ -1806,37 +1806,55 @@ theorem field_de {Y : List (Term × Term)} (hY : DE (level t n).E (.map Y)) {nam
 def ListSkip (Y : List (Term × Term)) : Prop :=
   ∃ b : Nat, mapLookup Y (.atom "bitmap") = some (.integer b) ∧ b.testBit 2 = Bool.true
 
-/-- The kinds of keys that a field of a key type contributes to its domain keys. -/
-def Contrib (Y : List (Term × Term)) (name : String) (x : Term) (s : String) : Prop :=
+/-- The kinds of keys that a field of a key type contributes to its domain keys, given the fields that hold values
+(`Ex`). -/
+def Contrib (Ex : String → Prop) (Y : List (Term × Term)) (name : String) (x : Term) (s : String) : Prop :=
   (name = "bitmap" ∧ ∃ b : Nat, x = .integer b ∧ ∃ i < 8, b.testBit i = Bool.true ∧ bitKind i = s) ∨
   (name = "atom" ∧ s = "atom" ∧ ∃ S, x = .tuple #[.atom "negation", .map S]) ∨
-  (name ≠ "bitmap" ∧ name ≠ "atom" ∧ s = name ∧ ¬(name = "list" ∧ ListSkip Y) ∧
-    ∃ v : PN t n, v.1.1 = name ∧ denD (.map Y) v)
+  (name ≠ "bitmap" ∧ name ≠ "atom" ∧ s = name ∧ ¬(name = "list" ∧ ListSkip Y) ∧ Ex name)
 
-theorem dom_step {Y : List (Term × Term)} (hY : DE (level t n).E (.map Y)) {name : String} {x : Term}
-    (hx : mapLookup Y (.atom name) = some x) {m : Nat} (hm : (level t n).K + 23 ≤ m) (acc : List Term) :
-    ∃ pre, Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4» (D m) (.map Y) (.atom name) x (Term.list acc) =
-        .ok (Term.list (pre ++ acc)) ∧ (∀ d ∈ pre, ∃ s ∈ domainKinds, d = .atom s) ∧
-      ∀ s, .atom s ∈ pre ↔ Contrib (t := t) (n := n) Y name x s := by
-  have sY := de_map hY
+theorem bp_single {α : Type} {P Q : α → Prop} (h : ∀ v, P v ↔ Q v) : bp (∀ v, ¬P v) = !bp (∃ v, Q v) := by
+  by_cases e : ∃ v, Q v
+  · obtain ⟨v, hv⟩ := e
+    rw [bp_false.mpr fun h' => h' v ((h v).mpr hv), bp_true.mpr ⟨v, hv⟩]; rfl
+  · rw [bp_true.mpr fun v hv => e ⟨v, (h v).mp hv⟩, bp_false.mpr e]; rfl
+
+theorem entry_of_lookup_entries {es : List (Term × Term)} {q x : Term} (h : mapLookup es q = some x) :
+    ∃ e ∈ mapEntries es, compareExact (fuel q e.1) q e.1 = .eq ∧ e.2 = x := by
+  rw [← mapLookup_mapEntries, mapLookup] at h
+  simp only [equalExact_eq_decide] at h
+  cases e : (mapEntries es).find? (fun entry => decide (compareExact (fuel q entry.1) q entry.1 = .eq)) with
+  | none => rw [e] at h; cases h
+  | some r =>
+    rw [e] at h
+    simp only [Option.map_some, Option.some.injEq] at h
+    have := List.find?_some e
+    simp only [decide_eq_true_eq] at this
+    exact ⟨r, List.mem_of_find?_eq_some e, this, h⟩
+
+section
+variable {Fn TF LF MF : Term → Prop} {Y : List (Term × Term)} (sY : DescrC Fn TF LF MF Y) (Ex : String → Prop)
+  {K : Nat} (emp : ∀ name x, mapLookup Y (.atom name) = some x → ∀ m, K ≤ m →
+    Elixir.Module.Types.Descr.«empty?/1» (D m) (.map [(.atom name, x)]) = .ok (boolAtom (!bp (Ex name))))
+  (exA : ∀ q, amemV (mapLookup Y (.atom "atom")) q = Bool.true → Ex "atom")
+include sY emp exA
+
+/-- The domain keys step of a field of a key type, the same at every call depth from a bound on: the emptiness of
+its single fields is `Ex`. -/
+theorem dom_step {name : String} {x : Term} (hx : mapLookup Y (.atom name) = some x) (acc : List Term) :
+    ∃ pre, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4» (D m) (.map Y) (.atom name) x
+        (Term.list acc) = .ok (Term.list (pre ++ acc))) ∧ (∀ d ∈ pre, ∃ s ∈ domainKinds, d = .atom s) ∧
+      ∀ s, .atom s ∈ pre ↔ Contrib Ex Y name x s := by
   obtain ⟨name', mn, e⟩ := sY.keys (.atom name) (by rw [hx]; rfl)
   obtain rfl : name = name' := Term.atom.inj e
   have fx := sY.fields name x hx
-  obtain ⟨dF, sF⟩ := field_de hY hx
-  have emp := next_empty dF hm
+  have emp := emp name x hx
   simp only [names, List.mem_cons, List.not_mem_nil, or_false] at mn
-  have eb : bp (∀ v : PN t n, ¬denD (.map [(.atom name, x)]) v) =
-      !bp (∃ v : PN t n, v.1.1 = name ∧ denD (.map Y) v) := by
-    by_cases h : ∃ v : PN t n, v.1.1 = name ∧ denD (.map Y) v
-    · obtain ⟨v, hv⟩ := h
-      rw [bp_false.mpr fun h' => h' v ((sF v).mpr hv), bp_true.mpr ⟨v, hv⟩]; rfl
-    · rw [bp_true.mpr fun v hv => h ⟨v, (sF v).mp hv⟩, bp_false.mpr h]; rfl
-  rw [eb] at emp
   rcases mn with rfl | rfl | rfl | rfl | rfl | rfl
   · -- bitmap
     obtain ⟨b, rfl, -, -⟩ := fieldC_bitmap fx
     obtain ⟨pre, run, mem⟩ := bitmap_keys b acc
-    refine ⟨pre, ?_, fun d md => ?_, fun s => ?_⟩
+    refine ⟨pre, fun m hm => ?_, fun d md => ?_, fun s => ?_⟩
     · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso, run]
     · obtain ⟨i, hi, -, rfl⟩ := (mem d).mp md
       refine ⟨_, ?_, rfl⟩
@@ -1854,44 +1872,45 @@ theorem dom_step {Y : List (Term × Term)} (hY : DE (level t n).E (.map Y)) {nam
         · exact absurd rfl h
   · -- atom
     obtain ⟨⟨pos, S, rfl, -⟩, q, hq⟩ := fieldC_atom fx
-    cases pos
-    · have ne : bp (∃ v : PN t n, v.1.1 = "atom" ∧ denD (.map Y) v) = Bool.true :=
-        bp_true.mpr ⟨aPt q, rfl, (denD_field _).mpr ⟨_, hx, by simpa [aPt, dn_atom] using hq⟩⟩
-      rw [ne] at emp
-      simp only [Bool.false_eq_true, ↓reduceIte] at emp
-      refine ⟨[.atom "atom"], ?_, fun d md => ⟨"atom", by simp [domainKinds], by simpa using md⟩, fun s => ?_⟩
-      · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso, emp,
-          boolAtom, Term.list]
+    cases pos <;> simp only [Bool.false_eq_true, ↓reduceIte] at hx emp
+    · have ne : bp (Ex "atom") = Bool.true := bp_true.mpr (exA q (by rw [hx]; exact hq))
+      simp only [ne, Bool.not_true] at emp
+      refine ⟨[.atom "atom"], fun m hm => ?_, fun d md => ⟨"atom", by simp [domainKinds], by simpa using md⟩,
+        fun s => ?_⟩
+      · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso,
+          emp m hm, boolAtom, Term.list]
       · simp [Contrib]
-    · refine ⟨[], ?_, by simp, fun s => ?_⟩
+    · refine ⟨[], fun m hm => ?_, by simp, fun s => ?_⟩
       · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso]
       · simp [Contrib]
   · -- fun
-    by_cases ne : ∃ v : PN t n, v.1.1 = "fun" ∧ denD (.map Y) v
-    · rw [bp_true.mpr ne] at emp
-      refine ⟨[.atom "fun"], ?_, fun d md => ⟨"fun", by simp [domainKinds], by simpa using md⟩, fun s => ?_⟩
-      · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso, emp,
-          boolAtom, Term.list]
+    by_cases ne : Ex "fun"
+    · simp only [bp_true.mpr ne, Bool.not_true] at emp
+      refine ⟨[.atom "fun"], fun m hm => ?_, fun d md => ⟨"fun", by simp [domainKinds], by simpa using md⟩,
+        fun s => ?_⟩
+      · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso,
+          emp m hm, boolAtom, Term.list]
       · simp [Contrib, ne]
-    · rw [bp_false.mpr ne] at emp
-      refine ⟨[], ?_, by simp, fun s => ?_⟩
-      · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso, emp,
-          boolAtom]
+    · simp only [bp_false.mpr ne, Bool.not_false] at emp
+      refine ⟨[], fun m hm => ?_, by simp, fun s => ?_⟩
+      · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso,
+          emp m hm, boolAtom]
       · simp [Contrib, ne]
   · -- list
     cases hb : mapLookup Y (.atom "bitmap") with
     | none =>
       have nsk : ¬ListSkip Y := fun ⟨b, h, _⟩ => by rw [hb] at h; cases h
-      by_cases ne : ∃ v : PN t n, v.1.1 = "list" ∧ denD (.map Y) v
-      · rw [bp_true.mpr ne] at emp
-        refine ⟨[.atom "list"], ?_, fun d md => ⟨"list", by simp [domainKinds], by simpa using md⟩, fun s => ?_⟩
-        · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso, emp,
-            boolAtom, Term.list, getMapKeys_single, hb]
+      by_cases ne : Ex "list"
+      · simp only [bp_true.mpr ne, Bool.not_true] at emp
+        refine ⟨[.atom "list"], fun m hm => ?_, fun d md => ⟨"list", by simp [domainKinds], by simpa using md⟩,
+          fun s => ?_⟩
+        · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso,
+            emp m hm, boolAtom, Term.list, getMapKeys_single, hb]
         · simp [Contrib, ne, nsk]
-      · rw [bp_false.mpr ne] at emp
-        refine ⟨[], ?_, by simp, fun s => ?_⟩
-        · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso, emp,
-            boolAtom, getMapKeys_single, hb]
+      · simp only [bp_false.mpr ne, Bool.not_false] at emp
+        refine ⟨[], fun m hm => ?_, by simp, fun s => ?_⟩
+        · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso,
+            emp m hm, boolAtom, getMapKeys_single, hb]
         · simp [Contrib, ne]
     | some x' =>
       obtain ⟨b, rfl, -, -⟩ := fieldC_bitmap (sY.fields _ _ hb)
@@ -1906,64 +1925,67 @@ theorem dom_step {Y : List (Term × Term)} (hY : DE (level t n).E (.map Y)) {nam
           rw [hb] at h
           obtain rfl : b = b' := by have := Term.integer.inj (Option.some.inj h); omega
           rw [tb] at t'; cases t'
-        by_cases ne : ∃ v : PN t n, v.1.1 = "list" ∧ denD (.map Y) v
-        · rw [bp_true.mpr ne] at emp
-          refine ⟨[.atom "list"], ?_, fun d md => ⟨"list", by simp [domainKinds], by simpa using md⟩, fun s => ?_⟩
-          · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso, emp,
-              boolAtom, Term.list, getMapKeys_single, hb, a2, i2, tb]
+        by_cases ne : Ex "list"
+        · simp only [bp_true.mpr ne, Bool.not_true] at emp
+          refine ⟨[.atom "list"], fun m hm => ?_, fun d md => ⟨"list", by simp [domainKinds], by simpa using md⟩,
+            fun s => ?_⟩
+          · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso,
+              emp m hm, boolAtom, Term.list, getMapKeys_single, hb, a2, i2, tb]
           · simp [Contrib, ne, nsk]
-        · rw [bp_false.mpr ne] at emp
-          refine ⟨[], ?_, by simp, fun s => ?_⟩
-          · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso, emp,
-              boolAtom, getMapKeys_single, hb, a2, i2, tb]
+        · simp only [bp_false.mpr ne, Bool.not_false] at emp
+          refine ⟨[], fun m hm => ?_, by simp, fun s => ?_⟩
+          · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso,
+              emp m hm, boolAtom, getMapKeys_single, hb, a2, i2, tb]
           · simp [Contrib, ne]
-      · refine ⟨[], ?_, by simp, fun s => ?_⟩
+      · refine ⟨[], fun m hm => ?_, by simp, fun s => ?_⟩
         · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso,
             getMapKeys_single, hb, a2, i2, tb, boolAtom]
         · have sk : ListSkip Y := ⟨b, hb, tb⟩
           simp [Contrib, sk]
   · -- tuple
-    by_cases ne : ∃ v : PN t n, v.1.1 = "tuple" ∧ denD (.map Y) v
-    · rw [bp_true.mpr ne] at emp
-      refine ⟨[.atom "tuple"], ?_, fun d md => ⟨"tuple", by simp [domainKinds], by simpa using md⟩, fun s => ?_⟩
-      · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso, emp,
-          boolAtom, Term.list]
+    by_cases ne : Ex "tuple"
+    · simp only [bp_true.mpr ne, Bool.not_true] at emp
+      refine ⟨[.atom "tuple"], fun m hm => ?_, fun d md => ⟨"tuple", by simp [domainKinds], by simpa using md⟩,
+        fun s => ?_⟩
+      · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso,
+          emp m hm, boolAtom, Term.list]
       · simp [Contrib, ne]
-    · rw [bp_false.mpr ne] at emp
-      refine ⟨[], ?_, by simp, fun s => ?_⟩
-      · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso, emp,
-          boolAtom]
+    · simp only [bp_false.mpr ne, Bool.not_false] at emp
+      refine ⟨[], fun m hm => ?_, by simp, fun s => ?_⟩
+      · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso,
+          emp m hm, boolAtom]
       · simp [Contrib, ne]
   · -- map
-    by_cases ne : ∃ v : PN t n, v.1.1 = "map" ∧ denD (.map Y) v
-    · rw [bp_true.mpr ne] at emp
-      refine ⟨[.atom "map"], ?_, fun d md => ⟨"map", by simp [domainKinds], by simpa using md⟩, fun s => ?_⟩
-      · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso, emp,
-          boolAtom, Term.list]
+    by_cases ne : Ex "map"
+    · simp only [bp_true.mpr ne, Bool.not_true] at emp
+      refine ⟨[.atom "map"], fun m hm => ?_, fun d md => ⟨"map", by simp [domainKinds], by simpa using md⟩,
+        fun s => ?_⟩
+      · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso,
+          emp m hm, boolAtom, Term.list]
       · simp [Contrib, ne]
-    · rw [bp_false.mpr ne] at emp
-      refine ⟨[], ?_, by simp, fun s => ?_⟩
-      · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso, emp,
-          boolAtom]
+    · simp only [bp_false.mpr ne, Bool.not_false] at emp
+      refine ⟨[], fun m hm => ?_, by simp, fun s => ?_⟩
+      · simp [Elixir.Module.Types.Descr.«-to_domain_keys/1-fun-0-/4», Erlang.erlang.«==/2», Lynx.Except.andAlso,
+          emp m hm, boolAtom]
       · simp [Contrib, ne]
 
-/-- `maps:fold/3` of the domain keys step over fields of a key type. -/
-theorem dom_fold {Y : List (Term × Term)} (hY : DE (level t n).E (.map Y)) {m : Nat} (hm : (level t n).K + 23 ≤ m) :
+/-- `maps:fold/3` of the domain keys step over fields of a key type, the same at every call depth from a bound on. -/
+theorem dom_fold :
     ∀ (es : List (Term × Term)), (∀ e ∈ es, mapLookup Y e.1 = some e.2) → ∀ acc : List Term,
-      ∃ out, es.foldlM (fun acc e => Lynx.Dispatcher.pure (D (m + 1))
+      ∃ out, (∀ m, K ≤ m → es.foldlM (fun acc e => Lynx.Dispatcher.pure (D (m + 1))
           (.function false "Elixir.Module.Types.Descr" "-to_domain_keys/1-fun-0-" 3 #[.map Y]) #[e.1, e.2, acc])
-          (Term.list acc) = .ok (Term.list (out ++ acc)) ∧ (∀ d ∈ out, ∃ s ∈ domainKinds, d = .atom s) ∧
-        ∀ s, .atom s ∈ out ↔ ∃ e ∈ es, ∃ name, e.1 = .atom name ∧ Contrib (t := t) (n := n) Y name e.2 s
-  | [], _, acc => ⟨[], rfl, by simp, by simp⟩
+          (Term.list acc) = .ok (Term.list (out ++ acc))) ∧ (∀ d ∈ out, ∃ s ∈ domainKinds, d = .atom s) ∧
+        ∀ s, .atom s ∈ out ↔ ∃ e ∈ es, ∃ name, e.1 = .atom name ∧ Contrib Ex Y name e.2 s
+  | [], _, acc => ⟨[], fun _ _ => rfl, by simp, by simp⟩
   | (k, x) :: es, hes, acc => by
     have hk := hes _ List.mem_cons_self
-    obtain ⟨name, -, rfl⟩ := (de_map hY).keys k (by rw [hk]; rfl)
-    obtain ⟨pre, run, hpre, spre⟩ := dom_step hY hk hm acc
-    obtain ⟨out, run', hout, sout⟩ := dom_fold hY hm es (fun e me => hes e (List.mem_cons_of_mem _ me)) (pre ++ acc)
-    refine ⟨out ++ pre, ?_, fun d md => ?_, fun s => ?_⟩
+    obtain ⟨name, -, rfl⟩ := sY.keys k (by rw [hk]; rfl)
+    obtain ⟨pre, run, hpre, spre⟩ := dom_step sY Ex emp exA hk acc
+    obtain ⟨out, run', hout, sout⟩ := dom_fold es (fun e me => hes e (List.mem_cons_of_mem _ me)) (pre ++ acc)
+    refine ⟨out ++ pre, fun m hm => ?_, fun d md => ?_, fun s => ?_⟩
     · simp only [List.foldlM_cons]
-      rw [Erlang.program.«Elixir.Module.Types.Descr:-to_domain_keys/1-fun-0-/3».pure, run]
-      simpa using run'
+      rw [Erlang.program.«Elixir.Module.Types.Descr:-to_domain_keys/1-fun-0-/3».pure, run m (by omega)]
+      simpa using run' m hm
     · rcases List.mem_append.mp md with h | h
       · exact hout d h
       · exact hpre d h
@@ -1978,46 +2000,27 @@ theorem dom_fold {Y : List (Term × Term)} (hY : DE (level t n).E (.map Y)) {m :
           exact Or.inr h
         · exact Or.inl ⟨e, me, name', e₁, h⟩
 
-theorem entry_of_lookup_entries {es : List (Term × Term)} {q x : Term} (h : mapLookup es q = some x) :
-    ∃ e ∈ mapEntries es, compareExact (fuel q e.1) q e.1 = .eq ∧ e.2 = x := by
-  rw [← mapLookup_mapEntries, mapLookup] at h
-  simp only [equalExact_eq_decide] at h
-  cases e : (mapEntries es).find? (fun entry => decide (compareExact (fuel q entry.1) q entry.1 = .eq)) with
-  | none => rw [e] at h; cases h
-  | some r =>
-    rw [e] at h
-    simp only [Option.map_some, Option.some.injEq] at h
-    have := List.find?_some e
-    simp only [decide_eq_true_eq] at this
-    exact ⟨r, List.mem_of_find?_eq_some e, this, h⟩
-
-/-- `to_domain_keys/1` on a static key type: the kinds its fields contribute. -/
-theorem dom_keys {Y : List (Term × Term)} (hY : DE (level t n).E (.map Y)) {m : Nat} (hm : (level t n).K + 23 ≤ m) :
-    ∃ ds, Elixir.Module.Types.Descr.«to_domain_keys/1» (D (m + 1)) (.map Y) = .ok (Term.list ds) ∧
+/-- `to_domain_keys/1` on a static key type: the kinds its fields contribute (the atom kind for negated atoms), the
+same at every call depth from a bound on. -/
+theorem dom_keys (sD : mapLookup Y (.atom "dynamic") = none) :
+    ∃ ds, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«to_domain_keys/1» (D (m + 1)) (.map Y) = .ok (Term.list ds)) ∧
       (∀ d ∈ ds, ∃ s ∈ domainKinds, d = .atom s) ∧
-      ∀ s, .atom s ∈ ds ↔ ∃ name x, mapLookup Y (.atom name) = some x ∧ Contrib (t := t) (n := n) Y name x s := by
-  obtain ⟨out, run, hout, sout⟩ := dom_fold hY hm (mapEntries Y)
+      (.atom "atom" ∈ ds ↔ ∃ S, mapLookup Y (.atom "atom") = some (.tuple #[.atom "negation", .map S])) ∧
+      ∀ s, .atom s ∈ ds ↔ ∃ name x, mapLookup Y (.atom name) = some x ∧ Contrib Ex Y name x s := by
+  obtain ⟨out, run, hout, sout⟩ := dom_fold sY Ex emp exA (mapEntries Y)
     (fun e me => mapLookup_of_mem_mapEntries me) []
-  refine ⟨out, ?_, hout, fun s => ?_⟩
-  · rw [Elixir.Module.Types.Descr.«to_domain_keys/1».eq_def]
-    simp only [getMapKeys_single, (de_map hY).static, Option.toList_none]
-    simpa [Erlang.maps.«fold/3», Term.list] using run
-  · rw [sout]
+  have sds : ∀ s, .atom s ∈ out ↔ ∃ name x, mapLookup Y (.atom name) = some x ∧ Contrib Ex Y name x s := fun s => by
+    rw [sout]
     constructor
     · rintro ⟨e, me, name, e₁, h⟩
       exact ⟨name, e.2, by rw [← e₁]; exact mapLookup_of_mem_mapEntries me, h⟩
     · rintro ⟨name, x, hx, h⟩
       obtain ⟨e, me, ec, rfl⟩ := entry_of_lookup_entries hx
       exact ⟨e, me, name, ((compareExact_eq_atom _ _).mp (Lynx.Term.compareExact_eq_symm ec)), h⟩
-
-/-- Kinds of keys of static key types: the atom kind for negated atoms, and the other kinds of their points. -/
-theorem dom_kinds {Y : List (Term × Term)} (hY : DE (level t n).E (.map Y)) {m : Nat} (hm : (level t n).K + 23 ≤ m) :
-    ∃ ds, Elixir.Module.Types.Descr.«to_domain_keys/1» (D (m + 1)) (.map Y) = .ok (Term.list ds) ∧
-      (∀ d ∈ ds, ∃ s ∈ domainKinds, d = .atom s) ∧
-      (.atom "atom" ∈ ds ↔ ∃ S, mapLookup Y (.atom "atom") = some (.tuple #[.atom "negation", .map S])) ∧
-      ∀ s, s ≠ "atom" → (.atom s ∈ ds ↔ ∃ v : PN t n, denD (.map Y) v ∧ ptKind v = s) := by
-  obtain ⟨ds, run, hds, sds⟩ := dom_keys hY hm
-  refine ⟨ds, run, hds, ?_, fun s ns => ?_⟩
+  refine ⟨out, fun m hm => ?_, hout, ?_, sds⟩
+  · rw [Elixir.Module.Types.Descr.«to_domain_keys/1».eq_def]
+    simp only [getMapKeys_single, sD, Option.toList_none]
+    simpa [Erlang.maps.«fold/3», Term.list] using run m hm
   · rw [sds]
     constructor
     · rintro ⟨name, x, hx, (⟨rfl, b, -, i, hi, -, e⟩ | ⟨rfl, -, S, rfl⟩ | ⟨-, na, e, -⟩)⟩
@@ -2027,6 +2030,90 @@ theorem dom_kinds {Y : List (Term × Term)} (hY : DE (level t n).E (.map Y)) {m 
       · exact absurd e.symm na
     · rintro ⟨S, hS⟩
       exact ⟨"atom", _, hS, Or.inr (Or.inl ⟨rfl, rfl, S, rfl⟩)⟩
+
+end
+
+section
+variable {Fn TF LF MF : Term → Prop} {Y : List (Term × Term)} (sY : DescrC Fn TF LF MF Y) {K : Nat}
+include sY
+
+/-- `map_split_keys_and_domains/1` on a static key type, whose unions of atoms hold atoms, from its domain keys: its
+atoms, and the kinds of its domain keys. -/
+theorem split_mapC (sD : mapLookup Y (.atom "dynamic") = none)
+    (hU : ∀ S, mapLookup Y (.atom "atom") = some (.tuple #[.atom "union", .map S]) →
+      ∀ q, (mapLookup S q).isSome → ∃ s, q = .atom s) {ds : List Term}
+    (rd : ∀ m, K ≤ m → Elixir.Module.Types.Descr.«to_domain_keys/1» (D (m + 1)) (.map Y) = .ok (Term.list ds))
+    (hds : ∀ d ∈ ds, ∃ s ∈ domainKinds, d = .atom s)
+    (hat : .atom "atom" ∈ ds ↔ ∃ S, mapLookup Y (.atom "atom") = some (.tuple #[.atom "negation", .map S])) :
+    ∃ rs neg, (∀ m, K ≤ m → Elixir.Module.Types.Descr.«map_split_keys_and_domains/1» (D (m + 1)) (.map Y) =
+        .ok (splitT rs neg ds)) ∧ SplitOk rs neg ds ∧ (∀ N, neg = .map N → rs = []) ∧
+      (∀ N, neg = .map N → mapLookup Y (.atom "atom") = some (.tuple #[.atom "negation", .map N])) ∧
+      ∀ s, SplitKey rs neg ds (.atom s) ↔ amemV (mapLookup Y (.atom "atom")) (.atom s) = Bool.true := by
+  cases ha : mapLookup Y (.atom "atom") with
+  | none =>
+    refine ⟨[], .atom "nil", fun m hm => ?_, ⟨by simp, Or.inl rfl, hds, ?_⟩, fun _ _ => rfl,
+      (fun N (e : Term.atom "nil" = .map N) => nomatch e), fun s => ?_⟩
+    · rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
+      simp [getMapKeys_single, sD, ha, rd m hm, splitT, Term.list]
+    · rw [hat, ha]; simp
+    · simp [SplitKey, amemV]
+  | some x =>
+    obtain ⟨⟨pos, S, rfl, -⟩, -⟩ := fieldC_atom (sY.fields _ _ ha)
+    cases pos
+    · refine ⟨[], .map S, fun m hm => ?_, ⟨by simp, Or.inr ⟨S, rfl⟩, hds, ?_⟩, fun _ _ => rfl,
+        fun N e => by cases e; simp, fun s => ?_⟩
+      · rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
+        simp [getMapKeys_single, sD, ha, rd m hm, splitT, Term.list]
+      · rw [hat, ha]; simp
+      · simp [SplitKey, amemV]
+    · have hU' := hU S (by simpa using ha)
+      refine ⟨(mapEntries S).map Prod.fst, .atom "nil", fun m hm => ?_, ⟨fun r mr => ?_, Or.inl rfl, hds, ?_⟩,
+        (fun N (e : Term.atom "nil" = .map N) => nomatch e), (fun N (e : Term.atom "nil" = .map N) => nomatch e),
+        fun s => ?_⟩
+      · rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
+        simp [getMapKeys_single, sD, ha, rd m hm, splitT, Erlang.sets.«to_list/1», Erlang.maps.«keys/1»]
+      · obtain ⟨e, me, rfl⟩ := List.mem_map.mp mr
+        exact hU' e.1 (by rw [mapLookup_of_mem_mapEntries me]; rfl)
+      · rw [hat, ha]; simp
+      · simp only [SplitKey, ↓reduceIte, amemV]
+        constructor
+        · rintro (m | ⟨N, e, -⟩)
+          · obtain ⟨e, me, he⟩ := List.mem_map.mp m
+            rw [← he, mapLookup_of_mem_mapEntries me]; rfl
+          · cases e
+        · intro h
+          obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp h
+          obtain ⟨e, me, ec, -⟩ := entry_of_lookup_entries hv
+          exact Or.inl (List.mem_map.mpr ⟨e, me, ((compareExact_eq_atom _ _).mp
+            (Lynx.Term.compareExact_eq_symm ec))⟩)
+
+end
+
+theorem denD_aPt {Y : List (Term × Term)} (q : Term) :
+    denD (.map Y) (aPt (t := t) (n := n) q) ↔ amemV (mapLookup Y (.atom "atom")) q = Bool.true := by
+  rw [denD_map]
+  simp only [aPt]
+  cases h : mapLookup Y (.atom "atom") <;> simp [dn_none, dn_atom, amemV]
+
+/-- The emptiness of the single fields of a static key type, and its atoms. -/
+theorem de_dom {Y : List (Term × Term)} (hY : DE (level t n).E (.map Y)) :
+    (∀ name x, mapLookup Y (.atom name) = some x → ∀ m, (level t n).K + 23 ≤ m →
+      Elixir.Module.Types.Descr.«empty?/1» (D m) (.map [(.atom name, x)]) =
+        .ok (boolAtom (!bp (∃ v : PN t n, v.1.1 = name ∧ denD (.map Y) v)))) ∧
+    ∀ q, amemV (mapLookup Y (.atom "atom")) q = Bool.true → ∃ v : PN t n, v.1.1 = "atom" ∧ denD (.map Y) v :=
+  ⟨fun _ _ hx _ hm => by
+    obtain ⟨dF, sF⟩ := field_de hY hx
+    rw [next_empty dF hm, bp_single sF], fun q h => ⟨aPt q, rfl, (denD_aPt q).mpr h⟩⟩
+
+/-- Kinds of keys of static key types: the atom kind for negated atoms, and the other kinds of their points. -/
+theorem dom_kinds {Y : List (Term × Term)} (hY : DE (level t n).E (.map Y)) :
+    ∃ ds, (∀ m, (level t n).K + 23 ≤ m →
+        Elixir.Module.Types.Descr.«to_domain_keys/1» (D (m + 1)) (.map Y) = .ok (Term.list ds)) ∧
+      (∀ d ∈ ds, ∃ s ∈ domainKinds, d = .atom s) ∧
+      (.atom "atom" ∈ ds ↔ ∃ S, mapLookup Y (.atom "atom") = some (.tuple #[.atom "negation", .map S])) ∧
+      ∀ s, s ≠ "atom" → (.atom s ∈ ds ↔ ∃ v : PN t n, denD (.map Y) v ∧ ptKind v = s) := by
+  obtain ⟨ds, run, hds, hat, sds⟩ := dom_keys (de_map hY) _ (de_dom hY).1 (de_dom hY).2 (de_map hY).static
+  refine ⟨ds, run, hds, hat, fun s ns => ?_⟩
   · rw [sds]
     constructor
     · rintro ⟨name, x, hx, (⟨rfl, b, rfl, i, hi, hb, rfl⟩ | ⟨-, e, -⟩ | ⟨nb, -, rfl, -, v, hv, dv⟩)⟩
@@ -2049,12 +2136,6 @@ theorem dom_kinds {Y : List (Term × Term)} (hY : DE (level t n).E (.map Y)) {m 
           exact ⟨"bitmap", _, hb', Or.inl ⟨rfl, b, rfl, 2, by omega, tb, by rw [e]; rfl⟩⟩
         · exact ⟨v.1.1, x, hx, Or.inr (Or.inr ⟨hb, ns, rfl, sk, v, rfl, dv⟩)⟩
 
-theorem denD_aPt {Y : List (Term × Term)} (q : Term) :
-    denD (.map Y) (aPt (t := t) (n := n) q) ↔ amemV (mapLookup Y (.atom "atom")) q = Bool.true := by
-  rw [denD_map]
-  simp only [aPt]
-  cases h : mapLookup Y (.atom "atom") <;> simp [dn_none, dn_atom, amemV]
-
 /-- `map_split_keys_and_domains/1` on a static key type, whose unions of atoms hold atoms: the atoms of its points,
 and the kinds of its other points. -/
 theorem split_map {Y : List (Term × Term)} (hY : DE (level t n).E (.map Y))
@@ -2066,47 +2147,10 @@ theorem split_map {Y : List (Term × Term)} (hY : DE (level t n).E (.map Y))
       (∀ N, neg = .map N → mapLookup Y (.atom "atom") = some (.tuple #[.atom "negation", .map N])) ∧
       (∀ s, SplitKey rs neg ds (.atom s) ↔ denD (.map Y) (aPt (t := t) (n := n) (.atom s))) ∧
       ∀ k i, SplitKey rs neg ds (.dom k i) ↔ ∃ v : PN t n, denD (.map Y) v ∧ ptKind v = domKind k := by
-  obtain ⟨ds, rd, hds, hat, hk⟩ := dom_kinds hY hm
-  have dom : ∀ rs neg k i, SplitKey rs neg ds (.dom k i) ↔ ∃ v : PN t n, denD (.map Y) v ∧ ptKind v = domKind k :=
-    fun rs neg k i => hk _ (domKind_ne_atom k)
-  have st := (de_map hY).static
-  cases ha : mapLookup Y (.atom "atom") with
-  | none =>
-    refine ⟨[], .atom "nil", ds, ?_, ⟨by simp, Or.inl rfl, hds, ?_⟩, fun _ _ => rfl,
-      (fun N (e : Term.atom "nil" = .map N) => nomatch e), fun s => ?_, dom _ _⟩
-    · rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
-      simp [getMapKeys_single, st, ha, rd, splitT, Term.list]
-    · rw [hat, ha]; simp
-    · rw [denD_aPt, ha]; simp [SplitKey, amemV]
-  | some x =>
-    obtain ⟨⟨pos, S, rfl, -⟩, -⟩ := fieldC_atom ((de_map hY).fields _ _ ha)
-    cases pos
-    · refine ⟨[], .map S, ds, ?_, ⟨by simp, Or.inr ⟨S, rfl⟩, hds, ?_⟩, fun _ _ => rfl,
-        fun N e => by cases e; simp, fun s => ?_, dom _ _⟩
-      · rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
-        simp [getMapKeys_single, st, ha, rd, splitT, Term.list]
-      · rw [hat, ha]; simp
-      · rw [denD_aPt, ha]; simp [SplitKey, amemV]
-    · have hU' := hU S (by simpa using ha)
-      refine ⟨(mapEntries S).map Prod.fst, .atom "nil", ds, ?_, ⟨fun r mr => ?_, Or.inl rfl, hds, ?_⟩,
-        (fun N (e : Term.atom "nil" = .map N) => nomatch e), (fun N (e : Term.atom "nil" = .map N) => nomatch e),
-        fun s => ?_, dom _ _⟩
-      · rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
-        simp [getMapKeys_single, st, ha, rd, splitT, Erlang.sets.«to_list/1», Erlang.maps.«keys/1»]
-      · obtain ⟨e, me, rfl⟩ := List.mem_map.mp mr
-        exact hU' e.1 (by rw [mapLookup_of_mem_mapEntries me]; rfl)
-      · rw [hat, ha]; simp
-      · rw [denD_aPt, ha]
-        simp only [SplitKey, ↓reduceIte, amemV]
-        constructor
-        · rintro (m | ⟨N, e, -⟩)
-          · obtain ⟨e, me, he⟩ := List.mem_map.mp m
-            rw [← he, mapLookup_of_mem_mapEntries me]; rfl
-          · cases e
-        · intro h
-          obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp h
-          obtain ⟨e, me, ec, -⟩ := entry_of_lookup_entries hv
-          exact Or.inl (List.mem_map.mpr ⟨e, me, ((compareExact_eq_atom _ _).mp (Lynx.Term.compareExact_eq_symm ec))⟩)
+  obtain ⟨ds, rd, hds, hat, hk⟩ := dom_kinds hY
+  obtain ⟨rs, neg, run, ok, nr, nn, sa⟩ := split_mapC (de_map hY) (de_map hY).static hU rd hds hat
+  exact ⟨rs, neg, ds, run m hm, ok, nr, nn, fun s => by rw [denD_aPt]; exact sa s,
+    fun k _ => hk _ (domKind_ne_atom k)⟩
 
 end
 
@@ -2119,12 +2163,13 @@ section
 variable {t : Term} {n : Nat}
 
 /-- Unions of static map types of the next level are maps of the points of either. -/
-theorem union_map {A B : List (Term × Term)} (hA : DE (level t n).E (.map A)) (hB : DE (level t n).E (.map B)) {m : Nat}
-    (hm : (level t n).K + 23 ≤ m) :
-    ∃ U, Elixir.Module.Types.Descr.«bare_union/2» (D m) (.map A) (.map B) = .ok (.map U) ∧
+theorem union_map {A B : List (Term × Term)} (hA : DE (level t n).E (.map A)) (hB : DE (level t n).E (.map B)) :
+    ∃ U, (∀ m, (level t n).K + 23 ≤ m →
+        Elixir.Module.Types.Descr.«bare_union/2» (D m) (.map A) (.map B) = .ok (.map U)) ∧
       DE (level t n).E (.map U) ∧ ∀ v : PN t n, denD (.map U) v ↔ denD (.map A) v ∨ denD (.map B) v := by
   obtain ⟨c, hc, rc, sc⟩ := (level t n).nxt.union hA hB
-  obtain ⟨k, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
+  have hm : (level t n).K + 23 ≤ (level t n).K + 22 + 1 := Nat.le_refl _
+  generalize (level t n).K + 22 = k at hm
   have sA := de_map hA
   have sB := de_map hB
   obtain ⟨U, rU, -⟩ := union_any k A B sA.static sB.static (fun q h => let ⟨name, _, e⟩ := sB.keys q h; ⟨name, e⟩)
@@ -2136,7 +2181,7 @@ theorem union_map {A B : List (Term × Term)} (hA : DE (level t n).E (.map A)) (
   have e := (rc (k + 1) hm).symm.trans rU
   simp only [Except.ok.injEq] at e
   subst e
-  exact ⟨U, rU, hc, sc⟩
+  exact ⟨U, rc, hc, sc⟩
 
 theorem denD_single (name : String) (x : Term) (v : PN t n) :
     denD (.map [(.atom name, x)]) v ↔ v.1.1 = name ∧ dn name (some x) v.1.2 = Bool.true := by
@@ -2215,17 +2260,18 @@ theorem non_empty_list_top (m : Nat) : Elixir.Module.Types.Descr.«non_empty_lis
     Elixir.Module.Types.Descr.«split_dynamic/1», Elixir.Module.Types.Descr.«list_descr_static/3», Erlang.erlang.«==/2»,
     Lynx.Except.orElse, Term.compare_step, Compare.compareStep]
 
-theorem kind_list {m : Nat} (hm : (level t n).K + 23 ≤ m) :
-    ∃ T, Elixir.STTDescrProofsTest.«kind_type/1» (D m) (.atom "list") = .ok (.map T) ∧ KindT t n "list" T := by
+theorem kind_list :
+    ∃ T, (∀ m, (level t n).K + 23 ≤ m →
+      Elixir.STTDescrProofsTest.«kind_type/1» (D m) (.atom "list") = .ok (.map T)) ∧ KindT t n "list" T := by
   have b2 := kind_bit (t := t) (n := n) 2 (by omega)
   simp only [show ((2 ^ 2 : Nat) : Int) = 4 from rfl] at b2
   have dl : DE (level t n).E (.map [(.atom "list", .tuple #[.integer 46675407, .atom "term", .atom "term"])]) :=
     single_de (by simp [names]) (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, Bdd.leaf_iff.mpr
       ⟨46675407, _, _, rfl, (level t n).lef.term, (level t n).lef.term⟩⟩))))
-  obtain ⟨U, rU, dU, sU⟩ := union_map b2.de dl hm
-  refine ⟨U, ?_, ⟨dU, fun v hv => ?_, fun _ => ⟨bPt 2 (by omega), (sU _).mpr (Or.inl ?_), rfl⟩, fun h => by simp at h⟩⟩
+  obtain ⟨U, rU, dU, sU⟩ := union_map b2.de dl
+  refine ⟨U, fun m hm => ?_, ⟨dU, fun v hv => ?_, fun _ => ⟨bPt 2 (by omega), (sU _).mpr (Or.inl ?_), rfl⟩, fun h => by simp at h⟩⟩
   · simp [Elixir.STTDescrProofsTest.«kind_type/1», Elixir.Module.Types.Descr.«empty_list/0»,
-      Elixir.Module.Types.Descr.«term/0», non_empty_list_top, rU]
+      Elixir.Module.Types.Descr.«term/0», non_empty_list_top, rU m hm]
   · rcases (sU v).mp hv with h | h
     · rcases b2.pts v h with ⟨e, -⟩ | ⟨ne, pk⟩
       · simp [bitKind] at e
@@ -2235,22 +2281,23 @@ theorem kind_list {m : Nat} (hm : (level t n).K + 23 ≤ m) :
   · exact (denD_single _ _ _).mpr ⟨rfl, by simp only [bPt, dn_bitmap, bitOf]; decide⟩
 
 /-- The key types of the spec's kinds. -/
-theorem kind_run {d : String} (hd : d ∈ domainKinds) {m : Nat} (hm : (level t n).K + 23 ≤ m) :
-    ∃ T, Elixir.STTDescrProofsTest.«kind_type/1» (D m) (.atom d) = .ok (.map T) ∧ KindT t n d T := by
+theorem kind_run {d : String} (hd : d ∈ domainKinds) :
+    ∃ T, (∀ m, (level t n).K + 23 ≤ m →
+      Elixir.STTDescrProofsTest.«kind_type/1» (D m) (.atom d) = .ok (.map T)) ∧ KindT t n d T := by
   simp only [domainKinds, List.mem_cons, List.not_mem_nil, or_false] at hd
   rcases hd with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact ⟨_, rfl, kind_atom⟩
-  · exact ⟨_, rfl, by simpa [bitKind] using kind_bit (t := t) (n := n) 0 (by omega)⟩
-  · exact ⟨_, rfl, by simpa [bitKind] using kind_bit (t := t) (n := n) 1 (by omega)⟩
-  · exact ⟨_, rfl, by simpa [bitKind] using kind_bit (t := t) (n := n) 4 (by omega)⟩
-  · exact ⟨_, rfl, kind_fun⟩
-  · exact ⟨_, rfl, by simpa [bitKind] using kind_bit (t := t) (n := n) 3 (by omega)⟩
-  · exact kind_list hm
-  · exact ⟨_, rfl, kind_map⟩
-  · exact ⟨_, rfl, by simpa [bitKind] using kind_bit (t := t) (n := n) 5 (by omega)⟩
-  · exact ⟨_, rfl, by simpa [bitKind] using kind_bit (t := t) (n := n) 6 (by omega)⟩
-  · exact ⟨_, rfl, by simpa [bitKind] using kind_bit (t := t) (n := n) 7 (by omega)⟩
-  · exact ⟨_, rfl, kind_tuple⟩
+  · exact ⟨_, fun _ _ => rfl, kind_atom⟩
+  · exact ⟨_, fun _ _ => rfl, by simpa [bitKind] using kind_bit (t := t) (n := n) 0 (by omega)⟩
+  · exact ⟨_, fun _ _ => rfl, by simpa [bitKind] using kind_bit (t := t) (n := n) 1 (by omega)⟩
+  · exact ⟨_, fun _ _ => rfl, by simpa [bitKind] using kind_bit (t := t) (n := n) 4 (by omega)⟩
+  · exact ⟨_, fun _ _ => rfl, kind_fun⟩
+  · exact ⟨_, fun _ _ => rfl, by simpa [bitKind] using kind_bit (t := t) (n := n) 3 (by omega)⟩
+  · exact kind_list
+  · exact ⟨_, fun _ _ => rfl, kind_map⟩
+  · exact ⟨_, fun _ _ => rfl, by simpa [bitKind] using kind_bit (t := t) (n := n) 5 (by omega)⟩
+  · exact ⟨_, fun _ _ => rfl, by simpa [bitKind] using kind_bit (t := t) (n := n) 6 (by omega)⟩
+  · exact ⟨_, fun _ _ => rfl, by simpa [bitKind] using kind_bit (t := t) (n := n) 7 (by omega)⟩
+  · exact ⟨_, fun _ _ => rfl, kind_tuple⟩
 
 end
 
@@ -2276,15 +2323,16 @@ theorem KeyInv.congr {Y : List (Term × Term)} {P : Term → Prop} {ks ks' : Lis
     fun s ms ns => h.wit s ((e _).mpr ms) ns⟩
 
 /-- `kinds_type/2` unites the key types of kinds. -/
-theorem kinds_type_run {m : Nat} (hm : (level t n).K + 23 ≤ m) : ∀ (kinds : List Term),
+theorem kinds_type_run : ∀ (kinds : List Term),
     (∀ d ∈ kinds, ∃ s ∈ domainKinds, d = .atom s) → ∀ (Y : List (Term × Term)) (P : Term → Prop) (ks : List Term),
-    KeyInv t n Y P ks → ∃ Y', Elixir.STTDescrProofsTest.«kinds_type/2» (D m) (Term.list kinds) (.map Y) = .ok (.map Y') ∧
+    KeyInv t n Y P ks → ∃ Y', (∀ m, (level t n).K + 23 ≤ m →
+        Elixir.STTDescrProofsTest.«kinds_type/2» (D m) (Term.list kinds) (.map Y) = .ok (.map Y')) ∧
       KeyInv t n Y' P (kinds ++ ks)
-  | [], _, Y, P, ks, h => ⟨Y, by simp [Elixir.STTDescrProofsTest.«kinds_type/2»], by simpa using h⟩
+  | [], _, Y, P, ks, h => ⟨Y, fun _ _ => by simp [Elixir.STTDescrProofsTest.«kinds_type/2»], by simpa using h⟩
   | d :: rest, hd, Y, P, ks, h => by
     obtain ⟨s, ms, rfl⟩ := hd _ List.mem_cons_self
-    obtain ⟨T, rT, kT⟩ := kind_run ms hm
-    obtain ⟨U, rU, dU, sU⟩ := union_map kT.de h.de hm
+    obtain ⟨T, rT, kT⟩ := kind_run ms
+    obtain ⟨U, rU, dU, sU⟩ := union_map kT.de h.de
     have inT : ∀ q, denD (.map T) (aPt (t := t) (n := n) q) ↔ s = "atom" := fun q => by
       constructor
       · intro hq
@@ -2316,10 +2364,11 @@ theorem kinds_type_run {m : Nat} (hm : (level t n).K + 23 ≤ m) : ∀ (kinds : 
           exact ⟨v, (sU v).mpr (Or.inl hv), pv⟩
         · obtain ⟨v, hv, pv⟩ := h.wit s' m' ns'
           exact ⟨v, (sU v).mpr (Or.inr hv), pv⟩
-    obtain ⟨Y', r', h'⟩ := kinds_type_run hm rest (fun d md => hd d (List.mem_cons_of_mem _ md)) U P _ inv
-    refine ⟨Y', ?_, h'.congr fun x => ?_⟩
-    · simp only [Term.list] at r' ⊢
-      simp [Elixir.STTDescrProofsTest.«kinds_type/2», rT, rU, r']
+    obtain ⟨Y', r', h'⟩ := kinds_type_run rest (fun d md => hd d (List.mem_cons_of_mem _ md)) U P _ inv
+    refine ⟨Y', fun m hm => ?_, h'.congr fun x => ?_⟩
+    · have r' := r' m hm
+      simp only [Term.list] at r' ⊢
+      simp [Elixir.STTDescrProofsTest.«kinds_type/2», rT m hm, rU m hm, r']
     · simp only [List.mem_append, List.mem_cons, List.cons_append, or_left_comm]
 
 theorem lookup_nil_pairs (atoms : List Term) (ha : ∀ a ∈ atoms, ∃ s, a = .atom s) (q : Term) :
@@ -2341,8 +2390,9 @@ theorem lookup_nil_pairs (atoms : List Term) (ha : ∀ a ∈ atoms, ∃ s, a = .
 
 /-- `key_type/2` on atoms and kinds. -/
 theorem key_type_run (atoms kinds : List Term) (ha : ∀ a ∈ atoms, ∃ s, a = .atom s)
-    (hk : ∀ d ∈ kinds, ∃ s ∈ domainKinds, d = .atom s) {m : Nat} (hm : (level t n).K + 23 ≤ m) :
-    ∃ Y, Elixir.STTDescrProofsTest.«key_type/2» (D m) (Term.list atoms) (Term.list kinds) = .ok (.map Y) ∧
+    (hk : ∀ d ∈ kinds, ∃ s ∈ domainKinds, d = .atom s) :
+    ∃ Y, (∀ m, (level t n).K + 23 ≤ m →
+      Elixir.STTDescrProofsTest.«key_type/2» (D m) (Term.list atoms) (Term.list kinds) = .ok (.map Y)) ∧
       KeyInv t n Y (· ∈ atoms) kinds := by
   cases atoms with
   | nil =>
@@ -2350,8 +2400,9 @@ theorem key_type_run (atoms kinds : List Term) (ha : ∀ a ∈ atoms, ∃ s, a =
       ⟨Or.inr ⟨[], rfl, fun q h => by simp [mapLookup] at h, fun name w h => by simp [mapLookup] at h⟩,
         fun q => by simp [denD_map, mapLookup, dn_none], fun v hv => by simp [denD_map, mapLookup, dn_none] at hv,
         fun s ms => by simp at ms⟩
-    obtain ⟨Y, rY, hY⟩ := kinds_type_run hm kinds hk [] _ [] base
-    exact ⟨Y, by simpa [Elixir.STTDescrProofsTest.«key_type/2», Elixir.Module.Types.Descr.«none/0», Term.list] using rY,
+    obtain ⟨Y, rY, hY⟩ := kinds_type_run kinds hk [] _ [] base
+    exact ⟨Y, fun m hm => by
+      simpa [Elixir.STTDescrProofsTest.«key_type/2», Elixir.Module.Types.Descr.«none/0», Term.list] using rY m hm,
       by simpa using hY⟩
   | cons a rest =>
     let S := mapPutAll [] ((a :: rest).map (·, Term.nil))
@@ -2376,10 +2427,11 @@ theorem key_type_run (atoms kinds : List Term) (ha : ∀ a ∈ atoms, ∃ s, a =
       · simp [amemV, (hS a).mpr List.mem_cons_self]
       · rw [denD_single]
         simp [aPt, dn_atom, amemV, hS q]
-    obtain ⟨Y, rY, hY⟩ := kinds_type_run hm kinds hk _ _ [] base
-    refine ⟨Y, ?_, by simpa using hY⟩
+    obtain ⟨Y, rY, hY⟩ := kinds_type_run kinds hk _ _ [] base
+    refine ⟨Y, fun m hm => ?_, by simpa using hY⟩
     have pl : Term.properList? (Term.cons a (Term.list rest)) = some (a :: rest) := Term.properList?_list (a :: rest)
-    simp only [Term.list] at pl ⊢
+    have rY := rY m hm
+    simp only [Term.list] at pl rY ⊢
     simp [Elixir.STTDescrProofsTest.«key_type/2», Elixir.Module.Types.Descr.«atom/1»,
       Elixir.Module.Types.Descr.«atom_new/1», Erlang.erlang.«is_list/1», Erlang.sets.«from_list/2»,
       Erlang.sets.«from_list/1», pl]
@@ -2396,7 +2448,8 @@ theorem key_split (atoms kinds : List Term) (ha : ∀ a ∈ atoms, ∃ s, a = .a
     ∃ Y rs neg ds, Elixir.STTDescrProofsTest.«key_type/2» (D m) (Term.list atoms) (Term.list kinds) = .ok (.map Y) ∧
       Elixir.Module.Types.Descr.«map_split_keys_and_domains/1» (D m) (.map Y) = .ok (splitT rs neg ds) ∧
       SplitOk rs neg ds ∧ ∀ κ, SplitKey rs neg ds κ ↔ KeysOf atoms kinds κ := by
-  obtain ⟨Y, rY, hY⟩ := key_type_run (t := t) (n := n) atoms kinds ha hk (m := m) (by omega)
+  obtain ⟨Y, rY, hY⟩ := key_type_run (t := t) (n := n) atoms kinds ha hk
+  have rY := rY m (by omega)
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
   have hU : ∀ S, mapLookup Y (.atom "atom") = some (.tuple #[.atom "union", .map S]) →
       ∀ q, (mapLookup S q).isSome → ∃ s, q = .atom s := by

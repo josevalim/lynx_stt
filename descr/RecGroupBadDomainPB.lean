@@ -450,7 +450,7 @@ theorem g_update_baddomainPB {node : Term} (cn : Canonical node) (rn : «recursi
         Elixir.STTDescrProofsTest.«baddomains?/4» (D m) map key e (Term.list (Ls.map Term.atom)) =
           .ok (.atom "true") := by
   obtain ⟨Yl, Bk, kd⟩ := kinds_allPB
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn ([map, key, value, .map Yl] ++ domainKinds.map dkdT)
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn ([map, key, value, .map Yl] ++ domainKinds.map dkdT)
   obtain ⟨tM, stM⟩ := arrows_static_tda cn mt (n + 1) hmp cm (hx _ (by simp))
   obtain ⟨tK, stK⟩ := arrows_static_tda cn mt n hk ck (hx _ (by simp))
   obtain ⟨tV, svV⟩ := arrows_static_tda cn mt n hv cv (hx _ (by simp))
@@ -474,7 +474,7 @@ theorem g_update_baddomainPB {node : Term} (cn : Canonical node) (rn : «recursi
           Erlang.erlang.«=:=/2», hk, getMapKeys_single, sZ, Elixir.Module.Types.Descr.«map_update_unchecked/4»] at run
   obtain ⟨M₂, hM₂⟩ := old_boundUG X rk' Ds' neg
   obtain ⟨M₃, hM₃⟩ := kinds_boundPB kd X
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (n + 1 + 1) (M₂ + M₃ + 1)
   obtain ⟨tD, sDk, wD, kY⟩ := kinds_factsPB pl.pk sp lift (Yl := Yl) (hx _ (by simp))
     (fun s hs => hx _ (List.mem_append_right _ (List.mem_map_of_mem hs)))
@@ -535,7 +535,7 @@ theorem g_delete_baddomainPB {node : Term} (cn : Canonical node) (rn : «recursi
         Elixir.STTDescrProofsTest.«baddomains?/4» (D m) map key e (Term.list (Ls.map Term.atom)) =
           .ok (.atom "true") := by
   obtain ⟨Yl, Bk, kd⟩ := kinds_allPB
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn ([map, key, .map Yl] ++ domainKinds.map dkdT)
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn ([map, key, .map Yl] ++ domainKinds.map dkdT)
   obtain ⟨tM, stM⟩ := arrows_static_tda cn mt (n + 1) hmp cm (hx _ (by simp))
   obtain ⟨tK, stK⟩ := arrows_static_tda cn mt n hk ck (hx _ (by simp))
   obtain ⟨K₀, pl⟩ := pkL (n + 1)
@@ -550,7 +550,7 @@ theorem g_delete_baddomainPB {node : Term} (cn : Canonical node) (rn : «recursi
         Erlang.erlang.«=:=/2», rk m' (by omega), Elixir.Module.Types.Descr.«map_update_unchecked/4»] at run
   obtain ⟨Md, hMd⟩ := del_boundDG X rs ds neg
   obtain ⟨M₃, hM₃⟩ := kinds_boundPB kd X
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (n + 1 + 1) (M₃ + 2 * Md + 1)
   obtain ⟨tD, sDk, wD, kY⟩ := kinds_factsPB pl.pk sp lift (Yl := Yl) (hx _ (by simp))
     (fun s hs => hx _ (List.mem_append_right _ (List.mem_map_of_mem hs)))

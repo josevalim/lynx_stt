@@ -737,7 +737,7 @@ theorem g_update_force_putUG {node : Term} (cn : Canonical node) (rn : «recursi
         (.atom "true") = .ok r₂ ∧
         ((r₁ = .tuple #[.atom "ok", .map []] ∧ ∃ er, r₂ = .tuple #[.atom "error", er]) ∨
           ∃ Y T er, r₁ = .tuple #[.atom "ok", Y] ∧ r₂ = .tuple #[T, Y, er])) := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setup cn rn [map, key, value]
+  obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [map, key, value]
   obtain ⟨tM, stM⟩ := arrows_static_tda cn mt (n + 1) hmp cm (hx _ (by simp))
   obtain ⟨tK, stK⟩ := arrows_static_tda cn mt n hk ck (hx _ (by simp))
   obtain ⟨tV, svV⟩ := arrows_static_tda cn mt n hv cv (hx _ (by simp))
@@ -751,7 +751,7 @@ theorem g_update_force_putUG {node : Term} (cn : Canonical node) (rn : «recursi
   have nr' : ∀ N', neg = .map N' → rk' = [] := fun N' e => by have := nr N' e; cases rk' <;> simp_all
   obtain ⟨M₁, hM₁⟩ := dput_bound X rk'.length
   obtain ⟨M₂, hM₂⟩ := old_boundUG X rk' Ds' neg
-  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, ops, lift, obT⟩ :=
+  obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT⟩ :=
     lev (n + 1 + 1) (M₁ + M₂)
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kb + 10 + K₀ + 1, fun m hm => ?_⟩
   obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩

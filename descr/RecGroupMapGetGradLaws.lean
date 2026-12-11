@@ -352,7 +352,8 @@ theorem g_get_gradKG {X : List (Term × Term)} (gX : GG Nd L N (n + 1) (.map X))
       absurd (seb.mpr fun x hx => h ⟨x, (sTd x).mp hx⟩) (by simp)
     obtain ⟨c₁, hc₁, sc₁, shc₁, cases₁⟩ := g_dyn_canonGT pk sp mono inF sub lift unf hTd
     obtain ⟨R, rR, gR, lR, uR, sl, su⟩ := g_dyn_unionGT pk sp mono fT fN inF sub cg ops lift unf hc₁ shc₁ hst
-      (m := k + 8) (by omega)
+
+    have rR := rR (k + 8) (by omega)
     refine ⟨.tuple #[.atom "ok", R], ?_, Or.inr (Or.inr ⟨_, rfl⟩), ⟨fun h => by simp at h, fun h => absurd ⟨onlyS, exD⟩ h⟩,
       ⟨fun h => by simp at h, fun ⟨_, h⟩ => absurd neV fun ⟨x, hx⟩ => h x hx⟩, fun T e => ?_⟩
     · rcases cases₁ with rfl | ⟨x, y, z, A, rfl, rfl, sA, uA⟩
@@ -576,7 +577,7 @@ theorem g_get_preciseKG {node : Term} (cn : Canonical node) (rn : «recursive_no
       ∀ T, Elixir.Module.Types.Descr.«map_get/2» (D m) map key = .ok (.tuple #[.atom "ok", T]) →
       ∃ T₂, Elixir.Module.Types.Descr.«map_get/2» (D m) map2 key = .ok (.tuple #[.atom "ok", T₂]) ∧
         «precise?/2» (D m) T T₂ = .ok (.atom "true") := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_fold_setupGT cn rn [map, key, map2]
+  obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_fold_setup cn rn [map, key, map2]
   obtain ⟨Kk, plK⟩ := pkL d
   obtain ⟨K₀, pl⟩ := pkL (d + 1)
   have pk := pl.pk
@@ -662,7 +663,7 @@ theorem g_get_upper_keyKG {node : Term} (cn : Canonical node) (rn : «recursive_
         ((∃ T₁ T₂, r₁ = .tuple #[.atom "ok", T₁] ∧ r₂ = .tuple #[.atom "ok", T₂] ∧
             Elixir.Module.Types.Descr.«equal?/2» (D m) T₁ T₂ = .ok (.atom "true")) ∨
           (r₁ = r₂ ∧ (r₁ = .atom "badmap" ∨ r₁ = .atom "error"))) := by
-  obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_fold_setupGT cn rn [map, key]
+  obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_fold_setup cn rn [map, key]
   obtain ⟨Kk, plK⟩ := pkL d
   obtain ⟨K₀, pl⟩ := pkL (d + 1)
   have pk := pl.pk

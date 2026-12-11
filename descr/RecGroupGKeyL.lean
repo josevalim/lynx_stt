@@ -383,57 +383,6 @@ a first deep invariant), so a second deep invariant covers them; there they are 
 the static put holds values of the dynamic put, and a put flagged as holding nothing holds no value
 (`g_gput_setupGP`). -/
 
-/-- The levels of the group, with classes closed under maps of the same fields, and above them hashed maps over the
-class one up are types of the group of any large enough depth. -/
-def LevGP (Nd L : List Term) (N : Nat) : Prop :=
-  ∀ d M, ∃ (K Kp Kl Kb : Nat) (Fn Ty Tp : Term → Prop) (F : Nat → Term → Prop),
-    SPkg Fn Nd Ty nodeExp K ∧ SPkg Fn Nd Tp nodeExp Kp ∧ (∀ {x}, Ty x → Tp x) ∧
-    (∀ {x}, Ty x → ∀ w, TDen Nd Ty x w ↔ TDen Nd Tp x w) ∧ (∀ {x}, MapC Fn Ty x → Tp x) ∧
-    (∀ {i a}, F i a → F (i + 1) a) ∧ (∀ i, F i (.atom "term")) ∧ (∀ i, F i (.map [])) ∧
-    (∀ {a}, TDA Nd L N d a → F 0 a) ∧ (∀ {i a}, F i a → Ty a) ∧
-    (∀ i {A B : List (Term × Term)}, F i (.map B) → (∀ q, mapLookup A q = mapLookup B q) → F i (.map A)) ∧
-    (∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) GW (gdw Ty Nd nodeExp) Kl S) ∧
-    (∀ {x}, TDA Nd L N d x → ∀ w, GDen Nd L N d x w ↔ TDen Nd Ty x w) ∧
-    OptBase Ty GW (gdw Ty Nd nodeExp) Kb ∧
-    ∃ Bz, ∀ j, Bz ≤ j → (∀ {x}, Tp x → HashD N (· ∈ L) x → TDA Nd L N j x) ∧
-      ∃ (Fj T : Term → Prop) (KT : Nat), SPkg Fj Nd T nodeExp KT ∧ (∀ {x}, Tp x → T x) ∧
-        (∀ {x}, TDA Nd L N j x → T x) ∧ (∀ {x}, Tp x → ∀ w, TDen Nd Tp x w ↔ TDen Nd T x w) ∧
-        ∀ {x}, TDA Nd L N j x → ∀ w, GDen Nd L N j x w ↔ TDen Nd T x w
-
-/-- `group_put_setupX`, whose levels are closed under maps of the same fields. -/
-theorem group_put_setupXGP {node : Term} (cn : Canonical node) (rn : «recursive_node?/1» node = .ok Term.true)
-    (ins : List Term) :
-    ∃ (Nd L : List Term) (N : Nat), node ∈ Nd ∧ (∀ a ∈ ins, HashD N (· ∈ L) a) ∧
-      (∀ d, ∃ K, GPkgL Nd L N d K) ∧ LevGP Nd L N := by
-  obtain ⟨k, v, S, A, rfl, env, hn, dis⟩ := recursive_node_spec cn rn
-  obtain ⟨L, N, G, hx⟩ := grp_covers (k := k) env hn dis ins
-  refine ⟨_, L, N, root_mem, hx, gpkgL_of G, fun d M => ?_⟩
-  obtain ⟨C, K, Kl, F, sp, mono, fT, fN, inF, sub, cg, ops⟩ := env_levelsFAC env hn dis G.g G.no d M
-  have acov := acov_env (k := k) env hn dis
-  have fo := fnOk_FA G.g G.no acov d
-  obtain ⟨Kp, sp'⟩ := spkg_FA G.g G.no acov d (C + 1)
-  have e : d + 1 + (C + 1) = d + 1 + C + 1 := by omega
-  rw [e] at sp'
-  have up : ∀ {x}, TD (FA (groupNodes k S A v) L N d) (groupNodes k S A v) L N (d + 1 + C) x →
-      TD (FA (groupNodes k S A v) L N d) (groupNodes k S A v) L N (d + 1 + C + 1) x :=
-    fun h => td_monoNA (Nat.le_succ _) h
-  have ob := fo.base sp.gc (fun h => h) (fun h => td_monoNA (by omega) h) sp.tyT
-  refine ⟨K, Kp, Kl, _, _, _, _, F, sp, sp', up, fun hx w => gdw_transferA sp.gc sp'.gc up hx w,
-    fun h => Or.inr h, mono, fT, fN, inF, sub, cg, fun S' i hi => ?_, fun hx w => (tda_liftFA G.g G.no sp.gc hx).2 w, ob,
-    d + 1 + (d + 1 + C + 1), fun j hj => ⟨fun {x} hz hh => tda_mono (by omega) (tdFA_tda hz hh), ?_⟩⟩
-  · obtain ⟨od, oi, ou⟩ := ops S' i hi
-    exact OptAt.mk3 ou oi od
-  · obtain ⟨KA, gcA, -⟩ := gclassA G.g G.no (exp := nodeExp) j
-    obtain ⟨KB, spB⟩ := spkg_FA G.g G.no acov j (d + 1 + C + 1)
-    have subA : ∀ {y}, TDA (groupNodes k S A v) L N j y →
-        TD (FA (groupNodes k S A v) L N j) (groupNodes k S A v) L N (j + 1 + (d + 1 + C + 1)) y :=
-      fun h => td_monoNA (by omega) (tda_tdFA (Nat.le_succ j) h)
-    have subZ : ∀ {y}, TD (FA (groupNodes k S A v) L N d) (groupNodes k S A v) L N (d + 1 + C + 1) y →
-        TD (FA (groupNodes k S A v) L N j) (groupNodes k S A v) L N (j + 1 + (d + 1 + C + 1)) y :=
-      fun h => td_monoNA (by omega) (td_monoFA (fun f => FunA.mono (fun e he => tda_mono (by omega) he) f) h)
-    exact ⟨_, _, KB, spB, subZ, subA, fun hz w => gdw_transferA sp'.gc spB.gc subZ hz w,
-      fun hA w => gdw_transferA gcA spB.gc subA hA w⟩
-
 /-- The second component of a result of `map_update_static/5`. -/
 def r2GP : Term → Term
   | .tuple ⟨[_, y, _, _]⟩ => y
@@ -507,7 +456,7 @@ theorem g_gput_setupGP {node : Term} (cn : Canonical node) (rn : «recursive_nod
       ∃ (Nd L : List Term) (N J : Nat) (Sd fs : Term), n + 1 ≤ J ∧ node ∈ Nd ∧ (∀ a ∈ extra, HashD N (· ∈ L) a) ∧
         GPutSemGP Nd L N J X Dy value rS Sd fs rd := by
   -- A first deep invariant fixing the updates.
-  obtain ⟨Nd₀, L₀, N₀, mt₀, hx₀, pkL₀, lev₀⟩ := group_put_setup cn rn [.map (rmDyn X), Dy, key, value]
+  obtain ⟨Nd₀, L₀, N₀, mt₀, hx₀, pkL₀, -, lev₀⟩ := group_put_setup cn rn [.map (rmDyn X), Dy, key, value]
   -- The static part, possibly empty.
   have tSany : ∀ {Nd L : List Term} {N : Nat}, node ∈ Nd → HashD N (· ∈ L) (.map (rmDyn X)) →
       TDA Nd L N (n + 1 + 1) (.map (rmDyn X)) ∧ (Term.map (rmDyn X) = .atom "term" ∨
@@ -528,14 +477,14 @@ theorem g_gput_setupGP {node : Term} (cn : Canonical node) (rn : «recursive_nod
     exact rk m' (by omega)
   obtain ⟨MS, hMS⟩ := dput_boundGP (.map (rmDyn X)) rs.length
   obtain ⟨MD, hMD⟩ := dput_boundGP Dy rs.length
-  obtain ⟨K', Kp', Kl', Kb', Fn', Ty', Tp', F', sp₀, sp₀', up₀, tr₀, mapC₀, mono₀, fT₀, fN₀, inF₀, sub₀, ops₀, lift₀,
+  obtain ⟨K', Kp', Kl', Kb', Fn', Ty', Tp', F', sp₀, sp₀', up₀, tr₀, mapC₀, mono₀, fT₀, fN₀, inF₀, sub₀, -, ops₀, lift₀,
     obT₀⟩ := lev₀ (n + 1 + 1) (MS + MD)
   obtain ⟨rS, runS₀, -⟩ := g_dupd_partGK pl₀ sp₀ sp₀' up₀ tr₀ mapC₀ mono₀ inF₀ sub₀ ops₀ lift₀ obT₀ fT₀ fN₀ tS₀.1 tS₀.2
     tV₀ sV (gdnf_split ok nr) na (fun b hb => Nat.le_trans (hMS b hb) (Nat.le_add_right _ _))
   obtain ⟨rd, runD₀, -⟩ := g_dupd_partGK pl₀ sp₀ sp₀' up₀ tr₀ mapC₀ mono₀ inF₀ sub₀ ops₀ lift₀ obT₀ fT₀ fN₀ tD₀.1 tD₀.2
     tV₀ sV (gdnf_split ok nr) na (fun b hb => Nat.le_trans (hMD b hb) (Nat.le_add_left _ _))
   -- A second deep invariant covering the updates.
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setupXGP cn rn ([.map (rmDyn X), Dy, key, value, r2GP rS, r2GP rd] ++ extra)
+  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setupX cn rn ([.map (rmDyn X), Dy, key, value, r2GP rS, r2GP rd] ++ extra)
   have tS := (tSany mt (hx _ (by simp))).1
   have tD := (arrows_static_tda cn mt (n + 1) hDy cDy (hx _ (by simp))).1
   have tV := (arrows_static_tda cn mt n hv cv (hx _ (by simp))).1
@@ -697,7 +646,7 @@ theorem g_gupd_runGP {X : List (Term × Term)} {Dy value rS Sd fs rd : Term}
       (.atom "false") (boolAtom st) = .ok rd) :
     ∃ (bS : Bool) (res : Term), Elixir.Module.Types.Descr.«map_only?/1» (D m) (.map (rmDyn X)) = .ok (boolAtom bS) ∧
       Elixir.Module.Types.Descr.«map_update_unchecked/4» (D m) (.map X) s (forceOp value) (.atom "false") = .ok res ∧
-      (res = .atom "badmap" ∨
+      ((res = .atom "badmap" ∧ (bS = Bool.false ∨ (∀ b, ¬MFieldOfKG Dy b) ∨ rd = .atom "badmap")) ∨
         bS = Bool.true ∧ (∃ b, MFieldOfKG Dy b) ∧ ∃ Yd fd, rd = .tuple #[.map [], .map Yd, .nil, fd] ∧
           (((fd = .atom "false" ∨ fd = .atom "nil") ∧ res = .tuple #[.atom "error", .nil]) ∨
             ¬(fd = .atom "false" ∨ fd = .atom "nil") ∧ ∃ c, res = .tuple #[.map [(.atom "dynamic", .map [])], c, .nil] ∧
@@ -707,7 +656,9 @@ theorem g_gupd_runGP {X : List (Term × Term)} {Dy value rS Sd fs rd : Term}
   obtain ⟨bS, mo⟩ := map_onlyGP plJ tS (m := m) (by omega)
   obtain ⟨bk, kD, hbk⟩ := descr_keyGP shD
   by_cases bad : bS = Bool.false ∨ bk = Bool.false
-  · exact ⟨bS, _, mo, gupd_badGP hD mo kD bad, Or.inl rfl⟩
+  · refine ⟨bS, _, mo, gupd_badGP hD mo kD bad, Or.inl ⟨rfl, bad.imp id fun e => Or.inl fun b hb => ?_⟩⟩
+    rw [e] at hbk
+    exact absurd (hbk.mpr ⟨b, hb⟩) (by simp)
   obtain ⟨rfl, rfl⟩ : bS = Bool.true ∧ bk = Bool.true := by
     cases bS <;> cases bk <;> simp_all
   have mo' : Elixir.Module.Types.Descr.«map_only?/1» (D m) (.map (rmDyn X)) = .ok (.atom "true") := mo
@@ -717,7 +668,7 @@ theorem g_gupd_runGP {X : List (Term × Term)} {Dy value rS Sd fs rd : Term}
   have hdf : Elixir.Module.Types.Descr.«map_update_static/5» (D m) Dy s (forceOp value)
       (.atom "false") (.atom "false") = .ok rd := hd Bool.false
   rcases dd with rfl | nb | ⟨Yd, fd, rfl, tYd, sYd, eYd, incl⟩
-  · exact ⟨_, _, mo, gupd_badDGP hD mo' kD' hdf, Or.inl rfl⟩
+  · exact ⟨_, _, mo, gupd_badDGP hD mo' kD' hdf, Or.inl ⟨rfl, Or.inr (Or.inr rfl)⟩⟩
   · exact absurd (hbk.mp rfl) fun ⟨b, hb⟩ => nb b hb
   by_cases fe : fd = .atom "false" ∨ fd = .atom "nil"
   · exact ⟨_, _, mo, gupd_errGP hD mo' kD' hSt eS hdf fe,
@@ -896,7 +847,7 @@ theorem g_put_lower_staticGP {node : Term} (cn : Canonical node) (rn : «recursi
       · exact absurd ((lift po.tSd w).mpr hw) (po.eSd (Or.inr h) w)
       · exact absurd hw (nn w)
     · exact ⟨tySd, fun _ => Iff.rfl⟩
-  rcases cs with rfl | ⟨rfl, hbD, Yd, fd, erd, ⟨fe, rfl⟩ | ⟨fe, c, rfl, gc, lc, uc, slo, sup⟩⟩
+  rcases cs with ⟨rfl, -⟩ | ⟨rfl, hbD, Yd, fd, erd, ⟨fe, rfl⟩ | ⟨fe, c, rfl, gc, lc, uc, slo, sup⟩⟩
   · exact ⟨_, by rw [pv]; simp [putRes], Or.inl rfl⟩
   · -- No dynamic put: the result is empty, and so is the static put.
     refine ⟨.tuple #[.atom "ok", .map []], by rw [pv]; simp [putRes, pure, Except.pure], Or.inr ⟨_, rfl, ?_⟩⟩
@@ -967,7 +918,7 @@ theorem g_gupd_upperGP {X : List (Term × Term)} {Dy value rS Sd fs rd : Term}
             Elixir.Module.Types.Descr.«equal?/2» (D m) u Y = .ok (.atom "true"))) := by
   obtain ⟨bS, res, mo, run, cs⟩ := g_gupd_runGP plJ sp mono fT fN inF sub cg ops lift hD tS shD eS tSd sSd dd
     (m := m) (by omega) hS hd
-  rcases cs with rfl | ⟨rfl, hbD, Yd, fd, erd, hres⟩
+  rcases cs with ⟨rfl, -⟩ | ⟨rfl, hbD, Yd, fd, erd, hres⟩
   · exact ⟨_, run, Or.inl rfl⟩
   -- The static update on the dynamic part.
   have stat : ∀ B, Dy = .map B → ∃ r, Elixir.Module.Types.Descr.«map_update_unchecked/4» (D m) (.map B) s
@@ -2118,7 +2069,7 @@ theorem g_gput_setup2GK {node : Term} (cn : Canonical node) (rn : «recursive_no
       ∃ (Nd L : List Term) (N J : Nat) (Sd₁ fs₁ Sd₂ fs₂ : Term), n + 1 ≤ J ∧ node ∈ Nd ∧
         (∀ a ∈ extra, HashD N (· ∈ L) a) ∧ GPut2GK Nd L N J X Dy value rS₁ Sd₁ fs₁ rd₁ rS₂ Sd₂ fs₂ rd₂ := by
   -- A first deep invariant fixing the updates.
-  obtain ⟨Nd₀, L₀, N₀, mt₀, hx₀, pkL₀, lev₀⟩ := group_put_setup cn rn [.map (rmDyn X), Dy, value]
+  obtain ⟨Nd₀, L₀, N₀, mt₀, hx₀, pkL₀, -, lev₀⟩ := group_put_setup cn rn [.map (rmDyn X), Dy, value]
   -- The static part, possibly empty.
   have tSany : ∀ {Nd L : List Term} {N : Nat}, node ∈ Nd → HashD N (· ∈ L) (.map (rmDyn X)) →
       TDA Nd L N (n + 1 + 1) (.map (rmDyn X)) ∧ (Term.map (rmDyn X) = .atom "term" ∨
@@ -2142,7 +2093,7 @@ theorem g_gput_setup2GK {node : Term} (cn : Canonical node) (rn : «recursive_no
       MS₁ + MD₁ + MS₂ + MD₂ := fun b hb => by have := hMS₂ b hb; omega
   have bD₂ : ∀ b, MFieldOfKG Dy b → dputBound (sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2) r₂ ≤
       MS₁ + MD₁ + MS₂ + MD₂ := fun b hb => by have := hMD₂ b hb; omega
-  obtain ⟨K', Kp', Kl', Kb', Fn', Ty', Tp', F', sp₀, sp₀', up₀, tr₀, mapC₀, mono₀, fT₀, fN₀, inF₀, sub₀, ops₀, lift₀,
+  obtain ⟨K', Kp', Kl', Kb', Fn', Ty', Tp', F', sp₀, sp₀', up₀, tr₀, mapC₀, mono₀, fT₀, fN₀, inF₀, sub₀, -, ops₀, lift₀,
     obT₀⟩ := lev₀ (n + 1 + 1) (MS₁ + MD₁ + MS₂ + MD₂)
   obtain ⟨rS₁, runS₁₀, -⟩ := g_dupd_partGK pl₀ sp₀ sp₀' up₀ tr₀ mapC₀ mono₀ inF₀ sub₀ ops₀ lift₀ obT₀ fT₀ fN₀ tS₀.1
     tS₀.2 tV₀ sV g₁ na₁ bS₁
@@ -2153,7 +2104,7 @@ theorem g_gput_setup2GK {node : Term} (cn : Canonical node) (rn : «recursive_no
   obtain ⟨rd₂, runD₂₀, -⟩ := g_dupd_partGK pl₀ sp₀ sp₀' up₀ tr₀ mapC₀ mono₀ inF₀ sub₀ ops₀ lift₀ obT₀ fT₀ fN₀ tD₀.1
     tD₀.2 tV₀ sV g₂ na₂ bD₂
   -- A second deep invariant covering the updates.
-  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setupXGP cn rn
+  obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setupX cn rn
     ([.map (rmDyn X), Dy, value, r2GP rS₁, r2GP rd₁, r2GP rS₂, r2GP rd₂] ++ extra)
   have tS := (tSany mt (hx _ (by simp))).1
   have tD := (arrows_static_tda cn mt (n + 1) hDy cDy (hx _ (by simp))).1
@@ -2414,7 +2365,7 @@ theorem g_gupd_upper2GK {X : List (Term × Term)} {Dy value rS Sd fs rd rd₂ Sd
             Elixir.Module.Types.Descr.«subtype?/2» (D m) u Y = .ok (.atom "true"))) := by
   obtain ⟨bS, res, mo, run, cs⟩ := g_gupd_runGP plJ sp mono fT fN inF sub cg ops lift hD tS shD eS tSd sSd dd
     (m := m) (by omega) hS hd
-  rcases cs with rfl | ⟨rfl, hbD, Yd, fd, erd, hres⟩
+  rcases cs with ⟨rfl, -⟩ | ⟨rfl, hbD, Yd, fd, erd, hres⟩
   · exact ⟨_, run, Or.inl rfl⟩
   have nn : ∀ w, ¬TDen Nd Ty (.map []) w := fun w => gdw_none sp.gc w
   have tyN : Ty (.map []) := sp.gc.ops.none
@@ -2792,7 +2743,7 @@ namespace Elixir.STTDescrProofsTest.Nest
 open Lynx Lynx.Term BddProofs
 
 /-! `map_update_unchecked/4` forcing a static value on a gradual map type of a group at one call depth, with the
-reasons for `:badmap` (`g_gupd_run2GK`), and on a static map type (`g_supd3GK`), which do not depend on the split. -/
+reasons for `:badmap` (`g_gupd_runGP`), and on a static map type (`g_supd3GK`), which do not depend on the split. -/
 
 section
 variable {Nd L : List Term} {N J KJ : Nat} (plJ : GPkgL Nd L N J KJ) {Fn Ty : Term → Prop} {K Kl : Nat}
@@ -2803,71 +2754,6 @@ variable {Nd L : List Term} {N J KJ : Nat} (plJ : GPkgL Nd L N J KJ) {Fn Ty : Te
   (ops : ∀ S i, i < 1 → OptAt (F i) (F i) (F (i + 1)) GW (gdw Ty Nd nodeExp) Kl S)
   (lift : ∀ {x}, TDA Nd L N (J + 1) x → ∀ w, GDen Nd L N (J + 1) x w ↔ TDen Nd Ty x w)
 include plJ sp mono fT fN inF sub cg ops lift
-
-/-- `map_update_unchecked/4` forcing a static value on a gradual map type of a group at one call depth. -/
-theorem g_gupd_run2GK {X : List (Term × Term)} {Dy value rS Sd fs rd : Term}
-    (hD : mapLookup X (.atom "dynamic") = some Dy) (tS : TDA Nd L N (J + 1) (.map (rmDyn X)))
-    (shD : Dy = .atom "term" ∨ ∃ B, Dy = .map B ∧ mapLookup B (.atom "dynamic") = none)
-    (eS : StatGP rS Sd fs) (tSd : TDA Nd L N (J + 1) Sd) (sSd : ∃ S, Sd = .map S ∧ mapLookup S (.atom "dynamic") = none)
-    (dd : rd = .atom "badmap" ∨ (∀ b, ¬MFieldOfKG Dy b) ∨ ∃ Yd fd, rd = .tuple #[.map [], .map Yd, .nil, fd] ∧
-      TDA Nd L N (J + 1) (.map Yd) ∧ mapLookup Yd (.atom "dynamic") = none ∧
-      ((fd = .atom "false" ∨ fd = .atom "nil") → ∀ w, ¬GDen Nd L N (J + 1) (.map Yd) w) ∧
-      ∀ w, GDen Nd L N (J + 1) Sd w → GDen Nd L N (J + 1) (.map Yd) w)
-    {s : Term} {m : Nat} (hm : KJ + Kl + 2 ≤ m)
-    (hS : ∀ st, Elixir.Module.Types.Descr.«map_update_static/5» (D m) (.map (rmDyn X)) s (forceOp value)
-      (.atom "false") (boolAtom st) = .ok rS)
-    (hd : ∀ st, Elixir.Module.Types.Descr.«map_update_static/5» (D m) Dy s (forceOp value)
-      (.atom "false") (boolAtom st) = .ok rd) :
-    ∃ (bS : Bool) (res : Term), Elixir.Module.Types.Descr.«map_only?/1» (D m) (.map (rmDyn X)) = .ok (boolAtom bS) ∧
-      Elixir.Module.Types.Descr.«map_update_unchecked/4» (D m) (.map X) s (forceOp value) (.atom "false") = .ok res ∧
-      ((res = .atom "badmap" ∧ (bS = Bool.false ∨ (∀ b, ¬MFieldOfKG Dy b) ∨ rd = .atom "badmap")) ∨
-        bS = Bool.true ∧ (∃ b, MFieldOfKG Dy b) ∧ ∃ Yd fd, rd = .tuple #[.map [], .map Yd, .nil, fd] ∧
-          (((fd = .atom "false" ∨ fd = .atom "nil") ∧ res = .tuple #[.atom "error", .nil]) ∨
-            ¬(fd = .atom "false" ∨ fd = .atom "nil") ∧ ∃ c, res = .tuple #[.map [(.atom "dynamic", .map [])], c, .nil] ∧
-              GGT Nd Ty c ∧ F 1 (lower c) ∧ F 1 (upper c) ∧
-              (∀ w, TDen Nd Ty (lower c) w ↔ TDen Nd Ty Sd w) ∧
-              ∀ w, TDen Nd Ty (upper c) w ↔ TDen Nd Ty (.map Yd) w)) := by
-  obtain ⟨bS, mo⟩ := map_onlyGP plJ tS (m := m) (by omega)
-  obtain ⟨bk, kD, hbk⟩ := descr_keyGP shD
-  by_cases bad : bS = Bool.false ∨ bk = Bool.false
-  · refine ⟨bS, _, mo, gupd_badGP hD mo kD bad, Or.inl ⟨rfl, bad.imp id fun e => Or.inl fun b hb => ?_⟩⟩
-    rw [e] at hbk
-    exact absurd (hbk.mpr ⟨b, hb⟩) (by simp)
-  obtain ⟨rfl, rfl⟩ : bS = Bool.true ∧ bk = Bool.true := by
-    cases bS <;> cases bk <;> simp_all
-  have mo' : Elixir.Module.Types.Descr.«map_only?/1» (D m) (.map (rmDyn X)) = .ok (.atom "true") := mo
-  have kD' : Elixir.Module.Types.Descr.«descr_key?/2» Dy (.atom "map") = .ok (.atom "true") := kD
-  have hSt : Elixir.Module.Types.Descr.«map_update_static/5» (D m) (.map (rmDyn X)) s (forceOp value)
-      (.atom "false") (.atom "true") = .ok rS := hS Bool.true
-  have hdf : Elixir.Module.Types.Descr.«map_update_static/5» (D m) Dy s (forceOp value)
-      (.atom "false") (.atom "false") = .ok rd := hd Bool.false
-  rcases dd with rfl | nb | ⟨Yd, fd, rfl, tYd, sYd, eYd, incl⟩
-  · exact ⟨_, _, mo, gupd_badDGP hD mo' kD' hdf, Or.inl ⟨rfl, Or.inr (Or.inr rfl)⟩⟩
-  · exact absurd (hbk.mp rfl) fun ⟨b, hb⟩ => nb b hb
-  by_cases fe : fd = .atom "false" ∨ fd = .atom "nil"
-  · exact ⟨_, _, mo, gupd_errGP hD mo' kD' hSt eS hdf fe,
-      Or.inr ⟨rfl, hbk.mp rfl, Yd, fd, rfl, Or.inl ⟨fe, rfl⟩⟩⟩
-  -- The optimized union of the static put with the dynamic put.
-  obtain ⟨S, rfl, sS⟩ := sSd
-  have ga : GGT Nd Ty (.map S) := Or.inl ⟨sub (inF tSd), Or.inr ⟨S, rfl, sS⟩⟩
-  have e0 : rmDyn [(Term.atom "dynamic", Term.map Yd)] = [] := by simp [rmDyn]
-  have gb : GGT Nd Ty (.map [(.atom "dynamic", .map Yd)]) := by
-    refine Or.inr ⟨_, .map Yd, rfl, by simp [mapLookup], ?_, sub (inF tYd), fun w h => ?_, Or.inr ⟨Yd, rfl⟩⟩
-    · rw [e0]; exact sp.gc.ops.none
-    · rw [e0] at h; exact absurd h (gdw_none sp.gc w)
-  have loB : lower (.map [(.atom "dynamic", .map Yd)]) = .map [] := by simp [lower, rmDyn]
-  have upB : upper (.map [(.atom "dynamic", .map Yd)]) = .map Yd := by simp [upper, mapLookup]
-  obtain ⟨c, rc, gc, ⟨lc, uc⟩, lo, up⟩ := ggR_opt_union sp mono sub (ops [] 0 (by omega)).toU (cg 1) (fT 1) ga gb
-    (by rw [lower_static sS]; exact inF tSd) (by rw [upper_static sS]; exact inF tSd)
-    (by rw [loB]; exact fN 0) (by rw [upB]; exact inF tYd) (m := m) (by omega)
-  have rc' : Elixir.Module.Types.Descr.«opt_union/2» (D m) (.map S) (.map [(.atom "dynamic", .map Yd)]) = .ok c := by
-    simpa [Elixir.Module.Types.Descr.«opt_union/2»] using rc
-  refine ⟨_, _, mo, gupd_okGP hD mo' kD' hSt eS hdf fe sYd rc', Or.inr ⟨rfl, hbk.mp rfl, Yd, fd, rfl,
-    Or.inr ⟨fe, c, rfl, gc, lc, uc, fun w => ?_, fun w => ?_⟩⟩⟩
-  · rw [lo w, loB, lower_static sS]
-    exact ⟨fun h => h.resolve_right (gdw_none sp.gc w), Or.inl⟩
-  · rw [up w, upB, upper_static sS]
-    exact ⟨fun h => h.elim (fun h => (lift tYd w).mp (incl w ((lift tSd w).mpr h))) id, Or.inr⟩
 
 omit sp mono fT fN inF sub cg ops lift in
 /-- The static update of a static map type at a split, with the reasons for `:badmap`. -/
@@ -2967,9 +2853,9 @@ theorem g_gupd_sub2GK {X : List (Term × Term)} {Dy value rS₁ Sd₁ fs₁ rd�
       (res₁ = .atom "badmap" ∨ ∃ R₁ R₂, putRes res₁ = .ok (.tuple #[.atom "ok", R₁]) ∧
         putRes res₂ = .ok (.tuple #[.atom "ok", R₂]) ∧
         Elixir.Module.Types.Descr.«subtype?/2» (D m) R₁ R₂ = .ok (.atom "true")) := by
-  obtain ⟨bS₁, res₁, mo₁, run₁, cs₁⟩ := g_gupd_run2GK plJ sp mono fT fN inF sub cg ops lift hD tS shD eS₁ tSd₁ sSd₁
+  obtain ⟨bS₁, res₁, mo₁, run₁, cs₁⟩ := g_gupd_runGP plJ sp mono fT fN inF sub cg ops lift hD tS shD eS₁ tSd₁ sSd₁
     dd₁ (m := m) (by omega) hS₁ hd₁
-  obtain ⟨bS₂, res₂, mo₂, run₂, cs₂⟩ := g_gupd_run2GK plJ sp mono fT fN inF sub cg ops lift hD tS shD eS₂ tSd₂ sSd₂
+  obtain ⟨bS₂, res₂, mo₂, run₂, cs₂⟩ := g_gupd_runGP plJ sp mono fT fN inF sub cg ops lift hD tS shD eS₂ tSd₂ sSd₂
     dd₂ (m := m) (by omega) hS₂ hd₂
   refine ⟨res₁, res₂, run₁, run₂, ?_⟩
   rcases cs₁ with ⟨rfl, -⟩ | ⟨rfl, hbD, Yd₁, fd₁, erd₁, hres₁⟩

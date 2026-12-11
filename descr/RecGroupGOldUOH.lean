@@ -1085,40 +1085,6 @@ open Lynx Lynx.Term BddProofs
 /-! `map_delete_upper_key` for every recursive group (`g_delete_upper_keyUO`): deleting at the upper bound of a
 gradual key type runs, and its old values and maps hold those of deleting at the key type. -/
 
-/-- `group_put_setup` with lookup-congruent levels and unfolding of nodes. -/
-theorem group_put_setupUO {node : Term} (cn : Canonical node) (rn : «recursive_node?/1» node = .ok Term.true)
-    (ins : List Term) :
-    ∃ (Nd L : List Term) (N : Nat), node ∈ Nd ∧ (∀ a ∈ ins, HashD N (· ∈ L) a) ∧
-      (∀ d, ∃ K, GPkgL Nd L N d K) ∧
-      (∀ {j a} {A : List (Term × Term)}, TDA Nd L N j a → (∀ m, 3 ≤ m → Unf (D m) a A) → TDA Nd L N j (.map A)) ∧
-      ∀ d M, ∃ (K Kp Kl Kb : Nat) (Fn Ty Tp : Term → Prop) (F : Nat → Term → Prop),
-        SPkg Fn Nd Ty nodeExp K ∧ SPkg Fn Nd Tp nodeExp Kp ∧ (∀ {x}, Ty x → Tp x) ∧
-        (∀ {x}, Ty x → ∀ w, TDen Nd Ty x w ↔ TDen Nd Tp x w) ∧ (∀ {x}, MapC Fn Ty x → Tp x) ∧
-        (∀ {i a}, F i a → F (i + 1) a) ∧ (∀ i, F i (.atom "term")) ∧ (∀ i, F i (.map [])) ∧
-        (∀ {a}, TDA Nd L N d a → F 0 a) ∧ (∀ {i a}, F i a → Ty a) ∧
-        (∀ i {A B : List (Term × Term)}, F i (.map B) → (∀ q, mapLookup A q = mapLookup B q) → F i (.map A)) ∧
-        (∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) GW (gdw Ty Nd nodeExp) Kl S) ∧
-        (∀ {x}, TDA Nd L N d x → ∀ w, GDen Nd L N d x w ↔ TDen Nd Ty x w) ∧
-        OptBase Ty GW (gdw Ty Nd nodeExp) Kb := by
-  obtain ⟨k, v, S, A, rfl, env, hn, dis⟩ := recursive_node_spec cn rn
-  obtain ⟨L, N, G, hx⟩ := grp_covers (k := k) env hn dis ins
-  refine ⟨_, L, N, root_mem, hx, gpkgL_of G, fun ha uA => unfA G.g G.no ha uA, fun d M => ?_⟩
-  obtain ⟨C, K, Kl, F, sp, mono, fT, fN, inF, sub, cg, ops⟩ := env_levelsFAC env hn dis G.g G.no d M
-  have acov := acov_env (k := k) env hn dis
-  have fo := fnOk_FA G.g G.no acov d
-  obtain ⟨Kp, sp'⟩ := spkg_FA G.g G.no acov d (C + 1)
-  have e : d + 1 + (C + 1) = d + 1 + C + 1 := by omega
-  rw [e] at sp'
-  have up : ∀ {x}, TD (FA (groupNodes k S A v) L N d) (groupNodes k S A v) L N (d + 1 + C) x →
-      TD (FA (groupNodes k S A v) L N d) (groupNodes k S A v) L N (d + 1 + C + 1) x :=
-    fun h => td_monoNA (Nat.le_succ _) h
-  have ob := fo.base sp.gc (fun h => h) (fun h => td_monoNA (by omega) h) sp.tyT
-  refine ⟨K, Kp, Kl, _, _, _, _, F, sp, sp', up, fun hx w => gdw_transferA sp.gc sp'.gc up hx w,
-    fun h => Or.inr h, mono, fT, fN, inF, sub, cg, fun S' i hi => ?_, fun hx w => (tda_liftFA G.g G.no sp.gc hx).2 w,
-    ob⟩
-  obtain ⟨od, oi, ou⟩ := ops S' i hi
-  exact OptAt.mk3 ou oi od
-
 /-- The atoms outside a negated set a map field holds are bounded. -/
 theorem keys_lenUO (b neg : Term) : ∃ C, ∀ R : List Term,
     (∀ m, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (m + 1)) neg b = .ok (Term.list R)) →
@@ -1192,7 +1158,7 @@ theorem g_delete_upper_key_mdUO {node : Term} (cn : Canonical node) (rn : «recu
     · refine ⟨Bk, fun m hm T R er run => ?_⟩
       rw [upd5_del _ (runK m hm).1 hmd] at run
       simp [Elixir.Module.Types.Descr.«map_update_unchecked/4»] at run
-    obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setupUO cn rn [.map X]
+    obtain ⟨Nd, L, N, mt, hx, pkL, -, lev⟩ := group_put_setup cn rn [.map X]
     obtain ⟨tX, -⟩ := arrows_static_tda cn mt (d + 1) hsS cm (hx _ (by simp))
     obtain ⟨K₀, pl⟩ := pkL (d + 1)
     obtain ⟨J, hB⟩ := part_boundUO (.map X) rk Os ng Ds Do A Df nf rk₂ Ds₂ neg'
@@ -1204,7 +1170,7 @@ theorem g_delete_upper_key_mdUO {node : Term} (cn : Canonical node) (rn : «recu
     obtain ⟨T₂, R₂, er₂, run₂, sT, sR⟩ := g_del_static_coreUO pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tX
       sX gs ok' nr₂ na' hkey hsf hKP hmd HR' (J := J) (by omega) hB (by omega) run
     exact ⟨T₂, R₂, er₂, by rw [upd5_del _ hk.2 hmd]; exact run₂, sT, sR⟩
-  · obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setupUO cn rn [.map (rmDyn X), Dy]
+  · obtain ⟨Nd, L, N, mt, hx, pkL, unf, lev⟩ := group_put_setup cn rn [.map (rmDyn X), Dy]
     obtain ⟨tS, -⟩ := arrows_static_tda cn mt (d + 1) hS cS (hx _ (by simp))
     obtain ⟨tD, shD⟩ := arrows_static_tda cn mt (d + 1) hDy cDy (hx _ (by simp))
     obtain ⟨K₀, pl⟩ := pkL (d + 1)
