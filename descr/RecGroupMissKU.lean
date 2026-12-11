@@ -1,9 +1,8 @@
 module
 
 public import Erlang.program
-public import RecGroupUpdOldK
-public import RecGroupUpdLawsBW
-public import RecGroupUpdAtoms
+public import RecGroupUpdKeep
+public import MapPutGradualKeys
 
 @[expose] public section
 

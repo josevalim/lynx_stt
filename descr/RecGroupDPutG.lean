@@ -2,7 +2,7 @@ module
 
 public import Erlang.program
 public import RecGroupKeyGrad
-public import RecGroupMapPut
+public import RecGroupMapFetch
 
 @[expose] public section
 

@@ -3,6 +3,7 @@ module
 public import Erlang.program
 public import RecGroupTuples
 public import RecGroupOptNest
+public import ListsRukeymerge
 
 @[expose] public section
 

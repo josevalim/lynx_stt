@@ -1,8 +1,11 @@
 module
 
 public import Erlang.program
-public import RecGroupDelExPRH
-public import RecGroupUpdUKeyUP
+public import RecGroupDelExPRD
+public import RecGroupInsPrecise
+public import RecGroupBadDomainPB
+public import RecGroupGOldUOH
+public import RecGroupStExUP
 
 @[expose] public section
 

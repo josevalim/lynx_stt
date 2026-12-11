@@ -2,9 +2,39 @@ module
 
 public import Erlang.program
 public import RecGroupDPutLaws
-public import RecGroupMapGetLaws
 
 @[expose] public section
+
+namespace Elixir.STTDescrProofsTest.Nest
+open Lynx Lynx.Term BddProofs
+
+/-! Splits of gradual keys with required atoms and a negated set holding them: the updates at the atoms outside
+the set and at the required atoms. -/
+
+/-- List difference of atoms keeps the first list when no atom of the second is in it. -/
+theorem minus_disj (ks A : List String) (h : ∀ s ∈ ks, s ∉ A) :
+    Erlang.erlang.«--/2» (Term.list (ks.map Term.atom)) (Term.list (A.map Term.atom)) =
+      .ok (Term.list (ks.map Term.atom)) := by
+  have keep : ∀ (B : List String), (∀ s ∈ ks, s ∉ B) →
+      List.foldl (fun acc y => List.eraseP (fun x => decide (compareExact (x.fuel y) x y = .eq)) acc)
+        (ks.map Term.atom) (B.map Term.atom) = ks.map Term.atom := by
+    intro B hB
+    induction B with
+    | nil => rfl
+    | cons b B ih =>
+      simp only [List.map_cons, List.foldl_cons]
+      have e : List.eraseP (fun x => decide (compareExact (x.fuel (.atom b)) x (.atom b) = .eq)) (ks.map Term.atom) =
+          ks.map Term.atom := by
+        apply List.eraseP_of_forall_not
+        intro x mx
+        obtain ⟨s, ms, rfl⟩ := List.mem_map.mp mx
+        simp only [decide_eq_true_eq, compareExact_eq_atom, Term.atom.injEq]
+        intro e; subst e; exact hB s ms List.mem_cons_self
+      rw [e]
+      exact ih fun s ms m => hB s ms (List.mem_cons_of_mem _ m)
+  simp [Erlang.erlang.«--/2», Term.properList?_list, keep A h]
+
+end Elixir.STTDescrProofsTest.Nest
 
 namespace Elixir.STTDescrProofsTest.Nest
 open Lynx Lynx.Term BddProofs
@@ -13,15 +43,6 @@ open Lynx Lynx.Term BddProofs
 returning the old values (the phase-1 `upd_domains`, `named_old`, `dnf_old`, `dnf_old_sem`, `upd_old_static` over
 leveled classes): the maps are those of `map_put/3` (`RecGroupDPut*`), and the old values, which climb one level per
 domain and per named key above the fetches, are the values `map_get/2` selects. -/
-
-section
-variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Nat} {F : Nat → Term → Prop}
-  (obT : OptBase Ty V den K) (mono : ∀ {i a}, F i a → F (i + 1) a) (sub : ∀ {i a}, F i a → Ty a)
-  (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
-  (ops : ∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) V den K S) (inB : ∀ {a}, B a → F 0 a)
-include obT mono sub fT fN ops inB
-
-end
 
 section
 variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Nat} {F : Nat → Term → Prop}

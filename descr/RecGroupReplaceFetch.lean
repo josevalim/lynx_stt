@@ -1,7 +1,7 @@
 module
 
 public import Erlang.program
-public import RecGroupDeleteFetch
+public import RecGroupDeleteLaws
 
 @[expose] public section
 

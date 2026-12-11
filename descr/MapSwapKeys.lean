@@ -1,7 +1,8 @@
 module
 
 public import Erlang.program
-public import ListsRukeymerge
+public import ListsSortCompare
+public import MapSplitPairs
 
 @[expose] public section
 
@@ -255,12 +256,6 @@ theorem dnf_lit_map (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E K
 
 end
 
-
-
-end Elixir.STTDescrProofsTest.Nest
-
-namespace Elixir.STTDescrProofsTest.Nest
-open Lynx Lynx.Term BddProofs
 
 
 end Elixir.STTDescrProofsTest.Nest

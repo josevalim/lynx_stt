@@ -1,7 +1,7 @@
 module
 
 public import Erlang.program
-public import ValidTypes
+public import ValidTypesBase
 
 @[expose] public section
 

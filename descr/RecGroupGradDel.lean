@@ -2,7 +2,7 @@ module
 
 public import Erlang.program
 public import RecGroupGradTuple
-public import RecGroupReplaceFetch
+public import RecGroupDeleteLaws
 
 @[expose] public section
 

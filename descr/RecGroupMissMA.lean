@@ -4,6 +4,8 @@ public import Erlang.program
 public import RecGroupMissKU
 public import RecGroupPutFetch
 public import RecGroupGradDel
+public import RecGroupUpdLawsBW
+public import RecGroupUpdOldK
 
 @[expose] public section
 

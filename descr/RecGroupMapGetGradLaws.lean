@@ -2,6 +2,8 @@ module
 
 public import Erlang.program
 public import RecGroupKeyGrad
+public import RecGroupGradTuple
+public import RecGroupMapGetLaws
 
 @[expose] public section
 

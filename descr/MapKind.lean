@@ -5,6 +5,7 @@ public import MapOptNegationValues
 public import MapOptIntersectionNegation
 public import TupleDifferencesValues
 public import ValueMaps
+public import RecursiveNode
 
 @[expose] public section
 

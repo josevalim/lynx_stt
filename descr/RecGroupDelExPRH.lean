@@ -2,10 +2,409 @@ module
 
 public import Erlang.program
 public import RecGroupDelExPRD
-public import RecGroupGPrecPD
 public import RecGroupInsPrecise
+public import RecGroupGOldUOH
 
 @[expose] public section
+
+namespace Elixir.STTDescrProofsTest.Nest
+open Lynx Lynx.Term BddProofs
+section
+variable {Nd L : List Term} {N n K₀ : Nat} (pl : GPkgL Nd L N n K₀)
+  {Fn Ty Tp : Term → Prop} {K Kp Kl Kb M : Nat} (sp : SPkg Fn Nd Ty nodeExp K) (sp' : SPkg Fn Nd Tp nodeExp Kp)
+  (up : ∀ {x}, Ty x → Tp x) (tr : ∀ {x}, Ty x → ∀ w, TDen Nd Ty x w ↔ TDen Nd Tp x w)
+  (mapC : ∀ {x}, MapC Fn Ty x → Tp x) {F : Nat → Term → Prop}
+  (mono : ∀ {i a}, F i a → F (i + 1) a) (inF : ∀ {a}, TDA Nd L N (n + 1) a → F 0 a) (sub : ∀ {i a}, F i a → Ty a)
+  (ops : ∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) GW (gdw Ty Nd nodeExp) Kl S)
+  (lift : ∀ {x}, TDA Nd L N (n + 1) x → ∀ w, GDen Nd L N (n + 1) x w ↔ TDen Nd Ty x w)
+  (obT : OptBase Ty GW (gdw Ty Nd nodeExp) Kb)
+  (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
+include pl sp sp' up tr mapC mono inF sub ops lift obT fT fN
+
+/-- `map_update_static/5` deleting at the split of a gradual key type runs on a map whose map field is a field of the
+group. -/
+theorem g_static_gs_exPR {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.atom "map") = some b)
+    (fb : MField (TDA Nd L N n) b) {rk Os : List String} {ng : Term} {Ds Do : List String}
+    (gs : GSplit rk Os ng Ds Do) {md : String} (hmd : Mode md) {M' : Nat} (hM' : M' < M)
+    (hMk : ∀ R, (∀ m, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (m + 1)) ng b = .ok (Term.list R)) →
+      updBoundBW (sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2) (rk ++ Os).length (Ds ++ Do).length R.length ≤ M')
+    {m : Nat} (hm : K₀ + K₀ + 3 + Kp + Kl + K + Kb + 10 ≤ m) (st : Bool) :
+    ∃ res, Elixir.Module.Types.Descr.«map_update_static/5» (D m) (.map X) (gsT rk Os ng Ds Do)
+      (cOp (.map []) Bool.true md) (.atom "true") (boolAtom st) = .ok res := by
+  obtain ⟨ob, -, -, -, resp⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
+  have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
+  have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
+  have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
+  have opsB := ob.opsU.mono (show _ ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 by omega)
+  have dopsB := ob.dopsU.mono (show _ ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 by omega)
+  have mz : MapEx (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb + 4) := fun fx =>
+    let ⟨b, r, e⟩ := mapEx_up sp' up tr subB ob.none hKB opsB dopsB mapC fx
+    ⟨b, fun m hm => r m (by omega), e⟩
+  have cI : ∀ {a b c : Term} {m : Nat}, TDA Nd L N n a → TDA Nd L N n b → K₀ ≤ m →
+      Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c → TDA Nd L N n c := fun ha hb hm run => by
+    obtain ⟨c', hc', run'⟩ := pl.gc.inter ha hb
+    rw [run' _ hm] at run; cases run; exact hc'
+  have cD : ∀ {a b c : Term} {m : Nat}, TDA Nd L N n a → TDA Nd L N n b → K₀ ≤ m →
+      Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c → TDA Nd L N n c := fun ha hb hm run => by
+    obtain ⟨c', hc', run'⟩ := pl.gc.diff ha hb
+    rw [run' _ hm] at run; cases run; exact hc'
+  have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
+    (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
+  have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
+    ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
+      fun he v => lift_down lift he v) (by omega)
+  have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
+  have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
+  have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)
+  have cv : ∀ {x}, MField (TDA Nd L N n) x → ∀ w, denMF (TDA Nd L N n) (TDen Nd Ty) x w = denMF Ty (TDen Nd Ty) x w :=
+    fun fx w => denMF_subC sp.gc subB (show K + 3 ≤ K + K₀ + 3 by omega) (pl.gc.ops.mono (by omega))
+      ((⟨pl.gc.diff⟩ : ElemDiff (TDA Nd L N n) K₀).mono (by omega)) fx w
+  have opsA : ∀ S i, i < M' → OptAt (F i) (F i) (F (i + 1)) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) S :=
+    fun S i hi => (ops S i (by omega)).restrict id id id (by omega)
+  have opsU : ∀ S i, i < M' → OptUAt (F i) (F i) (F (i + 1)) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) S :=
+    fun S i hi => ⟨fun ha hb => let ⟨c, hc, run, sem⟩ := (opsA S i hi).opt_unionU ha hb
+      ⟨c, hc, fun m hm => run m (by omega), sem⟩⟩
+  have subcB : ∀ {a b}, TDA Nd L N n a → TDA Nd L N n b → (∀ v, TDen Nd Ty a v → TDen Nd Ty b v) →
+      ∀ m, K₀ + K₀ + 3 + Kp + Kl + K + Kb ≤ m →
+      Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (.atom "true") := by
+    intro a b ha hb incl m hm
+    rw [sub2_eq, g_sub3T sp (subB ha) (subB hb) (by omega), bp_true.mpr (show TSub Nd Ty a b from incl)]
+    rfl
+  obtain ⟨k, rfl⟩ : ∃ k, m = k + 10 := ⟨m - 10, by omega⟩
+  have hDs : ∀ s ∈ Ds ++ Do, s ∈ domainKinds := fun s ms => by
+    obtain ⟨s', ms', e⟩ := gs.ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
+  have hD : ∀ d ∈ Ds.map Term.atom ++ Do.map Term.atom, ∃ s, d = .atom s := fun d md' => by
+    rcases List.mem_append.mp md' with md' | md' <;> obtain ⟨s, -, rfl⟩ := List.mem_map.mp md' <;> exact ⟨s, rfl⟩
+  obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_split (den := TDen Nd Ty) ob fb gs.ok
+  have kkR : ∀ kk : Nat, (ng = .atom "nil" → kk = 0) → (∀ N', ng = .map N' → ∀ R : List Term,
+      Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (k + 4 + 6)) (.map N') b = .ok (Term.list R) →
+        kk = R.length) → kk = R₀.length := by
+    intro kk h0 hR
+    rcases gs.ok.hneg with e | ⟨N', e⟩
+    · subst e; rw [h0 rfl]
+      have := rR₀ 0
+      simp [Elixir.Module.Types.Descr.«map_keys_from_negated_set/2»] at this
+      cases R₀ with
+      | nil => rfl
+      | cons _ _ => simp [Term.list] at this
+    · subst e; exact hR N' rfl R₀ (rR₀ (k + 9))
+  -- The named keys read the old fields of the lines with boolean flags.
+  have hk : ∀ lines : List Term, (∀ Ln ∈ lines, MLine (TDA Nd L N n) Ln ∧ ∃ w, InMLine (TDen Nd Ty) Ln w) →
+      2 * fcost lines ≤ M' → ∀ (bo : Term) (a : String) (r : Term),
+      Elixir.Module.Types.Descr.«map_update_named_key/5» (D (k + 8 + 1)) (Term.list lines) (.atom a)
+        (.tuple #[.tuple #[.atom "constant", .tuple #[.map [], .atom "true"]], .atom md]) bo (.atom "true") =
+        .ok r → ∃ (ba : List Term) (t : Term) (o : Bool), r = .tuple #[Term.list ba, .tuple #[t, boolAtom o]] := by
+    intro lines hl hc bo a r h
+    obtain ⟨bd, rfl⟩ := nk_bo_boolPR h
+    obtain ⟨ba, Fo, rb, hF, -⟩ := hk_del ob' mz obT' mono inB subB sub opsU cv resp (n := k + 4 + 2) (by omega)
+      hmd lines hl hc bd a
+    rw [show k + 8 + 1 = k + 4 + 2 + 3 by omega, rb] at h
+    obtain ⟨t, o, rfl, -⟩ := hF
+    cases h
+    exact ⟨ba, t, o, rfl⟩
+  obtain ⟨res', rs', -⟩ := upd_staticGBW ob' esem jops jsem
+      (Q := fun _ _ => True) (s := gsT rk Os ng Ds Do) (op := cOp (.map []) Bool.true md) (f₁ := .atom "true")
+      (f₂ := boolAtom st) gs.na (n := k + 4) (by omega) hb fb (fun lines hl hne hc inB' hneg => by
+        have sbd : ∀ w, denMF Ty (TDen Nd Ty) b w = Bool.true ↔ ∃ L ∈ lines, InMLine (TDen Nd Ty) L w :=
+          fun w => by rw [← cv fb w]; exact inB' w
+        have hc2 : 2 * fcost lines ≤ M' := by
+          have := hMk R₀ rR₀; unfold updBoundBW at this; omega
+        rcases gs.ok.hneg with rfl | ⟨N', rfl⟩
+        · have hna : "atom" ∉ Ds ++ Do := fun mm => by
+            obtain ⟨N', e⟩ := gs.ok.hatom.mp (List.mem_map_of_mem mm); cases e
+          obtain ⟨T, Y, er, f, run, -⟩ := upd_dnf_nil_del ob' mz obT' mono sub fT fN opsA inB cv subcB
+            (n := k + 4) (by omega) hmd st b lines hl hne (rk ++ Os) (Ds ++ Do) hDs hna (by
+              refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
+              rw [kkR 0 (fun _ => rfl) (fun N' e => by cases e)]; unfold updBoundBW; omega)
+          simp only [splitT, List.map_append] at run
+          obtain ⟨T', Y', er', f', run'⟩ := dnf_nil_exPR (k + 8) b (Term.list lines) rk Os _ _ hD _ md hmd st
+            (hk lines hl hc2) run
+          exact ⟨T', Y', er', f', run', trivial⟩
+        · obtain rfl := gs.os N' rfl
+          have hat : "atom" ∈ Ds ++ Do := by
+            obtain ⟨s, ms, e⟩ := List.mem_map.mp (gs.ok.hatom.mpr ⟨N', rfl⟩); cases e; exact ms
+          obtain ⟨-, ks', hR', hks', lnKS⟩ := hneg N' rfl
+          obtain ⟨T, Y, er, f, run, -⟩ := upd_dnf_negreq_delBW ob' mz obT' mono sub fT fN opsA inB cv subcB
+            (n := k + 4) (by omega) hmd st b fb lines hl hne sbd N' (gs.na N' rfl) ks' hR' hks' lnKS rk (gs.rk N' rfl)
+            (Ds ++ Do) hDs hat (by
+              refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
+              rw [kkR ks'.length (fun e => by cases e) (fun N'' e R hR'' => by
+                cases e
+                have := list_inj (Except.ok.inj (hR''.symm.trans hR'))
+                rw [this]; simp)]; simp only [List.append_nil]; unfold updBoundBW; omega)
+          simp only [splitT, List.map_append] at run
+          obtain ⟨T', Y', er', f', run'⟩ := dnf_neg_exPR (k + 8) b (Term.list lines) rk N' _ _ hD _ md hmd st
+            (hk lines hl hc2) ks' hR' run
+          exact ⟨T', Y', er', f', run', trivial⟩)
+  exact ⟨res', rs'⟩
+
+end
+end Elixir.STTDescrProofsTest.Nest
+
+namespace Elixir.STTDescrProofsTest.Nest
+open Lynx Lynx.Term BddProofs
+
+/-! The maps of deleting at the split of a gradual key type, exactly (`g_static_drsPR`): those `DRS` gives of the static
+split of the shapes related to it, over the maps of the field. -/
+
+end Elixir.STTDescrProofsTest.Nest
+
+namespace Elixir.STTDescrProofsTest.Nest
+open Lynx Lynx.Term BddProofs
+section
+variable {Nd L : List Term} {N n K₀ : Nat} (pl : GPkgL Nd L N n K₀)
+  {Fn Ty Tp : Term → Prop} {K Kp Kl Kb M : Nat} (sp : SPkg Fn Nd Ty nodeExp K) (sp' : SPkg Fn Nd Tp nodeExp Kp)
+  (up : ∀ {x}, Ty x → Tp x) (tr : ∀ {x}, Ty x → ∀ w, TDen Nd Ty x w ↔ TDen Nd Tp x w)
+  (mapC : ∀ {x}, MapC Fn Ty x → Tp x) {F : Nat → Term → Prop}
+  (mono : ∀ {i a}, F i a → F (i + 1) a) (inF : ∀ {a}, TDA Nd L N (n + 1) a → F 0 a) (sub : ∀ {i a}, F i a → Ty a)
+  (ops : ∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) GW (gdw Ty Nd nodeExp) Kl S)
+  (lift : ∀ {x}, TDA Nd L N (n + 1) x → ∀ w, GDen Nd L N (n + 1) x w ↔ TDen Nd Ty x w)
+  (obT : OptBase Ty GW (gdw Ty Nd nodeExp) Kb)
+  (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
+include pl sp sp' up tr mapC mono inF sub ops lift obT fT fN
+
+/-- `map_update_static/5` deleting at a split related to a static split of the shapes, on a map whose map field is a
+field of the group: when the field holds maps, the maps of the result are exactly those `DRS` gives. -/
+theorem g_static_drsPR {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.atom "map") = some b)
+    (fb : MField (TDA Nd L N n) b) {A Ds : List String} {neg : Term} (hsf : SFormUK A neg Ds) {rs A' : List String}
+    (hp : (neg = .atom "nil" ∧ rs = A ∧ A' = []) ∨ (∃ N, neg = .map N ∧ rs = [] ∧ A' = A)) {md : String}
+    (hmd : Mode md)
+    {M' : Nat} (hM' : M' < M)
+    (hMk : ∀ R, (∀ m, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (m + 1)) neg b = .ok (Term.list R)) →
+      updBoundBW (sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2) A.length Ds.length R.length ≤ M')
+    {s : Term} (HR : ∀ (m : Nat) (bdd dnf st₁ st₂ : Term) {r₁ r₂ : Term},
+      Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (m + 2)) bdd dnf s (cOp (.map []) Bool.true md) (.atom "true") st₁ =
+        .ok r₁ →
+      Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (m + 2)) bdd dnf
+        (splitT (A.map Term.atom) neg (Ds.map Term.atom)) (cOp (.map []) Bool.true md) (.atom "true") st₂ = .ok r₂ → RelB r₁ r₂)
+    {m : Nat} (hm : K₀ + K₀ + 3 + Kp + Kl + K + Kb + 10 ≤ m) (st : Term) {T Y er f : Term}
+    (h : Elixir.Module.Types.Descr.«map_update_static/5» (D m) (.map X) s (cOp (.map []) Bool.true md) (.atom "true") st =
+      .ok (.tuple #[T, Y, er, f])) :
+    (∃ w, denMF Ty (TDen Nd Ty) b w = Bool.true) → MapsYL (F M') Ty (TDen Nd Ty) Y
+      (DRS (TDen Nd Ty) (fun u => denMF Ty (TDen Nd Ty) b u = Bool.true) rs neg Ds A' md) := by
+  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
+  have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
+  have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
+  have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
+  have opsB := ob.opsU.mono (show _ ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 by omega)
+  have dopsB := ob.dopsU.mono (show _ ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 by omega)
+  have mz : MapEx (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb + 4) := fun fx =>
+    let ⟨b, r, e⟩ := mapEx_up sp' up tr subB ob.none hKB opsB dopsB mapC fx
+    ⟨b, fun m hm => r m (by omega), e⟩
+  have cI : ∀ {a b c : Term} {m : Nat}, TDA Nd L N n a → TDA Nd L N n b → K₀ ≤ m →
+      Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c → TDA Nd L N n c := fun ha hb hm run => by
+    obtain ⟨c', hc', run'⟩ := pl.gc.inter ha hb
+    rw [run' _ hm] at run; cases run; exact hc'
+  have cD : ∀ {a b c : Term} {m : Nat}, TDA Nd L N n a → TDA Nd L N n b → K₀ ≤ m →
+      Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c → TDA Nd L N n c := fun ha hb hm run => by
+    obtain ⟨c', hc', run'⟩ := pl.gc.diff ha hb
+    rw [run' _ hm] at run; cases run; exact hc'
+  have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
+    (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
+      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
+  have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
+    ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
+      fun he v => lift_down lift he v) (by omega)
+  have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
+  have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
+  have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)
+  have cv : ∀ {x}, MField (TDA Nd L N n) x → ∀ w, denMF (TDA Nd L N n) (TDen Nd Ty) x w = denMF Ty (TDen Nd Ty) x w :=
+    fun fx w => denMF_subC sp.gc subB (show K + 3 ≤ K + K₀ + 3 by omega) (pl.gc.ops.mono (by omega))
+      ((⟨pl.gc.diff⟩ : ElemDiff (TDA Nd L N n) K₀).mono (by omega)) fx w
+  have opsA : ∀ S i, i < M' → OptAt (F i) (F i) (F (i + 1)) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) S :=
+    fun S i hi => (ops S i (by omega)).restrict id id id (by omega)
+  have subcB : ∀ {a b}, TDA Nd L N n a → TDA Nd L N n b → (∀ v, TDen Nd Ty a v → TDen Nd Ty b v) →
+      ∀ m, K₀ + K₀ + 3 + Kp + Kl + K + Kb ≤ m →
+      Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (.atom "true") := by
+    intro a b ha hb incl m hm
+    rw [sub2_eq, g_sub3T sp (subB ha) (subB hb) (by omega), bp_true.mpr (show TSub Nd Ty a b from incl)]
+    rfl
+  have nn : ∀ x, ¬TDen Nd Ty (.map []) x := fun x => gdw_none sp.gc x
+  obtain ⟨k, rfl⟩ : ∃ k, m = k + 10 := ⟨m - 10, by omega⟩
+  obtain ⟨rs₀, ok₀⟩ : ∃ rs₀ : List Term, SplitOk rs₀ neg (Ds.map Term.atom) := by
+    rcases hsf with ⟨-, ok⟩ | ⟨N', -, ok, -, -⟩
+    · exact ⟨_, ok⟩
+    · exact ⟨_, ok⟩
+  obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_split (den := TDen Nd Ty) ob fb ok₀
+  have hNa : ∀ N', neg = .map N' → ∀ e ∈ mapEntries N', ∃ s, e.1 = .atom s := by
+    intro N' e
+    rcases hsf with ⟨e', -⟩ | ⟨N'', e', -, na, -⟩
+    · rw [e] at e'; cases e'
+    · rw [e] at e'; cases e'; exact na
+  have kkR : ∀ kk : Nat, (neg = .atom "nil" → kk = 0) → (∀ N', neg = .map N' → ∀ R : List Term,
+      Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (k + 4 + 6)) (.map N') b = .ok (Term.list R) →
+        kk = R.length) → kk = R₀.length := by
+    intro kk h0 hR
+    rcases ok₀.hneg with e | ⟨N', e⟩
+    · subst e; rw [h0 rfl]
+      have := rR₀ 0
+      simp [Elixir.Module.Types.Descr.«map_keys_from_negated_set/2»] at this
+      cases R₀ with
+      | nil => rfl
+      | cons _ _ => simp [Term.list] at this
+    · subst e; exact hR N' rfl R₀ (rR₀ (k + 9))
+  have cvF : (fun u => denMF (TDA Nd L N n) (TDen Nd Ty) b u = Bool.true) =
+      (fun u => denMF Ty (TDen Nd Ty) b u = Bool.true) := funext fun u => by rw [cv fb u]
+  obtain ⟨res', rs', hres⟩ := upd_staticGBW ob' esem jops jsem
+      (Q := fun Mx Y => MapsYL (F M') Ty (TDen Nd Ty) Y (DRS (TDen Nd Ty) Mx rs neg Ds A' md))
+      (s := splitT (A.map Term.atom) neg (Ds.map Term.atom)) (op := cOp (.map []) Bool.true md) (f₁ := .atom "true")
+      (f₂ := boolAtom Bool.true) hNa (n := k + 4) (by omega) hb fb (fun lines hl hne hc inB' hneg => by
+        have sbd : ∀ w, denMF Ty (TDen Nd Ty) b w = Bool.true ↔ ∃ L ∈ lines, InMLine (TDen Nd Ty) L w :=
+          fun w => by rw [← cv fb w]; exact inB' w
+        rcases hsf with ⟨rfl, ok⟩ | ⟨N', rfl, ok, na, hA⟩
+        · have hDs : ∀ s ∈ Ds, s ∈ domainKinds := fun s ms => by
+            obtain ⟨s', ms', e⟩ := ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
+          have hna : "atom" ∉ Ds := fun mm => by
+            obtain ⟨N', e⟩ := ok.hatom.mp (List.mem_map_of_mem mm); cases e
+          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_nil_del ob' mz obT' mono sub fT fN opsA inB cv subcB
+            (n := k + 4) (by omega) hmd Bool.true b lines hl hne A Ds hDs hna (by
+              refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
+              rw [kkR 0 (fun _ => rfl) (fun N' e => by cases e)]; unfold updBoundBW; omega)
+          obtain ⟨rfl, rfl⟩ : rs = A ∧ A' = [] := by
+            rcases hp with ⟨-, h⟩ | ⟨N', e, -⟩
+            · exact h
+            · cases e
+          refine ⟨T, Y, er, f, run, MapsYL.congr hY fun w => ⟨fun h => ⟨Dm, mDm, Or.inl h⟩, ?_⟩⟩
+          rintro ⟨Dm', mDm', h | ⟨a, ma, -⟩⟩
+          · exact del_mono nn (fun u h => h) hmd ok ok (fun N' e => by cases e) (fun κ h => h) mDm' mDm h
+          · simp at ma
+        · obtain ⟨-, ks, hR, hks, lnKS⟩ := hneg N' rfl
+          have hDs : ∀ s ∈ Ds, s ∈ domainKinds := fun s ms => by
+            obtain ⟨s', ms', e⟩ := ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
+          have hat : "atom" ∈ Ds := by
+            obtain ⟨s, ms, e⟩ := List.mem_map.mp (ok.hatom.mpr ⟨N', rfl⟩); cases e; exact ms
+          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_negreq_delBW ob' mz obT' mono sub fT fN opsA inB cv subcB
+            (n := k + 4) (by omega) hmd Bool.true b fb lines hl hne sbd N' na ks hR hks lnKS A hA Ds hDs hat (by
+              refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
+              rw [kkR ks.length (fun e => by cases e) (fun N'' e R hR' => by
+                cases e
+                have := list_inj (Except.ok.inj (hR'.symm.trans hR))
+                rw [this]; simp)]; unfold updBoundBW; omega)
+          obtain ⟨rfl, rfl⟩ : rs = [] ∧ A' = A := by
+            rcases hp with ⟨e, -⟩ | ⟨N'', e, h⟩
+            · cases e
+            · exact h
+          refine ⟨T, Y, er, f, run, MapsYL.congr hY fun w => ⟨fun h => ⟨Dm, mDm, h⟩, ?_⟩⟩
+          rintro ⟨Dm', mDm', h | h⟩
+          · exact Or.inl (del_mono (rs₁ := []) (rs₂ := []) nn (fun u h => h) hmd ok ok (fun _ _ => rfl) (fun κ h => h) mDm' mDm h)
+          · exact Or.inr h)
+  rw [cvF] at hres
+  intro ex
+  simp only [boolAtom, ↓reduceIte] at rs'
+  rcases static_split_rel (k + 8) (.map X) s (splitT (A.map Term.atom) neg (Ds.map Term.atom)) (cOp (.map []) Bool.true md) st
+      (.atom "true") (fun bdd dnf r₁ r₂ h₁ h₂ => HR (k + 8) bdd dnf st (.atom "true") h₁ h₂) h rs' with
+    rfl | ⟨_, bd, _, _, _, _, _, e₁, rfl⟩
+  · rcases hres with ⟨e, -⟩ | ⟨T', Y', er', f', e, -, hQ⟩
+    · cases e
+    · simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq] at e
+      obtain ⟨-, rfl, -⟩ := e
+      exact hQ
+  · simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq] at e₁
+    obtain ⟨-, rfl, -⟩ := e₁
+    rcases hres with ⟨e, -⟩ | ⟨T', Y', er', f', e, -, hQ⟩
+    · cases e
+    · simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq] at e
+      obtain ⟨-, rfl, -⟩ := e
+      exact hQ
+
+end
+end Elixir.STTDescrProofsTest.Nest
+
+namespace Elixir.STTDescrProofsTest.Nest
+open Lynx Lynx.Term BddProofs
+
+/-! Deleting at the split of a gradual key type on a part of a map type of a group: the run exists
+(`g_type_gs_exPR`), and its maps are exactly those `DRS` gives (`g_type_drsPR`). -/
+
+end Elixir.STTDescrProofsTest.Nest
+
+namespace Elixir.STTDescrProofsTest.Nest
+open Lynx Lynx.Term BddProofs
+section
+variable {Nd L : List Term} {N n K₀ : Nat} (pl : GPkgL Nd L N n K₀)
+  {Fn Ty Tp : Term → Prop} {K Kp Kl Kb M : Nat} (sp : SPkg Fn Nd Ty nodeExp K) (sp' : SPkg Fn Nd Tp nodeExp Kp)
+  (up : ∀ {x}, Ty x → Tp x) (tr : ∀ {x}, Ty x → ∀ w, TDen Nd Ty x w ↔ TDen Nd Tp x w)
+  (mapC : ∀ {x}, MapC Fn Ty x → Tp x) {F : Nat → Term → Prop}
+  (mono : ∀ {i a}, F i a → F (i + 1) a) (inF : ∀ {a}, TDA Nd L N (n + 1) a → F 0 a) (sub : ∀ {i a}, F i a → Ty a)
+  (ops : ∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) GW (gdw Ty Nd nodeExp) Kl S)
+  (lift : ∀ {x}, TDA Nd L N (n + 1) x → ∀ w, GDen Nd L N (n + 1) x w ↔ TDen Nd Ty x w)
+  (obT : OptBase Ty GW (gdw Ty Nd nodeExp) Kb)
+  (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
+include pl sp sp' up tr mapC mono inF sub ops lift obT fT fN
+
+/-- `g_static_drsPR` on the top type or a static map type of the group. -/
+theorem g_type_drsPR {Z : Term} (hZ : TDA Nd L N (n + 1) Z)
+    (shZ : Z = .atom "term" ∨ ∃ B, Z = .map B ∧ mapLookup B (.atom "dynamic") = none)
+    {A Ds : List String} {neg : Term} (hsf : SFormUK A neg Ds) {rs A' : List String}
+    (hp : (neg = .atom "nil" ∧ rs = A ∧ A' = []) ∨ (∃ N, neg = .map N ∧ rs = [] ∧ A' = A)) {md : String}
+    (hmd : Mode md) {M' : Nat} (hM' : M' < M)
+    (hMk : ∀ b R, mapLookup (fieldsGU Z) (.atom "map") = some b →
+      (∀ m, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (m + 1)) neg b = .ok (Term.list R)) →
+      updBoundBW (sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2) A.length Ds.length R.length ≤ M')
+    {s : Term} (HR : ∀ (m : Nat) (bdd dnf st₁ st₂ : Term) {r₁ r₂ : Term},
+      Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (m + 2)) bdd dnf s (cOp (.map []) Bool.true md)
+        (.atom "true") st₁ = .ok r₁ →
+      Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (m + 2)) bdd dnf
+        (splitT (A.map Term.atom) neg (Ds.map Term.atom)) (cOp (.map []) Bool.true md) (.atom "true") st₂ = .ok r₂ →
+        RelB r₁ r₂)
+    {m : Nat} (hm : K₀ + K₀ + 3 + Kp + Kl + K + Kb + 10 ≤ m) (st : Term) {T Y er f : Term}
+    (h : Elixir.Module.Types.Descr.«map_update_static/5» (D m) Z s (cOp (.map []) Bool.true md) (.atom "true") st =
+      .ok (.tuple #[T, Y, er, f])) :
+    (∃ u, MOfUK Nd Ty Z u) → MapsYL (F M') Ty (TDen Nd Ty) Y (DRS (TDen Nd Ty) (MOfUK Nd Ty Z) rs neg Ds A' md) := by
+  rcases shZ with rfl | ⟨B, rfl, sB⟩
+  · rw [Elixir.Module.Types.Descr.«map_update_static/5».eq_def] at h
+    have gk : getMapKeys [Term.atom "map"] (.atom "term") = [] := by simp [getMapKeys]
+    simp only [gk] at h
+    have hb : mapLookup [(Term.atom "map", Term.tuple #[.integer 61102469, .atom "open", .nil])] (.atom "map") =
+        some (.tuple #[.integer 61102469, .atom "open", .nil]) := by simp [mapLookup]
+    rw [mOf_fieldUK (Or.inl ⟨rfl, rfl⟩)]
+    exact g_static_drsPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hb (Or.inl ⟨61102469, rfl⟩) hsf hp hmd
+      hM' (fun R hR => hMk _ R hb hR) HR hm st h
+  · have sX : DescrT Nd L N n B := tda_succ_fields pl.pk.gc.shape hZ
+    cases hb : mapLookup B (.atom "map") with
+    | some b =>
+      rw [mOf_fieldUK (Or.inr ⟨B, rfl, hb⟩)]
+      exact g_static_drsPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hb (fieldC_map (sX.fields "map" b hb))
+        hsf hp hmd hM' (fun R hR => hMk _ R hb hR) HR hm st h
+    | none =>
+      intro ⟨u, b, hZb, _⟩
+      rcases hZb with ⟨e, -⟩ | ⟨B', e, hb'⟩
+      · cases e
+      · cases e; rw [hb] at hb'; cases hb'
+
+/-- `g_static_gs_exPR` on the top type or a static map type of the group. -/
+theorem g_type_gs_exPR {Z : Term} (hZ : TDA Nd L N (n + 1) Z)
+    (shZ : Z = .atom "term" ∨ ∃ B, Z = .map B ∧ mapLookup B (.atom "dynamic") = none)
+    {rk Os : List String} {ng : Term} {Ds Do : List String}
+    (gs : GSplit rk Os ng Ds Do) {md : String} (hmd : Mode md) {M' : Nat} (hM' : M' < M)
+    (hMk : ∀ b R, mapLookup (fieldsGU Z) (.atom "map") = some b →
+      (∀ m, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (m + 1)) ng b = .ok (Term.list R)) →
+      updBoundBW (sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2) (rk ++ Os).length (Ds ++ Do).length R.length ≤ M')
+    {m : Nat} (hm : K₀ + K₀ + 3 + Kp + Kl + K + Kb + 10 ≤ m) (st : Bool) :
+    ∃ res, Elixir.Module.Types.Descr.«map_update_static/5» (D m) Z (gsT rk Os ng Ds Do)
+      (cOp (.map []) Bool.true md) (.atom "true") (boolAtom st) = .ok res := by
+  rcases shZ with rfl | ⟨B, rfl, sB⟩
+  · have hb : mapLookup [(Term.atom "map", Term.tuple #[.integer 61102469, .atom "open", .nil])] (.atom "map") =
+        some (.tuple #[.integer 61102469, .atom "open", .nil]) := by simp [mapLookup]
+    obtain ⟨res, h⟩ := g_static_gs_exPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hb (Or.inl ⟨61102469, rfl⟩) gs hmd
+      hM' (fun R hR => hMk _ R hb hR) hm st
+    refine ⟨res, ?_⟩
+    rw [Elixir.Module.Types.Descr.«map_update_static/5».eq_def]
+    have gk : getMapKeys [Term.atom "map"] (.atom "term") = [] := by simp [getMapKeys]
+    simp only [gk]
+    exact h
+  · have sX : DescrT Nd L N n B := tda_succ_fields pl.pk.gc.shape hZ
+    cases hb : mapLookup B (.atom "map") with
+    | some b =>
+      exact g_static_gs_exPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hb (fieldC_map (sX.fields "map" b hb))
+        gs hmd hM' (fun R hR => hMk _ R hb hR) hm st
+    | none =>
+      rw [Elixir.Module.Types.Descr.«map_update_static/5».eq_def]
+      simp [getMapKeys_single, hb]
+
+end
+end Elixir.STTDescrProofsTest.Nest
 
 namespace Elixir.STTDescrProofsTest.Nest
 open Lynx Lynx.Term BddProofs
@@ -13,43 +412,6 @@ open Lynx Lynx.Term BddProofs
 /-! Deleting at the split of a gradual key type on a part of a map type of a group, at one call depth
 (`g_part_precPR`): the run exists, its old values and flag are those `OldDelUO` gives, and its maps, when the part has
 maps, exactly those `DRS` gives. -/
-
-/-- The bounds of the levels of a part: of the static split of the shapes, of the split's existence and old values. -/
-def PartBoundPR (Z : Term) (rk Os : List String) (ng : Term) (Ds Do : List String) (A Df : List String) (nf : Term)
-    (J : Nat) : Prop :=
-  ∀ b R, mapLookup (fieldsGU Z) (.atom "map") = some b →
-    ((∀ m, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (m + 1)) nf b = .ok (Term.list R)) →
-      updBoundBW (sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2) A.length Df.length R.length ≤ J) ∧
-    ((∀ m, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (m + 1)) ng b = .ok (Term.list R)) →
-      updBoundBW (sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2) (rk ++ Os).length (Ds ++ Do).length R.length ≤ J) ∧
-    ((∀ m, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (m + 1)) ng b = .ok (Term.list R)) →
-      2 * (sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2) + Ds.length + Do.length + rk.length + R.length +
-        Os.length ≤ J)
-
-/-- The levels of a part are bounded. -/
-theorem part_boundPR (Z : Term) (rk Os : List String) (ng : Term) (Ds Do A Df : List String) (nf : Term) :
-    ∃ J, PartBoundPR Z rk Os ng Ds Do A Df nf J := by
-  cases hb : mapLookup (fieldsGU Z) (.atom "map") with
-  | none => exact ⟨0, fun b R h => by rw [hb] at h; cases h⟩
-  | some b =>
-    obtain ⟨C₁, h₁⟩ := keys_lenUO b nf
-    obtain ⟨C₃, h₃⟩ := keys_lenUO b ng
-    refine ⟨updBoundBW (sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2) A.length Df.length C₁ +
-      updBoundBW (sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2) (rk ++ Os).length (Ds ++ Do).length C₃ +
-      (2 * (sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2) + Ds.length + Do.length + rk.length + C₃ + Os.length),
-      fun b' R h => ?_⟩
-    rw [hb] at h
-    obtain rfl := Option.some.inj h
-    refine ⟨fun hR => ?_, fun hR => ?_, fun hR => ?_⟩
-    · have := h₁ R hR; unfold updBoundBW at *; omega
-    · have := h₃ R hR; unfold updBoundBW at *; omega
-    · have := h₃ R hR; omega
-
-theorem part_bound_monoPR {Z : Term} {rk Os : List String} {ng : Term} {Ds Do A Df : List String} {nf : Term}
-    {J J' : Nat} (le : J ≤ J') (h : PartBoundPR Z rk Os ng Ds Do A Df nf J) :
-    PartBoundPR Z rk Os ng Ds Do A Df nf J' :=
-  fun b R hb => let ⟨a, c, e⟩ := h b R hb
-    ⟨fun x => Nat.le_trans (a x) le, fun x => Nat.le_trans (c x) le, fun x => Nat.le_trans (e x) le⟩
 
 section
 variable {Nd L : List Term} {N n K₀ : Nat} (pl : GPkgL Nd L N n K₀)
@@ -102,18 +464,6 @@ open Lynx Lynx.Term BddProofs
 /-! `map_delete_precise` on gradual map types of a group at one call depth (`g_del_prec_ggPR`): deleting at the split
 of a gradual key type from a less precise gradual map type runs, and its old values and maps are less precise. -/
 
-/-- The static split of the `DRS` parameters of a static split of the shapes. -/
-theorem drs_okPR {A Df : List String} {nf : Term} (hsf : SFormUK A nf Df) {rs A' : List String}
-    (hp : (nf = .atom "nil" ∧ rs = A ∧ A' = []) ∨ (∃ N, nf = .map N ∧ rs = [] ∧ A' = A)) :
-    SplitOk (rs.map Term.atom) nf (Df.map Term.atom) ∧ ∀ N, nf = .map N → rs = [] := by
-  rcases hsf with ⟨rfl, ok⟩ | ⟨N, rfl, ok, -, -⟩
-  · rcases hp with ⟨-, rfl, -⟩ | ⟨N, e, -⟩
-    · exact ⟨ok, fun N e => by cases e⟩
-    · cases e
-  · rcases hp with ⟨e, -⟩ | ⟨N', e, rfl, -⟩
-    · cases e
-    · exact ⟨ok, fun _ _ => rfl⟩
-
 section
 variable {Nd L : List Term} {N n K₀ : Nat} (pl : GPkgL Nd L N n K₀)
   {Fn Ty Tp : Term → Prop} {K Kp Kl Kb M : Nat} (sp : SPkg Fn Nd Ty nodeExp K) (sp' : SPkg Fn Nd Tp nodeExp Kp)
@@ -129,33 +479,6 @@ variable (cg : ∀ i {A B : List (Term × Term)}, F i (.map B) → (∀ q, mapLo
   (unf : ∀ {a} {A : List (Term × Term)}, TDA Nd L N (n + 1) a → (∀ m, 3 ≤ m → Unf (D m) a A) →
     TDA Nd L N (n + 1) (.map A))
 include cg unf
-
-omit cg unf sp sp' up tr mapC mono ops lift obT fT fN in
-/-- The map field of a part is a field over `Ty`. -/
-theorem mfield_tyPR {Z b : Term} (hZ : TDA Nd L N (n + 1) Z) (hb : MFieldOfKG Z b) : MField Ty b := by
-  have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
-  rcases hb with ⟨rfl, rfl⟩ | ⟨B, rfl, hb⟩
-  · exact Or.inl ⟨61102469, rfl⟩
-  · have sX : DescrT Nd L N n B := tda_succ_fields pl.pk.gc.shape hZ
-    exact OField.mono (ok := MLit (TDA Nd L N n)) (fun _ h => MLit.mono (E := TDA Nd L N n) (E' := Ty)
-      (fun _ h => subB h) h) (fieldC_map (sX.fields "map" b hb))
-
-omit cg unf pl sp sp' up mapC mono ops obT fT fN in
-/-- Inclusions of parts as inclusions over `Tp`. -/
-theorem tsubPR {a b : Term} (ta : TDA Nd L N (n + 1) a) (tb : TDA Nd L N (n + 1) b)
-    (h : GSub Nd L N (n + 1) a b) : TSub Nd Tp a b := fun w hw =>
-  (tr (sub (inF tb)) w).mp ((lift tb w).mp (h w ((lift ta w).mpr ((tr (sub (inF ta)) w).mpr hw))))
-
-omit cg unf mapC mono ops obT fT fN in
-/-- The maps of an included part are maps of the other. -/
-theorem mofPR {Z₁ Z₂ : Term} (t₁ : TDA Nd L N (n + 1) Z₁) (t₂ : TDA Nd L N (n + 1) Z₂)
-    (sh₂ : Z₂ = .atom "term" ∨ ∃ B, Z₂ = .map B ∧ mapLookup B (.atom "dynamic") = none)
-    (h : GSub Nd L N (n + 1) Z₁ Z₂) : ∀ u, MOfUK Nd Ty Z₁ u → MOfUK Nd Ty Z₂ u := by
-  intro u ⟨b₁, hb₁, hu⟩
-  have ts := tsubPR tr inF sub lift t₁ t₂ h
-  have fb₁ := mfield_tyPR pl inF sub t₁ hb₁
-  obtain ⟨b₂, hb₂⟩ := mfield_existsPA sp sp' up tr hb₁ fb₁ ts (sh₂.imp id fun ⟨B, e, _⟩ => ⟨B, e⟩) hu
-  exact ⟨b₂, hb₂, mfield_subPA sp sp' up tr hb₁ hb₂ fb₁ (mfield_tyPR pl inF sub t₂ hb₂) ts u hu⟩
 
 /-- `map_delete_precise` on gradual map types of a group at one call depth. -/
 theorem g_del_prec_ggPR {X X₂ : List (Term × Term)} {Dy Dy₂ : Term}
@@ -589,13 +912,6 @@ open Lynx Lynx.Term BddProofs
 
 /-! `map_delete_precise` for every recursive group (`g_delete_precisePR`): deleting a gradual key type of the laws from
 a less precise map type that keeps the dynamic part runs, and its old values and maps are less precise. -/
-
-/-- The `DRS` parameters of a static split of the shapes. -/
-theorem drs_paramsPR {A Df : List String} {nf : Term} (hsf : SFormUK A nf Df) :
-    ∃ rs A' : List String, (nf = .atom "nil" ∧ rs = A ∧ A' = []) ∨ (∃ N, nf = .map N ∧ rs = [] ∧ A' = A) := by
-  rcases hsf with ⟨rfl, -⟩ | ⟨N, rfl, -⟩
-  · exact ⟨A, [], Or.inl ⟨rfl, rfl, rfl⟩⟩
-  · exact ⟨[], A, Or.inr ⟨N, rfl, rfl, rfl⟩⟩
 
 /-- `map_delete_precise` for every recursive group, for one mode. -/
 theorem g_delete_precise_mdPR {node : Term} (cn : Canonical node) (rn : «recursive_node?/1» node = .ok Term.true)

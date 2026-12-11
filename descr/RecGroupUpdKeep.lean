@@ -1,8 +1,9 @@
 module
 
 public import Erlang.program
-public import RecGroupPutFetch
 public import RecGroupMapGetLaws
+public import MapUpdateKeep
+public import RecGroupMapPut
 
 @[expose] public section
 
@@ -1516,4 +1517,189 @@ theorem g_update_missing {node : Term} (cn : Canonical node) (rn : «recursive_n
     exact ⟨fun ⟨w, hw, wa⟩ => ⟨w, hw, _, (updf_splitKey_one a _).mpr rfl, wa⟩,
       fun ⟨w, hw, κ, hκ, wκ⟩ => by rw [(updf_splitKey_one a κ).mp hκ] at wκ; exact ⟨w, hw, wκ⟩⟩
 
+end Elixir.STTDescrProofsTest.Nest
+
+namespace Elixir.STTDescrProofsTest.Nest
+open Lynx Lynx.Term BddProofs
+section
+variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Nat} {F : Nat → Term → Prop}
+  (ob : OptBase B V den K) (mz : MapEx B V den (K + 4))
+  (obT : OptBase Ty V den K) (mono : ∀ {i a}, F i a → F (i + 1) a) (sub : ∀ {i a}, F i a → Ty a)
+  (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
+  (ops : ∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) V den K S) (inB : ∀ {a}, B a → F 0 a)
+  (cv : ∀ {x}, MField B x → ∀ w, denMF B den x w = denMF Ty den x w)
+include ob mz obT mono sub fT fN ops inB cv
+
+/-- `map_update_named_keys/8` for `:keep` and `:reject` of a value of `B`, asking for the old values, over the levels:
+the old values united with those at the keys, one level per key, `badkey` for the required keys some map lacks, and
+found when some key no map lacks. -/
+theorem named_keepUG {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v) (vne : ∃ x, den v x)
+    (keep : Bool) (lines : List Term) (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) (hne : lines ≠ [])
+    (req bd : Bool) (lk : String → Bool) (hlk : ∀ a, lk a = Bool.true ↔ Lacking den lines a)
+    (hc : 2 * fcost lines ≤ M) (jB : Nat) (hjB : 2 * fcost lines ≤ jB) :
+    ∀ (ks : List String) (Bs : List Term) (f : Bool) (T Er : Term) (c : Nat), F c T → fcost lines ≤ c →
+      c + ks.length ≤ M →
+      ∃ (B' : List Term) (f' : Bool) (T' Er' : Term),
+        Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (n + 4)) (.tuple #[T, Term.list Bs, Er, boolAtom f])
+          (Term.list lines) (Term.list (ks.map Term.atom)) (keepOp v keep) (boolAtom req) (.atom "true") (.atom "true")
+          (boolAtom bd) = .ok (.tuple #[T', Term.list B', Er', boolAtom f']) ∧ F (c + ks.length) T' ∧
+        (∀ x, den T' x ↔ den T x ∨ ∃ a ∈ ks, ∃ L ∈ lines, LongM den L a (some x)) ∧
+        (f' = Bool.true ↔ f = Bool.true ∨ ∃ a ∈ ks, ¬Lacking den lines a) ∧
+        (∀ Er₀ : List Term, Er = Term.list Er₀ → Er' = Term.list
+          ((if req then (ks.filter lk).reverse.map
+            (fun a => Term.tuple #[.atom "badkey", .atom a]) else []) ++ Er₀)) ∧
+        (bd = Bool.false → B' = Bs) ∧
+        (bd = Bool.true → (∀ b ∈ Bs, MField (F jB) b) → (∀ b ∈ B', MField (F jB) b) ∧
+          B'.length ≤ Bs.length + 2 * ks.length ∧ ∀ w, (∃ b ∈ B', denMF Ty den b w = Bool.true) ↔
+            (∃ b ∈ Bs, denMF Ty den b w = Bool.true) ∨ ∃ a ∈ ks, KeepSem den v keep lines a w) := by
+  classical
+  have loop : ∀ (ks : List String) (Bs : List Term) (f : Bool) (T Er : Term) (c : Nat), F c T → fcost lines ≤ c →
+      c + ks.length ≤ M →
+      ∃ (B' : List Term) (f' : Bool) (T' Er' : Term),
+        Erlang.lists.«foldl_1/3» (D (n + 4))
+          (.function false "Elixir.Module.Types.Descr" "-map_update_named_keys/8-fun-0-" 2
+            #[Term.list lines, keepOp v keep, boolAtom req, .atom "true", boolAtom bd, .atom "true", .atom "false"])
+          (.tuple #[T, Term.list Bs, Er, boolAtom f]) (Term.list (ks.map Term.atom)) =
+          .ok (.tuple #[T', Term.list B', Er', boolAtom f']) ∧ F (c + ks.length) T' ∧
+        (∀ x, den T' x ↔ den T x ∨ ∃ a ∈ ks, ∃ L ∈ lines, LongM den L a (some x)) ∧
+        (f' = Bool.true ↔ f = Bool.true ∨ ∃ a ∈ ks, ¬Lacking den lines a) ∧
+        (∀ Er₀ : List Term, Er = Term.list Er₀ → Er' = Term.list
+          ((if req then (ks.filter lk).reverse.map
+            (fun a => Term.tuple #[.atom "badkey", .atom a]) else []) ++ Er₀)) ∧
+        (bd = Bool.false → B' = Bs) ∧
+        (bd = Bool.true → (∀ b ∈ Bs, MField (F jB) b) → (∀ b ∈ B', MField (F jB) b) ∧
+          B'.length ≤ Bs.length + 2 * ks.length ∧ ∀ w, (∃ b ∈ B', denMF Ty den b w = Bool.true) ↔
+            (∃ b ∈ Bs, denMF Ty den b w = Bool.true) ∨ ∃ a ∈ ks, KeepSem den v keep lines a w) := by
+    intro ks
+    induction ks with
+    | nil =>
+      intro Bs f T Er c hT _ _
+      exact ⟨Bs, f, T, Er, by simp [Erlang.lists.«foldl_1/3», Term.list], by simpa using hT, by simp, by simp,
+        fun Er₀ e => by subst e; cases req <;> simp, fun _ => rfl, fun _ fB => ⟨fB, by simp, fun w => by simp⟩⟩
+    | cons a rest ih =>
+      intro Bs f T Er c hT hcl hcM
+      have hlen : c + (a :: rest).length = c + 1 + rest.length := by simp; omega
+      -- The old field at the key, and the maps of its update.
+      obtain ⟨ba, Fo, rb, hF, sF, bF, bT⟩ : ∃ (ba : List Term) (Fo : Term),
+          Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 3)) (Term.list lines) (.atom a) (keepOp v keep)
+            (boolAtom bd) (.atom "true") = .ok (.tuple #[Term.list ba, Fo]) ∧ FieldValue (F (fcost lines)) Fo ∧
+          (∀ o, FieldSem den Fo o ↔ ∃ L ∈ lines, LongM den L a o) ∧ (bd = Bool.false → ba = []) ∧
+          (bd = Bool.true → (∀ b ∈ ba, MField (F jB) b) ∧ ba.length ≤ 2 ∧
+            ∀ w, (∃ b ∈ ba, denMF Ty den b w = Bool.true) ↔ KeepSem den v keep lines a w) := by
+        cases bd
+        · obtain ⟨Fo, rF, hF, sF⟩ := mdnf_fetch ob mz mono inB (fun i hi => (ops [] i hi).toU)
+            (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) a lines hl (by omega)
+          have rF := rF n hn
+          exact ⟨[], Fo, by simp [Elixir.Module.Types.Descr.«map_update_named_key/5», boolAtom, Lynx.Term.isMember,
+            Term.list, rF], hF, sF, fun _ => rfl, fun h => (by cases h)⟩
+        · obtain ⟨ba, Fo, rb, lba, fba, hF, sF, sba⟩ := updk_keep_lines ob mz obT mono inB (fun h => sub (inB h)) sub
+            (fun S i hi => (ops S i hi).toU) cv (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) hn a hv vne keep
+            lines hl (.atom "true") hc
+          exact ⟨ba, Fo, rb, hF, sF, fun h => (by cases h), fun _ => ⟨fun b mb => OField.mono
+            (fun _ h => MLit.mono (fun _ h => lvl_le mono hjB h) h) (fba b mb).1, lba, sba⟩⟩
+      obtain ⟨t, o, rfl, ht⟩ := hF
+      obtain ⟨e, re, se⟩ := (lbF obT sub fT fN (fcost lines)).empty1 (m := n + 3) (by omega) ht
+      obtain ⟨u, hu, ru, su⟩ := (ops [] c (by simp at hcM; omega)).opt_union (lvl_le mono hcl ht) hT (m := n + 3)
+        (by omega)
+      have optE : o = Bool.true ↔ Lacking den lines a := by
+        rw [Lacking, ← sF, fieldSem_mk]; simp
+      have someE : ∀ x, den t x ↔ ∃ L ∈ lines, LongM den L a (some x) := fun x => by
+        rw [← sF, fieldSem_mk]; simp
+      -- An empty old type means some map lacks the key.
+      have eo : e = Bool.true → o = Bool.true := fun he => by
+        obtain ⟨L, mL⟩ := List.exists_mem_of_ne_nil lines hne
+        obtain ⟨w, hw⟩ := (hl L mL).2
+        cases wa : w (.atom a) with
+        | none => exact optE.mpr ⟨L, mL, w, hw, wa⟩
+        | some x => exact absurd ((someE x).mpr ⟨L, mL, w, hw, wa⟩) (se.mp he x)
+      have lkE : lk a = o := by
+        cases h : lk a <;> cases o
+        · rfl
+        · exact absurd ((hlk a).mpr (optE.mp rfl)) (by simp [h])
+        · exact absurd (optE.mpr ((hlk a).mp h)) (by simp)
+        · rfl
+      obtain ⟨B', f', T', Er', r₁, hT', sT', fT', eT', bF', bT'⟩ := ih (ba ++ Bs) (f || !o) (if e then T else u)
+        (if req && o then .cons (.tuple #[.atom "badkey", .atom a]) Er else Er) (c + 1)
+        (by cases e <;> simp [mono hT, hu]) (by omega) (by simp at hcM; omega)
+      refine ⟨B', f', T', Er', ?_, by rw [hlen]; exact hT', fun x => ?_, ?_, fun Er₀ eE => ?_, fun hb => ?_,
+        fun hb fB => ?_⟩
+      · rw [Erlang.lists.«foldl_1/3».eq_def]
+        simp only [Term.list, List.map] at r₁ ⊢
+        have rb' : Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 3)) (Term.list lines) (.atom a)
+            (keepOp v keep) (boolAtom bd) (.atom "true") = .ok (.tuple #[Term.list ba, .tuple #[t, boolAtom o]]) := rb
+        simp only [Erlang.program.«Elixir.Module.Types.Descr:-map_update_named_keys/8-fun-0-/2».pure,
+          Elixir.Module.Types.Descr.«-map_update_named_keys/8-fun-0-/9»]
+        rw [rb']
+        cases e
+        · cases o <;> cases req <;> cases f <;>
+            simp [re, Lynx.Term.isMember, Elixir.Module.Types.Descr.«opt_union/2», ru, boolAtom, Lynx.Except.andAlso,
+              Lynx.Except.orElse, Erlang.erlang.«not/1»] at r₁ ⊢ <;> exact r₁
+        · obtain rfl := eo rfl
+          cases req <;> cases f <;>
+            simp [re, Lynx.Term.isMember, boolAtom] at r₁ ⊢ <;> exact r₁
+      · rw [sT']
+        simp only [List.mem_cons]
+        have hx : den (if e then T else u) x ↔ den T x ∨ ∃ L ∈ lines, LongM den L a (some x) := by
+          cases e
+          · simp only [Bool.false_eq_true, ↓reduceIte]; rw [su, someE]; exact or_comm
+          · simp only [↓reduceIte]
+            exact ⟨Or.inl, fun h => h.elim id fun h' => absurd ((someE x).mpr h') (se.mp rfl x)⟩
+        rw [hx]
+        constructor
+        · rintro ((h | h) | ⟨a', ma, h⟩)
+          · exact Or.inl h
+          · exact Or.inr ⟨a, Or.inl rfl, h⟩
+          · exact Or.inr ⟨a', Or.inr ma, h⟩
+        · rintro (h | ⟨a', rfl | ma, h⟩)
+          · exact Or.inl (Or.inl h)
+          · exact Or.inl (Or.inr h)
+          · exact Or.inr ⟨a', ma, h⟩
+      · rw [fT']
+        simp only [List.mem_cons, Bool.or_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true]
+        constructor
+        · rintro ((h | h) | ⟨a', ma, h⟩)
+          · exact Or.inl h
+          · exact Or.inr ⟨a, Or.inl rfl, fun hl => by rw [← optE] at hl; simp [hl] at h⟩
+          · exact Or.inr ⟨a', Or.inr ma, h⟩
+        · rintro (h | ⟨a', rfl | ma, h⟩)
+          · exact Or.inl (Or.inl h)
+          · exact Or.inl (Or.inr (by cases o <;> first | rfl | exact absurd (optE.mp rfl) h))
+          · exact Or.inr ⟨a', ma, h⟩
+      · subst eE
+        have e₁ : (if req && o then Term.cons (.tuple #[.atom "badkey", .atom a]) (Term.list Er₀) else Term.list Er₀) =
+            Term.list ((if req && o then [Term.tuple #[.atom "badkey", .atom a]] else []) ++ Er₀) := by
+          cases req <;> cases o <;> rfl
+        rw [eT' _ e₁]
+        cases req <;> simp [List.filter_cons, lkE] <;> cases o <;> simp
+      · rw [bF' hb, bF hb]; rfl
+      · obtain ⟨fba, lba, sba⟩ := bT hb
+        obtain ⟨fB', lB', sB'⟩ := bT' hb fun b mb => by
+          rcases List.mem_append.mp mb with mb | mb
+          · exact fba b mb
+          · exact fB b mb
+        refine ⟨fB', by simp at lB' ⊢; omega, fun w => ?_⟩
+        rw [sB']
+        simp only [List.mem_append, List.mem_cons]
+        constructor
+        · rintro (⟨b, mb | mb, hb'⟩ | ⟨a', ma, h⟩)
+          · exact Or.inr ⟨a, Or.inl rfl, (sba w).mp ⟨b, mb, hb'⟩⟩
+          · exact Or.inl ⟨b, mb, hb'⟩
+          · exact Or.inr ⟨a', Or.inr ma, h⟩
+        · rintro (⟨b, mb, hb'⟩ | ⟨a', rfl | ma, h⟩)
+          · exact Or.inl ⟨b, Or.inr mb, hb'⟩
+          · obtain ⟨b, mb, hb'⟩ := (sba w).mpr h; exact Or.inl ⟨b, Or.inl mb, hb'⟩
+          · exact Or.inr ⟨a', ma, h⟩
+  intro ks Bs f T Er c hT hcl hcM
+  obtain ⟨B', f', T', Er', r₁, hT', sT', fT', eT', bF', bT'⟩ := loop ks Bs f T Er c hT hcl hcM
+  refine ⟨B', f', T', Er', ?_, hT', sT', fT', eT', bF', bT'⟩
+  cases keep
+  all_goals
+    simp [Elixir.Module.Types.Descr.«map_update_named_keys/8», Erlang.erlang.«element/2», Erlang.erlang.«==/2»,
+      Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2», Lynx.Except.orElse, modeT]
+    rcases ks with _ | ⟨k, t⟩
+    · simp [Term.list, Erlang.lists.«foldl_1/3»] at r₁ ⊢
+      exact r₁
+    · simp only [Term.list, List.map] at r₁ ⊢; rw [Erlang.lists.«foldl_1/3».eq_def] at r₁; simpa using r₁
+
+end
 end Elixir.STTDescrProofsTest.Nest

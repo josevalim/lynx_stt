@@ -1,9 +1,8 @@
 module
 
 public import Erlang.program
-public import RecGroupDelFlag
-public import RecGroupDelOld
 public import GradualPrecision
+public import RecNest
 
 @[expose] public section
 
@@ -14,34 +13,6 @@ open Lynx Lynx.Term BddProofs
 recursive group, asking for the old values (the phase-1 `dnf_val_g`, `dnf_flag_g` and `dnf_gvf` over leveled classes):
 the old values, which climb one level per domain and per named key above the fetches, are the values at the keys, and
 the found flag is `FoundG`. -/
-
-/-- `minus_atoms` with the length of the difference. -/
-theorem minus_atoms_lenUO (ks B : List String) : ∃ ks' : List String,
-    Erlang.erlang.«--/2» (Term.list (ks.map Term.atom)) (Term.list (B.map Term.atom)) =
-      .ok (Term.list (ks'.map Term.atom)) ∧
-    (∀ s ∈ ks', s ∈ ks) ∧ (∀ s ∈ ks, s ∉ B → s ∈ ks') ∧ ks'.length ≤ ks.length := by
-  have step : ∀ (B : List String) (L : List String), ∃ L' : List String,
-      List.foldl (fun acc y => List.eraseP (fun x => decide (compareExact (x.fuel y) x y = .eq)) acc)
-        (L.map Term.atom) (B.map Term.atom) = L'.map Term.atom ∧
-      (∀ s ∈ L', s ∈ L) ∧ (∀ s ∈ L, s ∉ B → s ∈ L') ∧ L'.length ≤ L.length := by
-    intro B
-    induction B with
-    | nil => intro L; exact ⟨L, rfl, fun _ h => h, fun _ h _ => h, Nat.le_refl _⟩
-    | cons b B ih =>
-      intro L
-      have e : List.eraseP (fun x => decide (compareExact (x.fuel (.atom b)) x (.atom b) = .eq)) (L.map Term.atom) =
-          (L.eraseP (fun s => decide (s = b))).map Term.atom := by
-        rw [List.eraseP_map]
-        simp [Function.comp_def, compareExact_eq_atom]
-      obtain ⟨L', e', s₁, s₂, l₂⟩ := ih (L.eraseP (fun s => decide (s = b)))
-      refine ⟨L', ?_, fun s ms => List.mem_of_mem_eraseP (s₁ s ms),
-        fun s ms nb => s₂ s ?_ fun m => nb (List.mem_cons_of_mem _ m),
-        Nat.le_trans l₂ List.length_eraseP_le⟩
-      · simp only [List.map_cons, List.foldl_cons]; rw [e]; exact e'
-      · have nb' : ¬decide (s = b) = Bool.true := by simpa using fun h : s = b => nb (h ▸ List.mem_cons_self)
-        exact (List.mem_eraseP_of_neg (p := fun x => decide (x = b)) (a := s) nb').mpr ms
-  obtain ⟨ks', e, s₁, s₂, l⟩ := step B ks
-  exact ⟨ks', by simp [Erlang.erlang.«--/2», Term.properList?_list, e], s₁, s₂, l⟩
 
 section
 variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Nat} {F : Nat → Term → Prop}

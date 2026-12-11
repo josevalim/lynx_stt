@@ -1,7 +1,6 @@
 module
 
 public import Erlang.program
-public import RecGroupDPutE
 public import RecGroupPutFetch
 public import RecGroupDPutLaws
 public import RecGroupToList

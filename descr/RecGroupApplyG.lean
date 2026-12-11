@@ -3,7 +3,7 @@ module
 public import Erlang.program
 public import RecGroupApply
 public import RecGroupLattice
-public import RecOpt
+public import FunctionArity
 
 @[expose] public section
 

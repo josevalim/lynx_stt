@@ -1,8 +1,7 @@
 module
 
 public import Erlang.program
-public import RecGroupNeg
-public import RecOptArrow
+public import RecGroupLaws
 
 @[expose] public section
 

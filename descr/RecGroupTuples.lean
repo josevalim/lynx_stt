@@ -3,6 +3,7 @@ module
 public import Erlang.program
 public import RecGroupLattice
 public import KeySortedLists
+public import TupleInsertElements
 
 @[expose] public section
 

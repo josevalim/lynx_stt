@@ -1,7 +1,7 @@
 module
 
 public import Erlang.program
-public import MapPutDomain
+public import MapPutDomainBase
 
 @[expose] public section
 

@@ -1,7 +1,9 @@
 module
 
 public import Erlang.program
-public import RecGroupUpdOldK
+public import RecGroupUpdKeep
+public import RecGroupUpdOld
+public import MapUpdateKr
 
 @[expose] public section
 
@@ -11,15 +13,6 @@ open Lynx Lynx.Term BddProofs
 /-! Whether `map_update/5` finds the keys it updates at any static key type of a static map type of a recursive
 group, and the domains it reports missing (the phase-1 `upd_found`, `named_flag`, `any_named_sem`, `dnf_flag`,
 `dnf_flag_sem`, `flag_static`, `flag_update` over leveled classes). -/
-
-section
-variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Nat} {F : Nat → Term → Prop}
-  (obT : OptBase Ty V den K) (mono : ∀ {i a}, F i a → F (i + 1) a) (sub : ∀ {i a}, F i a → Ty a)
-  (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
-  (ops : ∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) V den K S) (inB : ∀ {a}, B a → F 0 a)
-include obT mono sub fT fN ops inB
-
-end
 
 section
 variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Nat} {F : Nat → Term → Prop}

@@ -1,8 +1,8 @@
 module
 
 public import Erlang.program
-public import RecGroupMapGetLaws
-public import RecGroupGradTuple
+public import RecGroupLattice
+public import MapPutGradualKeys
 
 @[expose] public section
 

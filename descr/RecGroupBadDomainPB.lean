@@ -2,9 +2,8 @@ module
 
 public import Erlang.program
 public import RecGroupUpdFound
-public import RecGroupDelFound
-public import RecGroupUpdOld
 public import RecGroupDPutOtherPB
+public import RecGroupDelFlag
 
 @[expose] public section
 

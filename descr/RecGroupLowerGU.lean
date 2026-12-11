@@ -3,6 +3,7 @@ module
 public import Erlang.program
 public import RecGroupDelLawsBW
 public import RecGroupGradDel
+public import RecGroupUpdLawsBW
 
 @[expose] public section
 

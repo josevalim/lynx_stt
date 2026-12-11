@@ -1,7 +1,6 @@
 module
 
 public import Erlang.program
-public import FunctionArity
 public import ListsRukeymerge
 
 @[expose] public section

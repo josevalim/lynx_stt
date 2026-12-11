@@ -1,7 +1,8 @@
 module
 
 public import Erlang.program
-public import MapUpdateKr
+public import MapPutGradualKeys
+public import MapUpdateKeep
 
 @[expose] public section
 

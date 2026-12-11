@@ -3,6 +3,7 @@ module
 public import Erlang.program
 public import RecGroupOpt
 public import RecOptArrowAll
+public import RecGroupLattice
 
 @[expose] public section
 

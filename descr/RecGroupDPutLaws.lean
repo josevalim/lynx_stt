@@ -2,6 +2,7 @@ module
 
 public import Erlang.program
 public import RecGroupDPutE
+public import RecGroupMapPut
 
 @[expose] public section
 

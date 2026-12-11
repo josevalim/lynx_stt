@@ -2,8 +2,8 @@ module
 
 public import Erlang.program
 public import RecGroupFold
-public import MapUpdateKr
 public import RecGroupApplyG
+public import MapPutGradualKeys
 
 @[expose] public section
 

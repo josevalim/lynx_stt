@@ -1,8 +1,8 @@
 module
 
 public import Erlang.program
-public import RecGroupUpdLawsBW
-public import RecGroupDelFlag
+public import RecGroupUpdOld
+public import MapUpdateKr
 
 @[expose] public section
 

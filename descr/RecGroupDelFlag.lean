@@ -2,6 +2,7 @@ module
 
 public import Erlang.program
 public import RecGroupDelOld
+public import MapUpdateKr
 
 @[expose] public section
 

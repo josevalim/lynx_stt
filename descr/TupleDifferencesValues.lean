@@ -1,9 +1,10 @@
 module
 
 public import Erlang.program
-public import RecursiveNode
-public import BasicSubtypeSound
 public import FlatDifferences
+public import RecursiveNodeBase
+public import OptUnionNegation
+public import ValidTypes
 
 @[expose] public section
 

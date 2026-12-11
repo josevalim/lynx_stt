@@ -2,7 +2,7 @@ module
 
 public import Erlang.program
 public import RecGroupUpdOld
-public import RecGroupKeySplit
+public import RecGroupMapGetLaws
 
 @[expose] public section
 

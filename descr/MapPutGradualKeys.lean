@@ -341,3 +341,224 @@ theorem put_gradual_value_g {m : Nat} {X : List (Term × Term)} {key s : Term} {
 
 
 end Elixir.STTDescrProofsTest.Nest
+
+namespace Elixir.STTDescrProofsTest.Nest
+open Lynx Lynx.Term BddProofs
+
+theorem foldl1_relP (P : Term → Term → Prop) (d : Dispatcher) (f₁ f₂ : Term)
+    (hs : ∀ x a b a' b', P a b → d.pure f₁ #[x, a] = .ok a' → d.pure f₂ #[x, b] = .ok b' → P a' b') :
+    ∀ (l a b : Term) {r₁ r₂ : Term}, P a b → Erlang.lists.«foldl_1/3» d f₁ a l = .ok r₁ →
+      Erlang.lists.«foldl_1/3» d f₂ b l = .ok r₂ → P r₁ r₂
+  | .cons x l, a, b, r₁, r₂, hab, h₁, h₂ => by
+    rw [Erlang.lists.«foldl_1/3».eq_def] at h₁ h₂
+    simp only at h₁ h₂
+    cases e₁ : d.pure f₁ #[x, a] with
+    | error e => rw [e₁] at h₁; cases h₁
+    | ok a' =>
+      cases e₂ : d.pure f₂ #[x, b] with
+      | error e => rw [e₂] at h₂; cases h₂
+      | ok b' =>
+        rw [e₁] at h₁; rw [e₂] at h₂
+        exact foldl1_relP P d f₁ f₂ hs l a' b' (hs x a b a' b' hab e₁ e₂) (by simpa using h₁) (by simpa using h₂)
+  | .nil, a, b, r₁, r₂, hab, h₁, h₂ => by
+    rw [Erlang.lists.«foldl_1/3».eq_def] at h₁ h₂
+    simp only [pure, Except.pure, Except.ok.injEq] at h₁ h₂
+    subst h₁ h₂; exact hab
+  | .atom _, _, _, _, _, _, h₁, _ | .integer _, _, _, _, _, _, h₁, _ | .float _, _, _, _, _, _, h₁, _
+  | .tuple _, _, _, _, _, _, h₁, _ | .map _, _, _, _, _, _, h₁, _ | .bitstring _ _ _, _, _, _, _, _, h₁, _
+  | .function _ _ _ _ _, _, _, _, _, _, h₁, _ | .pid _, _, _, _, _, _, h₁, _ | .reference _, _, _, _, _, _, h₁, _ => by
+    rw [Erlang.lists.«foldl_1/3».eq_def] at h₁; simp at h₁
+
+theorem foldl_relP (P : Term → Term → Prop) (d : Dispatcher) {mo nm : String} {c₁ c₂ : Array Term}
+    (hs : ∀ x a b a' b', P a b → d.pure (.function false mo nm 2 c₁) #[x, a] = .ok a' →
+      d.pure (.function false mo nm 2 c₂) #[x, b] = .ok b' → P a' b')
+    (l a b : Term) {r₁ r₂ : Term} (hab : P a b)
+    (h₁ : Erlang.lists.«foldl/3» d (.function false mo nm 2 c₁) a l = .ok r₁)
+    (h₂ : Erlang.lists.«foldl/3» d (.function false mo nm 2 c₂) b l = .ok r₂) : P r₁ r₂ := by
+  have conv : ∀ c acc r, Erlang.lists.«foldl/3» d (.function false mo nm 2 c) acc l = .ok r →
+      Erlang.lists.«foldl_1/3» d (.function false mo nm 2 c) acc l = .ok r := by
+    intro c acc r h
+    simp only [Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2»] at h
+    rw [Erlang.lists.«foldl_1/3».eq_def]
+    cases l <;> simp_all
+  exact foldl1_relP P d _ _ hs l a b hab (conv _ _ _ h₁) (conv _ _ _ h₂)
+
+/-- `map_update_named_keys/8` over appended keys updates the first keys and then the others. -/
+theorem named_keys_append (m : Nat) (acc dnf op req st rt bo : Term) (A B : List Term) :
+    Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (m + 1)) acc dnf (Term.list (A ++ B)) op req st rt bo =
+      (Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (m + 1)) acc dnf (Term.list A) op req st rt bo >>=
+        fun r => Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (m + 1)) r dnf (Term.list B) op req st rt bo) := by
+  simp only [Elixir.Module.Types.Descr.«map_update_named_keys/8»]
+  cases h₁ : Erlang.erlang.«element/2» (.integer 2) op with
+  | error e => simp
+  | ok o =>
+    cases h₂ : Erlang.erlang.«==/2» o (.atom "force") with
+    | error e => simp [h₂]
+    | ok fo =>
+      cases h₃ : Lynx.Except.orElse (Except.ok rt) (Erlang.erlang.«not/1» fo) true with
+      | error e => simp [h₂, h₃]
+      | ok ov =>
+        simp only [h₂, h₃, Lynx.Except.ok_bind, pure, Except.pure, foldl_fun]
+        rw [foldl1_list_append]
+
+/-- Accumulators of `map_update_get_domains/5`: the fold from a fresh accumulator, and from one with flags and lists,
+over the same keys; their accumulated values may differ. -/
+def GShift (f : Term) (v mi : List Term) (x y : Term) : Prop :=
+  ∃ g V Mi a b, y = .tuple #[g, Term.list V, Term.list Mi, b] ∧
+    ((g = .atom "true" ∧ x = .tuple #[.atom "true", Term.list (V ++ v), Term.list (Mi ++ mi), a]) ∨
+     (g = .atom "false" ∧ x = .tuple #[f, Term.list (V ++ v), Term.list (Mi ++ mi), a])) ∧ (V ≠ [] → g = .atom "true")
+
+theorem gd_step_shift (d : Dispatcher) (dnf rt cb₁ cb₂ key : Term) (hcb : d.pure cb₁ #[] = d.pure cb₂ #[])
+    {f : Term} {v mi : List Term} {x y x' y' : Term} (hxy : GShift f v mi x y)
+    (h₁ : Elixir.Module.Types.Descr.«-map_update_get_domains/5-fun-0-/5» d dnf rt cb₁ key x = .ok x')
+    (h₂ : Elixir.Module.Types.Descr.«-map_update_get_domains/5-fun-0-/5» d dnf rt cb₂ key y = .ok y') :
+    GShift f v mi x' y' := by
+  obtain ⟨g, V, Mi, a, b, rfl, hx, hV⟩ := hxy
+  rcases hx with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  all_goals
+    simp only [Elixir.Module.Types.Descr.«-map_update_get_domains/5-fun-0-/5»] at h₁ h₂
+    simp only [bind, Except.bind, Lynx.Except.guard, Lynx.Except.andAlso, pure, Except.pure,
+      Lynx.Except.tryWith] at h₁ h₂
+    generalize hc₁ : d.pure cb₁ #[] = c at h₁
+    generalize hc₂ : d.pure cb₂ #[] = c₂ at h₂
+    obtain rfl : c = c₂ := hc₁ ▸ hc₂ ▸ hcb
+    repeat' (split at h₁ <;> (try (cases h₁; done)) <;> (revert h₁; simp only [*] at h₂; intro h₁))
+    all_goals (repeat' split at h₁) <;> (try (cases h₁; done))
+    all_goals (repeat' split at h₂) <;> (try (simp at h₂; done))
+    all_goals (try (simp only [Except.ok.injEq] at h₁ h₂; subst h₁ h₂))
+  all_goals first
+    | exact ⟨.atom "true", .atom "atom" :: V, Mi, _, _, rfl, Or.inl ⟨rfl, rfl⟩,
+        fun _ => rfl⟩
+    | exact ⟨.atom "true", key :: V, Mi, _, _, rfl, Or.inl ⟨rfl, rfl⟩, fun _ => rfl⟩
+    | exact ⟨.atom "true", V, .atom "atom" :: Mi, _, _, rfl, Or.inl ⟨rfl, rfl⟩,
+        fun _ => rfl⟩
+    | exact ⟨.atom "false", V, .atom "atom" :: Mi, _, _, rfl, Or.inr ⟨rfl, rfl⟩, hV⟩
+    | exact ⟨.atom "true", V, key :: Mi, _, _, rfl, Or.inl ⟨rfl, rfl⟩, hV⟩
+    | exact ⟨.atom "false", V, key :: Mi, _, _, rfl, Or.inr ⟨rfl, rfl⟩, hV⟩
+    | trace_state
+
+theorem gd_fold_shift (m : Nat) (dnf rt cb₁ cb₂ : Term) (hcb : (D m).pure cb₁ #[] = (D m).pure cb₂ #[])
+    {f : Term} {v mi : List Term} (l : Term) {x y x' y' : Term} (hxy : GShift f v mi x y)
+    (h₁ : Erlang.lists.«foldl/3» (D (m + 1))
+      (.function false "Elixir.Module.Types.Descr" "-map_update_get_domains/5-fun-0-" 2 #[dnf, rt, cb₁]) x l = .ok x')
+    (h₂ : Erlang.lists.«foldl/3» (D (m + 1))
+      (.function false "Elixir.Module.Types.Descr" "-map_update_get_domains/5-fun-0-" 2 #[dnf, rt, cb₂]) y l = .ok y') :
+    GShift f v mi x' y' := by
+  refine foldl_relP (GShift f v mi) _ (fun k a b a' b' hab e₁ e₂ => ?_) l x y hxy h₁ h₂
+  rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_get_domains/5-fun-0-/2».pure] at e₁ e₂
+  exact gd_step_shift _ _ _ _ _ _ hcb hab e₁ e₂
+
+/-- Fresh accumulators of `map_update_get_domains/5`, related to themselves. -/
+theorem gshift_fresh (a b : Term) :
+    GShift (.atom "false") [] [] (.tuple #[.atom "false", .nil, .nil, a]) (.tuple #[.atom "false", .nil, .nil, b]) :=
+  ⟨_, [], [], a, b, rfl, Or.inr ⟨rfl, rfl⟩, fun h => absurd rfl h⟩
+
+/-- A fold from a fresh accumulator and one from flags and lists. -/
+theorem gshift_start (f : Term) (v mi : List Term) (a b : Term) :
+    GShift f v mi (.tuple #[f, Term.list v, Term.list mi, a]) (.tuple #[.atom "false", .nil, .nil, b]) :=
+  ⟨_, [], [], a, b, rfl, Or.inr ⟨rfl, rfl⟩, fun h => absurd rfl h⟩
+
+/-- `map_update_get_domains/5` gives a boolean flag, set when some domain is valid, and lists of domains. -/
+theorem gd_bool (m : Nat) (dnf ks acc rt cb : Term) {r : Term}
+    (h : Elixir.Module.Types.Descr.«map_update_get_domains/5» (D (m + 1)) dnf ks acc rt cb = .ok r) :
+    ∃ g V Mi a, r = .tuple #[g, Term.list V, Term.list Mi, a] ∧ (g = .atom "true" ∨ g = .atom "false") ∧
+      (V ≠ [] → g = .atom "true") := by
+  simp only [Elixir.Module.Types.Descr.«map_update_get_domains/5», pure, Except.pure, Lynx.Except.ok_bind] at h
+  obtain ⟨g, V, Mi, a, b, rfl, hx, hV⟩ := gd_fold_shift m dnf rt cb cb rfl ks (gshift_fresh acc acc) h h
+  refine ⟨g, V, Mi, b, rfl, ?_, hV⟩
+  rcases hx with ⟨rfl, -⟩ | ⟨rfl, -⟩
+  · exact Or.inl rfl
+  · exact Or.inr rfl
+
+theorem gd_step_congr (d : Dispatcher) (dnf rt cb₁ cb₂ key x : Term) (hcb : d.pure cb₁ #[] = d.pure cb₂ #[]) :
+    Elixir.Module.Types.Descr.«-map_update_get_domains/5-fun-0-/5» d dnf rt cb₁ key x =
+      Elixir.Module.Types.Descr.«-map_update_get_domains/5-fun-0-/5» d dnf rt cb₂ key x := by
+  simp only [Elixir.Module.Types.Descr.«-map_update_get_domains/5-fun-0-/5»]
+  generalize hc₁ : d.pure cb₁ #[] = c₁
+  generalize hc₂ : d.pure cb₂ #[] = c₂
+  rw [hc₁, hc₂] at hcb
+  subst hcb
+  rfl
+
+/-- `map_update_get_domains/5` over appended domains: the second domains fold on from the first. -/
+theorem gd_append_rel (m : Nat) (dnf acc rt cb₁ cb₂ : Term) (hcb : (D m).pure cb₁ #[] = (D m).pure cb₂ #[])
+    (A B : List Term) {g a R Y : Term} {V Mi : List Term}
+    (hR : Elixir.Module.Types.Descr.«map_update_get_domains/5» (D (m + 1)) dnf (Term.list (A ++ B)) acc rt cb₂ = .ok R)
+    (hA : Elixir.Module.Types.Descr.«map_update_get_domains/5» (D (m + 1)) dnf (Term.list A) acc rt cb₁ =
+      .ok (.tuple #[g, Term.list V, Term.list Mi, a]))
+    (hB : Elixir.Module.Types.Descr.«map_update_get_domains/5» (D (m + 1)) dnf (Term.list B) a rt cb₁ = .ok Y) :
+    GShift g V Mi R Y := by
+  simp only [Elixir.Module.Types.Descr.«map_update_get_domains/5», pure, Except.pure, Lynx.Except.ok_bind,
+    foldl_fun] at hR hA hB
+  rw [foldl1_list_append] at hR
+  have congr : ∀ (l : Term) (x : Term), Erlang.lists.«foldl_1/3» (D (m + 1))
+      (.function false "Elixir.Module.Types.Descr" "-map_update_get_domains/5-fun-0-" 2 #[dnf, rt, cb₂]) x l =
+      Erlang.lists.«foldl_1/3» (D (m + 1))
+        (.function false "Elixir.Module.Types.Descr" "-map_update_get_domains/5-fun-0-" 2 #[dnf, rt, cb₁]) x l :=
+    foldl1_congr _ _ _ fun k x => by
+      rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_get_domains/5-fun-0-/2».pure,
+        Erlang.program.«Elixir.Module.Types.Descr:-map_update_get_domains/5-fun-0-/2».pure]
+      exact (gd_step_congr _ _ _ _ _ _ _ hcb).symm
+  rw [congr, hA, Lynx.Except.ok_bind] at hR
+  rw [← foldl_fun] at hR hB
+  exact gd_fold_shift m dnf rt cb₂ cb₁ hcb.symm (Term.list B) (gshift_start g V Mi a a) hR hB
+
+theorem minus_nil (l : List Term) : Erlang.erlang.«--/2» .nil (Term.list l) = .ok .nil := by
+  have e00 : ∀ L : List Term, List.foldl (fun acc y => List.eraseP (fun x => decide (compareExact (x.fuel y) x y = .eq)) acc)
+      ([] : List Term) L = [] := fun L => by induction L <;> simp_all
+  have pn : Term.properList? .nil = some [] := Term.properList?_list []
+  simp [Erlang.erlang.«--/2», Term.properList?_list, pn, e00]
+
+theorem minus_nil0 : Erlang.erlang.«--/2» .nil .nil = .ok .nil := minus_nil []
+
+theorem app_nil_l (l : List Term) : Erlang.erlang.«++/2» .nil (Term.list l) = .ok (Term.list l) := append_list [] l
+
+theorem app_nil0 : Erlang.erlang.«++/2» .nil .nil = .ok .nil := append_list [] []
+
+theorem app_nil_r (l : List Term) : Erlang.erlang.«++/2» (Term.list l) .nil = .ok (Term.list l) := by
+  simp
+
+end Elixir.STTDescrProofsTest.Nest
+
+namespace Elixir.STTDescrProofsTest.Nest
+open Lynx Lynx.Term BddProofs
+
+/-- A step of `map_update_named_keys/8` gives the maps of the key prepended to the accumulated ones. -/
+theorem named_step_maps (d : Dispatcher) (dnf op req st bld ov fo key : Term) {v bd e f r : Term}
+    (h : Elixir.Module.Types.Descr.«-map_update_named_keys/8-fun-0-/9» d dnf op req st bld ov fo key
+      (.tuple #[v, bd, e, f]) = .ok r) :
+    ∃ bds old B, Elixir.Module.Types.Descr.«map_update_named_key/5» d dnf key op bld ov = .ok (.tuple #[bds, old]) ∧
+      Erlang.erlang.«++/2» bds bd = .ok B ∧ ∃ a e' f', r = .tuple #[a, B, e', f'] := by
+  simp only [Elixir.Module.Types.Descr.«-map_update_named_keys/8-fun-0-/9»] at h
+  cases hk : Elixir.Module.Types.Descr.«map_update_named_key/5» d dnf key op bld ov with
+  | error e => simp [hk] at h
+  | ok t =>
+    simp only [hk, Lynx.Except.ok_bind] at h
+    split at h
+    · rename_i bds old
+      cases hb : Erlang.erlang.«++/2» bds bd with
+      | error e => simp [hb] at h
+      | ok B =>
+        refine ⟨bds, old, B, rfl, hb, ?_⟩
+        simp only [hb, Lynx.Except.ok_bind] at h
+        simp only [bind, Except.bind, Lynx.Except.guard, Lynx.Except.andAlso, Lynx.Except.orElse, pure, Except.pure,
+          Lynx.Except.tryWith] at h
+        repeat' split at h
+        all_goals first
+          | (simp at h; done)
+          | (simp only [Except.ok.injEq] at h; subst h; exact ⟨_, _, _, rfl⟩)
+    · simp at h
+
+theorem orElse_boolT {g g' : Term} (hg : g = .atom "true" ∨ g = .atom "false")
+    (hg' : g' = .atom "true" ∨ g' = .atom "false") :
+    ∃ F, Lynx.Except.orElse (.ok g) (.ok g') true = .ok F ∧ (F = .atom "true" ∨ F = .atom "false") := by
+  rcases hg with rfl | rfl
+  · exact ⟨_, rfl, Or.inl rfl⟩
+  · exact ⟨g', by simp [Lynx.Except.orElse], hg'⟩
+
+@[simp] theorem orElse_true_l (x : Except Exception Term) : Lynx.Except.orElse (.ok (.atom "true")) x true = .ok (.atom "true") := rfl
+
+@[simp] theorem orElse_false_l (x : Except Exception Term) : Lynx.Except.orElse (.ok (.atom "false")) x true = x := by
+  simp [Lynx.Except.orElse]
+
+end Elixir.STTDescrProofsTest.Nest

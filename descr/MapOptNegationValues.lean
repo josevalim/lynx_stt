@@ -1,7 +1,7 @@
 module
 
 public import Erlang.program
-public import OptUnionNegation
+public import OptUnionNegationBase
 
 @[expose] public section
 

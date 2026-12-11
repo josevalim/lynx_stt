@@ -1,9 +1,8 @@
 module
 
 public import Erlang.program
-public import RecGroupDPutOtherPB
-public import RecGroupUnionU
 public import RecGroupMapGetGradLaws
+public import RecGroupDPutGet
 
 @[expose] public section
 

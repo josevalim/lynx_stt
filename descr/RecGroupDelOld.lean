@@ -1,8 +1,10 @@
 module
 
 public import Erlang.program
-public import RecGroupUpdKeep
-public import RecGroupDPutLaws
+public import RecGroupDPutG
+public import RecGroupMapGetLaws
+public import RecGroupMapPut
+public import MapUpdateDelete
 
 @[expose] public section
 

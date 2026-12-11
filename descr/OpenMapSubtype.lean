@@ -1,7 +1,6 @@
 module
 
 public import Erlang.program
-public import MapSplitPairs
 public import ListsSortCompare
 
 @[expose] public section

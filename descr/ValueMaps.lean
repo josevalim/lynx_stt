@@ -1,7 +1,9 @@
 module
 
 public import Erlang.program
-public import RecursiveNode
+public import RecursiveNodeBase
+public import OptUnionNegation
+public import ValidTypes
 
 @[expose] public section
 
