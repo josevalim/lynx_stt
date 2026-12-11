@@ -44,7 +44,7 @@ theorem get_keysL {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
       have le1 : (pre.length + 1) * (c + 1) ≤ rs.length * (c + 1) := Nat.mul_le_mul_right _ (by omega)
       rw [Nat.succ_mul] at le1
       obtain ⟨s, rfl⟩ := hr r mr
-      obtain ⟨Fv, rF, hF, sF⟩ := mdnf_fetchL ob mz mono inB ops resp (n := n) hn s lines hl (by omega)
+      obtain ⟨Fv, rF, hF, sF⟩ := mdnf_fetch ob mz mono inB ops resp (n := n) hn s lines hl (by omega)
       obtain ⟨t, ht, ⟨o, rfl⟩, st⟩ := fieldValue_den (den := den) hF
       obtain ⟨c', hc', rc, sc⟩ := (ops (j + pre.length * (c + 1) + c) (by omega)).opt_union
         (lvl_le mono (by omega) ht) (lvl_le mono (by omega) ha') (m := n + 3) (by omega)

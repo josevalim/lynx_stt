@@ -1,7 +1,9 @@
 module
 
 public import Erlang.program
-public import RecGroupDPutD
+public import RecGroupKeyGrad
+public import RecGroupPutU
+public import RecGroupMapPut
 public import RecGroupDPutG
 
 @[expose] public section
@@ -10,7 +12,7 @@ namespace Elixir.STTDescrProofsTest.Nest
 open Lynx Lynx.Term BddProofs
 
 /-! `map_put/3` at any static key type on the static map types of a recursive group (`g_dputS`): the puts of
-`dnf_putL` on the lines of the map field, within a number of levels bounded by the size of the field and the number
+`dnf_put` on the lines of the map field, within a number of levels bounded by the size of the field and the number
 of atoms of the split. -/
 
 /-- The largest climb of a difference of up to `N` literals with one literal. -/
@@ -31,17 +33,6 @@ theorem le_supClimb {x N : Nat} (h : x ≤ N) : mapClimb x 1 ≤ supClimb N := b
 /-- A bound on the levels of the puts at a split with `r` atoms, on lines of cost at most `C`. -/
 noncomputable def dputBound (C r : Nat) : Nat :=
   (2 * C + 2) + mapClimb 1 1 + (C + supClimb (2 * C + 1) + 3) + mapClimb 3 1 + 2 + C + r + 1
-
-theorem len_le_fcost {E : Term → Prop} : ∀ {lines : List Term}, (∀ L ∈ lines, MLine E L) →
-    lines.length ≤ fcost lines
-  | [], _ => by simp [fcost]
-  | L :: rest, hl => by
-    obtain ⟨tag, l, negs, rfl, -⟩ := hl L List.mem_cons_self
-    have := len_le_fcost (lines := rest) fun L' m => hl L' (List.mem_cons_of_mem _ m)
-    rw [fcost_cons, lineCost_eq]
-    have := Nat.two_pow_pos negs.length
-    simp
-    omega
 
 theorem dputLvl_le {E : Term → Prop} {lines : List Term} (hl : ∀ L ∈ lines, MLine E L) {C : Nat}
     (hc : fcost lines ≤ C) (rs : List Term) : dputLvl lines rs ≤ dputBound C rs.length := by
@@ -122,7 +113,7 @@ theorem g_dputS {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
   have sv' : v = .atom "term" ∨ ∃ Z, v = .map Z := sv.imp id fun ⟨Z, e, _⟩ => ⟨Z, e⟩
   exact g_dput pl sp sp' up tr mapC inF sub ops lift obT hX sD
     (P := fun Ms w => PutSem (TDen Nd Ty) Ms rs neg ds v w) sv hNa
-    (fun b hb fb n' hn' lines hl hne hc hneg => dnf_putL ob' mz obT' mono sub fT fN opsA inB subcB cv hn' b lines hl
+    (fun b hb fb n' hn' lines hl hne hc hneg => dnf_put ob' mz obT' mono sub fT fN opsA inB subcB cv hn' b lines hl
       hne hv sv' ok nr hneg (Nat.le_trans (dputLvl_le (fun Ln mL => (hl Ln mL).1) hc rs) (hMb b hb))) hm hk
 
 end

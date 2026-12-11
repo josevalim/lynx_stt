@@ -220,8 +220,8 @@ theorem g_del_prec_ggPR {X X₂ : List (Term × Term)} {Dy Dy₂ : Term}
     · rw [e] at h
       simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq] at h
       exact ⟨[], h.2.1, rfl⟩
-    · obtain ⟨Yl, eY, mY⟩ := mapsDL_of_ylUO (y _ _ _ _ e ex)
-      exact ⟨Yl, eY, mapsDL_static mY⟩
+    · obtain ⟨Yl, eY, mY⟩ := mapsD_of_ylUO (y _ _ _ _ e ex)
+      exact ⟨Yl, eY, mapsD_static mY⟩
   obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
   obtain ⟨rd, hrd, od, yd⟩ := part tD shD hBD Bool.false
   obtain ⟨rs₁, hrs, os, ys⟩ := part tS shS hBS Bool.true
@@ -244,7 +244,7 @@ theorem g_del_prec_ggPR {X X₂ : List (Term × Term)} {Dy Dy₂ : Term}
       (Rl := fun S => ∀ w, S w ↔ (∃ u, MOfUK Nd Ty Z u) ∧ DRS (TDen Nd Ty) (MOfUK Nd Ty Z) rs nf Df A' md w)
       (fun nm w => ⟨fun h => h.elim, fun ⟨⟨u, hu⟩, _⟩ => nm u hu⟩)
       (fun T Y er f e ex => by
-        obtain ⟨Yl, e', mY⟩ := mapsDL_of_ylUO (y T Y er f e ex)
+        obtain ⟨Yl, e', mY⟩ := mapsD_of_ylUO (y T Y er f e ex)
         exact ⟨Yl, _, e', mY, fun w => ⟨fun h => ⟨ex, h⟩, fun h => h.2⟩⟩)
   obtain ⟨sv, sd, se, Sa, S₁, sS, hsv, rfl, mS, iS, vS⟩ := sview os ys
   obtain ⟨dv, dd, de, Ad, Sd, dS, hdv, rfl, mD, iD, vD⟩ := sview od yd
@@ -262,7 +262,7 @@ theorem g_del_prec_ggPR {X X₂ : List (Term × Term)} {Dy Dy₂ : Term}
     (m := k' + 1 + 1) (by omega)
   obtain ⟨R', rR, gR, loR, upR⟩ := g_map_unionUO sp sp' up tr mapC mono sub opsW obW hJ mS mD
     (m := k' + 1 + 1) (by omega)
-  have run' := gupd_runUO hD kD' mo' hrs sS hrd (mapsDL_static mD) shT rT rR
+  have run' := gupd_runUO hD kD' mo' hrs sS hrd (mapsD_static mD) shT rT rR
   rw [run] at run'
   have ft : fd = Bool.true := by cases fd <;> simp_all
   subst ft
@@ -300,7 +300,7 @@ theorem g_del_prec_ggPR {X X₂ : List (Term × Term)} {Dy Dy₂ : Term}
     hTd₂ (m := k' + 1 + 1) (by omega)
   obtain ⟨R₂, rR₂, gR₂, loR₂, upR₂⟩ := g_map_unionUO sp sp' up tr mapC mono sub opsW obW hJ mS₂ mD₂
     (m := k' + 1 + 1) (by omega)
-  have run₂ := gupd_runUO hD₂ kD₂' mo₂ hrs₂ sS₂ hrd₂ (mapsDL_static mD₂) shT₂ rT₂ rR₂
+  have run₂ := gupd_runUO hD₂ kD₂' mo₂ hrs₂ sS₂ hrd₂ (mapsD_static mD₂) shT₂ rT₂ rR₂
   simp only [↓reduceIte] at run₂
   -- The old values and maps are less precise.
   have vals : ∀ {Z₁ Z₂ : Term} {x : GW}, (∀ u, MOfUK Nd Ty Z₁ u → MOfUK Nd Ty Z₂ u) →
@@ -372,7 +372,7 @@ theorem g_del_sviewPR {X : List (Term × Term)} (tX : TDA Nd L N (n + 1) (.map X
     Elixir.Module.Types.Descr.«map_only?/1» (D (m + 1)) (.map X) = .ok (.atom "true") ∧ F J T ∧
       (∀ x, TDen Nd Ty T x ↔ ∃ w, MOfUK Nd Ty (.map X) w ∧ ∃ κ, GKey rk Os ng Ds Do κ ∧ w κ = some x) ∧
       FoundG (MOfUK Nd Ty (.map X)) rk Os ng Ds Do md Bool.true ∧ (∃ u, MOfUK Nd Ty (.map X) u) ∧
-      ∃ Yl, R = .map Yl ∧ MapsDL (F J) Ty (TDen Nd Ty) Yl
+      ∃ Yl, R = .map Yl ∧ MapsD (F J) Ty (TDen Nd Ty) Yl
         (DRS (TDen Nd Ty) (MOfUK Nd Ty (.map X)) rs nf Df A' md) := by
   have shX : Term.map X = .atom "term" ∨ ∃ B, Term.map X = .map B ∧ mapLookup B (.atom "dynamic") = none :=
     Or.inr ⟨X, rfl, sX⟩
@@ -399,7 +399,7 @@ theorem g_del_sviewPR {X : List (Term × Term)} (tX : TDA Nd L N (n + 1) (.map X
   have ft : f = Bool.true := by cases f <;> simp_all
   subst ft
   have ex := fM rfl
-  obtain ⟨Yl, eY, mY⟩ := mapsDL_of_ylUO (y _ _ _ _ rfl ex)
+  obtain ⟨Yl, eY, mY⟩ := mapsD_of_ylUO (y _ _ _ _ rfl ex)
   exact ⟨mo', hT, sT, fF rfl, ex, Yl, eY, mY⟩
 
 omit cg in
@@ -450,7 +450,7 @@ theorem g_del_prec_ssPR {X X₂ : List (Term × Term)}
   rcases old_viewUO sp (fN J) o₂ with ⟨rfl, nm⟩ | ⟨T₂, Y₂, el₂, f₂, rfl, hT₂, sT₂, -, fF₂, -⟩
   · exact absurd (m12 u₀ hu₀) (nm u₀)
   obtain rfl := fF₂ ⟨u₀, m12 u₀ hu₀⟩ (foundG_congr (fun u => ⟨m12 u, m21 u⟩) fnd)
-  obtain ⟨Yl₂, rfl, mY₂⟩ := mapsDL_of_ylUO (y₂ _ _ _ _ rfl ⟨u₀, m12 u₀ hu₀⟩)
+  obtain ⟨Yl₂, rfl, mY₂⟩ := mapsD_of_ylUO (y₂ _ _ _ _ rfl ⟨u₀, m12 u₀ hu₀⟩)
   have run₂ := supd_runUO sX₂ mo₂ kD₂' hr₂
   simp only [↓reduceIte] at run₂
   -- The old values.
@@ -465,17 +465,17 @@ theorem g_del_prec_ssPR {X X₂ : List (Term × Term)}
     (fun x h => (sc x).mpr ((sT x).mpr (vals m21 ((sT₂ x).mp ((sc₂ x).mp h)))))
     (fun x h => (sc₂ x).mpr ((sT₂ x).mpr (vals m12 ((sT x).mp ((sc x).mp h)))))
   -- The maps.
-  have gY : ∀ {Y : List (Term × Term)} {S : MW GW → Prop}, MapsDL (F J) Ty (TDen Nd Ty) Y S → GGT Nd Tp (.map Y) :=
-    fun mY => Or.inl ⟨mapC ⟨_, rfl, descrC_mapsDLUK mY sub⟩, Or.inr ⟨_, rfl, mapsDL_static mY⟩⟩
+  have gY : ∀ {Y : List (Term × Term)} {S : MW GW → Prop}, MapsD (F J) Ty (TDen Nd Ty) Y S → GGT Nd Tp (.map Y) :=
+    fun mY => Or.inl ⟨mapC ⟨_, rfl, descrC_mapsDLUK mY sub⟩, Or.inr ⟨_, rfl, mapsD_static mY⟩⟩
   have pR := ggT_precise_true sp' (gY mY) (gY mY₂) (m := m' + 2 + 1) (by omega)
     (fun w hw => by
-      rw [lower_static (mapsDL_static mY₂)] at hw; rw [lower_static (mapsDL_static mY)]
-      exact (mapsDL_iffUO sp sp' up tr (fun h => sub h) mY w).mpr (msem_monoUO (fun u h => drsM m21 u h)
-        ((mapsDL_iffUO sp sp' up tr (fun h => sub h) mY₂ w).mp hw)))
+      rw [lower_static (mapsD_static mY₂)] at hw; rw [lower_static (mapsD_static mY)]
+      exact (mapsD_iffUO sp sp' up tr (fun h => sub h) mY w).mpr (msem_monoUO (fun u h => drsM m21 u h)
+        ((mapsD_iffUO sp sp' up tr (fun h => sub h) mY₂ w).mp hw)))
     (fun w hw => by
-      rw [upper_static (mapsDL_static mY)] at hw; rw [upper_static (mapsDL_static mY₂)]
-      exact (mapsDL_iffUO sp sp' up tr (fun h => sub h) mY₂ w).mpr (msem_monoUO (fun u h => drsM m12 u h)
-        ((mapsDL_iffUO sp sp' up tr (fun h => sub h) mY w).mp hw)))
+      rw [upper_static (mapsD_static mY)] at hw; rw [upper_static (mapsD_static mY₂)]
+      exact (mapsD_iffUO sp sp' up tr (fun h => sub h) mY₂ w).mpr (msem_monoUO (fun u h => drsM m12 u h)
+        ((mapsD_iffUO sp sp' up tr (fun h => sub h) mY w).mp hw)))
   exact ⟨T₂, .map Yl₂, Term.list el₂, run₂, pT, pR⟩
 
 /-- `map_delete_precise` on a static map type and a less precise gradual map type of a group at one call depth. -/
@@ -531,7 +531,7 @@ theorem g_del_prec_sgPR {X X₂ : List (Term × Term)} {Dy₂ : Term}
       (Rl := fun S => ∀ w, S w ↔ (∃ u, MOfUK Nd Ty Z u) ∧ DRS (TDen Nd Ty) (MOfUK Nd Ty Z) rs nf Df A' md w)
       (fun nm w => ⟨fun h => h.elim, fun ⟨⟨u, hu⟩, _⟩ => nm u hu⟩)
       (fun T Y er f e ex => by
-        obtain ⟨Yl, e', mY⟩ := mapsDL_of_ylUO (y T Y er f e ex)
+        obtain ⟨Yl, e', mY⟩ := mapsD_of_ylUO (y T Y er f e ex)
         exact ⟨Yl, _, e', mY, fun w => ⟨fun h => ⟨ex, h⟩, fun h => h.2⟩⟩)
   obtain ⟨rd₂, hrd₂, od₂, yd₂⟩ := g_part_precPR pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tD₂ shD₂ gs hsf hp hmd HR hJ hBD₂ (m := m' + 2 + 1)
     (by omega) Bool.false
@@ -555,7 +555,7 @@ theorem g_del_prec_sgPR {X X₂ : List (Term × Term)} {Dy₂ : Term}
     hTd₂ (m := m' + 2 + 1) (by omega)
   obtain ⟨R₂, rR₂, gR₂, loR₂, upR₂⟩ := g_map_unionUO sp sp' up tr mapC mono sub opsW obW hJ mS₂ mD₂
     (m := m' + 2 + 1) (by omega)
-  have run₂ := gupd_runUO hD₂ kD₂' mo₂ hrs₂ sS₂ hrd₂ (mapsDL_static mD₂) shT₂ rT₂ rR₂
+  have run₂ := gupd_runUO hD₂ kD₂' mo₂ hrs₂ sS₂ hrd₂ (mapsD_static mD₂) shT₂ rT₂ rR₂
   simp only [↓reduceIte] at run₂
   have vals : ∀ {Z₁ Z₂ : Term} {x : GW}, (∀ u, MOfUK Nd Ty Z₁ u → MOfUK Nd Ty Z₂ u) →
       (∃ w, MOfUK Nd Ty Z₁ w ∧ ∃ κ, GKey rk Os ng Ds Do κ ∧ w κ = some x) →
@@ -567,17 +567,17 @@ theorem g_del_prec_sgPR {X X₂ : List (Term × Term)} {Dy₂ : Term}
     (upper_bound_run (GGT.ubGN gT₂)) tc tc (GGT.lo gT₂) (GGT.up gT₂)
     (fun x h => (sc x).mpr ((sT x).mpr (vals mS₂₁ ((vS₂ x).mp ((loT₂ x).mp h)))))
     (fun x h => (upT₂ x).mpr (Or.inr ((sTd₂ x).mpr (vals mXD ((sT x).mp ((sc x).mp h))))))
-  have gY : GGT Nd Tp (.map Yl) := Or.inl ⟨mapC ⟨_, rfl, descrC_mapsDLUK mY sub⟩, Or.inr ⟨_, rfl, mapsDL_static mY⟩⟩
+  have gY : GGT Nd Tp (.map Yl) := Or.inl ⟨mapC ⟨_, rfl, descrC_mapsDLUK mY sub⟩, Or.inr ⟨_, rfl, mapsD_static mY⟩⟩
   have pR := ggT_precise_true sp' gY gR₂ (m := m' + 2 + 1) (by omega)
     (fun w hw => by
-      rw [lower_static (mapsDL_static mY)]
-      exact (mapsDL_iffUO sp sp' up tr (fun h => sub h) mY w).mpr (msem_monoUO (fun u h => by
+      rw [lower_static (mapsD_static mY)]
+      exact (mapsD_iffUO sp sp' up tr (fun h => sub h) mY w).mpr (msem_monoUO (fun u h => by
         obtain ⟨-, h⟩ := (iS₂ u).mp h
         exact drsM mS₂₁ u h) ((loR₂ w).mp hw)))
     (fun w hw => by
-      rw [upper_static (mapsDL_static mY)] at hw
+      rw [upper_static (mapsD_static mY)] at hw
       exact (upR₂ w).mpr (msem_monoUO (fun u h => Or.inr ((iD₂ u).mpr ⟨⟨u₀, mXD u₀ hu₀⟩, drsM mXD u h⟩))
-        ((mapsDL_iffUO sp sp' up tr (fun h => sub h) mY w).mp hw)))
+        ((mapsD_iffUO sp sp' up tr (fun h => sub h) mY w).mp hw)))
   exact ⟨T₂, R₂, Term.list (se₂ ++ el₂), run₂, pT, pR⟩
 
 end

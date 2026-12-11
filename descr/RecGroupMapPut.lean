@@ -15,118 +15,16 @@ rests are map types over the element types of the input (plain operations keep t
 key is stored into the union. So the result is a map over the semantic class `Ty` of the levels, with the maps of the
 input with the key set to a value of the type.
 
-* `munion_listL`/`munion_allL`: `map_union_all/1` over the levels, with the semantics of the class `Ty` (the run of
+* `munion_list`/`munion_all`: `map_union_all/1` over the levels, with the semantics of the class `Ty` (the run of
   each optimized union is the same as an element of the next level and as an element of `Ty`).
-* `mdnf_popL`, `put_linesL`, `put_static_dnfL`, `put_update_staticL`: leveled copies of the phase-1 put chain.
+* `mdnf_pop`, `put_linesL`, `put_static_dnfL`, `put_update_staticL`: leveled copies of the phase-1 put chain.
 * `g_put_map`: `map_put_key/3` on a static map type of a group; the laws `g_put_badmap`, `g_put_subtype`. -/
-
-/-! `map_union_all/1` over leveled classes, with the semantics of a class above them. -/
-
-section
-variable {Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Nat} {F : Nat → Term → Prop}
-  (obT : OptBase Ty V den K) (mono : ∀ {i a}, F i a → F (i + 1) a) (sub : ∀ {i a}, F i a → Ty a)
-  (ops : ∀ S i, i < M → OptUAt (F i) (F i) (F (i + 1)) V den K S)
-include obT mono sub ops
-
-omit obT sub ops in
-theorem mfield_lvl {i j : Nat} (le : i ≤ j) {x : Term} (h : MField (F i) x) : MField (F j) x :=
-  OField.mono (ok := MLit (F i)) (fun _ h => MLit.mono (E := F i) (E' := F j) (fun _ h => lvl_le mono le h) h) h
-
-omit obT mono ops in
-theorem mfield_ty {i : Nat} {x : Term} (h : MField (F i) x) : MField Ty x :=
-  OField.mono (ok := MLit (F i)) (fun _ h => MLit.mono (E := F i) (E' := Ty) (fun _ h => sub h) h) h
-
-/-- One optimized union of map fields of a level: a map field of the next level holding the maps of either. -/
-theorem munion_pairL {m : Nat} (hm : K + 2 ≤ m) {ok : Term → Prop} (mok : MergeOk Ty ok) {j : Nat} (hj : j < M)
-    {x y : Term} (fx : MField (F j) x) (fy : MField (F j) y) (ox : OField ok x) (oy : OField ok y) :
-    ∃ r, Elixir.Module.Types.Descr.«opt_map_union/3» (D m) x y (.map []) = .ok r ∧ MField (F (j + 1)) r ∧
-      OField ok r ∧ ∀ w, denMF Ty den r w = (denMF Ty den x w || denMF Ty den y w) := by
-  have oeT : OptSeen (OptUAt (F j) (F j) Ty V den K) [] "map_union" (MLit (F j)) (MLit (F j)) :=
-    fun _ _ S' _ _ _ => ⟨fun ha hb => let ⟨c, hc, run, sem⟩ := (ops S' j hj).opt_unionU ha hb; ⟨c, sub hc, run, sem⟩⟩
-  have oeF : OptSeen (OptUAt (F j) (F j) (F (j + 1)) V den K) [] "map_union" (MLit (F j)) (MLit (F j)) :=
-    fun _ _ S' _ _ _ => ops S' j hj
-  obtain ⟨r, run, -, keep, sem⟩ := opt_map_union_semU obT sub fx fy [] oeT
-  obtain ⟨r', run', fr'⟩ := opt_map_union_semC obT mono sub hm fx fy [] oeF
-  rw [run m hm] at run'
-  cases run'
-  exact ⟨r, run m hm, fr', keep ok mok ox oy, sem⟩
-
-/-- `map_union_pairs/1` over a level gives map fields of the next level. -/
-theorem munion_listL {m : Nat} (hm : K + 2 ≤ m) {ok : Term → Prop} (mok : MergeOk Ty ok) {j : Nat} (hj : j < M) :
-    ∀ Bs : List Term, (∀ b ∈ Bs, MField (F j) b ∧ OField ok b) →
-      ∃ Cs : List Term, Elixir.Module.Types.Descr.«map_union_pairs/1» (D m) (Term.list Bs) = .ok (Term.list Cs) ∧
-        Cs.length ≤ Bs.length ∧ (2 ≤ Bs.length → Cs.length < Bs.length) ∧
-        (∀ c ∈ Cs, MField (F (j + 1)) c ∧ OField ok c) ∧
-        ∀ w : MW V, (∃ c ∈ Cs, denMF Ty den c w = Bool.true) ↔ ∃ b ∈ Bs, denMF Ty den b w = Bool.true
-  | [] , _ => ⟨[], by simp [Elixir.Module.Types.Descr.«map_union_pairs/1», Term.list], by simp, by simp, by simp,
-      fun w => by simp⟩
-  | [b], hb => ⟨[b], by simp [Elixir.Module.Types.Descr.«map_union_pairs/1», Term.list], by simp, by simp,
-      fun c mc => by
-        rw [List.mem_singleton] at mc; subst mc
-        exact ⟨mfield_lvl mono (Nat.le_succ j) (hb c (by simp)).1, (hb c (by simp)).2⟩,
-      fun w => Iff.rfl⟩
-  | b₁ :: b₂ :: Bs, hB => by
-    obtain ⟨f₁, o₁⟩ := hB b₁ (by simp)
-    obtain ⟨f₂, o₂⟩ := hB b₂ (by simp)
-    obtain ⟨c, rc, fc, kc, sc⟩ := munion_pairL obT mono sub ops hm mok hj f₁ f₂ o₁ o₂
-    obtain ⟨Cs, rCs, len, -, hCs, sCs⟩ := munion_listL hm mok hj Bs fun b mb => hB b (by simp [mb])
-    refine ⟨c :: Cs, ?_, by simp; omega, fun _ => by simp; omega, fun c' mc => ?_, fun w => ?_⟩
-    · rw [Elixir.Module.Types.Descr.«map_union_pairs/1».eq_def]
-      simp [Term.list, rc, rCs]
-    · rcases List.mem_cons.mp mc with rfl | mc
-      · exact ⟨fc, kc⟩
-      · exact hCs c' mc
-    · simp only [List.mem_cons, exists_eq_or_imp] at sCs ⊢
-      rw [sc, Bool.or_eq_true, sCs]
-      exact or_assoc
-
-/-- `map_union_all/1` over a level climbs at most as many levels as map fields it unites. -/
-theorem munion_allL {m : Nat} (hm : K + 2 ≤ m) {ok : Term → Prop} (mok : MergeOk Ty ok) :
-    ∀ (n j : Nat) (Bs : List Term), Bs.length ≤ n → j + n ≤ M → (∀ b ∈ Bs, MField (F j) b ∧ OField ok b) →
-      ∃ r, Elixir.Module.Types.Descr.«map_union_all/1» (D m) (Term.list Bs) = .ok r ∧ MField (F (j + n)) r ∧
-        OField ok r ∧ ∀ w : MW V, denMF Ty den r w = Bool.true ↔ ∃ b ∈ Bs, denMF Ty den b w = Bool.true
-  | n, j, [], _, _, _ => ⟨.atom "bdd_bot", by rw [Elixir.Module.Types.Descr.«map_union_all/1».eq_def]; rfl,
-      Or.inr Bdd.bot, Or.inr Bdd.bot, fun w => by simp [denMF_bot]⟩
-  | n, j, [b], _, _, hb => by
-    obtain ⟨fb, ob⟩ := hb b (by simp)
-    exact ⟨b, by rw [Elixir.Module.Types.Descr.«map_union_all/1».eq_def]; rfl,
-      mfield_lvl mono (Nat.le_add_right j n) fb, ob, fun w => by simp⟩
-  | n + 1, j, b₁ :: b₂ :: Bs, len, hj, hB => by
-    obtain ⟨Cs, rCs, -, shorter, hCs, sCs⟩ := munion_listL obT mono sub ops hm mok (j := j) (by omega)
-      (b₁ :: b₂ :: Bs) hB
-    have := shorter (by simp)
-    obtain ⟨r, rr, fr, kr, sr⟩ := munion_allL hm mok n (j + 1) Cs (by simp at len this; omega) (by omega) hCs
-    refine ⟨r, ?_, by rw [show j + (n + 1) = j + 1 + n by omega]; exact fr, kr, fun w => (sr w).trans (sCs w)⟩
-    rw [Elixir.Module.Types.Descr.«map_union_all/1».eq_def]
-    simp only [Term.list] at rCs ⊢
-    simp [rCs, rr]
-  | 0, _, _ :: _ :: _, len, _, _ => by simp at len
-
-end
 
 /-! The put chain: lines of a map field over element types `B`, split at the key and united over the levels, with the
 semantics of the class `Ty` above them. -/
 
 section
 variable {V : Type} {den : Term → V → Prop}
-
-theorem flatMap_cost (h : Term → List Term) : ∀ lines : List Term, (∀ L ∈ lines, (h L).length ≤ lineCost L) →
-    (lines.flatMap h).length ≤ fcost lines
-  | [], _ => by simp
-  | L :: rest, hl => by
-    rw [List.flatMap_cons, List.length_append, fcost_cons]
-    have := hl L List.mem_cons_self
-    have := flatMap_cost h rest fun L' m => hl L' (List.mem_cons_of_mem _ m)
-    omega
-
-/-- `map_union_all/1` of at most one map field is that field, or the empty BDD. -/
-theorem munion_le1 {E : Term → Prop} {m : Nat} : ∀ (Bs : List Term), Bs.length ≤ 1 → (∀ b ∈ Bs, MField E b) →
-    ∃ r, Elixir.Module.Types.Descr.«map_union_all/1» (D m) (Term.list Bs) = .ok r ∧ MField E r ∧
-      ∀ w : MW V, denMF E den r w = Bool.true ↔ ∃ b ∈ Bs, denMF E den b w = Bool.true
-  | [], _, _ => ⟨.atom "bdd_bot", by rw [Elixir.Module.Types.Descr.«map_union_all/1».eq_def]; rfl, Or.inr Bdd.bot,
-      fun w => by simp [denMF_bot]⟩
-  | [b], _, hb => ⟨b, by rw [Elixir.Module.Types.Descr.«map_union_all/1».eq_def]; rfl, hb b (by simp), fun w => by simp⟩
-  | _ :: _ :: _, h, _ => by simp at h
 
 end
 
@@ -137,48 +35,6 @@ variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Na
   (sub : ∀ {i a}, F i a → Ty a) (ops : ∀ S i, i < M → OptUAt (F i) (F i) (F (i + 1)) V den K S)
   (cv : ∀ {x}, MField B x → ∀ w, denMF B den x w = denMF Ty den x w)
 include ob mz obT mono inB subB sub ops cv
-
-/-- `map_dnf_pop_key/2` on non-empty lines over `B`: a map type over the levels without the key whose maps, with the
-key removed, are the maps of the lines with the key changed to anything. -/
-theorem mdnf_popL {n : Nat} (hn : K + 4 ≤ n) (a : String) (lines : List Term)
-    (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) (hc : fcost lines ≤ M) :
-    ∃ r, Elixir.Module.Types.Descr.«map_dnf_pop_key/2» (D (n + 3)) (Term.list lines) (.atom a) = .ok r ∧
-      MField (F (fcost lines)) r ∧ OField (LitA Ty a) r ∧
-      ∀ w, denMF Ty den r (eraseK a w) = Bool.true ↔ ∃ L ∈ lines, ∃ o, InMLine den L (setK a o w) := by
-  classical
-  have each : ∀ L ∈ lines, ∃ Bs : List Term,
-      (D (n + 3)).pure (.function false "Elixir.Module.Types.Descr" "-map_dnf_pop_key/2-fun-1-" 1 #[.atom a]) #[L] =
-        .ok (Term.list Bs) ∧ (∀ b ∈ Bs, MField B b ∧ OField (LitA B a) b) ∧ Bs.length ≤ lineCost L ∧
-      ∀ w, (∃ b ∈ Bs, denMF B den b (eraseK a w) = Bool.true) ↔ ∃ o, InMLine den L (setK a o w) :=
-    fun L mL => mline_pop ob mz hn a (hl L mL).1 (hl L mL).2
-  let h : Term → List Term := fun L => if hL : L ∈ lines then Classical.choose (each L hL) else []
-  have hh : ∀ L ∈ lines,
-      (D (n + 3)).pure (.function false "Elixir.Module.Types.Descr" "-map_dnf_pop_key/2-fun-1-" 1 #[.atom a]) #[L] =
-        .ok (Term.list (h L)) ∧ (∀ b ∈ h L, MField B b ∧ OField (LitA B a) b) ∧ (h L).length ≤ lineCost L ∧
-      ∀ w, (∃ b ∈ h L, denMF B den b (eraseK a w) = Bool.true) ↔ ∃ o, InMLine den L (setK a o w) := fun L mL => by
-    simp only [h, dite_eq_left mL]
-    exact Classical.choose_spec (each L mL)
-  have fm := flatmap_lists (m := n + 3) "Elixir.Module.Types.Descr" "-map_dnf_pop_key/2-fun-1-" #[.atom a] h lines
-    fun L mL => (hh L mL).1
-  have len := flatMap_cost h lines fun L mL => (hh L mL).2.2.1
-  obtain ⟨r, rr, fr, kr, sr⟩ := munion_allL obT mono sub ops (m := n + 3) (by omega) (mergeOk_litA a) (fcost lines) 0
-    (lines.flatMap h) len (by omega) fun b mb => by
-      obtain ⟨L, mL, mb⟩ := List.mem_flatMap.mp mb
-      obtain ⟨fb, ob'⟩ := (hh L mL).2.1 b mb
-      exact ⟨OField.mono (ok := MLit B) (fun _ h => MLit.mono (E := B) (E' := F 0) (fun _ h => inB h) h) fb,
-        OField.mono (ok := LitA B a) (fun _ h => ⟨MLit.mono (E := B) (E' := Ty) (fun _ h => subB h) h.1, h.2⟩) ob'⟩
-  refine ⟨r, ?_, by simpa using fr, kr, fun w => ?_⟩
-  · simp [Elixir.Module.Types.Descr.«map_dnf_pop_key/2», fm, rr]
-  · rw [sr]
-    constructor
-    · rintro ⟨b, mb, hb⟩
-      obtain ⟨L, mL, mb⟩ := List.mem_flatMap.mp mb
-      rw [← cv ((hh L mL).2.1 b mb).1] at hb
-      exact ⟨L, mL, ((hh L mL).2.2.2 w).mp ⟨b, mb, hb⟩⟩
-    · rintro ⟨L, mL, hL⟩
-      obtain ⟨b, mb, hb⟩ := ((hh L mL).2.2.2 w).mpr hL
-      rw [cv ((hh L mL).2.1 b mb).1] at hb
-      exact ⟨b, List.mem_flatMap.mpr ⟨L, mL, mb⟩, hb⟩
 
 /-- The force clause of `map_update_named_key/5` for a constant on lines over `B`: the maps of the lines with the key
 set to a value of the type, over `Ty`. -/
@@ -194,7 +50,7 @@ theorem put_linesL {n : Nat} (hn : K + 4 ≤ n) (a : String) {v ov : Term} {P : 
       (∀ b ∈ bdds, MField Ty b) ∧
       ∀ w, (∃ b ∈ bdds, denMF Ty den b w = Bool.true) ↔
         P w ∧ ∃ L ∈ lines, ∃ o, InMLine den L (setK a o w) := by
-  obtain ⟨r, rr, -, kr, sr⟩ := mdnf_popL ob mz obT mono inB subB sub ops cv hn a lines hl hc
+  obtain ⟨r, rr, -, kr, sr⟩ := mdnf_pop ob mz obT mono inB subB sub ops cv hn a lines hl hc
   rcases kr with ⟨k, rfl⟩ | wr
   · obtain ⟨lit', run, ml', il', sem⟩ := lp.top k
     refine ⟨[lit'], fun ow Fo hF => ?_, by simp, fun b mb => by
@@ -273,7 +129,8 @@ theorem put_static_dnfL {n : Nat} (hn : K + 4 ≤ n) (a : String) {v ov : Term} 
   simp [Elixir.Module.Types.Descr.«map_keys_from_negated_set/2», Erlang.erlang.«==/2», Erlang.erlang.«/=/2»,
     Lynx.Term.isMember, Erlang.erlang.«--/2», Erlang.erlang.«++/2», Erlang.erlang.«not/1», Term.list, Term.properList?, nk₁,
     nk₂]
-  obtain ⟨r, rr, fr, sr⟩ := munion_le1 (den := den) (m := n + 4) bdds lb fb
+  obtain ⟨r, rrU, fr, sr⟩ := munion_le1 (den := den) bdds lb fb
+  have rr := rrU (n + 4)
   have sem : ∀ w, denMF Ty den r w = Bool.true ↔ P w ∧ ∃ L ∈ lines, ∃ o, InMLine den L (setK a o w) :=
     fun w => (sr w).trans (sb w)
   by_cases bot : r = .atom "bdd_bot"

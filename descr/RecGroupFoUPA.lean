@@ -641,11 +641,11 @@ theorem kr_view₁UP {Z : Term} {rk Os : List String} {ng : Term} {Ds Do : List 
     (ys : ∀ T Y er f, r = .tuple #[T, Y, er, f] →
       MapsYLS (F J) Ty (TDen Nd Ty) Y (KRSemUK (TDen Nd Ty) (MOfUK Nd Ty Z) KP v keep))
     (y : YCUP r sd) :
-    ∃ Yl S, sd = .map Yl ∧ MapsDL (F J) Ty (TDen Nd Ty) Yl S ∧
+    ∃ Yl S, sd = .map Yl ∧ MapsD (F J) Ty (TDen Nd Ty) Yl S ∧
       ∀ w, S w → (∃ u, MOfUK Nd Ty Z u) ∧ KRSemUK (TDen Nd Ty) (MOfUK Nd Ty Z) KP v keep w := by
   rcases y with ⟨-, rfl⟩ | ⟨a, e, f, rfl⟩
-  · exact ⟨[], fun _ => False, rfl, mapsDL_nil fun _ h => h, fun _ h => h.elim⟩
-  obtain ⟨Yl, S, eY, mY, sY⟩ := mapsDL_of_ylsUK (ys _ _ _ _ rfl)
+  · exact ⟨[], fun _ => False, rfl, mapsD_nil fun _ h => h, fun _ h => h.elim⟩
+  obtain ⟨Yl, S, eY, mY, sY⟩ := mapsD_of_ylsUK (ys _ _ _ _ rfl)
   refine ⟨Yl, S, eY, mY, fun w hw => ⟨?_, sY w hw⟩⟩
   rcases o with ⟨e', -⟩ | ⟨T, Y, el, f', e', ex, -⟩
   · rcases e' with e' | e'
@@ -665,15 +665,15 @@ theorem kr_view₂UP {Z : Term} {rk₂ Ds₂ : List String} {neg₂ : Term} {md 
     (ys : ∀ T Y er f, r = .tuple #[T, Y, er, f] →
       MapsExUP (F J) Ty (TDen Nd Ty) (∃ u, MOfUK Nd Ty Z u) Y (KRSemUK (TDen Nd Ty) (MOfUK Nd Ty Z) KP v keep))
     (y : YCUP r sd) :
-    ∃ Yl S, sd = .map Yl ∧ MapsDL (F J) Ty (TDen Nd Ty) Yl S ∧
+    ∃ Yl S, sd = .map Yl ∧ MapsD (F J) Ty (TDen Nd Ty) Yl S ∧
       ((∃ u, MOfUK Nd Ty Z u) → ∀ w, KRSemUK (TDen Nd Ty) (MOfUK Nd Ty Z) KP v keep w → S w) := by
   rcases y with ⟨rfl, rfl⟩ | ⟨a, e, f, rfl⟩
   · rcases o with ⟨-, nm⟩ | ⟨T, Y, el, f', e', -⟩
-    · exact ⟨[], fun _ => False, rfl, mapsDL_nil fun _ h => h, fun ⟨u, hu⟩ => absurd hu (nm u)⟩
+    · exact ⟨[], fun _ => False, rfl, mapsD_nil fun _ h => h, fun ⟨u, hu⟩ => absurd hu (nm u)⟩
     · cases e'
   rcases ys _ _ _ _ rfl with ⟨rfl, nex⟩ | ⟨ex, hY⟩
-  · exact ⟨[], fun _ => False, rfl, mapsDL_nil fun _ h => h, fun h => absurd h nex⟩
-  · obtain ⟨Yl, rfl, mY⟩ := mapsDL_of_ylUO hY
+  · exact ⟨[], fun _ => False, rfl, mapsD_nil fun _ h => h, fun h => absurd h nex⟩
+  · obtain ⟨Yl, rfl, mY⟩ := mapsD_of_ylUO hY
     exact ⟨Yl, _, rfl, mY, fun _ w h => h⟩
 
 end
@@ -765,8 +765,8 @@ theorem g_kr_grad_coreUP {X : List (Term × Term)} {Dy : Term} (hD : mapLookup X
   · intro s r T Y er f h e hs
     rcases hs with rfl | rfl
     · obtain ⟨-, ys, -⟩ := part tD shD hBD Bool.false h
-      obtain ⟨Yl, S', rfl, mY, -⟩ := mapsDL_of_ylsUK (ys T Y er f e)
-      exact ⟨Yl, rfl, mapsDL_static mY⟩
+      obtain ⟨Yl, S', rfl, mY, -⟩ := mapsD_of_ylsUK (ys T Y er f e)
+      exact ⟨Yl, rfl, mapsD_static mY⟩
     · obtain ⟨r', rr, hr⟩ := exact₂ tD shD hBD Bool.false
       obtain rfl : r' = r := Except.ok.inj (rr.symm.trans h)
       rcases hr with ⟨rfl | rfl, -⟩ | ⟨T', Y', er', f', e', -, hY⟩
@@ -777,8 +777,8 @@ theorem g_kr_grad_coreUP {X : List (Term × Term)} {Dy : Term} (hD : mapLookup X
       · rw [e] at e'
         simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq] at e'
         obtain ⟨-, rfl, -⟩ := e'
-        obtain ⟨Yl, rfl, mY⟩ := mapsDL_of_ylUO hY
-        exact ⟨Yl, rfl, mapsDL_static mY⟩
+        obtain ⟨Yl, rfl, mY⟩ := mapsD_of_ylUO hY
+        exact ⟨Yl, rfl, mapsD_static mY⟩
   · intro rS₁ rS₂ rd₁ rd₂ sd sd₂ R Yd Yd₂ _ hS₁ hS₂ hd₁ hd₂ y₁ y₂ y₃ y₄ hR
     obtain ⟨oS, yS, rS₂', rrS, oS₂, yS₂⟩ := part tS shS hBS Bool.true hS₁
     obtain rfl : rS₂' = rS₂ := Except.ok.inj (rrS.symm.trans hS₂)
@@ -858,9 +858,9 @@ theorem g_kr_static_coreUP {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.
     have tU : Tp (.map Yl) := mapC ⟨Yl, rfl, descrC_mapsDLUK mS sub⟩
     have tU₂ : Tp (.map Yl₂) := mapC ⟨Yl₂, rfl, descrC_mapsDLUK mS₂ sub⟩
     rw [sub2_eq, g_sub3T sp' tU tU₂ (by omega), bp_true.mpr (show TSub Nd Tp (.map Yl) (.map Yl₂) from fun w hw => by
-      refine (mapsDL_iffUO sp sp' up tr (fun h => sub h) mS₂ w).mpr ?_
+      refine (mapsD_iffUO sp sp' up tr (fun h => sub h) mS₂ w).mpr ?_
       exact msem_monoUO (fun u h => let ⟨ex, d⟩ := iS u h; iS₂ ex u d)
-        ((mapsDL_iffUO sp sp' up tr (fun h => sub h) mS w).mp hw))]
+        ((mapsD_iffUO sp sp' up tr (fun h => sub h) mS w).mp hw))]
     rfl
 
 end

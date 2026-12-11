@@ -311,6 +311,7 @@ theorem field_empty_valB (ef : LB E Ty V den K) {m : Nat} (hm : K ≤ m) {f : Te
   obtain ⟨t, o, rfl, ht⟩ := hf
   exact field_empty1_val ef.ob hm (ef.up ht) o
 
+theorem OptBase.lb (ob : OptBase E V den K) : LB E E V den K := ⟨ob, id, ob.term, ob.none⟩
 theorem LEF.lb {tl : V → Prop} (ef : LEF E V den tl K) : LB E E V den K := ⟨ef.optBase, id, ef.term, ef.none⟩
 theorem LEF.lc {tl : V → Prop} (ef : LEF E V den tl K) : LC E E E V den K := ⟨ef.lb, ef.lb, id, ef.opt⟩
 
@@ -3236,29 +3237,31 @@ theorem foldl_rel {K : Nat} (mo nm : String) (caps : Array Term) (R : List Term 
     rw [Erlang.lists.«foldl_1/3».eq_def] at this
     simpa [Erlang.lists.«foldl/3», Lynx.Except.guard, Erlang.erlang.«is_function/2», Term.list] using this
 
-theorem foldl1_rel_at {m : Nat} (f : Term) (R : List Term → Term → Prop) (l : List Term)
-    (step : ∀ pre x a, x ∈ l → R pre a → ∃ a', R (pre ++ [x]) a' ∧ (D m).pure f #[x, a] = .ok a') :
-    ∀ (rest pre : List Term) acc, (∀ x ∈ rest, x ∈ l) → R pre acc →
+theorem foldl1_rel_atB {m : Nat} (f : Term) (R : List Term → Term → Prop) (l : List Term)
+    (step : ∀ pre x a, (∃ rest, pre ++ x :: rest = l) → R pre a → ∃ a', R (pre ++ [x]) a' ∧
+      (D m).pure f #[x, a] = .ok a') :
+    ∀ (rest pre : List Term) acc, pre ++ rest = l → R pre acc →
       ∃ r, R (pre ++ rest) r ∧ Erlang.lists.«foldl_1/3» (D m) f acc (Term.list rest) = .ok r := by
   intro rest
   induction rest with
   | nil => intro pre acc _ h; exact ⟨acc, by simpa using h, by simp [Erlang.lists.«foldl_1/3»]⟩
   | cons x xs ih =>
-    intro pre acc sub h
-    obtain ⟨a', h', run⟩ := step pre x acc (sub x List.mem_cons_self) h
-    obtain ⟨r, hr, rest⟩ := ih (pre ++ [x]) a' (fun y my => sub y (List.mem_cons_of_mem _ my)) h'
+    intro pre acc e h
+    obtain ⟨a', h', run⟩ := step pre x acc ⟨xs, e⟩ h
+    obtain ⟨r, hr, rest⟩ := ih (pre ++ [x]) a' (by simpa using e) h'
     refine ⟨r, by simpa using hr, ?_⟩
     rw [Erlang.lists.«foldl_1/3».eq_def]
     simp only at rest ⊢
     simp only [run, Lynx.Except.ok_bind]
     exact rest
 
-/-- Folds at a call depth whose steps keep a relation between the elements folded so far and the accumulator. -/
-theorem foldl_rel_at {m : Nat} (mo nm : String) (caps : Array Term) (R : List Term → Term → Prop) (l : List Term)
-    (step : ∀ pre x a, x ∈ l → R pre a → ∃ a', R (pre ++ [x]) a' ∧
+/-- Folds at a call depth whose steps keep a relation between the elements folded so far and the accumulator, knowing
+the elements still to fold. -/
+theorem foldl_rel_atB {m : Nat} (mo nm : String) (caps : Array Term) (R : List Term → Term → Prop) (l : List Term)
+    (step : ∀ pre x a, (∃ rest, pre ++ x :: rest = l) → R pre a → ∃ a', R (pre ++ [x]) a' ∧
       (D m).pure (.function false mo nm 2 caps) #[x, a] = .ok a') (acc : Term) (h : R [] acc) :
     ∃ r, R l r ∧ Erlang.lists.«foldl/3» (D m) (.function false mo nm 2 caps) acc (Term.list l) = .ok r := by
-  obtain ⟨r, hr, run⟩ := foldl1_rel_at (.function false mo nm 2 caps) R l step l [] acc (fun _ h => h) h
+  obtain ⟨r, hr, run⟩ := foldl1_rel_atB (.function false mo nm 2 caps) R l step l [] acc (by simp) h
   refine ⟨r, by simpa using hr, ?_⟩
   cases l with
   | nil =>
@@ -3268,6 +3271,13 @@ theorem foldl_rel_at {m : Nat} (mo nm : String) (caps : Array Term) (R : List Te
   | cons x xs =>
     rw [Erlang.lists.«foldl_1/3».eq_def] at run
     simpa [Erlang.lists.«foldl/3», Lynx.Except.guard, Erlang.erlang.«is_function/2», Term.list] using run
+
+/-- Folds at a call depth whose steps keep a relation between the elements folded so far and the accumulator. -/
+theorem foldl_rel_at {m : Nat} (mo nm : String) (caps : Array Term) (R : List Term → Term → Prop) (l : List Term)
+    (step : ∀ pre x a, x ∈ l → R pre a → ∃ a', R (pre ++ [x]) a' ∧
+      (D m).pure (.function false mo nm 2 caps) #[x, a] = .ok a') (acc : Term) (h : R [] acc) :
+    ∃ r, R l r ∧ Erlang.lists.«foldl/3» (D m) (.function false mo nm 2 caps) acc (Term.list l) = .ok r :=
+  foldl_rel_atB mo nm caps R l (fun pre x a ⟨rest, e⟩ hr => step pre x a (by rw [← e]; simp) hr) acc h
 
 theorem foldl1_lists_at {m : Nat} (f : Term) (h : Term → List Term) :
     ∀ l : List Term, (∀ x ∈ l, ∀ (A : List Term), (D m).pure f #[x, Term.list A] = .ok (Term.list (h x ++ A))) →
@@ -4136,6 +4146,28 @@ theorem dnf_neg_map (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS E K
     · rintro ⟨L, mL, hL⟩
       simp only [List.mem_reverse, List.mem_filter] at mL
       exact ⟨L, mL.1, hL⟩
+
+end
+
+end Elixir.STTDescrProofsTest.Nest
+
+namespace Elixir.STTDescrProofsTest.Nest
+open Lynx Lynx.Term BddProofs
+
+/-! The leveled family as classes with climbing operations. -/
+
+section
+variable {Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Nat} {F : Nat → Term → Prop}
+  (obT : OptBase Ty V den K) (mono : ∀ {i a}, F i a → F (i + 1) a) (sub : ∀ {i a}, F i a → Ty a)
+  (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
+  (ops : ∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) V den K S)
+
+include obT sub fT fN in
+theorem lbF (i : Nat) : LB (F i) Ty V den K := ⟨obT, sub, fT i, fN i⟩
+
+include obT mono sub fT fN ops in
+theorem lcF {i : Nat} (hi : i < M) : LC (F i) (F (i + 1)) Ty V den K :=
+  ⟨lbF obT sub fT fN i, lbF obT sub fT fN (i + 1), fun h => mono h, fun S => ops S i hi⟩
 
 end
 

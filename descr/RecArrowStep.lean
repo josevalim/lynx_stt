@@ -3986,20 +3986,6 @@ theorem uniformK {P : Nat → Nat → Prop} (mono : ∀ j K K', P j K → K ≤ 
     · subst e; exact mono _ _ _ h₂ (by omega)
     · exact mono _ _ _ (h₁ j (by omega)) (by omega)
 
-theorem bdd_and {ok₁ : Term → Prop} {b : Term} (w₁ : Bdd ok₁ b) :
-    ∀ {ok₂ : Term → Prop}, Bdd ok₂ b → Bdd (fun t => ok₁ t ∧ ok₂ t) b := by
-  refine Bdd.induction (P := fun ok₁ b => ∀ {ok₂ : Term → Prop}, Bdd ok₂ b → Bdd (fun t => ok₁ t ∧ ok₂ t) b)
-    ?_ ?_ ?_ ?_ ok₁ b w₁
-  · intros; exact Bdd.top
-  · intros; exact Bdd.bot
-  · intro ok k x y h ok₂ w₂; exact Bdd.leaf_iff.mpr ⟨h, Bdd.leaf_iff.mp w₂⟩
-  · intro ok h lit c u d isLeaf okLit _ _ _ ihc ihu ihd ok₂ w₂
-    obtain ⟨-, ol₂, wc₂, wu₂, wd₂⟩ := Bdd.node_iff.mp w₂
-    refine Bdd.node_iff.mpr ⟨isLeaf, ⟨okLit, ol₂⟩, ?_, ?_, ?_⟩
-    · exact (ihc wc₂).mono fun t ⟨⟨o, c₁⟩, ⟨o', _⟩⟩ => ⟨⟨o, o'⟩, c₁⟩
-    · exact (ihu wu₂).mono fun t ⟨⟨o, c₁⟩, ⟨o', _⟩⟩ => ⟨⟨o, o'⟩, c₁⟩
-    · exact (ihd wd₂).mono fun t ⟨⟨o, c₁⟩, ⟨o', _⟩⟩ => ⟨⟨o, o'⟩, c₁⟩
-
 section
 variable {Nd L : List Term} {N : Nat}
 

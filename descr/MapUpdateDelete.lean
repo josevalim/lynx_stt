@@ -202,7 +202,7 @@ theorem del_key (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (
       (.tuple #[.tuple #[.atom "constant", .tuple #[.map [], .atom "true"]], .atom md]) (boolAtom bd) (.atom "true") =
       .ok r) :
     ∃ bdds F, r = .tuple #[bdds, F] ∧ FieldValue E F ∧ ∀ o, FieldSem den F o ↔ ∃ L ∈ lines, LongM den L a o := by
-  obtain ⟨F, rF, hF, sF⟩ := mdnf_fetch ef mz hn a lines hl
+  obtain ⟨F, rF, hF, sF⟩ := mdnf_fetch ef.optBase mz (F := fun _ => E) (fun h => h) (fun h => h) (fun _ _ => (ef.opt []).toU) (fun he he' c d => ef.resp he he' c d) (M := fcost lines) hn a lines hl (Nat.le_refl _)
   cases bd
   · simp [Elixir.Module.Types.Descr.«map_update_named_key/5», boolAtom, Lynx.Term.isMember, rF] at h
     exact ⟨_, F, h.symm, hF, sF⟩
@@ -247,13 +247,15 @@ theorem dnf_val (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (
     simpa using append_list (R.map Term.atom) []
   have m₃ : Erlang.erlang.«++/2» (Term.list (Ds.map Term.atom)) .nil = .ok (Term.list (Ds.map Term.atom)) := by
     simpa using append_list (Ds.map Term.atom) []
-  obtain ⟨c, hc⟩ := any_named_ok ef mz (n := n) (by omega) lines hl (rk ++ R)
+  obtain ⟨c, hc⟩ := any_named_ok ef.optBase mz ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun _ => ef.term) (fun _ => ef.none) (fun S _ _ => ef.opt S) (fun h => h)
+    (M := fcost lines) (n := n) (by omega) lines hl (Nat.le_refl _) (rk ++ R)
   have hcb : (D (n + 5)).pure (.function false "Elixir.Module.Types.Descr" "-map_update_static_dnf/6-fun-0-" 0
       #[Term.list lines, Term.list (R.map Term.atom), Term.list (rk.map Term.atom)]) #[] = .ok (boolAtom c) := by
     rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_static_dnf/6-fun-0-/0».pure]
     simpa [Elixir.Module.Types.Descr.«-map_update_static_dnf/6-fun-0-/3», append_list] using hc
-  obtain ⟨f₁, val₁, mis₁, T₁, r₁, hT₁, sT₁, -, mD₁⟩ := upd_domains ef (n := n + 2) (by omega) lines
-    (fun L mL => (hl L mL).1) _ ⟨c, hcb⟩ Ds ef.none
+  obtain ⟨f₁, val₁, mis₁, T₁, r₁, hT₁, sT₁, -, mD₁⟩ := upd_domains ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun _ => ef.term) (fun _ => ef.none) (fun S _ _ => ef.opt S) (fun h => h)
+    (M := lines.length + Ds.length) (c := lines.length) (n := n + 2) (by omega) lines
+    (fun L mL => (hl L mL).1) _ ⟨c, hcb⟩ Ds ef.none (Nat.le_refl _) (Nat.le_refl _)
   obtain ⟨errs, rE⟩ := domain_errors_ok (n + 5) mis₁ fun d md => by
     obtain ⟨s, ms, rfl⟩ := mD₁ d md; exact ⟨s, hDs s ms, rfl⟩
   have r₁' : Elixir.Module.Types.Descr.«map_update_get_domains/5» (D (n + 6)) (Term.list lines)

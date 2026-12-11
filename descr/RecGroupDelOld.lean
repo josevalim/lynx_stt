@@ -143,7 +143,7 @@ theorem dg_del_key {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
       .ok r) :
     ∃ bdds Fo, r = .tuple #[bdds, Fo] ∧ FieldValue (F (fcost lines)) Fo ∧
       ∀ o, FieldSem den Fo o ↔ ∃ L ∈ lines, LongM den L a o := by
-  obtain ⟨Fo, rF, hF, sF⟩ := mdnf_fetchL ob mz mono inB (fun i hi => ops [] i hi) resp hn a lines hl hc
+  obtain ⟨Fo, rF, hF, sF⟩ := mdnf_fetch ob mz mono inB (fun i hi => ops [] i hi) resp hn a lines hl hc
   cases bd
   · simp [Elixir.Module.Types.Descr.«map_update_named_key/5», boolAtom, Lynx.Term.isMember, rF] at h
     exact ⟨_, Fo, h.symm, hF, sF⟩
@@ -166,7 +166,7 @@ theorem dg_any_named_ok {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
   simp only [Elixir.Module.Types.Descr.«map_update_any_named_key?/2»]
   exact any_ok _ _ _ _ _ fun x mx => by
     obtain ⟨a, -, rfl⟩ := List.mem_map.mp mx
-    obtain ⟨Fo, rF, hF, -⟩ := mdnf_fetchL ob mz mono inB (fun i hi => ops [] i hi) resp hn a lines hl hc
+    obtain ⟨Fo, rF, hF, -⟩ := mdnf_fetch ob mz mono inB (fun i hi => ops [] i hi) resp hn a lines hl hc
     obtain ⟨ty, o, rfl, hty⟩ := hF
     obtain ⟨b, rb, -⟩ := obT.empty1 (m := n + 3) (by omega) (sub hty)
     rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_any_named_key?/2-fun-0-/1».pure]

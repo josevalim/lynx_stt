@@ -32,7 +32,7 @@ theorem updf_force_static_dnf {n : Nat} (hn : K + 4 ≤ n) (a : String) {v : Ter
         (.tuple #[.tuple #[.atom "constant", .tuple #[v, .atom "false"]], .atom "force"]) (.atom "true")
         (.atom "true") = .ok (.tuple #[T, Y, .nil, .atom "true"]) ∧ F M T ∧
       (∀ x, den T x ↔ ∃ L ∈ lines, LongM den L a (some x)) ∧ PutMaps Ty den a (PutAt den v a) lines Y := by
-  obtain ⟨Fo, rF, hF, sF⟩ := mdnf_fetchL ob mz mono inB (fun i hi => ops [] i hi) resp hn a lines hl (by omega)
+  obtain ⟨Fo, rF, hF, sF⟩ := mdnf_fetch ob mz mono inB (fun i hi => ops [] i hi) resp hn a lines hl (by omega)
   obtain ⟨bdds, rb, lb, fb, sb⟩ := put_linesL ob mz obT mono inB subB sub ops cv hn a (leafPut_put obT a hv)
     lines hl (by omega)
   have rb : Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 3)) (Term.list lines) (.atom a)
@@ -71,7 +71,8 @@ theorem updf_force_static_dnf {n : Nat} (hn : K + 4 ≤ n) (a : String) {v : Ter
       (by rw [show (Term.atom "false") = boolAtom Bool.false from rfl, fieldSem_mk]; exact Or.inr ⟨x, rfl, h⟩)
     simp [nx]
   have hTM : F M T := lvl_le mono (by omega) hT
-  obtain ⟨r, rr, fr, sr⟩ := munion_le1 (den := den) (m := n + 4) bdds lb fb
+  obtain ⟨r, rrU, fr, sr⟩ := munion_le1 (den := den) bdds lb fb
+  have rr := rrU (n + 4)
   have sem : ∀ w, denMF Ty den r w = Bool.true ↔ PutAt den v a w ∧ ∃ L ∈ lines, ∃ o, InMLine den L (setK a o w) :=
     fun w => (sr w).trans (sb w)
   by_cases bot : r = .atom "bdd_bot"
@@ -1017,7 +1018,7 @@ theorem updk_split_line {n : Nat} (hn : K + 4 ≤ n) (a : String) {tag : Term}
   have hPr : ∀ p ∈ P, MRestLit B den p := fun p mp => by
     obtain ⟨-, f, k, ntag, nl, rfl, -, snl, -, rest⟩ := hP p mp
     exact ⟨f, k, ntag, nl, rfl, snl, rest⟩
-  obtain ⟨full, acc', rfull, hrun, hacc, sacc⟩ := mproj_valueL ob mz mono inB (fun i hi => ops [] i hi) resp hn P
+  obtain ⟨full, acc', rfull, hrun, hacc, sacc⟩ := mproj_value ob mz mono inB (fun i hi => ops [] i hi) resp hn P
     (fun p mp => (hP p mp).1) hPr (fieldsV_eraseKey (a := a) sl) hb rest ⟨_, split₀.2⟩ hf ha (j := j)
     (by rw [lP]; omega)
   refine ⟨k, P, acc', ?_, fv_lvl mono (by rw [lP]; omega) hacc, lP, fun o => ?_, hf, hb, rest, hP, sP⟩
@@ -1212,11 +1213,12 @@ theorem updk_put_rests {m : Nat} (hm : K + 2 ≤ m) (a : String) {v ov : Term} {
         Elixir.Module.Types.Descr.«map_put_key_bdd/5» u (.atom a) v ov (.atom "false")) = .ok r' ∧
       MField (F J) r' ∧ MField Ty r' ∧
       ∀ w, denMF Ty den r' w = Bool.true ↔ P w ∧ ∃ b ∈ rs, denMF B den b (eraseK a w) = Bool.true := by
-  obtain ⟨r, rr, fr, kr, sr⟩ := munion_allL obT mono sub ops (m := m) hm (mergeOk_litA a) rs.length 0 rs
+  obtain ⟨r, rrU, fr, kr, sr⟩ := munion_all obT mono sub ops (mergeOk_litA a) rs.length 0 rs
     (Nat.le_refl _) (by omega) fun b mb => by
       obtain ⟨fb, ob'⟩ := hrs b mb
       exact ⟨OField.mono (ok := MLit B) (fun _ h => MLit.mono (E := B) (E' := F 0) (fun _ h => inB h) h) fb,
         OField.mono (ok := LitA B a) (fun _ h => ⟨MLit.mono (E := B) (E' := Ty) (fun _ h => subB h) h.1, h.2⟩) ob'⟩
+  have rr := rrU (m) hm
   have sr' : ∀ w, denMF Ty den r w = Bool.true ↔ ∃ b ∈ rs, denMF B den b w = Bool.true := fun w => by
     rw [sr]
     exact ⟨fun ⟨b, mb, h⟩ => ⟨b, mb, by rw [cv (hrs b mb).1]; exact h⟩,
@@ -1575,11 +1577,12 @@ theorem updk_keep_static_dnf {n : Nat} (hn : K + 4 ≤ n) (a : String) {v : Term
       (.atom "false") (.atom "true") (.atom "true") (.atom "true") = .ok acc := fun acc => by
     simp [Elixir.Module.Types.Descr.«map_update_named_keys/8», Erlang.erlang.«element/2», Erlang.erlang.«==/2»,
       Erlang.erlang.«not/1», Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2»]
-  obtain ⟨r, rr, fr, -, sr⟩ := munion_allL obT mono sub ops (m := n + 4) (by omega) (ok := fun _ => True)
+  obtain ⟨r, rrU, fr, -, sr⟩ := munion_all obT mono sub ops (ok := fun _ => True)
     (fun _ _ _ _ _ _ _ _ _ _ => trivial) 2 (2 * fcost lines) bdds lb (by omega) fun b mb => ⟨(fb b mb).1, by
       rcases (fb b mb).1 with ⟨k, rfl⟩ | wb
       · exact Or.inl ⟨k, rfl⟩
       · exact Or.inr (wb.mono fun _ _ => trivial)⟩
+  have rr := rrU (n + 4) (by omega)
   have frT : MField Ty r := OField.mono (fun _ h => MLit.mono (fun _ h => sub h) h) fr
   have run : Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (n + 4)) bdd (Term.list lines)
       (.tuple #[Term.list [.atom a], .nil, .atom "nil", .nil, .nil])

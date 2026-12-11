@@ -474,120 +474,6 @@ theorem mproject_pairs (ob : OptBase E V den K) (mz : MapEx E V den (K + 4)) {n 
 
 theorem fieldValue_cases {f : Term} (hf : FieldValue E f) : ∃ t o, f = .tuple #[t, boolAtom o] ∧ E t := hf
 
-/-- The final fold of `map_split_key_line/5` unites the fields of the pairs into the accumulated field. -/
-theorem munion_fields (ef : LEF E V den tl K) {n : Nat} (hn : K ≤ n) (Q : List Term)
-    (hQ : ∀ p ∈ Q, ∃ f b, p = .tuple #[f, b] ∧ FieldValue E f) {acc : Term} (ha : FieldValue E acc) :
-    ∃ u, FieldValue E u ∧ Erlang.lists.«foldl/3» (D (n + 1))
-        (.function false "Elixir.Module.Types.Descr" "-map_split_key_line/5-fun-0-" 2 #[]) acc (Term.list Q) = .ok u ∧
-      ∀ o, FieldSem den u o ↔ FieldSem den acc o ∨ ∃ p ∈ Q, ∃ f b, p = .tuple #[f, b] ∧ FieldSem den f o := by
-  obtain ⟨u, ⟨hu, su⟩, run⟩ := foldl_rel_at (m := n + 1) "Elixir.Module.Types.Descr" "-map_split_key_line/5-fun-0-" #[]
-    (fun pre a => FieldValue E a ∧ ∀ o, FieldSem den a o ↔ FieldSem den acc o ∨
-      ∃ p ∈ pre, ∃ f b, p = .tuple #[f, b] ∧ FieldSem den f o) Q
-    (fun pre x a mx ⟨ha', sa⟩ => by
-      obtain ⟨f, b, rfl, hf⟩ := hQ x mx
-      obtain ⟨t₁, o₁, rfl, h₁⟩ := hf
-      obtain ⟨t₂, o₂, rfl, h₂⟩ := ha'
-      obtain ⟨c, hc, rc, sc⟩ := field_opt_union_val (den := den) (oa := ef.optAt _) hn rfl rfl h₁ h₂ []
-      refine ⟨.tuple #[c, boolAtom (o₁ || o₂)], ⟨⟨c, _, rfl, hc⟩, fun o => ?_⟩, ?_⟩
-      · rw [sc, sa]
-        constructor
-        · rintro (h | h | ⟨p, mp, h⟩)
-          · exact Or.inr ⟨_, by simp, _, b, rfl, h⟩
-          · exact Or.inl h
-          · exact Or.inr ⟨p, by simp [mp], h⟩
-        · rintro (h | ⟨p, mp, f', b', e, h⟩)
-          · exact Or.inr (Or.inl h)
-          · simp only [List.mem_append, List.mem_singleton] at mp
-            rcases mp with mp | rfl
-            · exact Or.inr (Or.inr ⟨p, mp, f', b', e, h⟩)
-            · simp only [Term.tuple.injEq] at e
-              obtain ⟨rfl, rfl, -⟩ := e
-              exact Or.inl h
-      · rw [Erlang.program.«Elixir.Module.Types.Descr:-map_split_key_line/5-fun-0-/2».pure]
-        simpa [Elixir.Module.Types.Descr.«-map_split_key_line/5-fun-0-/2»] using rc)
-    acc ⟨ha, fun o => by simp⟩
-  exact ⟨u, hu, run, su⟩
-
-/-- Fields that compare equal allow the same values. -/
-theorem fieldSem_cmp (ef : LEF E V den tl K) {t t' : Term} {o o' : Bool} (ht : E t) (ht' : E t')
-    (h : Term.compare (Term.fuel (.tuple #[t, boolAtom o]) (.tuple #[t', boolAtom o'])) (.tuple #[t, boolAtom o])
-      (.tuple #[t', boolAtom o']) = .eq) (x : Option V) :
-    FieldSem den (.tuple #[t, boolAtom o]) x ↔ FieldSem den (.tuple #[t', boolAtom o']) x := by
-  rw [compare_tuple] at h
-  simp only [Ordering.then_eq_eq] at h
-  have h2 := h.2
-  simp only [List.compareLex_cons_cons, Ordering.then_eq_eq] at h2
-  obtain ⟨et, eo, -⟩ := h2
-  have oo : o = o' := by
-    cases o <;> cases o' <;> first | rfl | (exfalso; simp [boolAtom] at eo)
-  subst oo
-  rw [fieldSem_mk, fieldSem_mk]
-  constructor
-  · rintro (h | ⟨y, rfl, hy⟩)
-    · exact Or.inl h
-    · exact Or.inr ⟨y, rfl, ef.semR.resp ht' ht (Lynx.Term.compare_eq_symm et) hy⟩
-  · rintro (h | ⟨y, rfl, hy⟩)
-    · exact Or.inl h
-    · exact Or.inr ⟨y, rfl, ef.semR.resp ht ht' et hy⟩
-
-/-- The field a line with negations projects to, united with the accumulated one: the values at the key of its pair,
-outside the negated pairs. -/
-theorem mproj_value (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) (P : List Term) (hP : ∀ p ∈ P, MPairOk E p)
-    (hPr : ∀ p ∈ P, MRestLit E den p) {field acc : Term} {k : Int} {tag : Term} {l : List (Term × Term)}
-    (sl : FieldsV E l) (hr : MField E (.tuple #[.integer k, tag, fieldsTerm l]))
-    (sr : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w)
-    (nr : ∃ w, MSem den tag l w) (hv : FieldValue E field) (ha : FieldValue E acc) :
-    ∃ full acc', Elixir.Module.Types.Descr.«field_opt_union/3» (D (n + 2)) field acc (.map []) = .ok full ∧
-      ((Term.compare (Term.fuel full acc) full acc = .eq ∧ acc' = acc) ∨
-        (Term.compare (Term.fuel full acc) full acc ≠ .eq ∧ ∃ s : Bool,
-          Elixir.Module.Types.Descr.«map_pair_projection_keeps_full_fst?/2» (D (n + 2)) (Term.list P)
-            (.tuple #[.integer k, tag, fieldsTerm l]) = .ok (boolAtom s) ∧
-          ((s = Bool.true ∧ acc' = full) ∨ (s = Bool.false ∧ ∃ Q,
-            Elixir.Module.Types.Descr.«map_remove_negative/3» (D (n + 2)) (Term.list P) field
-              (.tuple #[.integer k, tag, fieldsTerm l]) = .ok (Term.list Q) ∧
-            Erlang.lists.«foldl/3» (D (n + 2)) (.function false "Elixir.Module.Types.Descr" "-map_split_key_line/5-fun-0-" 2 #[])
-              acc (Term.list Q) = .ok acc')))) ∧
-      FieldValue E acc' ∧
-      ∀ o, FieldSem den acc' o ↔ FieldSem den acc o ∨
-        ∃ w, FieldSem den field o ∧ denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ∧
-          ∀ p ∈ P, ¬MPairIn E den p o w := by
-  have nr' : ∃ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true :=
-    let ⟨w, hw⟩ := nr; ⟨w, (sr w).mpr hw⟩
-  have hv₀ := hv
-  have ha₀ := ha
-  obtain ⟨t₁, o₁, rfl, h₁⟩ := hv
-  obtain ⟨t₂, o₂, rfl, h₂⟩ := ha
-  obtain ⟨c, hc, rc, sc⟩ := field_opt_union_val (den := den) (oa := ef.optAt _) (m := n + 2) (by omega) rfl rfl h₁ h₂ []
-  by_cases eq : Term.compare (Term.fuel (.tuple #[c, boolAtom (o₁ || o₂)]) (.tuple #[t₂, boolAtom o₂]))
-      (.tuple #[c, boolAtom (o₁ || o₂)]) (.tuple #[t₂, boolAtom o₂]) = .eq
-  · refine ⟨_, _, rc, Or.inl ⟨eq, rfl⟩, ha₀, fun o => ⟨Or.inl, fun h => h.elim id fun ⟨w, hf, _⟩ => ?_⟩⟩
-    exact (fieldSem_cmp ef hc h₂ eq o).mp ((sc o).mpr (Or.inl hf))
-  obtain ⟨s, rs, ss⟩ := mkeeps_full (den := den) ef.optBase mz (m := n + 2) (by omega) P hP hPr sl hr sr nr
-  cases s
-  · obtain ⟨Q, rQ, qQ, -, -, -, sQ⟩ := mproject_pairs ef.optBase mz hn P hP hv₀ hr nr'
-    obtain ⟨u, hu, ru, su⟩ := munion_fields ef (n := n + 1) (by omega) Q (fun p mp => by
-      obtain ⟨f, b, e, hf, -⟩ := qQ p mp
-      exact ⟨f, b, e, hf⟩) ha₀
-    refine ⟨_, u, rc, Or.inr ⟨eq, Bool.false, rs, Or.inr ⟨rfl, Q, rQ, ru⟩⟩, hu, fun o => ?_⟩
-    rw [su]
-    refine or_congr Iff.rfl ⟨?_, ?_⟩
-    · rintro ⟨p, mp, f, b, rfl, hy⟩
-      obtain ⟨f', b', e, -, -, w, hw⟩ := qQ _ mp
-      simp only [Term.tuple.injEq] at e
-      obtain ⟨rfl, rfl, -⟩ := e
-      exact ⟨w, (sQ o w).mp ⟨_, mp, mpairIn_iff.mpr ⟨hy, hw⟩⟩⟩
-    · rintro ⟨w, h⟩
-      obtain ⟨p, mp, hp⟩ := (sQ o w).mpr h
-      obtain ⟨f, b, rfl, hy, -⟩ := hp
-      exact ⟨_, mp, f, b, rfl, hy⟩
-  · obtain ⟨w₀, hw₀, out⟩ := ss.mp rfl
-    refine ⟨_, _, rc, Or.inr ⟨eq, Bool.true, rs, Or.inl ⟨rfl, rfl⟩⟩, ⟨c, _, rfl, hc⟩, fun o => ?_⟩
-    rw [sc, or_comm]
-    refine or_congr Iff.rfl ⟨fun hy => ⟨w₀, hy, hw₀, fun p mp hp => ?_⟩, fun ⟨_, hy, _⟩ => hy⟩
-    obtain ⟨f, nb, rfl, -, hnb⟩ := hp
-    rw [out _ mp f nb rfl] at hnb
-    cases hnb
-
 end
 
 end Elixir.STTDescrProofsTest.Nest
@@ -758,36 +644,215 @@ theorem long_of_rest (ob : OptBase E V den K) (a : String) {tag : Term} (g : Tag
   simp only [Ns, List.mem_map, List.mem_filter, decide_eq_true_eq]
   exact ⟨_, ⟨mp, by simpa [pairField] using hf⟩, by simp [pairRest, domFields_fieldsTerm]⟩
 
+theorem none_field (ob : OptBase E V den K) : FieldValue E (.tuple #[.map [], .atom "false"]) ∧
+    ∀ o, ¬FieldSem den (.tuple #[.map [], .atom "false"]) o := by
+  refine ⟨⟨_, Bool.false, rfl, ob.none⟩, fun o h => ?_⟩
+  rw [show (Term.atom "false") = boolAtom Bool.false from rfl, fieldSem_mk] at h
+  rcases h with ⟨-, h⟩ | ⟨x, -, hx⟩
+  · cases h
+  · exact ob.den_none x hx
+
+
+/-- The levels `tuple_bdd_fetch_lines/3` climbs on lines. -/
+def fcost (lines : List Term) : Nat := (lines.map lineCost).sum
+
+theorem fcost_cons (L : Term) (lines : List Term) : fcost (L :: lines) = lineCost L + fcost lines := by
+  simp [fcost]
+
+theorem fcost_append (A B : List Term) : fcost (A ++ B) = fcost A + fcost B := by
+  simp [fcost]
+
+theorem len_le_fcost {E : Term → Prop} : ∀ {lines : List Term}, (∀ L ∈ lines, MLine E L) →
+    lines.length ≤ fcost lines
+  | [], _ => by simp [fcost]
+  | L :: rest, hl => by
+    obtain ⟨tag, l, negs, rfl, -⟩ := hl L List.mem_cons_self
+    have := len_le_fcost (lines := rest) fun L' m => hl L' (List.mem_cons_of_mem _ m)
+    rw [fcost_cons, lineCost_eq]
+    have := Nat.two_pow_pos negs.length
+    simp
+    omega
+
+section
+variable {F : Nat → Term → Prop} {V : Type} {den : Term → V → Prop}
+  (resp : ∀ {i j e e' v}, F i e → F j e' → compare (fuel e e') e e' = .eq → den e' v → den e v)
+include resp
+
+/-- Fields of levels that compare equal allow the same values. -/
+theorem fieldSem_cmp {i i' : Nat} {t t' : Term} {o o' : Bool} (ht : F i t) (ht' : F i' t')
+    (h : Term.compare (Term.fuel (.tuple #[t, boolAtom o]) (.tuple #[t', boolAtom o'])) (.tuple #[t, boolAtom o])
+      (.tuple #[t', boolAtom o']) = .eq) (x : Option V) :
+    FieldSem den (.tuple #[t, boolAtom o]) x ↔ FieldSem den (.tuple #[t', boolAtom o']) x := by
+  rw [compare_tuple] at h
+  simp only [Ordering.then_eq_eq] at h
+  have h2 := h.2
+  simp only [List.compareLex_cons_cons, Ordering.then_eq_eq] at h2
+  obtain ⟨et, eo, -⟩ := h2
+  have oo : o = o' := by
+    cases o <;> cases o' <;> first | rfl | (exfalso; simp [boolAtom] at eo)
+  subst oo
+  rw [fieldSem_mk, fieldSem_mk]
+  constructor
+  · rintro (h | ⟨y, rfl, hy⟩)
+    · exact Or.inl h
+    · exact Or.inr ⟨y, rfl, resp ht' ht (Lynx.Term.compare_eq_symm et) hy⟩
+  · rintro (h | ⟨y, rfl, hy⟩)
+    · exact Or.inl h
+    · exact Or.inr ⟨y, rfl, resp ht ht' et hy⟩
+
+end
+
+section
+variable {F : Nat → Term → Prop} (mono : ∀ {i a}, F i a → F (i + 1) a)
+include mono
+
+theorem fv_lvl {i j : Nat} {f : Term} (le : i ≤ j) (h : FieldValue (F i) f) : FieldValue (F j) f :=
+  let ⟨t, o, e, ht⟩ := h; ⟨t, o, e, lvl_le mono le ht⟩
+
+end
+
+section
+variable {B : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Nat} {F : Nat → Term → Prop}
+  (ob : OptBase B V den K) (mz : MapEx B V den (K + 4))
+  (mono : ∀ {i a}, F i a → F (i + 1) a) (inB : ∀ {a}, B a → F 0 a)
+  (ops : ∀ i, i < M → OptUAt (F i) (F i) (F (i + 1)) V den K [])
+  (resp : ∀ {i j e e' v}, F i e → F j e' → compare (fuel e e') e e' = .eq → den e' v → den e v)
+include ob mz mono inB ops resp
+
+omit ob mz resp in
+/-- The final fold of `map_split_key_line/5` unites the fields of the pairs into the accumulated field, one level per
+pair. -/
+theorem munion_fields {n : Nat} (hn : K ≤ n) (Q : List Term)
+    (hQ : ∀ p ∈ Q, ∃ f b, p = .tuple #[f, b] ∧ FieldValue B f) {acc : Term} {j : Nat} (ha : FieldValue (F j) acc)
+    (hj : j + Q.length ≤ M) :
+    ∃ u, FieldValue (F (j + Q.length)) u ∧ Erlang.lists.«foldl/3» (D (n + 1))
+        (.function false "Elixir.Module.Types.Descr" "-map_split_key_line/5-fun-0-" 2 #[]) acc (Term.list Q) = .ok u ∧
+      ∀ o, FieldSem den u o ↔ FieldSem den acc o ∨ ∃ p ∈ Q, ∃ f b, p = .tuple #[f, b] ∧ FieldSem den f o := by
+  obtain ⟨u, ⟨hu, su⟩, run⟩ := foldl_rel_atB (m := n + 1) "Elixir.Module.Types.Descr" "-map_split_key_line/5-fun-0-" #[]
+    (fun pre a => FieldValue (F (j + pre.length)) a ∧ ∀ o, FieldSem den a o ↔ FieldSem den acc o ∨
+      ∃ p ∈ pre, ∃ f b, p = .tuple #[f, b] ∧ FieldSem den f o) Q
+    (fun pre x a ⟨rst, ex⟩ ⟨ha', sa⟩ => by
+      have mx : x ∈ Q := by rw [← ex]; simp
+      have len : pre.length + 1 + rst.length = Q.length := by rw [← ex]; simp; omega
+      obtain ⟨f, b, rfl, hf⟩ := hQ x mx
+      obtain ⟨t₁, o₁, rfl, h₁⟩ := hf
+      obtain ⟨t₂, o₂, rfl, h₂⟩ := ha'
+      obtain ⟨c, hc, rc, sc⟩ := field_opt_union_valU (den := den) hn rfl rfl
+        (lvl_le mono (Nat.zero_le (j + pre.length)) (inB h₁)) h₂ [] (ops (j + pre.length) (by omega))
+      refine ⟨.tuple #[c, boolAtom (o₁ || o₂)], ⟨⟨c, _, rfl, by simpa [Nat.add_assoc] using hc⟩, fun o => ?_⟩, ?_⟩
+      · rw [sc, sa]
+        constructor
+        · rintro (h | h | ⟨p, mp, h⟩)
+          · exact Or.inr ⟨_, by simp, _, b, rfl, h⟩
+          · exact Or.inl h
+          · exact Or.inr ⟨p, by simp [mp], h⟩
+        · rintro (h | ⟨p, mp, f', b', e, h⟩)
+          · exact Or.inr (Or.inl h)
+          · simp only [List.mem_append, List.mem_singleton] at mp
+            rcases mp with mp | rfl
+            · exact Or.inr (Or.inr ⟨p, mp, f', b', e, h⟩)
+            · simp only [Term.tuple.injEq] at e
+              obtain ⟨rfl, rfl, -⟩ := e
+              exact Or.inl h
+      · rw [Erlang.program.«Elixir.Module.Types.Descr:-map_split_key_line/5-fun-0-/2».pure]
+        simpa [Elixir.Module.Types.Descr.«-map_split_key_line/5-fun-0-/2»] using rc)
+    acc ⟨by simpa using ha, fun o => by simp⟩
+  exact ⟨u, hu, run, su⟩
+
+/-- The field a line with negations projects to, united with the accumulated one: the values at the key of its pair,
+outside the negated pairs; it climbs at most one level per pair the negated pairs may split the line into. -/
+theorem mproj_value {n : Nat} (hn : K + 4 ≤ n) (P : List Term) (hP : ∀ p ∈ P, MPairOk B p)
+    (hPr : ∀ p ∈ P, MRestLit B den p) {field acc : Term} {k : Int} {tag : Term} {l : List (Term × Term)}
+    (sl : FieldsV B l) (hr : MField B (.tuple #[.integer k, tag, fieldsTerm l]))
+    (sr : ∀ w, denMF B den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w)
+    (nr : ∃ w, MSem den tag l w) (hv : FieldValue B field) {j : Nat} (ha : FieldValue (F j) acc)
+    (hj : j + 2 ^ P.length ≤ M) :
+    ∃ full acc', Elixir.Module.Types.Descr.«field_opt_union/3» (D (n + 2)) field acc (.map []) = .ok full ∧
+      ((Term.compare (Term.fuel full acc) full acc = .eq ∧ acc' = acc) ∨
+        (Term.compare (Term.fuel full acc) full acc ≠ .eq ∧ ∃ s : Bool,
+          Elixir.Module.Types.Descr.«map_pair_projection_keeps_full_fst?/2» (D (n + 2)) (Term.list P)
+            (.tuple #[.integer k, tag, fieldsTerm l]) = .ok (boolAtom s) ∧
+          ((s = Bool.true ∧ acc' = full) ∨ (s = Bool.false ∧ ∃ Q,
+            Elixir.Module.Types.Descr.«map_remove_negative/3» (D (n + 2)) (Term.list P) field
+              (.tuple #[.integer k, tag, fieldsTerm l]) = .ok (Term.list Q) ∧
+            Erlang.lists.«foldl/3» (D (n + 2)) (.function false "Elixir.Module.Types.Descr" "-map_split_key_line/5-fun-0-" 2 #[])
+              acc (Term.list Q) = .ok acc')))) ∧
+      FieldValue (F (j + 2 ^ P.length)) acc' ∧
+      ∀ o, FieldSem den acc' o ↔ FieldSem den acc o ∨
+        ∃ w, FieldSem den field o ∧ denMF B den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ∧
+          ∀ p ∈ P, ¬MPairIn B den p o w := by
+  have one : 1 ≤ 2 ^ P.length := Nat.one_le_two_pow
+  have nr' : ∃ w, denMF B den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true :=
+    let ⟨w, hw⟩ := nr; ⟨w, (sr w).mpr hw⟩
+  have hv₀ := hv
+  have ha₀ := ha
+  obtain ⟨t₁, o₁, rfl, h₁⟩ := hv
+  obtain ⟨t₂, o₂, rfl, h₂⟩ := ha
+  obtain ⟨c, hc, rc, sc⟩ := field_opt_union_valU (den := den) (m := n + 2) (by omega) rfl rfl
+    (lvl_le mono (Nat.zero_le j) (inB h₁)) h₂ [] (ops j (by omega))
+  by_cases eq : Term.compare (Term.fuel (.tuple #[c, boolAtom (o₁ || o₂)]) (.tuple #[t₂, boolAtom o₂]))
+      (.tuple #[c, boolAtom (o₁ || o₂)]) (.tuple #[t₂, boolAtom o₂]) = .eq
+  · refine ⟨_, _, rc, Or.inl ⟨eq, rfl⟩, fv_lvl mono (by omega) ha₀, fun o => ⟨Or.inl, fun h => h.elim id fun ⟨w, hf, _⟩ => ?_⟩⟩
+    exact (@fieldSem_cmp F V den resp (j + 1) j _ _ _ _ hc h₂ eq o).mp ((sc o).mpr (Or.inl hf))
+  obtain ⟨s, rs, ss⟩ := mkeeps_full (den := den) ob mz (m := n + 2) (by omega) P hP hPr sl hr sr nr
+  cases s
+  · obtain ⟨Q, rQ, qQ, -, -, lQ, sQ⟩ := mproject_pairs ob mz hn P hP hv₀ hr nr'
+    obtain ⟨u, hu, ru, su⟩ := munion_fields mono inB ops (n := n + 1) (by omega) Q (fun p mp => by
+      obtain ⟨f, b, e, hf, -⟩ := qQ p mp
+      exact ⟨f, b, e, hf⟩) ha₀ (by omega)
+    refine ⟨_, u, rc, Or.inr ⟨eq, Bool.false, rs, Or.inr ⟨rfl, Q, rQ, ru⟩⟩, fv_lvl mono (by omega) hu, fun o => ?_⟩
+    rw [su]
+    refine or_congr Iff.rfl ⟨?_, ?_⟩
+    · rintro ⟨p, mp, f, b, rfl, hy⟩
+      obtain ⟨f', b', e, -, -, w, hw⟩ := qQ _ mp
+      simp only [Term.tuple.injEq] at e
+      obtain ⟨rfl, rfl, -⟩ := e
+      exact ⟨w, (sQ o w).mp ⟨_, mp, mpairIn_iff.mpr ⟨hy, hw⟩⟩⟩
+    · rintro ⟨w, h⟩
+      obtain ⟨p, mp, hp⟩ := (sQ o w).mpr h
+      obtain ⟨f, b, rfl, hy, -⟩ := hp
+      exact ⟨_, mp, f, b, rfl, hy⟩
+  · obtain ⟨w₀, hw₀, out⟩ := ss.mp rfl
+    refine ⟨_, _, rc, Or.inr ⟨eq, Bool.true, rs, Or.inl ⟨rfl, rfl⟩⟩, ⟨c, _, rfl, lvl_le mono (by omega) hc⟩, fun o => ?_⟩
+    rw [sc, or_comm]
+    refine or_congr Iff.rfl ⟨fun hy => ⟨w₀, hy, hw₀, fun p mp hp => ?_⟩, fun ⟨_, hy, _⟩ => hy⟩
+    obtain ⟨f, nb, rfl, -, hnb⟩ := hp
+    rw [out _ mp f nb rfl] at hnb
+    cases hnb
+
 /-- One step of `map_dnf_fetch_static/2`: the field accumulated so far, united with the values at the key of the maps
-of a non-empty line. -/
-theorem mline_step (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) (a : String) {L : Term} (hL : MLine E L)
-    (ne : ∃ w, InMLine den L w) {acc : Term} (ha : FieldValue E acc) :
+of a non-empty line, climbing at most `lineCost` levels. -/
+theorem mline_step {n : Nat} (hn : K + 4 ≤ n) (a : String) {L : Term} (hL : MLine B L)
+    (ne : ∃ w, InMLine den L w) {acc : Term} {j : Nat} (ha : FieldValue (F j) acc) (hj : j + lineCost L ≤ M) :
     ∃ acc', (D (n + 3)).pure (.function false "Elixir.Module.Types.Descr" "-map_dnf_fetch_static/2-fun-0-" 2 #[.atom a])
-        #[L, acc] = .ok acc' ∧ FieldValue E acc' ∧ ∀ o, FieldSem den acc' o ↔ FieldSem den acc o ∨ LongM den L a o := by
+        #[L, acc] = .ok acc' ∧ FieldValue (F (j + lineCost L)) acc' ∧
+      ∀ o, FieldSem den acc' o ↔ FieldSem den acc o ∨ LongM den L a o := by
   obtain ⟨tag, l, negs, rfl, g, sl, lits⟩ := hL
+  rw [lineCost_eq] at hj ⊢
   obtain ⟨w₀, hw₀⟩ := ne
   obtain ⟨hm₀, hn₀⟩ := inMLine_iff.mp hw₀
-  obtain ⟨k, run, ⟨f, b, ef', hf, hb⟩, rest, sem⟩ := pop_pair (den := den) ef.optBase g sl a
+  obtain ⟨k, run, ⟨f, b, ef', hf, hb⟩, rest, sem⟩ := pop_pair (den := den) ob g sl a
   simp only [Term.tuple.injEq] at ef'
   obtain ⟨rfl, rfl, -⟩ := ef'
-  have split₀ := (msem_at ef.optBase g l a w₀).mp hm₀
+  have split₀ := (msem_at ob g l a w₀).mp hm₀
   rw [Erlang.program.«Elixir.Module.Types.Descr:-map_dnf_fetch_static/2-fun-0-/2».pure]
   by_cases nn : negs = []
   · subst nn
     obtain ⟨t₁, o₁, e₁, h₁⟩ := hf
     obtain ⟨t₂, o₂, e₂, h₂⟩ := ha
-    obtain ⟨c, hc, rc, sc⟩ := field_opt_union_val (den := den) (oa := ef.optAt _) (m := n + 2) (by omega) e₁ e₂ h₁ h₂ []
-    refine ⟨.tuple #[c, boolAtom (o₁ || o₂)], ?_, ⟨c, _, rfl, hc⟩, fun o => ?_⟩
+    obtain ⟨c, hc, rc, sc⟩ := field_opt_union_valU (den := den) (m := n + 2) (by omega) e₁ e₂
+      (lvl_le mono (Nat.zero_le j) (inB h₁)) h₂ [] (ops j (by simp at hj; omega))
+    refine ⟨.tuple #[c, boolAtom (o₁ || o₂)], ?_, ⟨c, _, rfl, lvl_le mono (by simp) hc⟩, fun o => ?_⟩
     · simp [Elixir.Module.Types.Descr.«-map_dnf_fetch_static/2-fun-0-/3»,
         Elixir.Module.Types.Descr.«map_split_key_line/5», run, rc]
     · rw [sc, or_comm]
-      refine or_congr Iff.rfl ⟨fun ho => long_of_rest ef.optBase a g (P := []) (by simp) (fun w => by simp) ho split₀.2
+      refine or_congr Iff.rfl ⟨fun ho => long_of_rest ob a g (P := []) (by simp) (fun w => by simp) ho split₀.2
         (by simp), ?_⟩
       rintro ⟨w, hw, rfl⟩
-      exact ((msem_at ef.optBase g l a w).mp (inMLine_iff.mp hw).1).1
+      exact ((msem_at ob g l a w).mp (inMLine_iff.mp hw).1).1
   · have nnil : Term.list negs ≠ .nil := by cases negs <;> simp_all [Term.list]
-    obtain ⟨r, rr, ⟨rfl, N, mN, hN⟩ | ⟨P, rfl, hP, -, sP⟩⟩ := msplit_negs (den := den) ef.optBase a negs lits []
-    · refine ⟨acc, ?_, ha, fun o => ⟨fun h => Or.inl h, fun h => h.elim id fun ⟨w, hw, _⟩ =>
+    obtain ⟨r, rr, ⟨rfl, N, mN, hN⟩ | ⟨P, rfl, hP, lP, sP⟩⟩ := msplit_negs (den := den) ob a negs lits []
+    · refine ⟨acc, ?_, fv_lvl mono (Nat.le_add_right _ _) ha, fun o => ⟨fun h => Or.inl h, fun h => h.elim id fun ⟨w, hw, _⟩ =>
         absurd (hN w) ((inMLine_iff.mp hw).2 N mN)⟩⟩
       simp only [Elixir.Module.Types.Descr.«-map_dnf_fetch_static/2-fun-0-/3»]
       rw [Elixir.Module.Types.Descr.«map_split_key_line/5».eq_def]
@@ -795,14 +860,14 @@ theorem mline_step (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat
       · exact absurd ‹_› nnil
       · simp [run, Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr]
     simp only [List.append_nil] at rr
-    have restNe : ∃ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]) w = Bool.true :=
+    have restNe : ∃ w, denMF B den (.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]) w = Bool.true :=
       ⟨_, (rest _).mpr split₀.2⟩
-    have hPr : ∀ p ∈ P, MRestLit E den p := fun p mp => by
+    have hPr : ∀ p ∈ P, MRestLit B den p := fun p mp => by
       obtain ⟨-, f, k, ntag, nl, rfl, -, snl, -, rest⟩ := hP p mp
       exact ⟨f, k, ntag, nl, rfl, snl, rest⟩
-    obtain ⟨full, acc', rfull, hrun, hacc, sacc⟩ := mproj_value ef mz hn P (fun p mp => (hP p mp).1) hPr
-      (fieldsV_eraseKey (a := a) sl) hb rest ⟨_, split₀.2⟩ hf ha
-    refine ⟨acc', ?_, hacc, fun o => ?_⟩
+    obtain ⟨full, acc', rfull, hrun, hacc, sacc⟩ := mproj_value ob mz mono inB ops resp hn P (fun p mp => (hP p mp).1)
+      hPr (fieldsV_eraseKey (a := a) sl) hb rest ⟨_, split₀.2⟩ hf ha (j := j) (by rw [lP]; omega)
+    refine ⟨acc', ?_, fv_lvl mono (by rw [lP]; omega) hacc, fun o => ?_⟩
     · simp only [Elixir.Module.Types.Descr.«-map_dnf_fetch_static/2-fun-0-/3»]
       rw [Elixir.Module.Types.Descr.«map_split_key_line/5».eq_def]
       split
@@ -824,32 +889,28 @@ theorem mline_step (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat
           | cons p P => simp [run, Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr, rfull,
               Erlang.erlang.«==/2», ne, rk, rQ, rf, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
     · rw [sacc]
-      refine or_congr Iff.rfl ⟨fun ⟨w', hf', hr', out⟩ => long_of_rest ef.optBase a g hP sP hf' ((rest w').mp hr') out, ?_⟩
+      refine or_congr Iff.rfl ⟨fun ⟨w', hf', hr', out⟩ => long_of_rest ob a g hP sP hf' ((rest w').mp hr') out, ?_⟩
       rintro ⟨w, hw, rfl⟩
       obtain ⟨hmw, hnw⟩ := inMLine_iff.mp hw
-      obtain ⟨hfw, hrw⟩ := (msem_at ef.optBase g l a w).mp hmw
+      obtain ⟨hfw, hrw⟩ := (msem_at ob g l a w).mp hmw
       exact ⟨eraseK a w, hfw, (rest _).mpr hrw, fun p mp hp => by
         obtain ⟨N, mN, hN⟩ := (sP w).mpr ⟨p, mp, hp⟩
         exact hnw N mN hN⟩
 
-theorem none_field (ob : OptBase E V den K) : FieldValue E (.tuple #[.map [], .atom "false"]) ∧
-    ∀ o, ¬FieldSem den (.tuple #[.map [], .atom "false"]) o := by
-  refine ⟨⟨_, Bool.false, rfl, ob.none⟩, fun o h => ?_⟩
-  rw [show (Term.atom "false") = boolAtom Bool.false from rfl, fieldSem_mk] at h
-  rcases h with ⟨-, h⟩ | ⟨x, -, hx⟩
-  · cases h
-  · exact ob.den_none x hx
-
-/-- `map_dnf_fetch_static/2` unites the values at a key of the maps of non-empty lines. -/
-theorem mdnf_fetch (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) (a : String) (lines : List Term)
-    (hl : ∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w) :
-    ∃ F, Elixir.Module.Types.Descr.«map_dnf_fetch_static/2» (D (n + 3)) (Term.list lines) (.atom a) = .ok F ∧
-      FieldValue E F ∧ ∀ o, FieldSem den F o ↔ ∃ L ∈ lines, LongM den L a o := by
-  obtain ⟨F, ⟨hF, sF⟩, run⟩ := foldl_rel_at (m := n + 3) "Elixir.Module.Types.Descr" "-map_dnf_fetch_static/2-fun-0-"
-    #[.atom a] (fun pre acc => FieldValue E acc ∧ ∀ o, FieldSem den acc o ↔ ∃ L ∈ pre, LongM den L a o) lines
-    (fun pre L acc mL ⟨ha, sa⟩ => by
-      obtain ⟨acc', run, hacc, sacc⟩ := mline_step ef mz hn a (hl L mL).1 (hl L mL).2 ha
-      refine ⟨acc', ⟨hacc, fun o => ?_⟩, run⟩
+/-- `map_dnf_fetch_static/2` unites the values at a key of the maps of non-empty lines, climbing at most `fcost`
+levels. -/
+theorem mdnf_fetch {n : Nat} (hn : K + 4 ≤ n) (a : String) (lines : List Term)
+    (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) (hM : fcost lines ≤ M) :
+    ∃ Fv, Elixir.Module.Types.Descr.«map_dnf_fetch_static/2» (D (n + 3)) (Term.list lines) (.atom a) = .ok Fv ∧
+      FieldValue (F (fcost lines)) Fv ∧ ∀ o, FieldSem den Fv o ↔ ∃ L ∈ lines, LongM den L a o := by
+  obtain ⟨Fv, ⟨hF, sF⟩, run⟩ := foldl_rel_atB (m := n + 3) "Elixir.Module.Types.Descr" "-map_dnf_fetch_static/2-fun-0-"
+    #[.atom a] (fun pre acc => FieldValue (F (fcost pre)) acc ∧ ∀ o, FieldSem den acc o ↔ ∃ L ∈ pre, LongM den L a o) lines
+    (fun pre L acc ⟨rst, ex⟩ ⟨ha, sa⟩ => by
+      have mL : L ∈ lines := by rw [← ex]; simp
+      have cost : fcost pre + lineCost L + fcost rst = fcost lines := by
+        rw [← ex, fcost_append, fcost_cons]; omega
+      obtain ⟨acc', run, hacc, sacc⟩ := mline_step ob mz mono inB ops resp hn a (hl L mL).1 (hl L mL).2 ha (by omega)
+      refine ⟨acc', ⟨by rw [fcost_append, fcost_cons, show fcost [] = 0 from rfl, Nat.add_zero]; exact hacc, fun o => ?_⟩, run⟩
       rw [sacc, sa]
       simp only [List.mem_append, List.mem_singleton]
       constructor
@@ -859,8 +920,10 @@ theorem mdnf_fetch (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat
       · rintro ⟨L', mL' | rfl, h⟩
         · exact Or.inl ⟨L', mL', h⟩
         · exact Or.inr h)
-    _ ⟨(none_field ef.optBase).1, fun o => by simp [(none_field (den := den) ef.optBase).2 o]⟩
-  exact ⟨F, by simpa [Elixir.Module.Types.Descr.«map_dnf_fetch_static/2»] using run, hF, sF⟩
+    _ ⟨(let ⟨t, o, e, ht⟩ := (none_field (den := den) ob).1; ⟨t, o, e, inB ht⟩ : FieldValue (F 0) _), fun o => by simp [(none_field (den := den) ob).2 o]⟩
+  exact ⟨Fv, by simpa [Elixir.Module.Types.Descr.«map_dnf_fetch_static/2»] using run, hF, sF⟩
+
+end
 
 theorem mfield_three {x a b c : Term} (fx : MField E x) (h : x = .tuple ⟨[a, b, c]⟩) :
     ∃ (k : Int) (tag : Term) (l : List (Term × Term)), x = .tuple #[.integer k, tag, fieldsTerm l] ∧ TagV E tag ∧

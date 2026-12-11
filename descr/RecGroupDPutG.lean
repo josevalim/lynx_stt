@@ -1,8 +1,8 @@
 module
 
 public import Erlang.program
-public import RecGroupDPutB
-public import RecGroupDPutP
+public import RecGroupKeyGrad
+public import RecGroupMapPut
 
 @[expose] public section
 
@@ -11,7 +11,7 @@ open Lynx Lynx.Term BddProofs
 
 /-! `map_put/3` at any static key type on the static map types of a recursive group: the DNF of the map field of the
 input is split into lines over the element types of the input, the puts of `map_update_static_dnf/6` run on the
-lines over the leveled classes (`RecGroupDPutB`, `RecGroupDPutW`, `RecGroupDPutP`), and the result is a map type over
+lines over the leveled classes (`MapPutDomain`), and the result is a map type over
 the semantic class above the levels. -/
 
 section

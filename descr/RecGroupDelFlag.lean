@@ -553,7 +553,7 @@ theorem dg_del_key_sem {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
       FieldValue (F (fcost lines)) Fo ∧ (bd = Bool.false → ba = []) ∧
       (bd = Bool.true → (∀ b ∈ ba, MField Ty b) ∧
         ∀ w, (∃ b ∈ ba, denMF Ty den b w = Bool.true) ↔ DelAt (fun u => ∃ L ∈ lines, InMLine den L u) md a w) := by
-  obtain ⟨Fo, rF, hF, -⟩ := mdnf_fetchL ob mz mono inB (fun i hi => ops [] i hi) resp hn a lines hl (by omega)
+  obtain ⟨Fo, rF, hF, -⟩ := mdnf_fetch ob mz mono inB (fun i hi => ops [] i hi) resp hn a lines hl (by omega)
   cases bd
   · exact ⟨[], Fo, by simp [Elixir.Module.Types.Descr.«map_update_named_key/5», boolAtom, Lynx.Term.isMember,
       Term.list, rF], hF, fun _ => rfl, fun h => (by cases h)⟩
@@ -906,7 +906,7 @@ theorem dg_any_named_sem {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
   · simp only [Elixir.Module.Types.Descr.«map_update_any_named_key?/2»]
     refine any_list _ _ _ _ res _ fun x mx => ?_
     obtain ⟨a, -, rfl⟩ := List.mem_map.mp mx
-    obtain ⟨Fo, rF, hF, sF⟩ := mdnf_fetchL ob mz mono inB (fun i hi => ops [] i hi) resp hn a lines hl hc
+    obtain ⟨Fo, rF, hF, sF⟩ := mdnf_fetch ob mz mono inB (fun i hi => ops [] i hi) resp hn a lines hl hc
     obtain ⟨ty, o, rfl, hty⟩ := hF
     obtain ⟨b, rb, sb⟩ := obT.empty1 (m := n + 3) (by omega) (sub hty)
     have e : res (.atom a) = !b := by

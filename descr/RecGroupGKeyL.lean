@@ -1212,7 +1212,7 @@ theorem negreq_finGK {v : Term} (hv : B v) (lines : List Term) (hl : ∀ L ∈ l
     (fun S i hi => (ops S i hi).toU) cv hv lines hl (by omega) A oc.toList Bool.true
   have lo : (bs ++ oc.toList).length ≤ A.length + 1 := by
     cases oc <;> simp <;> omega
-  obtain ⟨r, rr, fr, -, sr⟩ := munion_allLU obT mono sub (fun S i hi => (ops S i hi).toU) (ok := fun _ => True)
+  obtain ⟨r, rr, fr, -, sr⟩ := munion_all obT mono sub (fun S i hi => (ops S i hi).toU) (ok := fun _ => True)
     mergeOk_true (A.length + 1) (j + fcost lines) (bs ++ oc.toList) lo (by omega)
     (fun b mb => by
       have fb : MField (F (j + fcost lines)) b := by
@@ -1331,7 +1331,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
   have runs := fun n => named_keys_skip (n + 5) lines (ks.map Term.atom) (v := v)
   -- The puts at the required atoms after the box, with map field `oc`, from its maps.
   have finish : ∀ (j : Nat) (oc : Option Term) (S : MW V → Prop), j ≤ negLvl lines →
-      (∃ R₀, MapsDL (F j) Ty den R₀ S ∧ mapLookup R₀ (.atom "map") = oc) →
+      (∃ R₀, MapsD (F j) Ty den R₀ S ∧ mapLookup R₀ (.atom "map") = oc) →
       (∀ w, S w ↔ NegSem den (fun u => ∃ L ∈ lines, InMLine den L u) (setStrs N) ds v w) →
       (∀ n, K + 4 ≤ n → ∀ (Y : Term) (bs : List Term) (r : Term),
         Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (n + 6))
@@ -1362,7 +1362,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
       AK Ks subKs aK hL (by unfold negLvl at hM'; omega)
     have bridge : ∀ w, (BoxSynD den lines ks NK Ks v w ∧ w ≠ wNone) ↔
         NegSem den (fun u => ∃ L ∈ lines, InMLine den L u) (setStrs N) ds v w := fun w => by
-      rw [boxSynD_iffO ob lines hl hne v (setStrs N) ks AK NK Ks aK hks' hAK akNK lnNK orNK lnKS' w]
+      rw [boxSynD_iff ob lines hl hne v (setStrs N) ks AK NK Ks aK hks' hAK akNK lnNK orNK lnKS' w]
       have eq : (fun d => d ∈ Ks) = (fun d => Term.atom d ∈ ds) := funext fun d => propext (mKs d)
       simp only [NegSem, full, true_and, not_true_eq_false, false_and, or_false, eq]
     refine finish _ oR _ (by unfold negLvl; omega)
@@ -1375,7 +1375,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
       simp [hL', rR, Erlang.erlang.«element/2»]
       cases oR with
       | none =>
-        obtain rfl := mapsDL_nonePK MM lU
+        obtain rfl := mapsD_nonePK MM lU
         simp only [Option.toList, List.append_nil] at rbs rr
         simp [Term.list] at rbs rr ⊢
         simp [rbs, runs, rr]
@@ -1402,11 +1402,11 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
     have mWs : ∀ s, s ∈ Ws ↔ s ∈ Ks ∧ s ≠ "atom" := fun s => by simp [Ws]
     obtain ⟨NK, res, rres, akNK, lnNK, orNK, hres⟩ := box_runDPK ob mz obT mono sub fT fN ops inB lines bdd hl hne hv sv
       vne ks AK ["atom"] (by simp [domainKinds]) (by simp) (by simp) (by unfold negLvl at hM'; omega)
-    obtain ⟨R₁, rfl, m₁⟩ := mapsD_boxL hres
+    obtain ⟨R₁, rfl, m₁⟩ := mapsD_box hres
     -- The box at atoms is the box updating no other kind.
     have semBox : ∀ w, (BoxSynD den lines ks NK ["atom"] v w ∧ ¬UnsetSemD den ks AK ["atom"] v w) ↔
         BoxP den (fun u => ∃ L ∈ lines, InMLine den L u) (setStrs N) (fun _ => False) v w := fun w => by
-      rw [boxSynD_iffO ob lines hl hne v (setStrs N) ks AK NK ["atom"] (by simp) hks' hAK akNK lnNK orNK lnKS' w,
+      rw [boxSynD_iff ob lines hl hne v (setStrs N) ks AK NK ["atom"] (by simp) hks' hAK akNK lnNK orNK lnKS' w,
         unsetSemD_iff den v (setStrs N) ks AK ["atom"] (by simp) hks' hAK w]
       have nk : ∀ k : Fin 11, (domKind k ∈ ["atom"]) ↔ False := fun k => by simp [domKind_ne_atom k]
       simp only [BoxP, BoxD, UnsetD, nk]
@@ -1434,7 +1434,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
         generalize hoc : mapLookup R₁ (.atom "map") = oc at rbs rr
         cases oc with
         | none =>
-          obtain rfl := mapsDL_nonePK m₁ hoc
+          obtain rfl := mapsD_nonePK m₁ hoc
           simp only [Option.toList, List.append_nil] at rbs rr
           simp [Term.list] at rbs rr ⊢
           simp [rbs, runs, rr]
@@ -1478,7 +1478,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
       have bridge : ∀ w, ((BoxSynD den lines ks NK ["atom"] v w ∧ ¬UnsetSemD den ks AK ["atom"] v w) ∨
           ((∃ L ∈ lines, WLine den L Ws v w) ∧ w ≠ wNone)) ↔
           NegSem den (fun u => ∃ L ∈ lines, InMLine den L u) (setStrs N) ds v w := fun w => by
-        rw [semBox w, wlines_domcW obT (fun h => sub (inB h)) (fun L mL => (hl L mL).1) hA' hD' w]
+        rw [semBox w, wlines_domc obT (fun h => sub (inB h)) (fun L mL => (hl L mL).1) hA' hD' w]
         simp only [NegSem, full, false_and, false_or, not_false_eq_true, true_and, someK]
         constructor
         · rintro (h | h)
@@ -1490,7 +1490,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
       have atN : ∀ n, K + 4 ≤ n → ∃ R₂ U, Elixir.Module.Types.Descr.«map_update_widen/3» (D (n + 6))
           (Term.list lines) (Term.list (Ws.map Term.atom)) (forceOp v) = .ok (.map R₂) ∧
           Elixir.Module.Types.Descr.«opt_union/2» (D (n + 6)) (.map R₁) (.map R₂) = .ok (.map U) ∧
-          MapsDL (F (boxLvl lines + mapClimb 1 1 + wlev lines + 1)) Ty den U
+          MapsD (F (boxLvl lines + mapClimb 1 1 + wlev lines + 1)) Ty den U
             (fun w => (BoxSynD den lines ks NK ["atom"] v w ∧ ¬UnsetSemD den ks AK ["atom"] v w) ∨
               ((∃ L ∈ lines, WLine den L Ws v w) ∧ w ≠ wNone)) ∧ mapLookup U (.atom "map") = oU := by
         intro n hn
@@ -1516,7 +1516,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
         simp [wsCmp, rW, rU]
         cases oU with
         | none =>
-          obtain rfl := mapsDL_nonePK MM lU
+          obtain rfl := mapsD_nonePK MM lU
           simp only [Option.toList, List.append_nil] at rbs rr
           simp [Term.list] at rbs rr ⊢
           simp [rbs, runs, rr]
@@ -1604,11 +1604,11 @@ theorem negreq_static_dnf_emptyGK (bdd : Term) (lines : List Term)
   have lenK : Erlang.erlang.«length/1» (Term.list (Ks.map Term.atom)) = .ok (.integer (Ks.length : Int)) := by
     simpa using length_list (Ks.map Term.atom)
   have runs := fun n => named_keys_skip (n + 5) lines (ks.map Term.atom) (v := v)
-  have box := fun n (hn : K + 4 ≤ n) Ds hD => box_run_emptyL ob mz obT mono sub fT fN ops inB (n := n + 2) (by omega)
+  have box := fun n (hn : K + 4 ≤ n) Ds hD => box_run_empty ob mz obT mono sub fT fN ops inB (n := n + 2) (by omega)
     lines bdd hl hv nv ks AK Ds hD (by unfold negLvl at hM'; omega)
   -- The puts at the required atoms after the box, with map field `oc`, from its maps.
   have finish : ∀ (j : Nat) (oc : Option Term), j ≤ negLvl lines →
-      (∃ R₀, MapsDL (F j) Ty den R₀ (fun _ => False) ∧ mapLookup R₀ (.atom "map") = oc) →
+      (∃ R₀, MapsD (F j) Ty den R₀ (fun _ => False) ∧ mapLookup R₀ (.atom "map") = oc) →
       (∀ n, K + 4 ≤ n → ∀ (Y : Term) (bs : List Term) (r : Term),
         Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (n + 6))
           (.tuple #[.map [], Term.list oc.toList, .nil, .atom "true"]) (Term.list lines)
@@ -1634,8 +1634,8 @@ theorem negreq_static_dnf_emptyGK (bdd : Term) (lines : List Term)
       rcases (sr w).mp h with ⟨a, -, ⟨x, -, hx⟩, -⟩ | f
       · exact nv ⟨x, hx⟩
       · exact f
-  have none₀ : ∃ R₀, MapsDL (F 0) Ty den R₀ (fun _ => False) ∧ mapLookup R₀ (.atom "map") = none :=
-    ⟨[], mapsDL_nil (S := fun _ => False) fun _ h => h, rfl⟩
+  have none₀ : ∃ R₀, MapsD (F 0) Ty den R₀ (fun _ => False) ∧ mapLookup R₀ (.atom "map") = none :=
+    ⟨[], mapsD_nil (S := fun _ => False) fun _ h => h, rfl⟩
   by_cases full : FullDs ds
   · have hL' : ((Ks.length : Int) = 12) := by have := lenKs.mpr full; omega
     refine finish 0 none (Nat.zero_le _) none₀ (fun n hn Y bs r rbs rr hY₁ hY₂ => ?_)
@@ -1687,10 +1687,10 @@ theorem negreq_static_dnf_emptyGK (bdd : Term) (lines : List Term)
       have atN : ∀ n, K + 4 ≤ n → ∃ R₂ U, Elixir.Module.Types.Descr.«map_update_widen/3» (D (n + 6))
           (Term.list lines) (Term.list (Ws.map Term.atom)) (forceOp v) = .ok (.map R₂) ∧
           Elixir.Module.Types.Descr.«opt_union/2» (D (n + 6)) (.map []) (.map R₂) = .ok (.map U) ∧
-          MapsDL (F (wlev lines + 1)) Ty den U (fun w => False ∨ False) ∧ mapLookup U (.atom "map") = oU := by
+          MapsD (F (wlev lines + 1)) Ty den U (fun w => False ∨ False) ∧ mapLookup U (.atom "map") = oU := by
         intro n hn
         obtain ⟨R₂, rW, m₂, l₂⟩ := hW (n + 1) (by omega)
-        obtain ⟨U, rU, MM, lU⟩ := hU (n + 5) (by omega) (mapsDL_nil (S := fun _ => False) fun _ h => h) m₂
+        obtain ⟨U, rU, MM, lU⟩ := hU (n + 5) (by omega) (mapsD_nil (S := fun _ => False) fun _ h => h) m₂
           (by simp [mapLookup]) l₂
         exact ⟨R₂, U, rW, rU, MM, lU⟩
       have wsCmp : Term.compare ((Term.list (Ws.map Term.atom)).fuel .nil) (Term.list (Ws.map Term.atom)) .nil ≠ .eq := by
@@ -1715,7 +1715,7 @@ theorem negreq_static_dnf_emptyGK (bdd : Term) (lines : List Term)
       simp [wsCmp, rW, rU]
       cases oU with
       | none =>
-        obtain rfl := mapsDL_nonePK MM lU
+        obtain rfl := mapsD_nonePK MM lU
         simp only [Option.toList, List.append_nil] at rbs rr
         simp [Term.list] at rbs rr ⊢
         simp [rbs, runs, rr]

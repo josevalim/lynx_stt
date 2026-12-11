@@ -120,7 +120,7 @@ theorem g_static_shGU {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.a
       obtain ⟨res, run, hres⟩ := dput_update_staticL ob' esem jops jsem (Ty := Ty)
         (P := fun Ms w => PutSem (TDen Nd Ty) Ms (rk.map Term.atom) neg (Ds.map Term.atom) v w) hNa (n := k + 4)
         (by omega) (v := v) hb fb
-        (fun lines hl hne hc hneg => dnf_putL ob' mz obT' mono sub fT fN opsA inB subcB cv (n := k + 4) (by omega) b
+        (fun lines hl hne hc hneg => dnf_put ob' mz obT' mono sub fT fN opsA inB subcB cv (n := k + 4) (by omega) b
           lines hl hne hv sv' ok nr' hneg
           (Nat.le_trans (dputLvl_le (fun Ln mL => (hl Ln mL).1) hc _) (by simpa using hMb)))
       rcases hres with ⟨rfl, emp⟩ | ⟨Y, f, rfl, ⟨w₀, hw₀⟩, -, hY⟩

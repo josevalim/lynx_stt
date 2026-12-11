@@ -67,41 +67,6 @@ theorem group_fold_setup {node : Term} (cn : Canonical node) (rn : «recursive_n
 
 /-! Folds whose steps know the elements still to fold. -/
 
-theorem foldl1_rel_atB {m : Nat} (f : Term) (R : List Term → Term → Prop) (l : List Term)
-    (step : ∀ pre x a, (∃ rest, pre ++ x :: rest = l) → R pre a → ∃ a', R (pre ++ [x]) a' ∧
-      (D m).pure f #[x, a] = .ok a') :
-    ∀ (rest pre : List Term) acc, pre ++ rest = l → R pre acc →
-      ∃ r, R (pre ++ rest) r ∧ Erlang.lists.«foldl_1/3» (D m) f acc (Term.list rest) = .ok r := by
-  intro rest
-  induction rest with
-  | nil => intro pre acc _ h; exact ⟨acc, by simpa using h, by simp [Erlang.lists.«foldl_1/3»]⟩
-  | cons x xs ih =>
-    intro pre acc e h
-    obtain ⟨a', h', run⟩ := step pre x acc ⟨xs, e⟩ h
-    obtain ⟨r, hr, rest⟩ := ih (pre ++ [x]) a' (by simpa using e) h'
-    refine ⟨r, by simpa using hr, ?_⟩
-    rw [Erlang.lists.«foldl_1/3».eq_def]
-    simp only at rest ⊢
-    simp only [run, Lynx.Except.ok_bind]
-    exact rest
-
-/-- Folds at a call depth whose steps keep a relation between the elements folded so far and the accumulator, knowing
-the elements still to fold. -/
-theorem foldl_rel_atB {m : Nat} (mo nm : String) (caps : Array Term) (R : List Term → Term → Prop) (l : List Term)
-    (step : ∀ pre x a, (∃ rest, pre ++ x :: rest = l) → R pre a → ∃ a', R (pre ++ [x]) a' ∧
-      (D m).pure (.function false mo nm 2 caps) #[x, a] = .ok a') (acc : Term) (h : R [] acc) :
-    ∃ r, R l r ∧ Erlang.lists.«foldl/3» (D m) (.function false mo nm 2 caps) acc (Term.list l) = .ok r := by
-  obtain ⟨r, hr, run⟩ := foldl1_rel_atB (.function false mo nm 2 caps) R l step l [] acc (by simp) h
-  refine ⟨r, by simpa using hr, ?_⟩
-  cases l with
-  | nil =>
-    have e : acc = r := by simpa [Term.list, Erlang.lists.«foldl_1/3», pure, Except.pure] using run
-    subst e
-    simp [Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2»]
-  | cons x xs =>
-    rw [Erlang.lists.«foldl_1/3».eq_def] at run
-    simpa [Erlang.lists.«foldl/3», Lynx.Except.guard, Erlang.erlang.«is_function/2», Term.list] using run
-
 /-- The number of elements of a literal without negations. -/
 def pieceLen : Term → Nat
   | .tuple ⟨[_, l]⟩ => tlen l
@@ -124,13 +89,6 @@ theorem vcost_single (p : Term) : vcost [p] = pieceLen p + 1 := by
 section
 variable {F : Nat → Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Nat}
   (mono : ∀ {i a}, F i a → F (i + 1) a)
-
-include mono in
-theorem lvl_le {i j : Nat} {a : Term} (le : i ≤ j) (h : F i a) : F j a := by
-  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le le
-  induction k with
-  | zero => exact h
-  | succ k ih => exact mono (ih (by omega))
 
 variable (ops : ∀ i, i < M → OptUAt (F i) (F i) (F (i + 1)) V den K [])
 include mono ops
@@ -1221,12 +1179,6 @@ theorem leaf_fetchO (ef : OptBase E V den K) {tag : String} (g : tag = "open" �
 end
 
 /-! The projections of tuple lines at an index, with optimized operations climbing leveled classes. -/
-
-/-- The levels `tuple_bdd_fetch_lines/3` climbs on lines. -/
-def fcost (lines : List Term) : Nat := (lines.map lineCost).sum
-
-theorem fcost_cons (L : Term) (lines : List Term) : fcost (L :: lines) = lineCost L + fcost lines := by
-  simp [fcost]
 
 /-- Lists of pairs whose element types are of a class and whose tuple types are not empty. -/
 def QOkL {V : Type} (Fe B : Term → Prop) (den : Term → V → Prop) (Q : List Term) : Prop :=
