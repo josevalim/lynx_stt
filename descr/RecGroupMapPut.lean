@@ -631,7 +631,7 @@ theorem group_put_setup {node : Term} (cn : Canonical node) (rn : «recursive_no
       TD (FA (groupNodes k S A v) L N d) (groupNodes k S A v) L N (d + 1 + C + 1) x :=
     fun h => td_monoNA (Nat.le_succ _) h
   have ob := fo.base sp.gc (fun h => h) (fun h => td_monoNA (by omega) h) sp.tyT
-  refine ⟨K, Kp, Kl, _, _, _, _, F, sp, sp', up, fun hx w => gdw_transferFA sp.gc sp'.gc up hx w,
+  refine ⟨K, Kp, Kl, _, _, _, _, F, sp, sp', up, fun hx w => gdw_transferA sp.gc sp'.gc up hx w,
     fun h => Or.inr h, mono, fT, fN, inF, sub, fun S' i hi => ?_, fun hx w => (tda_liftFA G.g G.no sp.gc hx).2 w, ob⟩
   obtain ⟨od, oi, ou⟩ := ops S' i hi
   exact OptAt.mk3 ou oi od

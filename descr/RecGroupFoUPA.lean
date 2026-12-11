@@ -226,11 +226,11 @@ theorem g_static_kr_exactUP {X : List (Term × Term)} {b : Term} (hb : mapLookup
       (f₁ := .atom "true") (f₂ := .atom "true") hNa (n := k + 4) (by omega) hb fb (fun lines hl hne hc inB' hneg => by
         have sbd : ∀ w, denMF Ty (TDen Nd Ty) b w = Bool.true ↔ ∃ L ∈ lines, InMLine (TDen Nd Ty) L w :=
           fun w => by rw [← cv fb w]; exact inB' w
-        obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_krUK ob' mz obT' mono sub fT fN opsA inB cv subcB
+        obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_krBW ob' mz obT' mono sub fT fN opsA inB cv subcB
           (n := k + 4) (by omega) hv sv' vne keep b fb lines hl hne sbd ok nr hneg (fun kk h0 hR =>
             Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans (by
               rw [kkR kk h0 hR]; unfold updBoundBW; omega) (hMk R₀ rR₀)))
-        exact ⟨T, Y, er, f, run, hY.congrUO fun w =>
+        exact ⟨T, Y, er, f, run, hY.congr fun w =>
           ⟨fun hw => ⟨rk, Ds, Dm, neg, ok, nr, fun κ h => h, mDm, hw⟩, back mDm w⟩⟩)
   have hst : ∃ res, Elixir.Module.Types.Descr.«map_update_static/5» (D (k + 10)) (.map X)
       (splitT (rk.map Term.atom) neg (Ds.map Term.atom)) (keepOp v keep) (.atom "true") (boolAtom st) = .ok res ∧

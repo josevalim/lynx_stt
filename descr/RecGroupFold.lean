@@ -60,7 +60,7 @@ theorem group_fold_setup {node : Term} (cn : Canonical node) (rn : «recursive_n
   have up : ∀ {x}, TD (FA (groupNodes k S A v) L N d) (groupNodes k S A v) L N (d + 1 + C) x →
       TD (FA (groupNodes k S A v) L N d) (groupNodes k S A v) L N (d + 1 + C + 1) x :=
     fun h => td_monoNA (Nat.le_succ _) h
-  refine ⟨K, Kp, Kl, _, _, _, F, sp, sp', up, fun hx w => gdw_transferFA sp.gc sp'.gc up hx w,
+  refine ⟨K, Kp, Kl, _, _, _, F, sp, sp', up, fun hx w => gdw_transferA sp.gc sp'.gc up hx w,
     fun h => Or.inr h, mono, fT, fN, inF, sub, fun i hi => ?_, fun hx w => (tda_liftFA G.g G.no sp.gc hx).2 w⟩
   obtain ⟨od, oi, ou⟩ := ops [] i hi
   exact OptAt.mk3 ou oi od

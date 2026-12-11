@@ -148,7 +148,7 @@ theorem g_static_shGU {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.a
                 refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
                 rw [kkR kk h0 hR]; unfold updBoundBW; omega)
             refine ⟨T, Y, er, f, run, ?_⟩
-            rcases hY with ⟨rfl, -⟩ | ⟨r', rfl, fr, -⟩
+            rcases hY.toMapsY sub with ⟨rfl, -⟩ | ⟨r', rfl, fr, -⟩
             · exact Or.inl rfl
             · exact Or.inr ⟨r', rfl, fr⟩)
       refine ⟨res', rs', ?_⟩
@@ -166,7 +166,7 @@ theorem g_static_shGU {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.a
                 refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
                 rw [kkR kk h0 hR]; unfold updBoundBW; omega)
             refine ⟨T, Y, er, f, run, ?_⟩
-            rcases hY with ⟨rfl, -⟩ | ⟨r', rfl, fr, -⟩
+            rcases hY.toMapsY sub with ⟨rfl, -⟩ | ⟨r', rfl, fr, -⟩
             · exact Or.inl rfl
             · exact Or.inr ⟨r', rfl, fr⟩)
       simp only [boolAtom, ↓reduceIte] at rs'

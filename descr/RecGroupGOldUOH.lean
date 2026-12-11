@@ -13,11 +13,7 @@ open Lynx Lynx.Term BddProofs
 `g_type_del_exactUO`): the run exists, and the maps of the result are exactly those of the static splits the split
 selects, with its map field at a level. -/
 
-theorem MapsYL.congrUO {V : Type} {E Ty : Term → Prop} {den : Term → V → Prop} {Y : Term} {S S' : MW V → Prop}
-    (h : MapsYL E Ty den Y S) (hS : ∀ w, S w ↔ S' w) : MapsYL E Ty den Y S' := by
-  rcases h with ⟨e, n⟩ | ⟨r, e, fr, sr⟩
-  · exact Or.inl ⟨e, fun w hw => n w ((hS w).mpr hw)⟩
-  · exact Or.inr ⟨r, e, fr, fun w => (sr w).trans (hS w)⟩
+-- Old names still used by `RecGroupDelExPRD`; drop these once it uses the new ones.
 
 section
 variable {Nd L : List Term} {N n K₀ : Nat} (pl : GPkgL Nd L N n K₀)
@@ -119,17 +115,17 @@ theorem g_static_del_exactUO {X : List (Term × Term)} {b : Term} (hb : mapLooku
         rcases ok.hneg with rfl | ⟨N', rfl⟩
         · have hna : "atom" ∉ Ds := fun mm => by
             obtain ⟨N', e⟩ := ok.hatom.mp (List.mem_map_of_mem mm); cases e
-          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_nil_delUK ob' mz obT' mono sub fT fN opsA inB cv subcB
+          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_nil_delBW ob' mz obT' mono sub fT fN opsA inB cv subcB
             (n := k + 4) (by omega) hmd st b lines hl hne rk Ds hDs hna (by
               refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
               rw [kkR 0 (fun _ => rfl) (fun N' e => by cases e)]; unfold updBoundBW; omega)
-          refine ⟨T, Y, er, f, run, hY.congrUO fun w => ⟨fun hw => ?_, back mDm w⟩⟩
+          refine ⟨T, Y, er, f, run, hY.congr fun w => ⟨fun hw => ?_, back mDm w⟩⟩
           exact ⟨rk, Ds, Dm, .atom "nil", ok, fun N' e => (by cases e), fun κ h => h, mDm, hw⟩
         · obtain rfl := nr N' rfl
           obtain ⟨-, ks, hR, hks, lnKS⟩ := hneg N' rfl
           have hat : "atom" ∈ Ds := by
             obtain ⟨s, ms, e⟩ := List.mem_map.mp (ok.hatom.mpr ⟨N', rfl⟩); cases e; exact ms
-          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_negreq_delUK ob' mz obT' mono sub fT fN opsA inB cv subcB
+          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_negreq_delBW ob' mz obT' mono sub fT fN opsA inB cv subcB
             (n := k + 4) (by omega) hmd st b fb lines hl hne sbd N' (hNa N' rfl) ks hR hks lnKS [] (by simp) Ds hDs
             hat (by
               refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
@@ -137,7 +133,7 @@ theorem g_static_del_exactUO {X : List (Term × Term)} {b : Term} (hb : mapLooku
                 cases e
                 have := list_inj (Except.ok.inj (hR'.symm.trans hR))
                 rw [this]; simp)]; unfold updBoundBW; omega)
-          refine ⟨T, Y, er, f, run, hY.congrUO fun w => ⟨fun hw => ?_, fun hw => Or.inl (back mDm w hw)⟩⟩
+          refine ⟨T, Y, er, f, run, hY.congr fun w => ⟨fun hw => ?_, fun hw => Or.inl (back mDm w hw)⟩⟩
           rcases hw with hw | ⟨a, ma, -⟩
           · exact ⟨[], Ds, Dm, .map N', ok, fun _ _ => rfl, fun κ h => h, mDm, hw⟩
           · simp at ma)
@@ -1121,7 +1117,7 @@ theorem group_put_setupUO {node : Term} (cn : Canonical node) (rn : «recursive_
       TD (FA (groupNodes k S A v) L N d) (groupNodes k S A v) L N (d + 1 + C + 1) x :=
     fun h => td_monoNA (Nat.le_succ _) h
   have ob := fo.base sp.gc (fun h => h) (fun h => td_monoNA (by omega) h) sp.tyT
-  refine ⟨K, Kp, Kl, _, _, _, _, F, sp, sp', up, fun hx w => gdw_transferFA sp.gc sp'.gc up hx w,
+  refine ⟨K, Kp, Kl, _, _, _, _, F, sp, sp', up, fun hx w => gdw_transferA sp.gc sp'.gc up hx w,
     fun h => Or.inr h, mono, fT, fN, inF, sub, cg, fun S' i hi => ?_, fun hx w => (tda_liftFA G.g G.no sp.gc hx).2 w,
     ob⟩
   obtain ⟨od, oi, ou⟩ := ops S' i hi

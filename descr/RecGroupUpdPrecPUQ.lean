@@ -127,7 +127,7 @@ theorem g_static_gs_krPU {X : List (Term × Term)} {b : Term} (hb : mapLookup X 
           have okN : SplitOk ((rk ++ Os).map Term.atom) (.atom "nil") ((Ds ++ Do).map Term.atom) :=
             ⟨fun r mr => by obtain ⟨s, -, rfl⟩ := List.mem_map.mp mr; exact ⟨s, rfl⟩, Or.inl rfl, gs.ok.hds,
               gs.ok.hatom⟩
-          obtain ⟨T, Y, er, f, run, -⟩ := upd_dnf_krUK ob' mz obT' mono sub fT fN opsA inB cv subcB
+          obtain ⟨T, Y, er, f, run, -⟩ := upd_dnf_krBW ob' mz obT' mono sub fT fN opsA inB cv subcB
             (n := k + 4) (by omega) (tda_mono (Nat.le_refl _) hv) (sv.imp id fun ⟨Z, e, _⟩ => ⟨Z, e⟩) vne' keep b fb
             lines hl hne sbd okN (fun N' e => by cases e) (fun N' e => by cases e) (by
               intro kk h0 _
@@ -142,7 +142,7 @@ theorem g_static_gs_krPU {X : List (Term × Term)} {b : Term} (hb : mapLookup X 
           have hat : "atom" ∈ Ds ++ Do := by
             obtain ⟨s, ms, e⟩ := List.mem_map.mp (gs.ok.hatom.mpr ⟨N', rfl⟩); cases e; exact ms
           obtain ⟨-, ks', hR', hks', lnKS⟩ := hneg N' rfl
-          obtain ⟨T, Y, er, f, run, -⟩ := upd_dnf_negreqUK ob' mz obT' mono sub fT fN opsA inB cv subcB
+          obtain ⟨T, Y, er, f, run, -⟩ := upd_dnf_negreqBW ob' mz obT' mono sub fT fN opsA inB cv subcB
             (n := k + 4) (by omega) (tda_mono (Nat.le_refl _) hv) (sv.imp id fun ⟨Z, e, _⟩ => ⟨Z, e⟩) vne' keep b fb
             lines hl hne sbd N' (gs.na N' rfl) ks' hR' hks' lnKS rk (gs.rk N' rfl)
             (Ds ++ Do) hDs hat (by
@@ -277,7 +277,7 @@ theorem g_static_krsPU {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
             obtain ⟨s', ms', e⟩ := ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
           have hna : "atom" ∉ Ds := fun mm => by
             obtain ⟨N', e⟩ := ok.hatom.mp (List.mem_map_of_mem mm); cases e
-          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_nilUK ob' mz obT' mono sub fT fN opsA inB cv subcB
+          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_nilBW ob' mz obT' mono sub fT fN opsA inB cv subcB
             (n := k + 4) (by omega) hv sv' vne keep b lines hl hne A Ds hDs hna (by
               refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
               rw [kkR 0 (fun _ => rfl) (fun N' e => by cases e)]; unfold updBoundBW; omega)
@@ -285,7 +285,7 @@ theorem g_static_krsPU {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
             rcases hp with ⟨-, h⟩ | ⟨N', e, -⟩
             · exact h
             · cases e
-          refine ⟨T, Y, er, f, run, MapsYL.congrUO hY fun w => ⟨fun h => ⟨Dm, mDm, Or.inl h⟩, ?_⟩⟩
+          refine ⟨T, Y, er, f, run, MapsYL.congr hY fun w => ⟨fun h => ⟨Dm, mDm, Or.inl h⟩, ?_⟩⟩
           rintro ⟨Dm', mDm', h | ⟨a, ma, -⟩⟩
           · exact upd_mono (fun u h => h) (fun x h => h) vneL ok ok (fun N' e => by cases e) (fun κ h => h) mDm'
               mDm h
@@ -295,7 +295,7 @@ theorem g_static_krsPU {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
             obtain ⟨s', ms', e⟩ := ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
           have hat : "atom" ∈ Ds := by
             obtain ⟨s, ms, e⟩ := List.mem_map.mp (ok.hatom.mpr ⟨N', rfl⟩); cases e; exact ms
-          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_negreqUK ob' mz obT' mono sub fT fN opsA inB cv subcB
+          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_negreqBW ob' mz obT' mono sub fT fN opsA inB cv subcB
             (n := k + 4) (by omega) hv sv' vne keep b fb lines hl hne sbd N' na ks hR hks lnKS A hA Ds hDs hat (by
               refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
               rw [kkR ks.length (fun e => by cases e) (fun N'' e R hR' => by
@@ -306,7 +306,7 @@ theorem g_static_krsPU {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
             rcases hp with ⟨e, -⟩ | ⟨N'', e, h⟩
             · cases e
             · exact h
-          refine ⟨T, Y, er, f, run, MapsYL.congrUO hY fun w => ⟨fun h => ⟨Dm, mDm, h⟩, ?_⟩⟩
+          refine ⟨T, Y, er, f, run, MapsYL.congr hY fun w => ⟨fun h => ⟨Dm, mDm, h⟩, ?_⟩⟩
           rintro ⟨Dm', mDm', h | h⟩
           · exact Or.inl (upd_mono (rs₁ := []) (rs₂ := []) (fun u h => h) (fun x h => h) vneL ok ok (fun _ _ => rfl)
               (fun κ h => h) mDm' mDm h)

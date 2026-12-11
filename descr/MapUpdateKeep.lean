@@ -3062,6 +3062,23 @@ def MapsY (E : Term → Prop) (den : Term → V → Prop) (Y : Term) (S : MW V �
   (Y = .map [] ∧ ∀ w, ¬S w) ∨
     ∃ r, Y = .map [(.atom "map", r)] ∧ MField E r ∧ ∀ w, denMF E den r w = Bool.true ↔ S w
 
+/-- `MapsY`, with the map field in the class `E` and the semantics over `Ty`. -/
+def MapsYL (E Ty : Term → Prop) (den : Term → V → Prop) (Y : Term) (S : MW V → Prop) : Prop :=
+  (Y = .map [] ∧ ∀ w, ¬S w) ∨
+    ∃ r, Y = .map [(.atom "map", r)] ∧ MField E r ∧ ∀ w, denMF Ty den r w = Bool.true ↔ S w
+
+theorem MapsYL.toMapsY {E Ty : Term → Prop} {den : Term → V → Prop} {Y : Term} {S : MW V → Prop}
+    (h : MapsYL E Ty den Y S) (inc : ∀ {a}, E a → Ty a) : MapsY Ty den Y S := by
+  rcases h with h | ⟨r, e, fr, sr⟩
+  · exact Or.inl h
+  · exact Or.inr ⟨r, e, OField.mono (fun _ h => MLit.mono (fun _ h => inc h) h) fr, sr⟩
+
+theorem MapsYL.congr {E Ty : Term → Prop} {den : Term → V → Prop} {Y : Term} {S S' : MW V → Prop}
+    (h : MapsYL E Ty den Y S) (hS : ∀ w, S w ↔ S' w) : MapsYL E Ty den Y S' := by
+  rcases h with ⟨e, emp⟩ | ⟨r, e, fr, sr⟩
+  · exact Or.inl ⟨e, fun w h => emp w ((hS w).mpr h)⟩
+  · exact Or.inr ⟨r, e, fr, fun w => (sr w).trans (hS w)⟩
+
 /-- The mode of `:keep` or `:reject`. -/
 def modeS (keep : Bool) : String := if keep then "keep" else "reject"
 

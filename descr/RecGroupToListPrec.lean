@@ -609,7 +609,7 @@ theorem group_tolist_setupTP {node : Term} (cn : Canonical node) (rn : «recursi
     obtain ⟨B₁, rfl⟩ : ∃ B₁, B = B₁ + 1 := ⟨B - 1, by omega⟩
     exact td_lookup_congrGO (map_notin spR.gc) _ hB' look
   refine ⟨K, Kp, Kl, Kh, KH, KpH, KR, Ko, _, _, _, _, _, _, F, H, sp, sp', up,
-    fun hx w => gdw_transferFA sp.gc sp'.gc up hx w,
+    fun hx w => gdw_transferA sp.gc sp'.gc up hx w,
     fun h => Or.inr h, mono, fT, fN, inF, sub, fun i hi => ?_, fun hx w => (tda_liftFA G.g G.no sp.gc hx).2 w,
     spH, spH', hmono, inH, subH, opsH, fun hx w => gdw_transferA sp'.gc spH.gc upH hx w, upH',
     fun hx w => gdw_transferA spH.gc spH'.gc upH' hx w, fun h => Or.inr h,

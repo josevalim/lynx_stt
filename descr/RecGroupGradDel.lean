@@ -74,9 +74,9 @@ theorem group_del_setupXC {node : Term} (cn : Canonical node) (rn : «recursive_
     have e : d + 1 + dep j + (d + 1) + 1 = d + 1 + dep (j + 1) := by simp only [dep, Nat.succ_mul]; omega
     rw [e] at fu
     refine ⟨Kj + 15 + Ke, fun hj => ?_, fun hj => ?_⟩
-    · exact (ob.transferD fun x hx w => gdw_transferFA spj.gc spU.gc (gle hj) hx w).mono (by omega)
-    · refine (fu.transferD (fun x hx w => gdw_transferFA spj'.gc spU.gc (gle hj) (gmono hx) w)
-        (fun x hx w => gdw_transferFA spj'.gc spU.gc (gle hj) hx w)).restrict id (by omega)
+    · exact (ob.transferD fun x hx w => gdw_transferA spj.gc spU.gc (gle hj) hx w).mono (by omega)
+    · refine (fu.transferD (fun x hx w => gdw_transferA spj'.gc spU.gc (gle hj) (gmono hx) w)
+        (fun x hx w => gdw_transferA spj'.gc spU.gc (gle hj) hx w)).restrict id (by omega)
   obtain ⟨Kg, hg⟩ := bound_upto (fun j Kj => (j ≤ U → OptBase (Gl j) GW (TDen (groupNodes k S A v) (Gl U)) Kj) ∧
       (j < U → FuseAt (Gl j) (Gl (j + 1)) GW (TDen (groupNodes k S A v) (Gl U)) Kj))
     (fun le ⟨h₁, h₂⟩ => ⟨fun hj => (h₁ hj).mono le, fun hj => (h₂ hj).restrict id le⟩) each U
@@ -85,11 +85,11 @@ theorem group_del_setupXC {node : Term} (cn : Canonical node) (rn : «recursive_
   have zU : ∀ {x}, Gl U x → TD (FA (groupNodes k S A v) L N d) (groupNodes k S A v) L N (d + 1 + (dep U + 1)) x :=
     fun h => Or.inl h
   refine ⟨K, Kp, Kl, Kg, Kz, _, _, _, _, F, Gl, sp, sp',
-    fun h => td_monoNA (Nat.le_succ _) h, fun hx w => gdw_transferFA sp.gc sp'.gc (fun h => td_monoNA (Nat.le_succ _) h) hx w,
+    fun h => td_monoNA (Nat.le_succ _) h, fun hx w => gdw_transferA sp.gc sp'.gc (fun h => td_monoNA (Nat.le_succ _) h) hx w,
     fun h => Or.inr h, mono, fT, fN, inF, sub, cg, fun i hi => ?_,
     fun hx w => (tda_liftFA G.g G.no sp.gc hx).2 w, gmono, gTy, fun j hj => (hg j hj).1 hj,
-    fun j hj => (hg j (by omega)).2 hj, fun hx w => gdw_transferFA sp.gc spU.gc (fun h => gle (Nat.zero_le _) (gTy h)) hx w,
-    spZ, zU, fun h => Or.inr h, fun hx w => gdw_transferFA spU.gc spZ.gc zU hx w,
+    fun j hj => (hg j (by omega)).2 hj, fun hx w => gdw_transferA sp.gc spU.gc (fun h => gle (Nat.zero_le _) (gTy h)) hx w,
+    spZ, zU, fun h => Or.inr h, fun hx w => gdw_transferA spU.gc spZ.gc zU hx w,
     d + 1 + (d + 1 + (dep U + 1)), fun {x} hz hh j hj => ?_⟩
   · obtain ⟨od, oi, ou⟩ := ops [] i hi
     exact OptAt.mk3 ou oi od
@@ -104,7 +104,7 @@ theorem group_del_setupXC {node : Term} (cn : Canonical node) (rn : «recursive_
     have subZ : ∀ {y}, TD (FA (groupNodes k S A v) L N d) (groupNodes k S A v) L N (d + 1 + (dep U + 1)) y →
         TD (FA (groupNodes k S A v) L N j) (groupNodes k S A v) L N (j + 1 + (d + 1 + (dep U + 1))) y :=
       fun h => td_monoNA (by omega) (td_monoFA (fun f => FunA.mono (fun e he => tda_mono (by omega) he) f) h)
-    exact ⟨hA, fun w => (gdw_transferFA spZ.gc spB.gc subZ hz w).trans (gdw_transferFA gcA spB.gc subA hA w).symm⟩
+    exact ⟨hA, fun w => (gdw_transferA spZ.gc spB.gc subZ hz w).trans (gdw_transferA gcA spB.gc subA hA w).symm⟩
 
 /-! The tuples long enough, and the intersections with them. -/
 

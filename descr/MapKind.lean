@@ -2631,15 +2631,11 @@ theorem denMF_exact {x y : Term} (fx : MField E x) (fy : MField E y) (e : compar
     denMF E den y w = denMF E den x w :=
   denO_exact mlit_not fx fy e (valM_resp w)
 
-theorem OptBase.mopsE (ef : OptBase E V den K) : ElemOk E K :=
-  ⟨ef.term, fun ha hb => let ⟨c, hc, run, _⟩ := ef.inter ha hb; ⟨c, hc, run⟩,
-    fun ha S _ => let ⟨b, run, _⟩ := ef.empty S ha; ⟨b, run⟩, ef.none, ef.pos,
-    fun ha hb S _ => ef.esub S ha hb, fun ha hb S _ => ef.gsub S ha hb⟩
+theorem OptBase.mopsE (ef : OptBase E V den K) : ElemOk E K := ef.opsU
 
 theorem EF.mopsE (ef : EF nd E V den tl K) : ElemOk E K := ef.optBase.mopsE
 
-theorem OptBase.mdopsE (ef : OptBase E V den K) : ElemDiff E K :=
-  ⟨fun ha hb => let ⟨c, hc, run, _⟩ := ef.diff ha hb; ⟨c, hc, run⟩⟩
+theorem OptBase.mdopsE (ef : OptBase E V den K) : ElemDiff E K := ef.dopsU
 
 theorem EF.mdopsE (ef : EF nd E V den tl K) : ElemDiff E K := ef.optBase.mdopsE
 
@@ -2734,15 +2730,6 @@ theorem leaf_not_top {k : Int} {t : Term} {l : List (Term × Term)} (n : ¬(t = 
   have e₂ := congrArg (fun a : Array Term => a[2]?) e
   simp at e₁ e₂
   exact n ⟨e₁, fieldsTerm_eq_nil.mp e₂⟩
-
-theorem tuple3_eq {a b c a' b' c' : Term} (h : Term.tuple #[a, b, c] = .tuple #[a', b', c']) :
-    a = a' ∧ b = b' ∧ c = c' := by
-  simp only [Term.tuple.injEq] at h
-  have e₀ := congrArg (fun x : Array Term => x[0]?) h
-  have e₁ := congrArg (fun x : Array Term => x[1]?) h
-  have e₂ := congrArg (fun x : Array Term => x[2]?) h
-  simp at e₀ e₁ e₂
-  exact ⟨e₀, e₁, e₂⟩
 
 /-- Tags of which one has domains are not both atoms. -/
 theorem atoms_guard {t₁ t₂ : Term} (g₁ : TagV E t₁) (g₂ : TagV E t₂) (h : ¬∃ s₁ s₂ : String, t₁ = .atom s₁ ∧ t₂ = .atom s₂) :

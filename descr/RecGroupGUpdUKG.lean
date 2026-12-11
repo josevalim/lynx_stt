@@ -1,7 +1,6 @@
 module
 
 public import Erlang.program
-public import RecGroupDelDnfUK
 public import RecGroupLowerGU
 public import RecGroupGKeyL
 
@@ -201,7 +200,7 @@ theorem g_static_krUK {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.a
             obtain ⟨s', ms', e⟩ := ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
           have hna : "atom" ∉ Ds := fun mm => by
             obtain ⟨N', e⟩ := ok.hatom.mp (List.mem_map_of_mem mm); cases e
-          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_nilUK ob' mz obT' mono sub fT fN opsA inB cv subcB
+          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_nilBW ob' mz obT' mono sub fT fN opsA inB cv subcB
             (n := k + 4) (by omega) hv sv' vne keep b lines hl hne A Ds hDs hna (by
               refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
               rw [kkR 0 (fun _ => rfl) (fun N' e => by cases e)]; unfold updBoundBW; omega)
@@ -213,7 +212,7 @@ theorem g_static_krUK {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.a
             obtain ⟨s', ms', e⟩ := ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
           have hat : "atom" ∈ Ds := by
             obtain ⟨s, ms, e⟩ := List.mem_map.mp (ok.hatom.mpr ⟨N', rfl⟩); cases e; exact ms
-          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_negreqUK ob' mz obT' mono sub fT fN opsA inB cv subcB
+          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_negreqBW ob' mz obT' mono sub fT fN opsA inB cv subcB
             (n := k + 4) (by omega) hv sv' vne keep b fb lines hl hne sbd N' na ks hR hks lnKS A hA Ds hDs hat (by
               refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
               rw [kkR ks.length (fun e => by cases e) (fun N'' e R hR' => by
@@ -336,7 +335,7 @@ theorem g_static_delUK {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
             obtain ⟨s', ms', e⟩ := ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
           have hna : "atom" ∉ Ds := fun mm => by
             obtain ⟨N', e⟩ := ok.hatom.mp (List.mem_map_of_mem mm); cases e
-          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_nil_delUK ob' mz obT' mono sub fT fN opsA inB cv subcB
+          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_nil_delBW ob' mz obT' mono sub fT fN opsA inB cv subcB
             (n := k + 4) (by omega) hmd Bool.true b lines hl hne A Ds hDs hna (by
               refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
               rw [kkR 0 (fun _ => rfl) (fun N' e => by cases e)]; unfold updBoundBW; omega)
@@ -348,7 +347,7 @@ theorem g_static_delUK {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
             obtain ⟨s', ms', e⟩ := ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
           have hat : "atom" ∈ Ds := by
             obtain ⟨s, ms, e⟩ := List.mem_map.mp (ok.hatom.mpr ⟨N', rfl⟩); cases e; exact ms
-          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_negreq_delUK ob' mz obT' mono sub fT fN opsA inB cv subcB
+          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_negreq_delBW ob' mz obT' mono sub fT fN opsA inB cv subcB
             (n := k + 4) (by omega) hmd Bool.true b fb lines hl hne sbd N' na ks hR hks lnKS A hA Ds hDs hat (by
               refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
               rw [kkR ks.length (fun e => by cases e) (fun N'' e R hR' => by

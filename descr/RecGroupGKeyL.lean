@@ -349,7 +349,7 @@ theorem group_put_setupXGP {node : Term} (cn : Canonical node) (rn : «recursive
       TD (FA (groupNodes k S A v) L N d) (groupNodes k S A v) L N (d + 1 + C + 1) x :=
     fun h => td_monoNA (Nat.le_succ _) h
   have ob := fo.base sp.gc (fun h => h) (fun h => td_monoNA (by omega) h) sp.tyT
-  refine ⟨K, Kp, Kl, _, _, _, _, F, sp, sp', up, fun hx w => gdw_transferFA sp.gc sp'.gc up hx w,
+  refine ⟨K, Kp, Kl, _, _, _, _, F, sp, sp', up, fun hx w => gdw_transferA sp.gc sp'.gc up hx w,
     fun h => Or.inr h, mono, fT, fN, inF, sub, cg, fun S' i hi => ?_, fun hx w => (tda_liftFA G.g G.no sp.gc hx).2 w, ob,
     d + 1 + (d + 1 + C + 1), fun j hj => ⟨fun {x} hz hh => tda_mono (by omega) (tdFA_tda hz hh), ?_⟩⟩
   · obtain ⟨od, oi, ou⟩ := ops S' i hi
@@ -362,8 +362,8 @@ theorem group_put_setupXGP {node : Term} (cn : Canonical node) (rn : «recursive
     have subZ : ∀ {y}, TD (FA (groupNodes k S A v) L N d) (groupNodes k S A v) L N (d + 1 + C + 1) y →
         TD (FA (groupNodes k S A v) L N j) (groupNodes k S A v) L N (j + 1 + (d + 1 + C + 1)) y :=
       fun h => td_monoNA (by omega) (td_monoFA (fun f => FunA.mono (fun e he => tda_mono (by omega) he) f) h)
-    exact ⟨_, _, KB, spB, subZ, subA, fun hz w => gdw_transferFA sp'.gc spB.gc subZ hz w,
-      fun hA w => gdw_transferFA gcA spB.gc subA hA w⟩
+    exact ⟨_, _, KB, spB, subZ, subA, fun hz w => gdw_transferA sp'.gc spB.gc subZ hz w,
+      fun hA w => gdw_transferA gcA spB.gc subA hA w⟩
 
 /-- The second component of a result of `map_update_static/5`. -/
 def r2GP : Term → Term

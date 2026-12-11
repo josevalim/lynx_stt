@@ -3228,8 +3228,8 @@ theorem intersect_with_congrU (d₁ d₂ : Dispatcher) (external : Bool) (module
       Except Exception Term) =
       Erlang.maps.«intersect_with/3» d₂ (.function external module name 3 captures) (.map l) (.map r) := by
   simp only [Erlang.maps.«intersect_with/3», Dispatch.dispatch]
-  rw [mapM_okU _ (fun e => ((Term.mapLookup r e.1).map (g e.1 e.2)).map fun v => (e.1, v)) _ ?a,
-    mapM_okU _ (fun e => ((Term.mapLookup r e.1).map (g e.1 e.2)).map fun v => (e.1, v)) _ ?b]
+  rw [mapM_ok _ (fun e => ((Term.mapLookup r e.1).map (g e.1 e.2)).map fun v => (e.1, v)) _ ?a,
+    mapM_ok _ (fun e => ((Term.mapLookup r e.1).map (g e.1 e.2)).map fun v => (e.1, v)) _ ?b]
   all_goals
     intro e me
     cases hr : Term.mapLookup r e.1 with
@@ -3246,8 +3246,8 @@ theorem filter_congrU (d₁ d₂ : Dispatcher) (external : Bool) (module name : 
     (Erlang.maps.«filter/2» d₁ (.function external module name 2 captures) (.map entries) : Except Exception Term) =
       Erlang.maps.«filter/2» d₂ (.function external module name 2 captures) (.map entries) := by
   simp only [Erlang.maps.«filter/2», Dispatch.dispatch]
-  rw [mapM_okU _ (fun e => ((if keep e then some e.2 else none : Option Term)).map fun v => (e.1, v)) _ ?a,
-    mapM_okU _ (fun e => ((if keep e then some e.2 else none : Option Term)).map fun v => (e.1, v)) _ ?b]
+  rw [mapM_ok _ (fun e => ((if keep e then some e.2 else none : Option Term)).map fun v => (e.1, v)) _ ?a,
+    mapM_ok _ (fun e => ((if keep e then some e.2 else none : Option Term)).map fun v => (e.1, v)) _ ?b]
   all_goals
     intro e me
     cases hk : keep e <;> simp [c₁ e me, c₂ e me, hk, Term.true, Term.false]

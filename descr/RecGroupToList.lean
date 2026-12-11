@@ -1602,7 +1602,7 @@ theorem group_tolist_setup {node : Term} (cn : Canonical node) (rn : «recursive
       TD (FA (groupNodes k S A v) L N d) (groupNodes k S A v) L N cJ x := fun h => td_mono hcJ h
   have upH' : ∀ {x}, TD (FA (groupNodes k S A v) L N d) (groupNodes k S A v) L N cJ x →
       TD (FA (groupNodes k S A v) L N d) (groupNodes k S A v) L N (cJ + 1) x := fun h => td_mono (Nat.le_succ _) h
-  refine ⟨K, Kp, Kl, Kh, KH, KpH, _, _, _, _, _, F, H, sp, sp', up, fun hx w => gdw_transferFA sp.gc sp'.gc up hx w,
+  refine ⟨K, Kp, Kl, Kh, KH, KpH, _, _, _, _, _, F, H, sp, sp', up, fun hx w => gdw_transferA sp.gc sp'.gc up hx w,
     fun h => Or.inr h, mono, fT, fN, inF, sub, fun i hi => ?_, fun hx w => (tda_liftFA G.g G.no sp.gc hx).2 w,
     spH, spH', hmono, inH, subH, opsH, fun hx w => gdw_transferA sp'.gc spH.gc upH hx w, upH',
     fun hx w => gdw_transferA spH.gc spH'.gc upH' hx w, fun h => Or.inr h,

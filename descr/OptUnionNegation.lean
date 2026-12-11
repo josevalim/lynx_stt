@@ -653,12 +653,6 @@ theorem opt_union_lookup (depth : Nat) (L R : List (Term × Term)) (seen : Term)
   · rw [look, hR, hL]
   · rw [look, hR, hL]; simp only [value _ _ _ _ ru]
 
-theorem mapM_okU {α β : Type} (f : α → Except Exception β) (h : α → β) :
-    ∀ xs : List α, (∀ x ∈ xs, f x = .ok (h x)) → xs.mapM f = .ok (xs.map h)
-  | [], _ => rfl
-  | x :: xs, all => by
-    simp [List.mapM_cons, all x (by simp), mapM_okU f h xs (fun y my => all y (by simp [my]))]
-
 /-- `maps:merge_with/3` gives the same map under two dispatchers whose calls of the combiner agree. -/
 theorem merge_with_congrU (d₁ d₂ : Dispatcher) (external : Bool) (module name : String) (captures : Array Term)
     (l r : List (Term × Term)) (g : Term → Term → Term → Term)
@@ -669,8 +663,8 @@ theorem merge_with_congrU (d₁ d₂ : Dispatcher) (external : Bool) (module nam
     (Erlang.maps.«merge_with/3» d₁ (.function external module name 3 captures) (.map l) (.map r) : Except Exception Term) =
       Erlang.maps.«merge_with/3» d₂ (.function external module name 3 captures) (.map l) (.map r) := by
   simp only [Erlang.maps.«merge_with/3», Dispatch.dispatch]
-  rw [mapM_okU _ (fun e => (e.1, match Term.mapLookup l e.1 with | some v => g e.1 v e.2 | none => e.2)) _ ?a,
-    mapM_okU _ (fun e => (e.1, match Term.mapLookup l e.1 with | some v => g e.1 v e.2 | none => e.2)) _ ?b]
+  rw [mapM_ok _ (fun e => (e.1, match Term.mapLookup l e.1 with | some v => g e.1 v e.2 | none => e.2)) _ ?a,
+    mapM_ok _ (fun e => (e.1, match Term.mapLookup l e.1 with | some v => g e.1 v e.2 | none => e.2)) _ ?b]
   · intro e me
     cases hl : Term.mapLookup l e.1 with
     | none => simp [hl]

@@ -2449,19 +2449,6 @@ variable {nd : Term} {E Ein : Term → Prop} {V : Type} {den : Term → V → Pr
 /-- Lists of values: non-empty, whose tail is not a non-empty list. -/
 def ListVal (tl : V → Prop) (v : LV V) : Prop := v.xs ≠ [] ∧ ¬tl v.last
 
-/-- Element types of the whole class, with operations at every call depth from `K`. -/
-theorem OptBase.opsE (ef : OptBase E V den K) : ElemOk E K :=
-  ⟨ef.term, fun ha hb => let ⟨c, hc, run, _⟩ := ef.inter ha hb; ⟨c, hc, run⟩,
-    fun ha S _ => let ⟨b, run, _⟩ := ef.empty S ha; ⟨b, run⟩, ef.none, ef.pos,
-    fun ha hb S _ => ef.esub S ha hb, fun ha hb S _ => ef.gsub S ha hb⟩
-
-theorem EF.opsE (ef : EF nd E V den tl K) : ElemOk E K := ef.optBase.opsE
-
-theorem OptBase.dopsE (ef : OptBase E V den K) : ElemDiff E K :=
-  ⟨fun ha hb => let ⟨c, hc, run, _⟩ := ef.diff ha hb; ⟨c, hc, run⟩⟩
-
-theorem EF.dopsE (ef : EF nd E V den tl K) : ElemDiff E K := ef.optBase.dopsE
-
 theorem EF.tailE (ef : EF nd E V den tl K) : TailOk E := fun _ he =>
   let ⟨e', run, he', _⟩ := ef.tail he
   ⟨e', fun m hm => run m (by omega), he'⟩
@@ -2656,7 +2643,7 @@ theorem nl_walk_exact {C : Term → Prop} {Safe : List (Term × Term) → Prop} 
 theorem nl_list_empty (ef : EF nd E V den tl K) {x : Term} (wx : Bdd (LLit E) x) (S : List (Term × Term)) :
     ∃ b : Bool, (∀ m, K + 2 ≤ m → Elixir.Module.Types.Descr.«list_empty?/2» (D m) x (.map S) = .ok (boolAtom b)) ∧
       ∀ N, lh x < N → SafeN N S → (b = Bool.true ↔ ∀ v, ListVal tl v → eval (valL E den v) x = Bool.false) := by
-  obtain ⟨b, hb⟩ := list_total ef.opsE ef.dopsE ef.tailE S wx
+  obtain ⟨b, hb⟩ := list_total ef.opsU ef.dopsU ef.tailE S wx
   refine ⟨b, hb, fun N hN hS => ?_⟩
   obtain ⟨x₀⟩ := ef.inhabited
   obtain ⟨y₀, hy₀⟩ := ef.tl_witness
@@ -3610,8 +3597,8 @@ theorem nl_disj_exact (ef : EF nd E V den tl K) {x y : Term} (wx : LF E x) (wy :
         Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D m) (.atom "list") x y (.map S) = .ok (boolAtom b)) ∧
       ∀ N, lh x < N → lh y < N → SafeN N S →
         (b = Bool.true ↔ ∀ v, ListVal tl v → (dL E den x v && dL E den y v) = Bool.false) := by
-  have ops := ef.opsE
-  have dops := ef.dopsE
+  have ops := ef.opsU
+  have dops := ef.dopsU
   obtain ⟨be, re, ee⟩ := nl_empty_key ef wx S
   obtain ⟨b, hb⟩ := bdd_disjoint_total (.atom "list") (.tuple #[.atom "term", .atom "term"]) (K + 2) (ListPos E)
     (LLit E) rfl ⟨_, _, rfl, ops.term, ops.term⟩

@@ -167,88 +167,146 @@ theorem valM_transfer {w : MW GW}
 end
 
 
-/-! The transfer of membership, by induction on the size of values. -/
+/-! Membership transfers between semantic classes with any function classes: maps over the fields of a class hold the
+same values in any class containing it. -/
 
 section
-variable {Fn₂ : Term → Prop} {Nd : List Term} {Ty₁ Ty₂ : Term → Prop} {exp : Term → Term} {K₁ K₂ : Nat}
-  (gc₁ : GClass FunTop Nd Ty₁ exp K₁) (gc₂ : GClass Fn₂ Nd Ty₂ exp K₂) (sub : ∀ {x}, Ty₁ x → Ty₂ x)
+variable {V : Type} {den den' : Term → V → Prop}
+
+theorem allows_congrOn {args : List Term} {ret : Term} {r : FunSem.Row V}
+    (h : ∀ x, (some x ∈ r.1 ∨ r.2 = some x) → ∀ t, (t ∈ args ∨ t = ret) → (den t x ↔ den' t x)) :
+    FunSem.Allows (args.map den, den ret) r ↔ FunSem.Allows (args.map den', den' ret) r := by
+  unfold FunSem.Allows
+  have dom : FunSem.InDom (args.map den) r.1 ↔ FunSem.InDom (args.map den') r.1 :=
+    inDom_congr (by simp) fun i hi hi' x e => by
+      simp only [List.getElem_map]
+      exact h x (Or.inl (List.mem_of_getElem? e)) _ (Or.inl (List.getElem_mem _))
+  rw [dom]
+  constructor <;> intro hh d <;> obtain ⟨y, ey, hy⟩ := hh d <;>
+    exact ⟨y, ey, by first | exact (h y (Or.inr ey) ret (Or.inr rfl)).mp hy |
+      exact (h y (Or.inr ey) ret (Or.inr rfl)).mpr hy⟩
+
+end
+
+theorem valF_toW (E : Term → Prop) (Nd : List Term) (exp : Term → Term) {k : Nat} {g : List (FunSem.Row GVal)}
+    (hv : GVal.WF (.fn k g)) :
+    valF E (fun a x => gden E Nd exp x a) g = valF E (gdw E Nd exp) (g.map (rowMap toW)) := by
+  rw [valF_map, valF_congr fun r mr x m t => agree_comp E Nd exp hv ⟨r, mr, m⟩ t]
+
+theorem gdw_cgA {Fn : Term → Prop} {Nd : List Term} {exp : Term → Term} {Ty : Term → Prop} {K : Nat}
+    (gc : GClass Fn Nd Ty exp K) : DenCongr Ty (gdw Ty Nd exp) := fun ha ha' c => funext fun v => propext
+  ⟨fun h => gdw_resp gc ha' ha (Lynx.Term.compare_eq_symm c) v h, fun h => gdw_resp gc ha ha' c v h⟩
+
+section
+variable {Fn₁ Fn₂ : Term → Prop} {Nd : List Term} {Ty₁ Ty₂ : Term → Prop} {exp : Term → Term} {K₁ K₂ : Nat}
+  (gc₁ : GClass Fn₁ Nd Ty₁ exp K₁) (gc₂ : GClass Fn₂ Nd Ty₂ exp K₂) (sub : ∀ {x}, Ty₁ x → Ty₂ x)
 include gc₁ gc₂ sub
 
-theorem gdw_transfer_lt : ∀ (n : Nat) (w : GW), sizeOf w.1 < n → ∀ {x : Term}, Ty₁ x →
+/-- Maps over the fields of the first class hold the same values in both, given the values of their components. -/
+theorem gdw_mapA {v : GVal} (hv : GVal.WF v)
+    (ih : ∀ c, GVal.Comp c v → ∀ e, Ty₁ e → (gdw Ty₁ Nd exp e (toW c) ↔ gdw Ty₂ Nd exp e (toW c)))
+    {M : List (Term × Term)} (sM : DescrC Fn₁ (TField Ty₁) (LF Ty₁) (MField Ty₁) M) :
+    gdw Ty₁ Nd exp (.map M) ⟨v, hv⟩ ↔ gdw Ty₂ Nd exp (.map M) ⟨v, hv⟩ := by
+  rw [gdw_map_iff gc₁, gdw_map_iff gc₂]
+  cases v with
+  | bit i => exact Iff.rfl
+  | atm t => exact Iff.rfl
+  | fn k g =>
+    show dn "fun" (mapLookup M (.atom "fun")) (0, .integer k, valF Ty₁ (fun a x => gden Ty₁ Nd exp x a) g) =
+        Bool.true ↔
+      dn "fun" (mapLookup M (.atom "fun")) (0, .integer k, valF Ty₂ (fun a x => gden Ty₂ Nd exp x a) g) = Bool.true
+    rw [valF_toW _ _ _ hv, valF_toW _ _ _ hv]
+    cases hl : mapLookup M (.atom "fun") with
+    | none => simp only [dn_none]
+    | some f =>
+      obtain ⟨p, R, rfl, -, bR, -⟩ := gc₁.fn.funA (fieldC_fun (sM.fields _ f hl))
+      rw [dn_fun, dn_fun, arity_tag, arity_tag]
+      simp only [evalR]
+      cases hb : mapLookup R (.integer k) with
+      | none => rfl
+      | some b =>
+        simp only [Option.elim]
+        rw [eval_ext (bR _ _ hb) fun t ht => ?_]
+        obtain ⟨n', -, k', args, ret, rfl, -, hargs, hret⟩ := ht
+        apply Bool.eq_iff_iff.mpr
+        rw [valF_iff (gdw_cgA gc₁) _ hargs hret, valF_iff (gdw_cgA gc₂) _ (fun a ma => sub (hargs a ma)) (sub hret)]
+        refine forall₂_congr fun r mr => ?_
+        obtain ⟨r', mr', rfl⟩ := List.mem_map.mp mr
+        refine (allows_congrOn fun x mx t mt => ?_).symm
+        have ht : Ty₁ t := mt.elim (hargs t) (fun e => e ▸ hret)
+        obtain ⟨c, mc, rfl⟩ : ∃ c, (some c ∈ r'.1 ∨ r'.2 = some c) ∧ toW c = x := by
+          rcases mx with mx | mx
+          · simp only [rowMap, List.mem_map] at mx
+            obtain ⟨o, mo, eo⟩ := mx
+            cases o with
+            | none => cases eo
+            | some c => exact ⟨c, Or.inl mo, by simpa using eo⟩
+          · simp only [rowMap] at mx
+            cases h : r'.2 with
+            | none => rw [h] at mx; cases mx
+            | some c => rw [h] at mx; exact ⟨c, Or.inr rfl, by simpa using mx⟩
+        exact (ih c ⟨r', mr', mc⟩ t ht).symm
+  | tup vs =>
+    show dn "tuple" (mapLookup M (.atom "tuple")) (0, .nil, valT Ty₁ (fun a x => gden Ty₁ Nd exp x a) vs) =
+        Bool.true ↔
+      dn "tuple" (mapLookup M (.atom "tuple")) (0, .nil, valT Ty₂ (fun a x => gden Ty₂ Nd exp x a) vs) = Bool.true
+    rw [valT_toW _ _ _ hv, valT_toW _ _ _ hv]
+    cases hl : mapLookup M (.atom "tuple") with
+    | none => simp only [dn_none]
+    | some f =>
+      rw [dn_tuple, dn_tuple]
+      rcases fieldC_tuple (sM.fields _ f hl) with ⟨k, rfl⟩ | wf
+      · rw [denO_top, denO_top]
+      · rw [denO_bdd tlit_not wf, denO_bdd tlit_not wf,
+          eval_ext wf fun t ht => valT_transfer gc₁ gc₂ sub (fun e he w mw => by
+            obtain ⟨c, mc, rfl⟩ := List.mem_map.mp mw
+            exact ih c mc e he) ht]
+  | lst xs last =>
+    show dn "list" (mapLookup M (.atom "list")) (0, .nil, valL Ty₁ (fun a x => gden Ty₁ Nd exp x a) ⟨xs, last⟩) =
+        Bool.true ↔
+      dn "list" (mapLookup M (.atom "list")) (0, .nil, valL Ty₂ (fun a x => gden Ty₂ Nd exp x a) ⟨xs, last⟩) =
+        Bool.true
+    rw [valL_toW _ _ _ hv, valL_toW _ _ _ hv]
+    cases hl : mapLookup M (.atom "list") with
+    | none => simp only [dn_none]
+    | some f =>
+      have wf := fieldC_list (sM.fields _ f hl)
+      rw [dn_list, dn_list, denL, denL,
+        eval_ext wf fun t ht => valL_transfer gc₁ gc₂ sub (fun e he w mw => by
+          rcases mw with mw | rfl
+          · obtain ⟨c, mc, rfl⟩ := List.mem_map.mp mw
+            exact ih c (Or.inl mc) e he
+          · exact ih last (Or.inr rfl) e he) ht]
+  | mp fs =>
+    show dn "map" (mapLookup M (.atom "map")) (0, .nil, valM Ty₁ (fun a x => gden Ty₁ Nd exp x a) (gmw fs)) =
+        Bool.true ↔
+      dn "map" (mapLookup M (.atom "map")) (0, .nil, valM Ty₂ (fun a x => gden Ty₂ Nd exp x a) (gmw fs)) =
+        Bool.true
+    rw [valM_toW _ _ _ hv, valM_toW _ _ _ hv]
+    cases hl : mapLookup M (.atom "map") with
+    | none => simp only [dn_none]
+    | some f =>
+      rw [dn_map, dn_map]
+      rcases fieldC_map (sM.fields _ f hl) with ⟨k, rfl⟩ | wf
+      · rw [denO_top, denO_top]
+      · rw [denO_bdd mlit_not wf, denO_bdd mlit_not wf,
+          eval_ext wf fun t ht => valM_transfer gc₁ gc₂ sub (fun e he k y ey => by
+            obtain ⟨c, ec, rfl⟩ := Option.map_eq_some_iff.mp ey
+            exact ih c (gmw_comp ec) e he) ht]
+
+theorem gdw_transferA_lt : ∀ (n : Nat) (w : GW), sizeOf w.1 < n → ∀ {x : Term}, Ty₁ x →
     (gdw Ty₁ Nd exp x w ↔ gdw Ty₂ Nd exp x w)
   | 0, _, h, _, _ => absurd h (Nat.not_lt_zero _)
   | n + 1, ⟨v, hv⟩, hs, x, hx => by
     have ih : ∀ c, GVal.Comp c v → ∀ e, Ty₁ e → (gdw Ty₁ Nd exp e (toW c) ↔ gdw Ty₂ Nd exp e (toW c)) :=
-      fun c cc e he => gdw_transfer_lt n (toW c) (by
+      fun c cc e he => gdw_transferA_lt n (toW c) (by
         rw [toW_val (hv.comp cc)]; have := GVal.sizeOf_comp cc; simp only at hs; omega) he
-    have mapCase : ∀ {M}, DescrC FunTop (TField Ty₁) (LF Ty₁) (MField Ty₁) M →
-        (gdw Ty₁ Nd exp (.map M) ⟨v, hv⟩ ↔ gdw Ty₂ Nd exp (.map M) ⟨v, hv⟩) := by
-      intro M sM
-      rw [gdw_map_iff gc₁, gdw_map_iff gc₂]
-      cases v with
-      | bit i => exact Iff.rfl
-      | atm t => exact Iff.rfl
-      | fn k g =>
-        show dn "fun" (mapLookup M (.atom "fun")) _ = Bool.true ↔ dn "fun" (mapLookup M (.atom "fun")) _ = Bool.true
-        cases hl : mapLookup M (.atom "fun") with
-        | none => simp only [dn_none]
-        | some f =>
-          have hf : f = funTopT := (fieldC_fun (sM.fields _ f hl) : FunTop f)
-          subst hf
-          rw [dn_funTop, dn_funTop]
-      | tup vs =>
-        show dn "tuple" (mapLookup M (.atom "tuple")) (0, .nil, valT Ty₁ (fun a x => gden Ty₁ Nd exp x a) vs) =
-            Bool.true ↔
-          dn "tuple" (mapLookup M (.atom "tuple")) (0, .nil, valT Ty₂ (fun a x => gden Ty₂ Nd exp x a) vs) = Bool.true
-        rw [valT_toW _ _ _ hv, valT_toW _ _ _ hv]
-        cases hl : mapLookup M (.atom "tuple") with
-        | none => simp only [dn_none]
-        | some f =>
-          rw [dn_tuple, dn_tuple]
-          rcases fieldC_tuple (sM.fields _ f hl) with ⟨k, rfl⟩ | wf
-          · rw [denO_top, denO_top]
-          · rw [denO_bdd tlit_not wf, denO_bdd tlit_not wf,
-              eval_ext wf fun t ht => valT_transfer gc₁ gc₂ sub (fun e he w mw => by
-                obtain ⟨c, mc, rfl⟩ := List.mem_map.mp mw
-                exact ih c mc e he) ht]
-      | lst xs last =>
-        show dn "list" (mapLookup M (.atom "list")) (0, .nil, valL Ty₁ (fun a x => gden Ty₁ Nd exp x a) ⟨xs, last⟩) =
-            Bool.true ↔
-          dn "list" (mapLookup M (.atom "list")) (0, .nil, valL Ty₂ (fun a x => gden Ty₂ Nd exp x a) ⟨xs, last⟩) =
-            Bool.true
-        rw [valL_toW _ _ _ hv, valL_toW _ _ _ hv]
-        cases hl : mapLookup M (.atom "list") with
-        | none => simp only [dn_none]
-        | some f =>
-          have wf := fieldC_list (sM.fields _ f hl)
-          rw [dn_list, dn_list, denL, denL,
-            eval_ext wf fun t ht => valL_transfer gc₁ gc₂ sub (fun e he w mw => by
-              rcases mw with mw | rfl
-              · obtain ⟨c, mc, rfl⟩ := List.mem_map.mp mw
-                exact ih c (Or.inl mc) e he
-              · exact ih last (Or.inr rfl) e he) ht]
-      | mp fs =>
-        show dn "map" (mapLookup M (.atom "map")) (0, .nil, valM Ty₁ (fun a x => gden Ty₁ Nd exp x a) (gmw fs)) =
-            Bool.true ↔
-          dn "map" (mapLookup M (.atom "map")) (0, .nil, valM Ty₂ (fun a x => gden Ty₂ Nd exp x a) (gmw fs)) =
-            Bool.true
-        rw [valM_toW _ _ _ hv, valM_toW _ _ _ hv]
-        cases hl : mapLookup M (.atom "map") with
-        | none => simp only [dn_none]
-        | some f =>
-          rw [dn_map, dn_map]
-          rcases fieldC_map (sM.fields _ f hl) with ⟨k, rfl⟩ | wf
-          · rw [denO_top, denO_top]
-          · rw [denO_bdd mlit_not wf, denO_bdd mlit_not wf,
-              eval_ext wf fun t ht => valM_transfer gc₁ gc₂ sub (fun e he k y ey => by
-                obtain ⟨c, ec, rfl⟩ := Option.map_eq_some_iff.mp ey
-                exact ih c (gmw_comp ec) e he) ht]
     have notNode : ∀ {y}, Ty₁ y → y ∉ Nd → (gdw Ty₁ Nd exp y ⟨v, hv⟩ ↔ gdw Ty₂ Nd exp y ⟨v, hv⟩) := by
       intro y hy ny
       rcases gc₁.cases hy with rfl | mn | ⟨M, rfl, sM⟩
       · exact ⟨fun _ => gden_term (term_notin gc₂) v, fun _ => gden_term (term_notin gc₁) v⟩
       · exact absurd mn ny
-      · exact mapCase sM
+      · exact gdw_mapA gc₁ gc₂ sub hv ih sM
     by_cases mx : x ∈ Nd
     · obtain ⟨he, ne⟩ := gc₁.expd x mx
       have := notNode he ne
@@ -258,18 +316,15 @@ theorem gdw_transfer_lt : ∀ (n : Nat) (w : GW), sizeOf w.1 < n → ∀ {x : Te
     · exact notNode hx mx
 
 /-- Membership in a type of a class included in another does not depend on which of the two classes gives the
-semantics. -/
-theorem gdw_transfer_gen {x : Term} (hx : Ty₁ x) (w : GW) : gdw Ty₁ Nd exp x w ↔ gdw Ty₂ Nd exp x w :=
-  gdw_transfer_lt gc₁ gc₂ sub _ w (Nat.lt_succ_self _) hx
+semantics, whatever their function classes. -/
+theorem gdw_transferA {x : Term} (hx : Ty₁ x) (w : GW) : gdw Ty₁ Nd exp x w ↔ gdw Ty₂ Nd exp x w :=
+  gdw_transferA_lt gc₁ gc₂ sub _ w (Nat.lt_succ_self _) hx
+
+theorem gdw_transfer_map {M : List (Term × Term)} (sM : DescrC Fn₁ (TField Ty₁) (LF Ty₁) (MField Ty₁) M) (w : GW) :
+    gdw Ty₁ Nd exp (.map M) w ↔ gdw Ty₂ Nd exp (.map M) w :=
+  gdw_mapA gc₁ gc₂ sub w.2 (fun c _ e he => gdw_transferA gc₁ gc₂ sub he (toW c)) sM
 
 end
-
-/-- Membership in a type of a class included in another does not depend on which of the two classes gives the
-semantics. -/
-theorem gdw_transfer {Nd : List Term} {Ty₁ Ty₂ : Term → Prop} {exp : Term → Term} {K₁ K₂ : Nat}
-    (gc₁ : GClass FunTop Nd Ty₁ exp K₁) (gc₂ : GClass FunTop Nd Ty₂ exp K₂) (sub : ∀ {x}, Ty₁ x → Ty₂ x)
-    {x : Term} (hx : Ty₁ x) (w : GW) : gdw Ty₁ Nd exp x w ↔ gdw Ty₂ Nd exp x w :=
-  gdw_transfer_gen gc₁ gc₂ sub hx w
 
 end Elixir.STTDescrProofsTest.Nest
 
@@ -396,7 +451,7 @@ theorem class_exact_nil (extra : List Term) (hx : ∀ t ∈ extra, Ty t) :
   have gc₁ := gclassHG g gc
   have gu₁ := univHG g gc tyT
   exact ⟨_, fun t mt => ⟨hx t mt, hL t mt⟩, fun h => h.1, gc₁, (group_exact_nil gc₁ gu₁).1,
-    (group_exact_nil gc₁ gu₁).2, fun {x} h w => gdw_transfer gc₁ gc (fun h => h.1) h w,
+    (group_exact_nil gc₁ gu₁).2, fun {x} h w => gdw_transferA gc₁ gc (fun h => h.1) h w,
     fun ha uA => unf_ty gc₁ gu₁ ha uA⟩
 
 /-- With no seen set, emptiness checks on the types of the class are exact. -/
@@ -418,8 +473,8 @@ theorem class_sub2 {a b : Term} (ha : Ty a) (hb : Ty b) {m : Nat} (hm : K + 15 �
   have guH := univHG g gc tyT
   have e := gsub_exact gcH guH allEmpty_nil ⟨ha, hL a (by simp)⟩ ⟨hb, hL b (by simp)⟩ hm run
   rw [e]
-  have ta := fun w => gdw_transfer gcH gc (fun h => h.1) (x := a) ⟨ha, hL a (by simp)⟩ w
-  have tb := fun w => gdw_transfer gcH gc (fun h => h.1) (x := b) ⟨hb, hL b (by simp)⟩ w
+  have ta := fun w => gdw_transferA gcH gc (fun h => h.1) (x := a) ⟨ha, hL a (by simp)⟩ w
+  have tb := fun w => gdw_transferA gcH gc (fun h => h.1) (x := b) ⟨hb, hL b (by simp)⟩ w
   exact ⟨fun h w d => (tb w).mp (h w ((ta w).mpr d)), fun h w d => (tb w).mpr (h w ((ta w).mp d))⟩
 
 end

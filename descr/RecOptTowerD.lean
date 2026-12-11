@@ -3292,7 +3292,7 @@ theorem diff_levelN {n C K K' Ke : Nat} (gc : GClass FunTop Nd (TDN Nd L N C) ex
     have sub : ∀ {x}, TDN Nd L N C x → TDN Nd L N (C + 1) x := fun h => tdn_succ h
     have up := resc2_up gc gc' sub (fun h => tn_tdn h) (fun sU => tdn_map sU) hc
     refine ⟨c, up.1, run, fun w => ?_⟩
-    rw [up.2, sem, gdw_transfer gc gc' sub (ty pa) w, gdw_transfer gc gc' sub (ty pb) w]
+    rw [up.2, sem, gdw_transferA gc gc' sub (ty pa) w, gdw_transferA gc gc' sub (ty pb) w]
 
 /-- The nested types over a group whose map literals only hold the top and empty types are closed under the optimized
 operations: at every depth, from some call depth, at every seen set, their optimized unions, intersections and

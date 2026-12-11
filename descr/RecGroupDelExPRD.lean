@@ -101,14 +101,15 @@ theorem nk_step_exPR (d : Dispatcher) (dnf op req₁ req₂ st bld ov fo key : T
     | error e => simp [hr] at h₂
     | ok r => obtain ⟨ba, t, o, rfl⟩ := hk r hr; exact ⟨ba, t, o, rfl⟩
   simp only [Elixir.Module.Types.Descr.«-map_update_named_keys/8-fun-0-/9», hk] at h₂ ⊢
+  cases hb : Erlang.erlang.«++/2» (Term.list ba) bd <;> simp only [hb, bind, Except.bind] at h₂ ⊢
+  · cases h₂
   rcases hfo with rfl | rfl <;> rcases hst with rfl | rfl <;> rcases hreq with rfl | rfl <;> cases o <;> cases f <;>
-  cases hb : Erlang.erlang.«++/2» (Term.list ba) bd <;>
   cases he : Elixir.Module.Types.Descr.«empty?/1» d t <;>
   cases hu : Elixir.Module.Types.Descr.«opt_union/2» d t v <;>
-  simp [hb, he, hu, boolAtom, Lynx.Except.andAlso, Lynx.Except.orElse, Lynx.Term.isMember, Erlang.erlang.«not/1»,
+  simp [he, hu, boolAtom, Lynx.Except.andAlso, Lynx.Except.orElse, Lynx.Term.isMember, Erlang.erlang.«not/1»,
     Lynx.Except.guard, Lynx.Except.tryWith] at h₂ ⊢
   all_goals
-    simp only [bind, Except.bind] at h₂
+    try simp only [bind, Except.bind] at h₂
     repeat' (split at h₂ <;> (try (cases h₂; done)))
   all_goals
     simp only [Except.ok.injEq] at h₂; subst h₂
@@ -515,8 +516,8 @@ theorem g_static_gs_exPR {X : List (Term × Term)} {b : Term} (hb : mapLookup X 
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
-  have opsB := ob.mopsE.mono (show _ ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 by omega)
-  have dopsB := ob.mdopsE.mono (show _ ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 by omega)
+  have opsB := ob.opsU.mono (show _ ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 by omega)
+  have dopsB := ob.dopsU.mono (show _ ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 by omega)
   have mz : MapEx (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb + 4) := fun fx =>
     let ⟨b, r, e⟩ := mapEx_up sp' up tr subB ob.none hKB opsB dopsB mapC fx
     ⟨b, fun m hm => r m (by omega), e⟩
@@ -593,7 +594,7 @@ theorem g_static_gs_exPR {X : List (Term × Term)} {b : Term} (hb : mapLookup X 
         rcases gs.ok.hneg with rfl | ⟨N', rfl⟩
         · have hna : "atom" ∉ Ds ++ Do := fun mm => by
             obtain ⟨N', e⟩ := gs.ok.hatom.mp (List.mem_map_of_mem mm); cases e
-          obtain ⟨T, Y, er, f, run, -⟩ := upd_dnf_nil_delUK ob' mz obT' mono sub fT fN opsA inB cv subcB
+          obtain ⟨T, Y, er, f, run, -⟩ := upd_dnf_nil_delBW ob' mz obT' mono sub fT fN opsA inB cv subcB
             (n := k + 4) (by omega) hmd st b lines hl hne (rk ++ Os) (Ds ++ Do) hDs hna (by
               refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
               rw [kkR 0 (fun _ => rfl) (fun N' e => by cases e)]; unfold updBoundBW; omega)
@@ -605,7 +606,7 @@ theorem g_static_gs_exPR {X : List (Term × Term)} {b : Term} (hb : mapLookup X 
           have hat : "atom" ∈ Ds ++ Do := by
             obtain ⟨s, ms, e⟩ := List.mem_map.mp (gs.ok.hatom.mpr ⟨N', rfl⟩); cases e; exact ms
           obtain ⟨-, ks', hR', hks', lnKS⟩ := hneg N' rfl
-          obtain ⟨T, Y, er, f, run, -⟩ := upd_dnf_negreq_delUK ob' mz obT' mono sub fT fN opsA inB cv subcB
+          obtain ⟨T, Y, er, f, run, -⟩ := upd_dnf_negreq_delBW ob' mz obT' mono sub fT fN opsA inB cv subcB
             (n := k + 4) (by omega) hmd st b fb lines hl hne sbd N' (gs.na N' rfl) ks' hR' hks' lnKS rk (gs.rk N' rfl)
             (Ds ++ Do) hDs hat (by
               refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
@@ -664,8 +665,8 @@ theorem g_static_drsPR {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
-  have opsB := ob.mopsE.mono (show _ ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 by omega)
-  have dopsB := ob.mdopsE.mono (show _ ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 by omega)
+  have opsB := ob.opsU.mono (show _ ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 by omega)
+  have dopsB := ob.dopsU.mono (show _ ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 by omega)
   have mz : MapEx (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb + 4) := fun fx =>
     let ⟨b, r, e⟩ := mapEx_up sp' up tr subB ob.none hKB opsB dopsB mapC fx
     ⟨b, fun m hm => r m (by omega), e⟩
@@ -734,7 +735,7 @@ theorem g_static_drsPR {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
             obtain ⟨s', ms', e⟩ := ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
           have hna : "atom" ∉ Ds := fun mm => by
             obtain ⟨N', e⟩ := ok.hatom.mp (List.mem_map_of_mem mm); cases e
-          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_nil_delUK ob' mz obT' mono sub fT fN opsA inB cv subcB
+          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_nil_delBW ob' mz obT' mono sub fT fN opsA inB cv subcB
             (n := k + 4) (by omega) hmd Bool.true b lines hl hne A Ds hDs hna (by
               refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
               rw [kkR 0 (fun _ => rfl) (fun N' e => by cases e)]; unfold updBoundBW; omega)
@@ -742,7 +743,7 @@ theorem g_static_drsPR {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
             rcases hp with ⟨-, h⟩ | ⟨N', e, -⟩
             · exact h
             · cases e
-          refine ⟨T, Y, er, f, run, MapsYL.congrUO hY fun w => ⟨fun h => ⟨Dm, mDm, Or.inl h⟩, ?_⟩⟩
+          refine ⟨T, Y, er, f, run, MapsYL.congr hY fun w => ⟨fun h => ⟨Dm, mDm, Or.inl h⟩, ?_⟩⟩
           rintro ⟨Dm', mDm', h | ⟨a, ma, -⟩⟩
           · exact del_mono nn (fun u h => h) hmd ok ok (fun N' e => by cases e) (fun κ h => h) mDm' mDm h
           · simp at ma
@@ -751,7 +752,7 @@ theorem g_static_drsPR {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
             obtain ⟨s', ms', e⟩ := ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
           have hat : "atom" ∈ Ds := by
             obtain ⟨s, ms, e⟩ := List.mem_map.mp (ok.hatom.mpr ⟨N', rfl⟩); cases e; exact ms
-          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_negreq_delUK ob' mz obT' mono sub fT fN opsA inB cv subcB
+          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_negreq_delBW ob' mz obT' mono sub fT fN opsA inB cv subcB
             (n := k + 4) (by omega) hmd Bool.true b fb lines hl hne sbd N' na ks hR hks lnKS A hA Ds hDs hat (by
               refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
               rw [kkR ks.length (fun e => by cases e) (fun N'' e R hR' => by
@@ -762,7 +763,7 @@ theorem g_static_drsPR {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
             rcases hp with ⟨e, -⟩ | ⟨N'', e, h⟩
             · cases e
             · exact h
-          refine ⟨T, Y, er, f, run, MapsYL.congrUO hY fun w => ⟨fun h => ⟨Dm, mDm, h⟩, ?_⟩⟩
+          refine ⟨T, Y, er, f, run, MapsYL.congr hY fun w => ⟨fun h => ⟨Dm, mDm, h⟩, ?_⟩⟩
           rintro ⟨Dm', mDm', h | h⟩
           · exact Or.inl (del_mono (rs₁ := []) (rs₂ := []) nn (fun u h => h) hmd ok ok (fun _ _ => rfl) (fun κ h => h) mDm' mDm h)
           · exact Or.inr h)

@@ -205,7 +205,7 @@ theorem tdh_transfer {d d' : Nat} (le : d ≤ d') {x : Term} (hx : TDH Nd L N d 
     gdw (TDH Nd L N d) Nd exp x w ↔ gdw (TDA Nd L N d') Nd exp x w :=
   let ⟨_, gc₁⟩ := gclassP g no d
   let ⟨_, gc₂, _⟩ := gclassA g no d'
-  gdw_transfer_gen gc₁ gc₂ (fun h => tda_mono le (tdh_tda h)) hx w
+  gdw_transferA gc₁ gc₂ (fun h => tda_mono le (tdh_tda h)) hx w
 
 end
 
