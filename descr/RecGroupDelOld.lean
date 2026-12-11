@@ -109,14 +109,14 @@ theorem dg_general_old {n : Nat} (hn : K + 4 ≤ n) (a : String) (c : Term) (md 
       obtain ⟨⟨tag, l, negs, eL, g, sl, -⟩, ⟨w₀, hw₀⟩⟩ := hl _ List.mem_cons_self
       obtain ⟨rfl, rfl, en⟩ := tuple3_inj eL
       obtain rfl : negs = [] := by cases negs with | nil => rfl | cons x xs => simp [Term.list] at en
-      obtain ⟨k, rpop, -, -, -⟩ := pop_pairO (den := den) ob g sl a
+      obtain ⟨k, rpop, -, -, -⟩ := pop_pair (den := den) ob g sl a
       rw [rpop] at hp
       simp only [Lynx.Except.ok_bind] at hp
       obtain ⟨_, _, hp⟩ := bind_ok hp
       cases hp
       have h₀ := (inMLine_iff (negs := []) .. |>.mp hw₀).1
-      refine ⟨dg_fvB mono inB _ (fieldAt_okO ob g sl a), fun o => ?_⟩
-      rw [lit_valuesO ob g a h₀ o]
+      refine ⟨dg_fvB mono inB _ (fieldAt_ok ob g sl a), fun o => ?_⟩
+      rw [lit_values ob g a h₀ o]
       simp only [List.mem_singleton, exists_eq_left, LongM]
       exact ⟨fun ⟨w, hw, wa⟩ => ⟨w, (inMLine_iff (negs := [])).mpr ⟨hw, by simp⟩, wa⟩,
         fun ⟨w, hw, wa⟩ => ⟨w, ((inMLine_iff (negs := [])).mp hw).1, wa⟩⟩
@@ -127,12 +127,12 @@ theorem dg_general_old {n : Nat} (hn : K + 4 ≤ n) (a : String) (c : Term) (md 
         rcases lines with _ | ⟨L, rest⟩ <;>
           simp_all [Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2», Term.list, Erlang.lists.«foldl_1/3»]
       obtain ⟨pr', F', rfl, hF', sF'⟩ := dg_old_fold1 ob mz mono inB ops resp hn a _ lines hl .nil _ q 0
-        (dg_fvB mono inB 0 (none_fieldO (den := den) ob).1) (by omega) hq'
+        (dg_fvB mono inB 0 (none_field (den := den) ob).1) (by omega) hq'
       obtain ⟨_, _, hp⟩ := bind_ok hp
       cases hp
       refine ⟨by simpa using hF', fun o => ?_⟩
       rw [sF']
-      simp [(none_fieldO (den := den) ob).2 o]
+      simp [(none_field (den := den) ob).2 o]
 
 /-- `map_update_named_key/5` deleting a key, building or not, asking for the old field. -/
 theorem dg_del_key {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
@@ -148,7 +148,7 @@ theorem dg_del_key {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
   · simp [Elixir.Module.Types.Descr.«map_update_named_key/5», boolAtom, Lynx.Term.isMember, rF] at h
     exact ⟨_, Fo, h.symm, hF, sF⟩
   · rcases hmd with rfl | hmd
-    · obtain ⟨ba, rba, -, -⟩ := put_linesL ob mz obT mono inB subB sub ops cv hn a (leafPut_delO obT a) lines hl hc
+    · obtain ⟨ba, rba, -, -⟩ := put_linesL ob mz obT mono inB subB sub ops cv hn a (leafPut_del obT a) lines hl hc
       have := rba Bool.true Fo fun _ => rF
       simp only [boolAtom, ite_true] at this h
       rw [this] at h
@@ -510,7 +510,7 @@ theorem dg_dnf_val_sem {n : Nat} (hn : K + 4 ≤ n) (md : String) (hmd : md = "f
     ∃ T Y er f, r = .tuple #[T, Y, er, f] ∧ F M T ∧
       ∀ x, den T x ↔ ∃ w, denMF B den b w = Bool.true ∧ ∃ κ, SplitKey (rk.map Term.atom) neg (Ds.map Term.atom) κ ∧
         w κ = some x := by
-  obtain ⟨R, rR, hR, swR⟩ := neg_keys_splitU (den := den) ob fb ok
+  obtain ⟨R, rR, hR, swR⟩ := neg_keys_split (den := den) ob fb ok
   have hMR := hM R rR
   obtain ⟨R', rfl⟩ := atoms_of fun r mr => let ⟨s, e, _⟩ := hR r mr; ⟨s, e⟩
   have hRk : R' = [] ∨ rk = [] := by
@@ -527,7 +527,7 @@ theorem dg_dnf_val_sem {n : Nat} (hn : K + 4 ≤ n) (md : String) (hmd : md = "f
         (by omega) md hmd bd a r h
       exact ⟨bdds, Fo, e, dg_fv_le mono hc hF, sF⟩) r h
   refine ⟨T, Y, er, f, rfl, hT, fun x => ?_⟩
-  rw [sT, ← pieces_semO ob lines hl sl ok hR swR x]
+  rw [sT, ← pieces_sem ob lines hl sl ok hR swR x]
   simp only [List.mem_map, Term.atom.injEq, exists_eq_right]
   constructor
   · rintro (⟨s, ms, hh⟩ | ⟨a, ma | ma, hh⟩)

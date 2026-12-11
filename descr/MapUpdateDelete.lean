@@ -80,14 +80,14 @@ theorem general_old (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
       obtain ⟨⟨tag, l, negs, eL, g, sl, -⟩, ⟨w₀, hw₀⟩⟩ := hl _ List.mem_cons_self
       obtain ⟨rfl, rfl, en⟩ := tuple3_inj eL
       obtain rfl : negs = [] := by cases negs with | nil => rfl | cons x xs => simp [Term.list] at en
-      obtain ⟨k, rpop, -, -, -⟩ := pop_pair (den := den) ef g sl a
+      obtain ⟨k, rpop, -, -, -⟩ := pop_pair (den := den) ef.optBase g sl a
       rw [rpop] at hp
       simp only [Lynx.Except.ok_bind] at hp
       obtain ⟨_, _, hp⟩ := bind_ok hp
       cases hp
       have h₀ := (inMLine_iff (negs := []) .. |>.mp hw₀).1
-      refine ⟨fieldAt_ok ef g sl a, fun o => ?_⟩
-      rw [lit_values ef g a h₀ o]
+      refine ⟨fieldAt_ok ef.optBase g sl a, fun o => ?_⟩
+      rw [lit_values ef.optBase g a h₀ o]
       simp only [List.mem_singleton, exists_eq_left, LongM]
       exact ⟨fun ⟨w, hw, wa⟩ => ⟨w, (inMLine_iff (negs := [])).mpr ⟨hw, by simp⟩, wa⟩,
         fun ⟨w, hw, wa⟩ => ⟨w, ((inMLine_iff (negs := [])).mp hw).1, wa⟩⟩
@@ -97,12 +97,12 @@ theorem general_old (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
           (.tuple #[.nil, .tuple #[.map [], .atom "false"]]) (Term.list lines) = .ok q := by
         rcases lines with _ | ⟨L, rest⟩ <;>
           simp_all [Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2», Term.list, Erlang.lists.«foldl_1/3»]
-      obtain ⟨pr', F', rfl, hF', sF'⟩ := old_fold1 ef mz hn a _ lines hl .nil _ q (none_field ef).1 hq'
+      obtain ⟨pr', F', rfl, hF', sF'⟩ := old_fold1 ef mz hn a _ lines hl .nil _ q (none_field ef.optBase).1 hq'
       obtain ⟨_, _, hp⟩ := bind_ok hp
       cases hp
       refine ⟨hF', fun o => ?_⟩
       rw [sF']
-      simp [(none_field (den := den) ef).2 o]
+      simp [(none_field (den := den) ef.optBase).2 o]
 
 /-- `map_update_named_keys/8` for a constant, asking for the old values: when it succeeds, the old values united with
 those at the keys. -/
@@ -207,7 +207,7 @@ theorem del_key (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (
   · simp [Elixir.Module.Types.Descr.«map_update_named_key/5», boolAtom, Lynx.Term.isMember, rF] at h
     exact ⟨_, F, h.symm, hF, sF⟩
   · rcases hmd with rfl | hmd
-    · obtain ⟨ba, rba, -, -⟩ := put_lines ef mz hn a (leafPut_del ef a) lines hl
+    · obtain ⟨ba, rba, -, -⟩ := put_lines ef mz hn a (leafPut_del ef.optBase a) lines hl
       have := rba Bool.true F fun _ => rF
       simp only [boolAtom, ite_true] at this h
       rw [this] at h
@@ -333,7 +333,8 @@ theorem dnf_val_sem (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
     ∃ T Y er f, r = .tuple #[T, Y, er, f] ∧ E T ∧
       ∀ x, den T x ↔ ∃ w, denMF E den b w = Bool.true ∧ ∃ κ, SplitKey (rk.map Term.atom) neg (Ds.map Term.atom) κ ∧
         w κ = some x := by
-  obtain ⟨R, rR, hR, swR⟩ := neg_keys_split (den := den) ef fb (n + 5) ok
+  obtain ⟨R, rR, hR, swR⟩ := neg_keys_split (den := den) ef.optBase fb ok
+  replace rR := rR (n + 5)
   obtain ⟨R', rfl⟩ := atoms_of fun r mr => let ⟨s, e, _⟩ := hR r mr; ⟨s, e⟩
   have hRk : R' = [] ∨ rk = [] := by
     cases R' with
@@ -345,7 +346,7 @@ theorem dnf_val_sem (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
     (fun s ms => by obtain ⟨s', ms', e⟩ := ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms') R' rR hRk
     (hkL lines hl) r h
   refine ⟨T, Y, er, f, rfl, hT, fun x => ?_⟩
-  rw [sT, ← pieces_sem ef lines hl sl ok hR swR x]
+  rw [sT, ← pieces_sem ef.optBase lines hl sl ok hR swR x]
   simp only [List.mem_map, Term.atom.injEq, exists_eq_right]
   constructor
   · rintro (⟨s, ms, hh⟩ | ⟨a, ma | ma, hh⟩)

@@ -3041,28 +3041,28 @@ theorem putFieldV {v : Term} (hv : E v) : FieldValue E (.tuple #[v, .atom "false
 
 /-- `map_put_key_leaf/4` stores a required field into a literal without the key: its maps are those of the literal
 with the key set to a value of the type. -/
-theorem put_leaf (ef : LEF E V den tl K) (a : String) {v : Term} (hv : E v) {lit : Term} (hl : MLit E lit)
+theorem put_leaf (ob : OptBase E V den K) (a : String) {v : Term} (hv : E v) {lit : Term} (hl : MLit E lit)
     (la : Lacks a lit) :
     ∃ lit', Elixir.Module.Types.Descr.«map_put_key_leaf/4» lit (.atom a) v (.atom "false") = .ok lit' ∧
       MLit E lit' ∧ IsLeaf lit' ∧
       ∀ w, valM E den w lit' = (valM E den (eraseK a w) lit && bp (PutAt den v a w)) := by
   obtain ⟨⟨k, tag, l, rfl, g, sl⟩, -, -⟩ := hl
   have lka := la k tag l rfl
-  obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ef.optBase g sl a (putFieldV hv)
+  obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ob g sl a (putFieldV hv)
   refine ⟨_, ?_, ml', ⟨k', tag, fieldsTerm l', rfl⟩, fun w => ?_⟩
   · unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
     simp [runS, leaf]
   · apply Bool.eq_iff_iff.mpr
-    rw [sem w, Bool.and_eq_true, valM_leaf ef.optBase sl g, bp_true, putField_sem, ← msemExcept_erase lka]
+    rw [sem w, Bool.and_eq_true, valM_leaf ob sl g, bp_true, putField_sem, ← msemExcept_erase lka]
     rfl
 
 /-- `map_put_key_leaf/4` stores a required field into the top literal: its maps are those with the key set to a value
 of the type. -/
-theorem put_top (ef : LEF E V den tl K) (a : String) {v : Term} (hv : E v) (k : Int := 61102469) :
+theorem put_top (ob : OptBase E V den K) (a : String) {v : Term} (hv : E v) (k : Int := 61102469) :
     ∃ lit', Elixir.Module.Types.Descr.«map_put_key_leaf/4» (.tuple #[.integer k, .atom "open", .nil]) (.atom a)
         v (.atom "false") = .ok lit' ∧ MLit E lit' ∧ IsLeaf lit' ∧ ∀ w, valM E den w lit' = bp (PutAt den v a w) := by
   have sl : FieldsV E [] := ⟨by simp, by simp⟩
-  obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ef.optBase (Or.inl rfl) sl a (putFieldV hv)
+  obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ob (Or.inl rfl) sl a (putFieldV hv)
   refine ⟨_, ?_, ml', ⟨k', .atom "open", fieldsTerm l', rfl⟩, fun w => ?_⟩
   · unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
     have e : fieldsTerm ([] : List (Term × Term)) = .nil := rfl
@@ -3081,39 +3081,39 @@ structure LeafPut (E : Term → Prop) (den : Term → V → Prop) (a : String) (
     (.atom a) v ov = .ok lit' ∧ MLit E lit' ∧ IsLeaf lit' ∧ ∀ w, valM E den w lit' = bp (P w)
 
 /-- Puts store a required field of a type. -/
-theorem leafPut_put (ef : LEF E V den tl K) (a : String) {v : Term} (hv : E v) :
+theorem leafPut_put (ob : OptBase E V den K) (a : String) {v : Term} (hv : E v) :
     LeafPut E den a v (.atom "false") (PutAt den v a) :=
-  ⟨fun hl la => put_leaf ef a hv hl la, fun k => put_top ef a hv k⟩
+  ⟨fun hl la => put_leaf ob a hv hl la, fun k => put_top ob a hv k⟩
 
 /-- The field a deletion stores: an absent key. -/
-theorem delField_sem (ef : LEF E V den tl K) (o : Option V) :
+theorem delField_sem (ob : OptBase E V den K) (o : Option V) :
     FieldSem den (.tuple #[.map [], .atom "true"]) o ↔ o = none := by
   rw [show (Term.atom "true") = boolAtom Bool.true from rfl, fieldSem_mk]
   constructor
   · rintro (⟨h, -⟩ | ⟨x, rfl, hx⟩)
     · exact h
     · exact absurd (by rw [show (Term.atom "false") = boolAtom Bool.false from rfl, fieldSem_mk]; exact Or.inr ⟨x, rfl, hx⟩)
-        ((none_field (den := den) ef).2 (some x))
+        ((none_field (den := den) ob).2 (some x))
   · intro h; exact Or.inl ⟨h, rfl⟩
 
 /-- Deletions remove the key: closed literals already lack it, others store an absent field. -/
-theorem leafPut_del (ef : LEF E V den tl K) (a : String) :
+theorem leafPut_del (ob : OptBase E V den K) (a : String) :
     LeafPut E den a (.map []) (.atom "true") (fun w => w (.atom a) = none) where
   leaf := by
     intro lit hl la
     obtain ⟨⟨k, tag, l, rfl, g, sl⟩, ntop, key⟩ := hl
     have lka := la k tag l rfl
-    have hd : FieldValue E (.tuple #[.map [], .atom "true"]) := ⟨.map [], Bool.true, rfl, ef.none⟩
+    have hd : FieldValue E (.tuple #[.map [], .atom "true"]) := ⟨.map [], Bool.true, rfl, ob.none⟩
     by_cases closed : tag = .atom "closed"
     · subst closed
       refine ⟨_, ?_, ⟨⟨k, _, l, rfl, g, sl⟩, ntop, key⟩, ⟨k, _, _, rfl⟩, fun w => ?_⟩
       · unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
         simp [Erlang.erlang.«==/2»]
       · apply Bool.eq_iff_iff.mpr
-        rw [Bool.and_eq_true, valM_leaf ef.optBase sl g, valM_leaf ef.optBase sl g, bp_true, msem_split_absent ef.optBase g lka,
-          fieldSem_tagV ef.mopsE ef.mdopsE ef.semR.sound g, tagSem_atom, ← msemExcept_erase lka]
+        rw [Bool.and_eq_true, valM_leaf ob sl g, valM_leaf ob sl g, bp_true, msem_split_absent ob g lka,
+          fieldSem_tagV ob.mopsE ob.mdopsE ob.semR.sound g, tagSem_atom, ← msemExcept_erase lka]
         simp
-    · obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ef.optBase g sl a hd
+    · obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ob g sl a hd
       refine ⟨_, ?_, ml', ⟨k', tag, fieldsTerm l', rfl⟩, fun w => ?_⟩
       · unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
         rcases g with rfl | rfl | ⟨dl, rfl, -⟩
@@ -3125,19 +3125,19 @@ theorem leafPut_del (ef : LEF E V den tl K) (a : String) :
           · rename_i h₁ _; exact absurd (tuple3_inj h₁).2.1 ne
           · simp [runS, leaf]
       · apply Bool.eq_iff_iff.mpr
-        rw [sem w, Bool.and_eq_true, valM_leaf ef.optBase sl g, bp_true, delField_sem ef, ← msemExcept_erase lka]
+        rw [sem w, Bool.and_eq_true, valM_leaf ob sl g, bp_true, delField_sem ob, ← msemExcept_erase lka]
   top := by
     intro k
     have sl : FieldsV E [] := ⟨by simp, by simp⟩
-    have hd : FieldValue E (.tuple #[.map [], .atom "true"]) := ⟨.map [], Bool.true, rfl, ef.none⟩
-    obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ef.optBase (Or.inl rfl) sl a hd
+    have hd : FieldValue E (.tuple #[.map [], .atom "true"]) := ⟨.map [], Bool.true, rfl, ob.none⟩
+    obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ob (Or.inl rfl) sl a hd
     refine ⟨_, ?_, ml', ⟨k', .atom "open", fieldsTerm l', rfl⟩, fun w => ?_⟩
     · unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
       have e : fieldsTerm ([] : List (Term × Term)) = .nil := rfl
       rw [e] at runS
       simp [runS, leaf]
     · apply Bool.eq_iff_iff.mpr
-      rw [sem w, bp_true, delField_sem ef]
+      rw [sem w, bp_true, delField_sem ob]
       exact ⟨fun h => h.2, fun h => ⟨⟨fun s _ => Or.inl rfl, fun k i => Or.inl rfl⟩, h⟩⟩
 
 /-- `map_put_key_before?/2` checks that a literal comes before every literal of a BDD, by its head. -/
@@ -3263,12 +3263,12 @@ theorem put_bdd (a : String) {v ov : Term} {P : MW V → Prop} (lp : LeafPut E d
     · rw [sr w, sl w, (su w).2 hp hw, (sd w).2 hp hw]
       simp [bp_false.mpr hw]
 
-theorem field_union_val (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {f g : Term} (hf : FieldValue E f)
+theorem field_union_val (ob : OptBase E V den K) {m : Nat} (hm : K ≤ m) {f g : Term} (hf : FieldValue E f)
     (hg : FieldValue E g) : ∃ h, FieldValue E h ∧ Elixir.Module.Types.Descr.«field_union/2» (D m) f g = .ok h ∧
       ∀ o, FieldSem den h o ↔ FieldSem den f o ∨ FieldSem den g o := by
   obtain ⟨t₁, o₁, rfl, h₁⟩ := hf
   obtain ⟨t₂, o₂, rfl, h₂⟩ := hg
-  obtain ⟨c, hc, run, sem⟩ := ef.union h₁ h₂
+  obtain ⟨c, hc, run, sem⟩ := ob.union h₁ h₂
   refine ⟨.tuple #[c, boolAtom (o₁ || o₂)], ⟨c, _, rfl, hc⟩, ?_, fun o => ?_⟩
   · simp only [Elixir.Module.Types.Descr.«field_union/2», run m hm]
     cases o₁ <;> cases o₂ <;> simp [boolAtom, Lynx.Except.orElse]
@@ -3279,7 +3279,7 @@ theorem field_union_val (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {f g : 
       simp only [reduceCtorEq, false_and, Option.some.injEq, exists_eq_left', false_or, sem x]
 
 /-- `map_pair_projection_keeps_full_snd?/2` checks for a value at the key outside every negated pair. -/
-theorem mkeeps_snd (ef : LEF E V den tl K) {m : Nat} (hm : K + 4 ≤ m) (P : List Term) (hP : ∀ p ∈ P, MPairOk E p)
+theorem mkeeps_snd (ob : OptBase E V den K) {m : Nat} (hm : K + 4 ≤ m) (P : List Term) (hP : ∀ p ∈ P, MPairOk E p)
     {field : Term} (hf : FieldValue E field) : ∃ s : Bool,
       Elixir.Module.Types.Descr.«map_pair_projection_keeps_full_snd?/2» (D (m + 1)) (Term.list P) field =
         .ok (boolAtom s) ∧
@@ -3289,7 +3289,7 @@ theorem mkeeps_snd (ef : LEF E V den tl K) {m : Nat} (hm : K + 4 ≤ m) (P : Lis
     (fun pre a => FieldValue E a ∧ ∀ o, FieldSem den a o ↔ ∃ p ∈ pre, ∃ f b, p = .tuple #[f, b] ∧ FieldSem den f o) P
     (fun pre x a mx ⟨ta, sa⟩ => by
       obtain ⟨f, b, rfl, hf', -⟩ := hP x mx
-      obtain ⟨r, tr, run, sr⟩ := field_union_val (den := den) ef (m := m) (by omega) hf' ta
+      obtain ⟨r, tr, run, sr⟩ := field_union_val (den := den) ob (m := m) (by omega) hf' ta
       refine ⟨r, ⟨tr, fun o => ?_⟩, ?_⟩
       · rw [sr, sa]
         constructor
@@ -3305,9 +3305,9 @@ theorem mkeeps_snd (ef : LEF E V den tl K) {m : Nat} (hm : K + 4 ≤ m) (P : Lis
             exact Or.inl h
       · rw [Erlang.program.«Elixir.Module.Types.Descr:-map_pair_projection_keeps_full_snd?/2-fun-0-/2».pure]
         simpa [Elixir.Module.Types.Descr.«-map_pair_projection_keeps_full_snd?/2-fun-0-/2»] using run)
-    (.tuple #[.map [], .atom "false"]) ⟨(none_field ef).1, fun o => by simp [(none_field (den := den) ef).2 o]⟩
-  obtain ⟨d, td, rd, sd⟩ := field_diff_val (den := den) ef (m := m + 1) (by omega) hf tu
-  obtain ⟨e, re, se⟩ := field_empty_val (den := den) ef (m := m + 1) (by omega) td
+    (.tuple #[.map [], .atom "false"]) ⟨(none_field ob).1, fun o => by simp [(none_field (den := den) ob).2 o]⟩
+  obtain ⟨d, td, rd, sd⟩ := field_diff_val (den := den) ob (m := m + 1) (by omega) hf tu
+  obtain ⟨e, re, se⟩ := field_empty_val (den := den) ob (m := m + 1) (by omega) td
   refine ⟨!e, ?_, ?_⟩
   · cases e <;> simp [Elixir.Module.Types.Descr.«map_pair_projection_keeps_full_snd?/2», run, rd, re,
       Erlang.erlang.«not/1», boolAtom]
@@ -3347,29 +3347,32 @@ def pairSnd : Term → Term
 
 /-- One step of `map_dnf_pop_key/2`: the map types of the maps of a non-empty line without a key, as maps whose key
 may hold anything. -/
-theorem mline_pop (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) (a : String) {L : Term} (hL : MLine E L)
-    (ne : ∃ w, InMLine den L w) :
+theorem mline_pop (ob : OptBase E V den K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) (a : String)
+    {L : Term} (hL : MLine E L) (ne : ∃ w, InMLine den L w) :
     ∃ Bs : List Term, (D (n + 3)).pure (.function false "Elixir.Module.Types.Descr" "-map_dnf_pop_key/2-fun-1-" 1 #[.atom a])
-        #[L] = .ok (Term.list Bs) ∧ (∀ b ∈ Bs, MField E b ∧ OField (LitA E a) b) ∧
+        #[L] = .ok (Term.list Bs) ∧ (∀ b ∈ Bs, MField E b ∧ OField (LitA E a) b) ∧ Bs.length ≤ lineCost L ∧
       ∀ w, (∃ b ∈ Bs, denMF E den b (eraseK a w) = Bool.true) ↔ ∃ o, InMLine den L (setK a o w) := by
   obtain ⟨tag, l, negs, rfl, g, sl, lits⟩ := hL
   obtain ⟨w₀, hw₀⟩ := ne
   obtain ⟨hm₀, -⟩ := inMLine_iff.mp hw₀
-  obtain ⟨k, run, ⟨f, b, ef', hf, hb⟩, rest, -⟩ := pop_pair (den := den) ef g sl a
+  obtain ⟨k, run, ⟨f, b, ef', hf, hb⟩, rest, -⟩ := pop_pair (den := den) ob g sl a
   simp only [Term.tuple.injEq] at ef'
   obtain ⟨rfl, rfl, -⟩ := ef'
-  have split₀ := (msem_at ef g l a w₀).mp hm₀
+  have split₀ := (msem_at ob g l a w₀).mp hm₀
   have orest := oField_litA hb (a := a) (by simp [lookup_eraseKey])
   have key : ∀ w o, MSem den tag l (setK a o w) ↔
       FieldSem den (fieldAt tag l a) o ∧ denMF E den (.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]) (eraseK a w) =
         Bool.true := by
     intro w o
-    rw [msem_at ef g l a, rest, eraseK_setK]
+    rw [msem_at ob g l a, rest, eraseK_setK]
     simp [setK]
+  have cost : lineCost (.tuple #[tag, fieldsTerm l, Term.list negs]) = negs.length + 2 ^ negs.length + 1 :=
+    lineCost_eq _ _ _
   rw [Erlang.program.«Elixir.Module.Types.Descr:-map_dnf_pop_key/2-fun-1-/1».pure]
   by_cases nn : negs = []
   · subst nn
-    refine ⟨[.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]], ?_, by simpa using ⟨hb, orest⟩, fun w => ?_⟩
+    refine ⟨[.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]], ?_, by simpa using ⟨hb, orest⟩,
+      by rw [cost]; simp, fun w => ?_⟩
     · simp [Elixir.Module.Types.Descr.«-map_dnf_pop_key/2-fun-1-/2», run, Term.list]
     · constructor
       · rintro ⟨b', mb, hb'⟩
@@ -3381,9 +3384,9 @@ theorem mline_pop (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat}
     cases negs with
     | nil => exact absurd rfl nn
     | cons x xs => exact ⟨x, xs, rfl⟩
-  obtain ⟨r, rr, ⟨rfl, N, mN, hN⟩ | ⟨P, rfl, hP, sP⟩⟩ := msplit_negs (den := den) ef a (N₀ :: negs₀) lits []
+  obtain ⟨r, rr, ⟨rfl, N, mN, hN⟩ | ⟨P, rfl, hP, lP, sP⟩⟩ := msplit_negs (den := den) ob a (N₀ :: negs₀) lits []
   all_goals have rr' := rr; simp only [Term.list] at rr'
-  · refine ⟨[], ?_, by simp, fun w => ?_⟩
+  · refine ⟨[], ?_, by simp, by simp, fun w => ?_⟩
     · simp [Elixir.Module.Types.Descr.«-map_dnf_pop_key/2-fun-1-/2», run,
         Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', Term.list]
     · simp only [List.not_mem_nil, false_and, exists_false, false_iff, not_exists]
@@ -3411,11 +3414,11 @@ theorem mline_pop (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat}
       exact h N mN hN'
     · obtain ⟨p, mp, hp⟩ := (sP (setK a o w)).mp ⟨N, mN, hN'⟩
       exact h p mp (by simpa [setK, eraseK_setK] using hp)
-  obtain ⟨s, rs, ss⟩ := mkeeps_snd (den := den) ef (m := n + 1) (by omega) P hP' hf
+  obtain ⟨s, rs, ss⟩ := mkeeps_snd (den := den) ob (m := n + 1) (by omega) P hP' hf
   cases s
-  · obtain ⟨Q, rQ, qQ, kQ, fQ, sQ⟩ := mproject_pairs ef mz hn P hP' hf hb restNe
+  · obtain ⟨Q, rQ, qQ, kQ, fQ, lQ, sQ⟩ := mproject_pairs ob mz hn P hP' hf hb restNe
     have fQ := fQ ⟨_, split₀.1⟩
-    refine ⟨Q.map pairSnd, ?_, fun b' mb => ?_, fun w => ?_⟩
+    refine ⟨Q.map pairSnd, ?_, fun b' mb => ?_, ?_, fun w => ?_⟩
     · have rm := map_list (Dispatcher.ofTable Erlang.program.fun_table (n + 2)) "Elixir.Module.Types.Descr"
         "-map_dnf_pop_key/2-fun-0-" #[] pairSnd Q fun q mq => by
           obtain ⟨f', b', rfl, -⟩ := qQ q mq
@@ -3428,10 +3431,11 @@ theorem mline_pop (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat}
           Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rs, rQ, rm, Lynx.Term.isMember, boolAtom, Term.list]
     · obtain ⟨q, mq, rfl⟩ := List.mem_map.mp mb
       obtain ⟨f', b'', rfl, -, fb, -⟩ := qQ q mq
-      obtain ⟨f₂, b₂, e, ob⟩ := kQ (LitA E a) orest kP _ mq
+      obtain ⟨f₂, b₂, e, ob'⟩ := kQ (LitA E a) orest kP _ mq
       simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at e
       obtain ⟨-, rfl⟩ := e
-      exact ⟨fb, ob⟩
+      exact ⟨fb, ob'⟩
+    · rw [cost, List.length_map, ← lP]; omega
     · constructor
       · rintro ⟨b', mb, hb'⟩
         obtain ⟨q, mq, rfl⟩ := List.mem_map.mp mb
@@ -3443,7 +3447,8 @@ theorem mline_pop (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat}
         obtain ⟨f', b'', rfl, -, hb'⟩ := hq
         exact ⟨b'', List.mem_map.mpr ⟨_, mq, rfl⟩, hb'⟩
   · obtain ⟨o₀, ho₀, out₀⟩ := ss.mp rfl
-    refine ⟨[.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]], ?_, by simpa using ⟨hb, orest⟩, fun w => ?_⟩
+    refine ⟨[.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]], ?_, by simpa using ⟨hb, orest⟩,
+      by rw [cost]; simp, fun w => ?_⟩
     · cases P with
       | nil => simp [Elixir.Module.Types.Descr.«-map_dnf_pop_key/2-fun-1-/2», run,
           Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rs, Lynx.Term.isMember, boolAtom, Term.list]
@@ -3524,7 +3529,9 @@ theorem mdnf_pop (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} 
       (D (n + 3)).pure (.function false "Elixir.Module.Types.Descr" "-map_dnf_pop_key/2-fun-1-" 1 #[.atom a]) #[L] =
         .ok (Term.list Bs) ∧ (∀ b ∈ Bs, MField E b ∧ OField (LitA E a) b) ∧
       ∀ w, (∃ b ∈ Bs, denMF E den b (eraseK a w) = Bool.true) ↔ ∃ o, InMLine den L (setK a o w) :=
-    fun L mL => mline_pop ef mz hn a (hl L mL).1 (hl L mL).2
+    fun L mL => by
+      obtain ⟨Bs, run, ok, -, sem⟩ := mline_pop ef.optBase mz hn a (hl L mL).1 (hl L mL).2
+      exact ⟨Bs, run, ok, sem⟩
   let h : Term → List Term := fun L => if hL : L ∈ lines then Classical.choose (each L hL) else []
   have hh : ∀ L ∈ lines,
       (D (n + 3)).pure (.function false "Elixir.Module.Types.Descr" "-map_dnf_pop_key/2-fun-1-" 1 #[.atom a]) #[L] =
@@ -3677,10 +3684,10 @@ theorem split_line (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat
       ∀ w, (∃ N ∈ negs, NSem den N w) ↔ ∃ p ∈ P, MPairIn E den p (w (.atom a)) (eraseK a w) := by
   obtain ⟨w₀, hw₀⟩ := ne
   obtain ⟨hm₀, hn₀⟩ := inMLine_iff.mp hw₀
-  obtain ⟨k, run, ⟨f, b, ef', hf, hb⟩, rest, -⟩ := pop_pair (den := den) ef g sl a
+  obtain ⟨k, run, ⟨f, b, ef', hf, hb⟩, rest, -⟩ := pop_pair (den := den) ef.optBase g sl a
   simp only [Term.tuple.injEq] at ef'
   obtain ⟨rfl, rfl, -⟩ := ef'
-  have split₀ := (msem_at ef g l a w₀).mp hm₀
+  have split₀ := (msem_at ef.optBase g l a w₀).mp hm₀
   by_cases nn : negs = []
   · subst nn
     obtain ⟨t₁, o₁, e₁, h₁⟩ := hf
@@ -3690,15 +3697,15 @@ theorem split_line (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat
       by simp, fun w => by simp⟩
     · simp [Elixir.Module.Types.Descr.«map_split_key_line/5», run, rc, Term.list]
     · rw [sc, or_comm]
-      refine or_congr Iff.rfl ⟨fun ho => long_of_rest ef a g (P := []) (by simp) (fun w => by simp) ho split₀.2
+      refine or_congr Iff.rfl ⟨fun ho => long_of_rest ef.optBase a g (P := []) (by simp) (fun w => by simp) ho split₀.2
         (by simp), ?_⟩
       rintro ⟨w, hw, rfl⟩
-      exact ((msem_at ef g l a w).mp (inMLine_iff.mp hw).1).1
+      exact ((msem_at ef.optBase g l a w).mp (inMLine_iff.mp hw).1).1
   obtain ⟨N₀, negs₀, rfl⟩ : ∃ N₀ negs₀, negs = N₀ :: negs₀ := by
     cases negs with
     | nil => exact absurd rfl nn
     | cons x xs => exact ⟨x, xs, rfl⟩
-  obtain ⟨r, rr, ⟨rfl, N, mN, hN⟩ | ⟨P, rfl, hP, sP⟩⟩ := msplit_negs (den := den) ef a (N₀ :: negs₀) lits []
+  obtain ⟨r, rr, ⟨rfl, N, mN, hN⟩ | ⟨P, rfl, hP, -, sP⟩⟩ := msplit_negs (den := den) ef.optBase a (N₀ :: negs₀) lits []
   · exact absurd (hN w₀) (hn₀ N mN)
   simp only [List.append_nil] at rr
   have rr' := rr; simp only [Term.list] at rr'
@@ -3729,10 +3736,10 @@ theorem split_line (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat
           Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr', rfull, Erlang.erlang.«==/2», ne, rk, rQ, rf,
           boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
   · rw [sacc]
-    refine or_congr Iff.rfl ⟨fun ⟨w', hf', hr', out⟩ => long_of_rest ef a g hP sP hf' ((rest w').mp hr') out, ?_⟩
+    refine or_congr Iff.rfl ⟨fun ⟨w', hf', hr', out⟩ => long_of_rest ef.optBase a g hP sP hf' ((rest w').mp hr') out, ?_⟩
     rintro ⟨w, hw, rfl⟩
     obtain ⟨hmw, hnw⟩ := inMLine_iff.mp hw
-    obtain ⟨hfw, hrw⟩ := (msem_at ef g l a w).mp hmw
+    obtain ⟨hfw, hrw⟩ := (msem_at ef.optBase g l a w).mp hmw
     exact ⟨eraseK a w, hfw, (rest _).mpr hrw, fun p mp hp => by
       obtain ⟨N, mN, hN⟩ := (sP w).mpr ⟨p, mp, hp⟩
       exact hnw N mN hN⟩
@@ -3973,13 +3980,13 @@ theorem group_bdds (ef : LEF E V den tl K) {m : Nat} (hm : K + 2 ≤ m) (a : Str
       exact ⟨fb, ob⟩
     rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_named_key/5-fun-2-/1».pure]
     rcases ke with ke | ke
-    · obtain ⟨r, rr, fr, sr⟩ := put_rests ef hm a (leafPut_put ef a hv) rs hrs
+    · obtain ⟨r, rr, fr, sr⟩ := put_rests ef hm a (leafPut_put ef.optBase a hv) rs hrs
       refine ⟨r, ?_, fr, e, me, rfl, rs, hv', fun w => ?_⟩
       · rw [ke, hv']; simpa [Elixir.Module.Types.Descr.«-map_update_named_key/5-fun-2-/2»] using rr
       · rw [sr]
         exact ⟨fun ⟨h₁, h₂⟩ => ⟨Or.inl ⟨ke, h₁⟩, h₂⟩, fun ⟨h₁, h₂⟩ => ⟨h₁.elim (·.2) fun ⟨h, _⟩ =>
           absurd (ke.symm.trans h) new_ne_absF, h₂⟩⟩
-    · obtain ⟨r, rr, fr, sr⟩ := put_rests ef hm a (leafPut_del ef a) rs hrs
+    · obtain ⟨r, rr, fr, sr⟩ := put_rests ef hm a (leafPut_del ef.optBase a) rs hrs
       refine ⟨r, ?_, fr, e, me, rfl, rs, hv', fun w => ?_⟩
       · rw [ke, hv']; simpa [Elixir.Module.Types.Descr.«-map_update_named_key/5-fun-2-/2», absF] using rr
       · rw [sr]

@@ -305,7 +305,7 @@ theorem box_domains_gen (ef : LEF E V den tl K) {n : Nat} (hn : K + 3 ≤ n) (li
           · rintro ⟨hx, rfl | ho⟩
             · exact Or.inr ⟨hn, Or.inl ⟨rfl, hx⟩⟩
             · exact Or.inl ⟨ho, hx⟩
-        obtain ⟨b, rb, sb⟩ := field_empty_val (den := den) ef (m := n) (by omega) ⟨ft, fo, rfl, hft⟩
+        obtain ⟨b, rb, sb⟩ := field_empty_val (den := den) ef.optBase (m := n) (by omega) ⟨ft, fo, rfl, hft⟩
         have neF : b = Bool.false ↔ DomNE den lines nt nopt md d := by
           rw [← Bool.not_eq_true, sb, DomNE]
           simp only [Classical.not_forall, Classical.not_not]
@@ -668,7 +668,7 @@ theorem box_filter_gen (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {lines :
     fun q mq h => List.mem_filter.mpr ⟨mq, by simp [res, h]⟩, fun q mq => by
       have := (List.mem_filter.mp mq).2; simpa [res] using this⟩
   obtain ⟨s, -, old, new, rfl, -, -, hnew, -⟩ := uQ q mq
-  obtain ⟨b, rb, sb⟩ := field_empty_val (den := den) ef hm hnew
+  obtain ⟨b, rb, sb⟩ := field_empty_val (den := den) ef.optBase hm hnew
   rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_box/6-fun-5-/1».pure]
   simp only [Elixir.Module.Types.Descr.«-map_update_box/6-fun-5-/1», rb, Lynx.Except.ok_bind]
   cases b
@@ -1613,7 +1613,7 @@ theorem widen_update_gen (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {nt : 
   obtain ⟨F, rF, hF, sF⟩ := update_field_gen ef hm hnt nopt hmd (old := .tuple #[tagType tag d, .atom "true"])
     ⟨_, Bool.true, rfl, tagType_value ef.mopsE g d⟩
   obtain ⟨t, o, rfl, ht⟩ := hF
-  obtain ⟨b, rb, sb⟩ := field_empty_val (den := den) ef hm ⟨t, o, rfl, ht⟩
+  obtain ⟨b, rb, sb⟩ := field_empty_val (den := den) ef.optBase hm ⟨t, o, rfl, ht⟩
   have o1 : ∀ x, FieldSem den (.tuple #[tagType tag d, .atom "true"]) (some x) ↔ den (tagType tag d) x := fun x => by
     rw [show (Term.atom "true") = boolAtom Bool.true from rfl, fieldSem_mk]; simp
   have o0 : FieldSem den (.tuple #[tagType tag d, .atom "true"]) none := by
@@ -2587,7 +2587,7 @@ theorem unnamed_old (hne : lines ≠ []) {NK : List String} (lnNK : ∀ L ∈ li
       have sl : s ∉ keyStrs l := fun m => notIn _ mL ⟨tag, l, negs, rfl, Or.inl m⟩
       have := (inMLine_iff.mp hu).1.atoms s
       simp only [FSem, lookup_fresh' sl, ho] at this
-      exact ⟨tag, l, negs, rfl, (tagSem_some ef g "atom" x).mp this⟩
+      exact ⟨tag, l, negs, rfl, (tagSem_some ef.optBase g "atom" x).mp this⟩
   · intro h
     obtain ⟨L, mL, hx⟩ : ∃ L ∈ lines, (o = none ∨ ∃ x, o = some x ∧ LineTag den L "atom" x) := by
       rcases h with rfl | ⟨x, rfl, L, mL, hL⟩
@@ -2605,7 +2605,7 @@ theorem unnamed_old (hne : lines ≠ []) {NK : List String} (lnNK : ∀ L ∈ li
       rcases hx with rfl | ⟨x, rfl, tag', l', negs', e, hx⟩
       · exact tagSem_none tag "atom"
       · obtain ⟨rfl, -, -⟩ := tuple3_inj e
-        exact (tagSem_some ef g "atom" x).mpr hx
+        exact (tagSem_some ef.optBase g "atom" x).mpr hx
     obtain ⟨u, hu, e⟩ := line_at h₀ lits sl sn ho
     exact ⟨u, ⟨_, mL, hu⟩, e⟩
 
@@ -2614,7 +2614,7 @@ theorem dom_val (k : Fin 11) (x : V) :
     (∃ L ∈ lines, LineTag den L (domKind k) x) ↔ KindVal (fun u => ∃ L ∈ lines, InMLine den L u) (domKind k) x := by
   constructor
   · rintro ⟨L, mL, hx⟩
-    obtain ⟨u, hu, κ, hκ, e⟩ := tag_witness ef (hl L mL).1 (hl L mL).2 (domKind_mem k) hx []
+    obtain ⟨u, hu, κ, hκ, e⟩ := tag_witness ef.optBase (hl L mL).1 (hl L mL).2 (domKind_mem k) hx []
     rcases hκ with ⟨h, -⟩ | ⟨k', j, ek, rfl⟩
     · exact absurd h (domKind_ne_atom k)
     · exact ⟨u, k', j, ⟨L, mL, hu⟩, ek.symm, e⟩
@@ -2623,7 +2623,7 @@ theorem dom_val (k : Fin 11) (x : V) :
     obtain ⟨tag, l, negs, rfl, g, -, -⟩ := (hl L mL).1
     have := (inMLine_iff.mp hu).1.doms k' j
     rw [e] at this
-    exact ⟨_, mL, tag, l, negs, rfl, (tagSem_some ef g _ x).mp this⟩
+    exact ⟨_, mL, tag, l, negs, rfl, (tagSem_some ef.optBase g _ x).mp this⟩
 
 /-- The kinds other than atoms whose keys the maps hold are those some line's tag allows. -/
 theorem kind_held_ne {d : String} (hd : d ∈ domainKinds) (da : d ≠ "atom") :

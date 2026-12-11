@@ -82,7 +82,7 @@ theorem g_static_gs_krPU {X : List (Term × Term)} {b : Term} (hb : mapLookup X 
     obtain ⟨s', ms', e⟩ := gs.ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
   have hD : ∀ d ∈ Ds.map Term.atom ++ Do.map Term.atom, ∃ s, d = .atom s := fun d md' => by
     rcases List.mem_append.mp md' with md' | md' <;> obtain ⟨s, -, rfl⟩ := List.mem_map.mp md' <;> exact ⟨s, rfl⟩
-  obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_splitU (den := TDen Nd Ty) ob fb gs.ok
+  obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_split (den := TDen Nd Ty) ob fb gs.ok
   have kkR : ∀ kk : Nat, (ng = .atom "nil" → kk = 0) → (∀ N', ng = .map N' → ∀ R : List Term,
       Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (k + 4 + 6)) (.map N') b = .ok (Term.list R) →
         kk = R.length) → kk = R₀.length := by
@@ -245,7 +245,7 @@ theorem g_static_krsPU {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
     rcases hsf with ⟨-, ok⟩ | ⟨N', -, ok, -, -⟩
     · exact ⟨_, ok⟩
     · exact ⟨_, ok⟩
-  obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_splitU (den := TDen Nd Ty) ob fb ok₀
+  obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_split (den := TDen Nd Ty) ob fb ok₀
   have hNa : ∀ N', neg = .map N' → ∀ e ∈ mapEntries N', ∃ s, e.1 = .atom s := by
     intro N' e
     rcases hsf with ⟨e', -⟩ | ⟨N'', e', -, na, -⟩
@@ -1429,7 +1429,7 @@ theorem g_static_gs_forcePU {X : List (Term × Term)} {b : Term} (hb : mapLookup
     obtain ⟨s', ms', e⟩ := gs.ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
   have hD : ∀ d ∈ Ds.map Term.atom ++ Do.map Term.atom, ∃ s, d = .atom s := fun d md' => by
     rcases List.mem_append.mp md' with md' | md' <;> obtain ⟨s, -, rfl⟩ := List.mem_map.mp md' <;> exact ⟨s, rfl⟩
-  obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_splitU (den := TDen Nd Ty) ob fb gs.ok
+  obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_split (den := TDen Nd Ty) ob fb gs.ok
   have kkR : ∀ kk : Nat, (ng = .atom "nil" → kk = 0) → (∀ N', ng = .map N' → ∀ R : List Term,
       Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (k + 4 + 6)) (.map N') b = .ok (Term.list R) →
         kk = R.length) → kk = R₀.length := by

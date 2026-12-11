@@ -21,7 +21,7 @@ theorem dom_valUG (ob : OptBase E V den K) {lines : List Term}
     (∃ L ∈ lines, LineTag den L (domKind k) x) ↔ KindVal (fun u => ∃ L ∈ lines, InMLine den L u) (domKind k) x := by
   constructor
   · rintro ⟨L, mL, hx⟩
-    obtain ⟨u, hu, κ, hκ, e⟩ := tag_witnessO ob (hl L mL).1 (hl L mL).2 (domKind_mem k) hx []
+    obtain ⟨u, hu, κ, hκ, e⟩ := tag_witness ob (hl L mL).1 (hl L mL).2 (domKind_mem k) hx []
     rcases hκ with ⟨h, -⟩ | ⟨k', j, ek, rfl⟩
     · exact absurd h (domKind_ne_atom k)
     · exact ⟨u, k', j, ⟨L, mL, hu⟩, ek.symm, e⟩
@@ -30,7 +30,7 @@ theorem dom_valUG (ob : OptBase E V den K) {lines : List Term}
     obtain ⟨tag, l, negs, rfl, g, -, -⟩ := (hl L mL).1
     have := (inMLine_iff.mp hu).1.doms k' j
     rw [e] at this
-    exact ⟨_, mL, tag, l, negs, rfl, (tagSem_someO ob g _ x).mp this⟩
+    exact ⟨_, mL, tag, l, negs, rfl, (tagSem_some ob g _ x).mp this⟩
 
 /-- The kinds other than atoms whose keys the maps hold are those some line's tag allows. -/
 theorem kind_held_neUG (ob : OptBase E V den K) {lines : List Term}
@@ -550,7 +550,7 @@ theorem dnf_flag_semUG {n : Nat} (hn : K + 4 ≤ n) (fld : Term) {md : String} (
         ∃ κ, SplitKey (rk.map Term.atom) neg (Ds.map Term.atom) κ ∧ w κ = some x)) := by
   have hDs : ∀ s ∈ Ds, s ∈ domainKinds := fun s ms => by
     obtain ⟨s', ms', e⟩ := ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
-  obtain ⟨R, rR, hR, swR⟩ := neg_keys_splitU ob fb ok
+  obtain ⟨R, rR, hR, swR⟩ := neg_keys_split ob fb ok
   have hMR := hM R rR
   obtain ⟨R', rfl⟩ := atoms_of fun r mr => let ⟨s, e, _⟩ := hR r mr; ⟨s, e⟩
   have hRk : R' = [] ∨ rk = [] := by
@@ -578,7 +578,7 @@ theorem dnf_flag_semUG {n : Nat} (hn : K + 4 ≤ n) (fld : Term) {md : String} (
       obtain ⟨s, -, N, eN, -⟩ := hR _ (List.mem_map_of_mem ma)
       obtain ⟨s', ms', e⟩ := List.mem_map.mp (ok.hatom.mpr ⟨N, eN⟩)
       cases e; exact ms'
-    have pe := fun x => pieces_semO ob lines hl sl ok hR swR x
+    have pe := fun x => pieces_sem ob lines hl sl ok hR swR x
     simp only [List.map_nil, List.nil_append, List.not_mem_nil, false_and, exists_false, false_or] at pe ⊢
     constructor
     · rintro (⟨s, ms, L, mL, x, hx'⟩ | ⟨-, a, ma, L, mL, x, hx'⟩ | ⟨a, ma, ⟨L, mL, x, hx'⟩, -⟩)

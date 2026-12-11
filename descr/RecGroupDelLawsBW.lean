@@ -294,9 +294,9 @@ theorem dg_del_linesBW {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool)
       | nil => rfl
       | cons x xs => simp [Term.list] at en
     have ne : ∃ w, InMLine den (.tuple #[.atom "open", fieldsTerm l, Term.list []]) w := ne
-    obtain ⟨k, rpop, -, rest', -⟩ := pop_pairO (den := den) ob g sl a
+    obtain ⟨k, rpop, -, rest', -⟩ := pop_pair (den := den) ob g sl a
     obtain ⟨k', P, acc', Q, rs, rp, -, -, uQ, sA, lQ⟩ := dg_line_pairs_del ob mz mono inB ops resp
-      (n := n + 1) (by omega) a keep g sl (by simp) ne (j := 0) (fvB 0 (none_fieldO (den := den) ob).1)
+      (n := n + 1) (by omega) a keep g sl (by simp) ne (j := 0) (fvB 0 (none_field (den := den) ob).1)
       (by rw [lineCost_eq]; simp [fcost, lineCost, tlen] at hc ⊢; omega)
     have hP : k' = k ∧ P = [] := by
       simp only [Elixir.Module.Types.Descr.«map_split_key_line/5», rpop, Lynx.Except.ok_bind] at rs
@@ -317,10 +317,10 @@ theorem dg_del_linesBW {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool)
     have h₀ := (inMLine_iff (negs := []) .. |>.mp hw₀).1
     obtain ⟨bdds, rb, lb, fb, sb⟩ := tail Q uQ (by rw [lineCost_eq] at lQ; simp [fcost, lineCost, tlen] at lQ ⊢; omega)
       (fun w => by simpa using sA w)
-    refine ⟨bdds, _, ?_, lb, fb, fvB _ (fieldAt_okO ob g sl a), fun o => ?_, sb⟩
+    refine ⟨bdds, _, ?_, lb, fb, fvB _ (fieldAt_ok ob g sl a), fun o => ?_, sb⟩
     · simp only [rpop, rp, Lynx.Except.ok_bind]
       exact rb fun b => pure (.tuple #[b, fieldAt (.atom "open") l a])
-    · rw [lit_valuesO ob g a h₀ o]
+    · rw [lit_values ob g a h₀ o]
       simp only [List.mem_singleton, exists_eq_left, LongM]
       exact ⟨fun ⟨w, hw, wa⟩ => ⟨w, (inMLine_iff (negs := [])).mpr ⟨hw, by simp⟩, wa⟩,
         fun ⟨w, hw, wa⟩ => ⟨w, ((inMLine_iff (negs := [])).mp hw).1, wa⟩⟩
@@ -351,7 +351,7 @@ theorem dg_del_key_semBW {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
       Term.list, rF], hF, fun _ => rfl, fun h => (by cases h)⟩
   rcases hmd with rfl | rfl | rfl
   · obtain ⟨ba, rba, lba, fba, sba⟩ := put_linesLmBW ob mz obT mono inB subB sub ops cv hn a ob.none
-      (Or.inr ⟨rfl, rfl⟩) (leafPut_delO obT a) lines hl (by omega)
+      (Or.inr ⟨rfl, rfl⟩) (leafPut_del obT a) lines hl (by omega)
     refine ⟨ba, Fo, by simpa [boolAtom, cOp] using rba Bool.true Fo fun _ => rF, hF, fun h => (by cases h), fun _ =>
       ⟨fun b mb => ⟨mfield_lvl mono (by omega) (fba b mb), OField.mono (fun _ h => MLit.mono (fun _ h => sub h) h)
         (fba b mb)⟩, by omega, fun w => (sba w).trans ⟨fun ⟨hn, L, mL, o, hL⟩ => ⟨hn, ?_⟩, fun ⟨hn, h⟩ => ⟨hn, ?_⟩⟩⟩⟩
@@ -2376,7 +2376,7 @@ theorem g_del_updateBW {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map 
           (splitT (rk.map Term.atom) neg (Ds.map Term.atom)) (cOp (.map []) Bool.true md) (.atom "true") (.atom "true") with
       | error e => simp [key, mo, hs, Lynx.Except.andAlso] at run
       | ok res =>
-        obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_splitU (den := TDen Nd Ty) ob fb ok
+        obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_split (den := TDen Nd Ty) ob fb ok
         obtain ⟨res', rs', hres⟩ := upd_staticGBW ob' esem jops jsem (Q := fun Mx Y => ∃ Dm : List String,
             (∀ d, d ∈ Dm ↔ d ∈ Ds ∧ (md ≠ "reject" ∨ KindHeld Mx d)) ∧
             MapsYL (F M) Ty (TDen Nd Ty) Y (UpdSemD (TDen Nd Ty) Mx rk neg Dm md)) (s := splitT (rk.map Term.atom) neg

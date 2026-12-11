@@ -28,7 +28,7 @@ theorem tagSem_iffW (obT : OptBase Ty V den K) {tag : Term} (g : TagV Ty tag) (k
     TagSem den tag kind o ↔ o = none ∨ ∃ x, o = some x ∧ den (tagType tag kind) x := by
   cases o with
   | none => simp [tagSem_none]
-  | some x => simp [tagSem_someO obT g]
+  | some x => simp [tagSem_some obT g]
 
 /-- `map_new/2` makes a map field of the maps of a literal, a leaf. -/
 theorem map_new_leafW (obT : OptBase Ty V den K) (subE : ∀ {a}, E a → Ty a) {tag : Term} (g : TagV E tag)

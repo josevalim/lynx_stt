@@ -151,15 +151,6 @@ theorem lookup_none_of {k : Term} {dl : List (Term × Term)} (h : ∀ e ∈ dl, 
 section
 variable {E : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat}
 
-/-- The empty map holds no value. -/
-theorem OptBase.den_none (ob : OptBase E V den K) (v : V) : ¬den (.map []) v := by
-  obtain ⟨b, run, ex⟩ := ob.empty [] ob.none
-  have r := run K (Nat.le_refl _)
-  rw [empty_none_seen] at r
-  have : b = Bool.true := by cases b <;> simp_all [boolAtom]
-  subst this
-  exact (ex rfl).mp rfl v
-
 /-- Domains: sorted atom keys with element types of a level. -/
 def DomL (E : Term → Prop) (dl : List (Term × Term)) : Prop :=
   SKL dl ∧ ∀ e ∈ dl, (∃ s, e.1 = .atom s) ∧ E e.2

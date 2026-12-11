@@ -1749,7 +1749,7 @@ theorem upd_staticGBW {s neg op f₁ f₂ : Term} {Q : (MW V → Prop) → Term 
         .ok (Term.list (ks.map Term.atom)) ∧ (∀ s ∈ ks, mapLookup N (.atom s) = none) ∧
       ∀ wb : Bdd (MLit B) b, Bdd (fun t => MLit B t ∧ LitIn (fun s => mapLookup N (.atom s) ≠ none ∨ s ∈ ks) t) b := by
     intro N _
-    obtain ⟨R, rR0, hR, -⟩ := neg_keysU ob N fb
+    obtain ⟨R, rR0, hR, -⟩ := neg_keys ob N fb
     have rR := rR0 (n + 5)
     obtain ⟨ks, rfl⟩ : ∃ ks : List String, R = ks.map Term.atom := by
       clear rR rR0
@@ -1761,7 +1761,7 @@ theorem upd_staticGBW {s neg op f₁ f₂ : Term} {Q : (MW V → Prop) → Term 
         exact ⟨s :: B, rfl⟩
     refine ⟨ks, rR, fun s ms => ?_, fun wb => ?_⟩
     · obtain ⟨s', e, h⟩ := hR _ (List.mem_map_of_mem ms); cases e; exact h
-    · obtain ⟨R', rR', -, lits, -⟩ := neg_keys_litsO ob N (n + 5) wb
+    · obtain ⟨R', rR', -, lits, -⟩ := neg_keys_lits ob N (n + 5) wb
       have e : R' = ks.map Term.atom := list_inj (Except.ok.inj (rR'.symm.trans rR))
       subst e
       exact lits.mono fun t ⟨lt, it⟩ => ⟨lt, fun k tag l et s ms => (it k tag l et s ms).imp id (by simp)⟩
@@ -2037,7 +2037,7 @@ theorem g_update_krBW {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X
           (splitT (rk.map Term.atom) neg (Ds.map Term.atom)) (keepOp v keep) (.atom "true") (.atom "true") with
       | error e => simp [key, mo, hs, Lynx.Except.andAlso] at run
       | ok res =>
-        obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_splitU (den := TDen Nd Ty) ob fb ok
+        obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_split (den := TDen Nd Ty) ob fb ok
         obtain ⟨res', rs', hres⟩ := upd_staticGBW ob' esem jops jsem (Q := fun Mx Y => ∃ Dm : List String,
             (∀ d, d ∈ Dm ↔ d ∈ Ds ∧ (keep = Bool.true ∨ KindHeld Mx d)) ∧
             MapsYL (F M) Ty (TDen Nd Ty) Y (UpdSemKR (TDen Nd Ty) Mx rk neg Dm v keep))

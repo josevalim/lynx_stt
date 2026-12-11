@@ -204,7 +204,7 @@ theorem tagSem_iffB (ef : LB E Ty V den K) {tag : Term} (g : TagV E tag) (kind :
     TagSem den tag kind o ↔ o = none ∨ ∃ x, o = some x ∧ den (tagType tag kind) x := by
   cases o with
   | none => simp [tagSem_none]
-  | some x => simp [tagSem_someO ef.ob (TagV.mono (fun _ h => ef.up h) g)]
+  | some x => simp [tagSem_some ef.ob (TagV.mono (fun _ h => ef.up h) g)]
 
 
 /-- The tag of `map_update_box_unset/4`: the type at the given domains, anything elsewhere. -/

@@ -495,7 +495,7 @@ theorem g_update_okMA {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X
       exact rE
     by_cases restE : ∀ w, ¬TDen Nd Tp (.map (rmM X)) w
     · rw [bp_true.mpr restE] at mo
-      obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_splitU (den := TDen Nd Ty) ob fb ok
+      obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_split (den := TDen Nd Ty) ob fb ok
       obtain ⟨res', rs', hres⟩ := upd_staticGBW ob' esem jops jsem (Q := fun _ _ => True)
           (s := splitT (rk.map Term.atom) neg (Ds.map Term.atom)) (op := keepOp v keep) (f₁ := .atom "true")
           (f₂ := .atom "true") hNa (n := k + 4) (by omega) hb fb (fun lines hl hne hc inB' hneg => by

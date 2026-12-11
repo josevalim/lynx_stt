@@ -551,7 +551,7 @@ theorem dnf_keep_semUG {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v) (vne :
     ∃ T Y er f, r = .tuple #[T, Y, er, f] ∧ F M T ∧
       ∀ x, den T x ↔ ∃ w, denMF B den b w = Bool.true ∧ ∃ κ, SplitKey (rk.map Term.atom) neg (Ds.map Term.atom) κ ∧
         w κ = some x := by
-  obtain ⟨R, rR, hR, swR⟩ := neg_keys_splitU ob fb ok
+  obtain ⟨R, rR, hR, swR⟩ := neg_keys_split ob fb ok
   have hMR := hM R rR
   obtain ⟨R', rfl⟩ := atoms_of fun r mr => let ⟨s, e, _⟩ := hR r mr; ⟨s, e⟩
   have hRk : R' = [] ∨ rk = [] := by
@@ -564,7 +564,7 @@ theorem dnf_keep_semUG {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v) (vne :
     (fun s ms => by obtain ⟨s', ms', e⟩ := ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms') R' (rR (n + 5)) hRk
     (by simpa using hMR) r h
   refine ⟨T, Y, er, f, rfl, hT, fun x => ?_⟩
-  rw [sT, ← pieces_semO ob lines hl sl ok hR swR x]
+  rw [sT, ← pieces_sem ob lines hl sl ok hR swR x]
   simp only [List.mem_map, Term.atom.injEq, exists_eq_right]
   constructor
   · rintro (⟨s, ms, hh⟩ | ⟨a, ma | ma, hh⟩)

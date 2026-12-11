@@ -48,7 +48,7 @@ theorem gd_step_exPR (d : Dispatcher) (dnf rt cb₁ cb₂ key : Term) (hcb : d.p
   simp only [bind, Except.bind, Lynx.Except.guard, Lynx.Except.andAlso, pure, Except.pure,
     Lynx.Except.tryWith] at h₂ ⊢
   rw [hcb]
-  repeat' (split at h₂ <;> (try (cases h₂; done)) <;> (try simp only [*]))
+  repeat' (split at h₂ <;> (try (cases h₂; done)))
   all_goals
     simp only [Except.ok.injEq] at h₂; subst h₂
     first
@@ -291,7 +291,7 @@ theorem dnf_neg_exPR (m : Nat) (bdd dnf : Term) (rk : List String) (N : List (Te
   all_goals
     simp [Lynx.Except.orElse] at h₂ ⊢
     simp only [bind, Except.bind] at h₂ ⊢
-    repeat' (split at h₂ <;> (try (cases h₂; done)) <;> (try simp only [*]))
+    repeat' (split at h₂ <;> (try (cases h₂; done)))
   all_goals
     first
       | (obtain ⟨n₁, hn₁, rel₁⟩ := nk_exPR (m + 2) (m + 1) rfl dnf _ (.atom "true") (.atom "true") (boolAtom st)
@@ -439,7 +439,7 @@ theorem dnf_nil_exPR (m : Nat) (bdd dnf : Term) (rs os : List String) (Dr Do : L
   all_goals
     simp [Lynx.Except.orElse] at h₂ ⊢
     simp only [bind, Except.bind] at h₂ ⊢
-    repeat' (split at h₂ <;> (try (cases h₂; done)) <;> (try simp only [*]))
+    repeat' (split at h₂ <;> (try (cases h₂; done)))
   all_goals
     first
       | (obtain ⟨p, hp₁, hp₂⟩ := nk_splitPR m _ dnf _ _ _ _ _ _ _ (by assumption)
@@ -556,7 +556,7 @@ theorem g_static_gs_exPR {X : List (Term × Term)} {b : Term} (hb : mapLookup X 
     obtain ⟨s', ms', e⟩ := gs.ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
   have hD : ∀ d ∈ Ds.map Term.atom ++ Do.map Term.atom, ∃ s, d = .atom s := fun d md' => by
     rcases List.mem_append.mp md' with md' | md' <;> obtain ⟨s, -, rfl⟩ := List.mem_map.mp md' <;> exact ⟨s, rfl⟩
-  obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_splitU (den := TDen Nd Ty) ob fb gs.ok
+  obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_split (den := TDen Nd Ty) ob fb gs.ok
   have kkR : ∀ kk : Nat, (ng = .atom "nil" → kk = 0) → (∀ N', ng = .map N' → ∀ R : List Term,
       Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (k + 4 + 6)) (.map N') b = .ok (Term.list R) →
         kk = R.length) → kk = R₀.length := by
@@ -703,7 +703,7 @@ theorem g_static_drsPR {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
     rcases hsf with ⟨-, ok⟩ | ⟨N', -, ok, -, -⟩
     · exact ⟨_, ok⟩
     · exact ⟨_, ok⟩
-  obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_splitU (den := TDen Nd Ty) ob fb ok₀
+  obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_split (den := TDen Nd Ty) ob fb ok₀
   have hNa : ∀ N', neg = .map N' → ∀ e ∈ mapEntries N', ∃ s, e.1 = .atom s := by
     intro N' e
     rcases hsf with ⟨e', -⟩ | ⟨N'', e', -, na, -⟩

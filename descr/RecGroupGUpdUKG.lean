@@ -169,7 +169,7 @@ theorem g_static_krUK {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.a
     rcases hsf with ⟨-, ok⟩ | ⟨N', -, ok, -, -⟩
     · exact ⟨_, ok⟩
     · exact ⟨_, ok⟩
-  obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_splitU (den := TDen Nd Ty) ob fb ok₀
+  obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_split (den := TDen Nd Ty) ob fb ok₀
   have hNa : ∀ N', neg = .map N' → ∀ e ∈ mapEntries N', ∃ s, e.1 = .atom s := by
     intro N' e
     rcases hsf with ⟨e', -⟩ | ⟨N'', e', -, na, -⟩
@@ -304,7 +304,7 @@ theorem g_static_delUK {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
     rcases hsf with ⟨-, ok⟩ | ⟨N', -, ok, -, -⟩
     · exact ⟨_, ok⟩
     · exact ⟨_, ok⟩
-  obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_splitU (den := TDen Nd Ty) ob fb ok₀
+  obtain ⟨R₀, rR₀, -, -⟩ := neg_keys_split (den := TDen Nd Ty) ob fb ok₀
   have hNa : ∀ N', neg = .map N' → ∀ e ∈ mapEntries N', ∃ s, e.1 = .atom s := by
     intro N' e
     rcases hsf with ⟨e', -⟩ | ⟨N'', e', -, na, -⟩

@@ -15,30 +15,6 @@ lines over the leveled classes (`RecGroupDPutB`, `RecGroupDPutW`, `RecGroupDPutP
 the semantic class above the levels. -/
 
 section
-variable {E : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat}
-
-theorem neg_keys_litsO (ob : OptBase E V den K) (N : List (Term × Term)) (m : Nat) {b : Term} (wb : Bdd (MLit E) b) :
-    ∃ R, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (m + 1)) (.map N) b = .ok (Term.list R) ∧
-      (∀ r ∈ R, ∃ s, r = .atom s ∧ mapLookup N (.atom s) = none) ∧
-      Bdd (fun t => MLit E t ∧ LitIn (fun s => mapLookup N (.atom s) ≠ none ∨ .atom s ∈ R) t) b ∧
-      ∀ s c, mapLookup N (.atom s) = none → mapLookup N (.atom c) = none → .atom s ∉ R → .atom c ∉ R →
-        ∀ w, denMF E den b (swapW s c w) = denMF E den b w := by
-  obtain ⟨R, run0, hR, swap⟩ := neg_keysU ob N (Or.inr wb)
-  have run := run0 m
-  obtain ⟨new, run', hn, hk⟩ := neg_reduce (E := E) N m wb []
-  have e : R = (mapEntries (mapPutAll [] new)).map Prod.fst := by
-    have r2 : Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (m + 1)) (.map N) b =
-        .ok (Term.list ((mapEntries (mapPutAll [] new)).map Prod.fst)) := by
-      simp [Elixir.Module.Types.Descr.«map_keys_from_negated_set/2», run', Erlang.maps.«keys/1»]
-    exact list_inj (Except.ok.inj (run.symm.trans r2))
-  refine ⟨R, run, hR, hk.mono fun t ⟨lt, nt⟩ => ⟨lt, fun k tag l et s ms => ?_⟩, swap⟩
-  by_cases sN : mapLookup N (.atom s) = none
-  · right; rw [e]; exact neg_entries_atom (nt k tag l et s ms sN)
-  · exact Or.inl sN
-
-end
-
-section
 variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat}
   (ob : OptBase B V den K) (esem : ElemSemS B K V den (fun S => S = [])) (jops : ElemDisj B K)
   (jsem : ElemDisjSem B K V den (fun S => S = []))
@@ -75,7 +51,7 @@ theorem dput_update_staticL {s neg : Term} {P : (MW V → Prop) → MW V → Pro
         .ok (Term.list (ks.map Term.atom)) ∧ (∀ s ∈ ks, mapLookup N (.atom s) = none) ∧
       ∀ wb : Bdd (MLit B) b, Bdd (fun t => MLit B t ∧ LitIn (fun s => mapLookup N (.atom s) ≠ none ∨ s ∈ ks) t) b := by
     intro N _
-    obtain ⟨R, rR0, hR, -⟩ := neg_keysU ob N fb
+    obtain ⟨R, rR0, hR, -⟩ := neg_keys ob N fb
     have rR := rR0 (n + 5)
     obtain ⟨ks, rfl⟩ : ∃ ks : List String, R = ks.map Term.atom := by
       clear rR rR0
@@ -87,7 +63,7 @@ theorem dput_update_staticL {s neg : Term} {P : (MW V → Prop) → MW V → Pro
         exact ⟨s :: B, rfl⟩
     refine ⟨ks, rR, fun s ms => ?_, fun wb => ?_⟩
     · obtain ⟨s', e, h⟩ := hR _ (List.mem_map_of_mem ms); cases e; exact h
-    · obtain ⟨R', rR', -, lits, -⟩ := neg_keys_litsO ob N (n + 5) wb
+    · obtain ⟨R', rR', -, lits, -⟩ := neg_keys_lits ob N (n + 5) wb
       have e : R' = ks.map Term.atom := list_inj (Except.ok.inj (rR'.symm.trans rR))
       subst e
       exact lits.mono fun t ⟨lt, it⟩ => ⟨lt, fun k tag l et s ms => (it k tag l et s ms).imp id (by simp)⟩

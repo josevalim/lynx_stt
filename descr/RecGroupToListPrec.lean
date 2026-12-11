@@ -58,7 +58,7 @@ variable {E : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat}
 theorem atom_valsTP (ob : OptBase E V den K) {L : Term} (hL : MLine E L) (ne : ∃ w, InMLine den L w) {x : V}
     (hx : LineTag den L "atom" x) (F : List String) :
     ∃ w, InMLine den L w ∧ ∃ c, c ∉ F ∧ w (.atom c) = some x := by
-  obtain ⟨w, hw, κ, hκ, wκ⟩ := tag_witnessO ob hL ne (by simp [domainKinds]) hx ((F.map Term.atom).map (·, Term.nil))
+  obtain ⟨w, hw, κ, hκ, wκ⟩ := tag_witness ob hL ne (by simp [domainKinds]) hx ((F.map Term.atom).map (·, Term.nil))
   rcases hκ with ⟨-, c, rfl, hc⟩ | ⟨k, i, e, -⟩
   · exact ⟨w, hw, c, atoms_outTP F hc, wκ⟩
   · exact absurd e.symm (domKind_ne_atom k)
@@ -129,7 +129,7 @@ theorem inner_exactTP {Kt : Nat} (spH : SPkg Fn Nd TyH nodeExp Kt) (hN : H 0 (.m
         obtain ⟨w, hw, c, hc, wc⟩ := atom_valsTP ob (hl' _ mL) (hl _ mL).2 (tagAny "atom" x) F'
         exact ⟨w, (sl w).mpr ⟨_, mL, hw⟩, c, hc, wc⟩
       · obtain ⟨kk, ek⟩ := kind_of_gvTP k.1 ka
-        obtain ⟨w, hw, κ, hκ, wκ⟩ := tag_witnessO ob (hl' _ mL) (hl _ mL).2 (domKind_mem kk) (tagAny _ x) []
+        obtain ⟨w, hw, κ, hκ, wκ⟩ := tag_witness ob (hl' _ mL) (hl _ mL).2 (domKind_mem kk) (tagAny _ x) []
         rcases hκ with ⟨h, -⟩ | ⟨kk', i, e, rfl⟩
         · exact absurd h (domKind_ne_atom kk)
         exact Or.inr (Or.inl ⟨kk', i, k, x, rfl, ek.trans e, w, (sl w).mpr ⟨_, mL, hw⟩, wκ⟩)
@@ -154,7 +154,7 @@ theorem inner_exactTP {Kt : Nat} (spH : SPkg Fn Nd TyH nodeExp Kt) (hN : H 0 (.m
           refine Or.inr (Or.inr ⟨k, x, rfl, hk, fun F' => ?_⟩)
           obtain ⟨w, hw, c, hc, wc⟩ := atom_valsTP ob (hl _ mL).1 (hl _ mL).2 lt F'
           exact ⟨w, (sl w).mpr ⟨_, mL, hw⟩, c, hc, wc⟩
-        · obtain ⟨w, hw, κ, hκ, wκ⟩ := tag_witnessO ob (hl _ mL).1 (hl _ mL).2 md lt []
+        · obtain ⟨w, hw, κ, hκ, wκ⟩ := tag_witness ob (hl _ mL).1 (hl _ mL).2 md lt []
           rcases hκ with ⟨h, -⟩ | ⟨kk, i, rfl, rfl⟩
           · exact absurd h da
           exact Or.inr (Or.inl ⟨kk, i, k, x, rfl, dkdT_kind_invG sp.gc kk k hk, w, (sl w).mpr ⟨_, mL, hw⟩, wκ⟩)
@@ -173,7 +173,7 @@ theorem inner_exactTP {Kt : Nat} (spH : SPkg Fn Nd TyH nodeExp Kt) (hN : H 0 (.m
           simp only [Term.atom.injEq] at he
           subst he
           exact me
-        obtain ⟨L, mL, tag, l, negs, rfl, hx'⟩ := unnamed_tagO ob (N := []) (R := S.map Prod.fst) lines hl' sl
+        obtain ⟨L, mL, tag, l, negs, rfl, hx'⟩ := unnamed_tag ob (N := []) (R := S.map Prod.fst) lines hl' sl
           (fun s c _ _ ns nc w => swap_seenO ob.mopsE ob.mdopsE esem named
             (fun h => ns (List.mem_map.mpr ⟨_, h, rfl⟩)) (fun h => nc (List.mem_map.mpr ⟨_, h, rfl⟩)) w)
           (by simp [mapLookup]) (fun h => cS (notR c h)) hw wc

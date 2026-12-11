@@ -97,7 +97,7 @@ theorem g_get_staticKG {Y : Term} (hY : TDA Nd L N (n + 1) Y)
             ∀ x, TDen Nd Ty T x ↔
             ∃ w, denMF (TDA Nd L N n) (TDen Nd Ty) b w = Bool.true ∧ ∃ κ, SplitKey rs neg ds κ ∧ w κ = some x) := by
     intro X b hb fb hMb
-    obtain ⟨R, rR, hR', swR⟩ := neg_keys_splitU (den := TDen Nd Ty) ob fb hs
+    obtain ⟨R, rR, hR', swR⟩ := neg_keys_split (den := TDen Nd Ty) ob fb hs
     obtain ⟨res, run, ⟨rfl, emptyB⟩ | ⟨T, rfl, hT, ne, sT⟩⟩ := mstatic_getL ob mz mono inB
       (fun i hi => (ops' i hi).toU) resp esem jops jsem (n := k + 4) (by omega) hb fb hs rR hR' swR (hMb R rR)
     · exact ⟨_, run, Or.inl ⟨rfl, emptyB⟩⟩

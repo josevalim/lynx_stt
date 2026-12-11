@@ -79,6 +79,15 @@ theorem EF.toLEF (ef : EF nd E V den tl K) : LEF E V den tl K where
   tail := fun he => let ⟨e', run, he', sem, _⟩ := ef.tail he; ⟨e', run, he', sem⟩
   tl_witness := ef.tl_witness
 
+/-- The empty map holds no value. -/
+theorem OptBase.den_none (ob : OptBase E V den K) (v : V) : ¬den (.map []) v := by
+  obtain ⟨b, run, ex⟩ := ob.empty [] ob.none
+  have r := run K (Nat.le_refl _)
+  rw [empty_none_seen] at r
+  have : b = Bool.true := by cases b <;> simp_all [boolAtom]
+  subst this
+  exact (ex rfl).mp rfl v
+
 variable (ef : LEF E V den tl K)
 include ef
 
@@ -171,13 +180,7 @@ theorem LEF.empty1 {m : Nat} (hm : K ≤ m) {c : Term} (hc : E c) :
     ∃ b : Bool, Elixir.Module.Types.Descr.«empty?/1» (D m) c = .ok (boolAtom b) ∧ (b = Bool.true ↔ ∀ v, ¬den c v) :=
   ef.optBase.empty1 hm hc
 
-theorem LEF.den_none (v : V) : ¬den (.map []) v := by
-  obtain ⟨b, run, ex⟩ := ef.empty [] ef.none
-  have r := run K (Nat.le_refl _)
-  rw [empty_none_seen] at r
-  have : b = Bool.true := by cases b <;> simp_all [boolAtom]
-  subst this
-  exact (ex rfl).mp rfl v
+theorem LEF.den_none (v : V) : ¬den (.map []) v := ef.optBase.den_none v
 
 theorem LEF.den_none' {a : Term} (ha : E a) (none : Term.compare (Term.fuel a (.map [])) a (.map []) = .eq) (v : V) :
     ¬den a v := fun d => ef.den_none v (ef.resp ef.none ha (Lynx.Term.compare_eq_symm none) d)
@@ -3678,17 +3681,17 @@ theorem pop_val {tag : Term} (g : TagV E tag) {l : List (Term × Term)} (sl : Fi
     rw [show fieldsTerm (eraseKey a l) = Term.list ((eraseKey a l).map fun e => .tuple #[e.1, e.2]) from rfl, run]
     simp [fieldAt, h]
 
-theorem tagSem_field (ef : LEF E V den tl K) {tag : Term} (g : TagV E tag) (o : Option V) :
+theorem tagSem_field (ob : OptBase E V den K) {tag : Term} (g : TagV E tag) (o : Option V) :
     TagSem den tag "atom" o ↔ FieldSem den (tagField tag) o := by
   rcases g with rfl | rfl | ⟨dl, rfl, -⟩
-  · rw [fieldSem_tag ef.mopsE ef.mdopsE ef.semR.sound (Or.inl rfl)]; rfl
-  · rw [fieldSem_tag ef.mopsE ef.mdopsE ef.semR.sound (Or.inr rfl)]; rfl
+  · rw [fieldSem_tag ob.mopsE ob.mdopsE ob.semR.sound (Or.inl rfl)]; rfl
+  · rw [fieldSem_tag ob.mopsE ob.mdopsE ob.semR.sound (Or.inr rfl)]; rfl
   · rw [tagSem_dom]
     simp only [tagField, tagType_dom]
 
 /-- A map literal holds the maps whose key holds a value of its field there, and whose other keys hold what the
 literal of its other fields holds. -/
-theorem msem_at (ef : LEF E V den tl K) {tag : Term} (g : TagV E tag) (l : List (Term × Term)) (a : String)
+theorem msem_at (ob : OptBase E V den K) {tag : Term} (g : TagV E tag) (l : List (Term × Term)) (a : String)
     (w : MW V) : MSem den tag l w ↔
       FieldSem den (fieldAt tag l a) (w (.atom a)) ∧ MSem den tag (eraseKey a l) (eraseK a w) := by
   constructor
@@ -3698,7 +3701,7 @@ theorem msem_at (ef : LEF E V den tl K) {tag : Term} (g : TagV E tag) (l : List 
       unfold FSem at this
       unfold fieldAt
       cases hl : mapLookup l (.atom a) with
-      | none => rw [hl] at this; exact (tagSem_field ef g _).mp this
+      | none => rw [hl] at this; exact (tagSem_field ob g _).mp this
       | some f => rw [hl] at this; exact this
     · unfold FSem
       rw [lookup_eraseKey]
@@ -3714,7 +3717,7 @@ theorem msem_at (ef : LEF E V den tl K) {tag : Term} (g : TagV E tag) (l : List 
       unfold FSem
       unfold fieldAt at hf
       cases hl : mapLookup l (.atom s) with
-      | none => rw [hl] at hf; exact (tagSem_field ef g _).mpr hf
+      | none => rw [hl] at hf; exact (tagSem_field ob g _).mpr hf
       | some f => rw [hl] at hf; exact hf
     · have := hm.atoms s
       unfold FSem at this ⊢

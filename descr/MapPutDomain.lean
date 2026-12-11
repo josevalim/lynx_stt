@@ -536,7 +536,7 @@ theorem box_domainsD (ef : LEF E V den tl K) {n : Nat} (hn : K + 3 ≤ n) (lines
           have hn : FieldSem den (.tuple #[old, .atom "true"]) none := by
             rw [show (Term.atom "true") = boolAtom Bool.true from rfl, fieldSem_mk]; simp
           exact ⟨fun h => h.1, fun h => ⟨h, none, hn⟩⟩
-        obtain ⟨b, rb, sb⟩ := field_empty_val (den := den) ef (m := n) (by omega) ⟨nt, no, rfl, hnt⟩
+        obtain ⟨b, rb, sb⟩ := field_empty_val (den := den) ef.optBase (m := n) (by omega) ⟨nt, no, rfl, hnt⟩
         by_cases vx : ∃ x, den v x
         · have bf : b = Bool.false := by
             cases b
@@ -694,7 +694,7 @@ theorem box_filter (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {lines : Lis
     fun q mq h => List.mem_filter.mpr ⟨mq, by simp [res, h]⟩, fun q mq => by
       have := (List.mem_filter.mp mq).2; simpa [res] using this⟩
   obtain ⟨s, -, old, new, rfl, -, -, hnew, -⟩ := uQ q mq
-  obtain ⟨b, rb, sb⟩ := field_empty_val (den := den) ef hm hnew
+  obtain ⟨b, rb, sb⟩ := field_empty_val (den := den) ef.optBase hm hnew
   rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_box/6-fun-5-/1».pure]
   simp only [Elixir.Module.Types.Descr.«-map_update_box/6-fun-5-/1», rb, Lynx.Except.ok_bind]
   cases b
@@ -1240,7 +1240,7 @@ theorem tagSem_iff (ef : LEF E V den tl K) {tag : Term} (g : TagV E tag) (kind :
     TagSem den tag kind o ↔ o = none ∨ ∃ x, o = some x ∧ den (tagType tag kind) x := by
   cases o with
   | none => simp [tagSem_none]
-  | some x => simp [tagSem_some ef g]
+  | some x => simp [tagSem_some ef.optBase g]
 
 /-- The maps of `map_update_box_unset/4` with the domains `Ds`: the updated named keys, the atoms that are not named
 when the atom domain is updated, and the keys of the other domains, are absent or hold a value outside the type. -/
@@ -1872,20 +1872,20 @@ end
 
 /-- `map_keys_from_negated_set/2` on a map BDD: atoms outside the negated set, among which are the keys its literals
 name outside it, and beyond which the maps of the BDD hold the same values at any two atom keys outside the set. -/
-theorem neg_keys_lits (ef : LEF E V den tl K) (N : List (Term × Term)) (m : Nat) {b : Term} (wb : Bdd (MLit E) b) :
+theorem neg_keys_lits (ob : OptBase E V den K) (N : List (Term × Term)) (m : Nat) {b : Term} (wb : Bdd (MLit E) b) :
     ∃ R, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (m + 1)) (.map N) b = .ok (Term.list R) ∧
       (∀ r ∈ R, ∃ s, r = .atom s ∧ mapLookup N (.atom s) = none) ∧
       Bdd (fun t => MLit E t ∧ LitIn (fun s => mapLookup N (.atom s) ≠ none ∨ .atom s ∈ R) t) b ∧
       ∀ s c, mapLookup N (.atom s) = none → mapLookup N (.atom c) = none → .atom s ∉ R → .atom c ∉ R →
         ∀ w, denMF E den b (swapW s c w) = denMF E den b w := by
-  obtain ⟨R, run, hR, swap⟩ := neg_keys (den := den) ef N m (Or.inr wb)
-  obtain ⟨new, run', hn, hk⟩ := neg_reduce (E := E) N m wb []
+  obtain ⟨R, run, hR, swap⟩ := neg_keys (den := den) ob N (Or.inr wb)
+  obtain ⟨new, run', hn, hk⟩ := neg_reduce (E := E) N wb []
   have e : R = (mapEntries (mapPutAll [] new)).map Prod.fst := by
     have r2 : Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (m + 1)) (.map N) b =
         .ok (Term.list ((mapEntries (mapPutAll [] new)).map Prod.fst)) := by
-      simp [Elixir.Module.Types.Descr.«map_keys_from_negated_set/2», run', Erlang.maps.«keys/1»]
-    exact list_inj (Except.ok.inj (run.symm.trans r2))
-  refine ⟨R, run, hR, hk.mono fun t ⟨lt, nt⟩ => ⟨lt, fun k tag l et s ms => ?_⟩, swap⟩
+      simp [Elixir.Module.Types.Descr.«map_keys_from_negated_set/2», run' m, Erlang.maps.«keys/1»]
+    exact list_inj (Except.ok.inj ((run m).symm.trans r2))
+  refine ⟨R, run m, hR, hk.mono fun t ⟨lt, nt⟩ => ⟨lt, fun k tag l et s ms => ?_⟩, swap⟩
   by_cases sN : mapLookup N (.atom s) = none
   · right; rw [e]; exact neg_entries_atom (nt k tag l et s ms sN)
   · exact Or.inl sN
@@ -1983,7 +1983,7 @@ theorem boxSynD_iff (ef : LEF E V den tl K) (lines : List Term) (hl : ∀ L ∈ 
         have sl : s ∉ keyStrs l := fun m => notIn _ mL ⟨tag, l, negs, rfl, Or.inl m⟩
         have := (inMLine_iff.mp hu).1.atoms s
         simp only [FSem, lookup_fresh' sl, ho] at this
-        exact ⟨tag, l, negs, rfl, (tagSem_some ef g "atom" x).mp this⟩
+        exact ⟨tag, l, negs, rfl, (tagSem_some ef.optBase g "atom" x).mp this⟩
     · intro h
       obtain ⟨L, mL, hx⟩ : ∃ L ∈ lines, (o = none ∨ ∃ x, o = some x ∧ LineTag den L "atom" x) := by
         rcases h with rfl | ⟨x, rfl, L, mL, hL⟩
@@ -2001,7 +2001,7 @@ theorem boxSynD_iff (ef : LEF E V den tl K) (lines : List Term) (hl : ∀ L ∈ 
         rcases hx with rfl | ⟨x, rfl, tag', l', negs', e, hx⟩
         · exact tagSem_none tag "atom"
         · obtain ⟨rfl, -, -⟩ := tuple3_inj e
-          exact (tagSem_some ef g "atom" x).mpr hx
+          exact (tagSem_some ef.optBase g "atom" x).mpr hx
       obtain ⟨u, hu, e⟩ := line_at h₀ lits sl sn ho
       exact ⟨u, ⟨_, mL, hu⟩, e⟩
   -- Domain keys hold what the tags of the lines allow at their kind.
@@ -2009,7 +2009,7 @@ theorem boxSynD_iff (ef : LEF E V den tl K) (lines : List Term) (hl : ∀ L ∈ 
     intro k x
     constructor
     · rintro ⟨L, mL, hx⟩
-      obtain ⟨u, hu, κ, hκ, e⟩ := tag_witness ef (hl L mL).1 (hl L mL).2 (domKind_mem k) hx []
+      obtain ⟨u, hu, κ, hκ, e⟩ := tag_witness ef.optBase (hl L mL).1 (hl L mL).2 (domKind_mem k) hx []
       rcases hκ with ⟨h, -⟩ | ⟨k', j, ek, rfl⟩
       · exact absurd h (domKind_ne_atom k)
       · cases domKind_inj ek
@@ -2018,7 +2018,7 @@ theorem boxSynD_iff (ef : LEF E V den tl K) (lines : List Term) (hl : ∀ L ∈ 
       obtain ⟨tag, l, negs, rfl, g, -, -⟩ := (hl L mL).1
       have := (inMLine_iff.mp hu).1.doms k j
       rw [e] at this
-      exact ⟨_, mL, tag, l, negs, rfl, (tagSem_some ef g _ x).mp this⟩
+      exact ⟨_, mL, tag, l, negs, rfl, (tagSem_some ef.optBase g _ x).mp this⟩
   constructor
   · rintro ⟨hn, hu, hd⟩
     refine ⟨fun s => ?_, fun k i => ?_⟩
@@ -2145,7 +2145,7 @@ theorem union_named (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
     | nil => intro Y f; exact ⟨[], by simp [Erlang.lists.«foldl_1/3», Term.list], by simp, by simp⟩
     | cons a rest ih =>
       intro Y f
-      obtain ⟨ba, rba, fba, sba⟩ := put_lines ef mz hn a (leafPut_put ef a hv) lines hl
+      obtain ⟨ba, rba, fba, sba⟩ := put_lines ef mz hn a (leafPut_put ef.optBase a hv) lines hl
       have rba : Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 3)) (Term.list lines) (.atom a)
           (forceOp v) (.atom "true") (.atom "false") = .ok (.tuple #[Term.list ba, .atom "nil"]) := by
         simpa [boolAtom] using rba Bool.false .nil (by simp)
@@ -2213,7 +2213,7 @@ theorem widen_update (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {v : Term}
     simp only [reduceCtorEq, false_and, Option.some.injEq, exists_eq_left', false_or] at this
     rw [this]
     exact ⟨fun h => h.1, fun h => ⟨h, none, hn⟩⟩
-  obtain ⟨b, rb, sb⟩ := field_empty_val (den := den) ef hm ⟨nt, no, rfl, hnt⟩
+  obtain ⟨b, rb, sb⟩ := field_empty_val (den := den) ef.optBase hm ⟨nt, no, rfl, hnt⟩
   have bf : b = Bool.false := by
     cases b
     · rfl
@@ -2958,7 +2958,7 @@ theorem widen_update_empty (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {v :
   obtain ⟨F, rF, hF, sF⟩ := update_field_force ef hm hv (old := .tuple #[tagType tag d, .atom "true"])
     ⟨_, Bool.true, rfl, tagType_value ef.mopsE g d⟩
   obtain ⟨nt, no, rfl, hnt⟩ := hF
-  obtain ⟨b, rb, sb⟩ := field_empty_val (den := den) ef hm ⟨nt, no, rfl, hnt⟩
+  obtain ⟨b, rb, sb⟩ := field_empty_val (den := den) ef.optBase hm ⟨nt, no, rfl, hnt⟩
   have bt : b = Bool.true := sb.mpr fun o h => nv (by
     obtain ⟨⟨x, -, hx⟩, -⟩ := (sF o).mp h; exact ⟨x, hx⟩)
   subst bt
@@ -4453,7 +4453,8 @@ theorem dput_update_static_g {s neg : Term}
         .ok (Term.list (ks.map Term.atom)) ∧ (∀ s ∈ ks, mapLookup N (.atom s) = none) ∧
       ∀ wb : Bdd (MLit E) b, Bdd (fun t => MLit E t ∧ LitIn (fun s => mapLookup N (.atom s) ≠ none ∨ s ∈ ks) t) b := by
     intro N _
-    obtain ⟨R, rR, hR, -⟩ := neg_keys (den := den) ef N (n + 5) fb
+    obtain ⟨R, rR, hR, -⟩ := neg_keys (den := den) ef.optBase N fb
+    replace rR := rR (n + 5)
     obtain ⟨ks, rfl⟩ : ∃ ks : List String, R = ks.map Term.atom := by
       clear rR
       induction R with
@@ -4464,7 +4465,7 @@ theorem dput_update_static_g {s neg : Term}
         exact ⟨s :: B, rfl⟩
     refine ⟨ks, rR, fun s ms => ?_, fun wb => ?_⟩
     · obtain ⟨s', e, h⟩ := hR _ (List.mem_map_of_mem ms); cases e; exact h
-    · obtain ⟨R', rR', -, lits, -⟩ := neg_keys_lits (den := den) ef N (n + 5) wb
+    · obtain ⟨R', rR', -, lits, -⟩ := neg_keys_lits (den := den) ef.optBase N (n + 5) wb
       have e : R' = ks.map Term.atom := list_inj (Except.ok.inj (rR'.symm.trans rR))
       subst e
       exact lits.mono fun t ⟨lt, it⟩ => ⟨lt, fun k tag l et s ms => (it k tag l et s ms).imp id (by simp)⟩

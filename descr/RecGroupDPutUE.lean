@@ -559,7 +559,7 @@ theorem mproj_valuePK (P : List Term) (hP : ∀ p ∈ P, MPairOk B p)
       (.tuple #[c, boolAtom (o₁ || o₂)]) (.tuple #[t₂, boolAtom o₂]) = .eq
   · refine ⟨_, _, rc', Or.inl ⟨eq, rfl⟩, fv_lvl mono (by omega) ha₀, fun o => ⟨Or.inl, fun h => h.elim id fun ⟨w, hf, _⟩ => ?_⟩⟩
     exact (@fieldSem_cmpL F V den resp (j + 1) j _ _ _ _ hc h₂ eq o).mp ((sc o).mpr (Or.inl hf))
-  obtain ⟨s, rs, ss⟩ := bool_unifPK (K := K + 4) fun m hm => mkeeps_fullO (den := den) ob mz (m := m) hm P hP hPr sl hr sr nr
+  obtain ⟨s, rs, ss⟩ := bool_unifPK (K := K + 4) fun m hm => mkeeps_full (den := den) ob mz (m := m) hm P hP hPr sl hr sr nr
   cases s
   · obtain ⟨Q, rQ, qQ, -, -, lQ, sQ⟩ := mproject_pairsOU ob mz P hP hv₀ hr nr'
     obtain ⟨u, hu, ru, su⟩ := munion_fieldsPK mono inB ops Q (fun p mp => by
@@ -598,10 +598,10 @@ theorem mline_stepPK (a : String) {L : Term} (hL : MLine B L)
   rw [lineCost_eq] at hj ⊢
   obtain ⟨w₀, hw₀⟩ := ne
   obtain ⟨hm₀, hn₀⟩ := inMLine_iff.mp hw₀
-  obtain ⟨k, run, ⟨f, b, ef', hf, hb⟩, rest, sem⟩ := pop_pairO (den := den) ob g sl a
+  obtain ⟨k, run, ⟨f, b, ef', hf, hb⟩, rest, sem⟩ := pop_pair (den := den) ob g sl a
   simp only [Term.tuple.injEq] at ef'
   obtain ⟨rfl, rfl, -⟩ := ef'
-  have split₀ := (msem_atO ob g l a w₀).mp hm₀
+  have split₀ := (msem_at ob g l a w₀).mp hm₀
   have pureE : ∀ n, (D (n + 3)).pure (.function false "Elixir.Module.Types.Descr" "-map_dnf_fetch_static/2-fun-0-" 2
       #[.atom a]) #[.tuple #[tag, fieldsTerm l, Term.list negs], acc] =
       Elixir.Module.Types.Descr.«-map_dnf_fetch_static/2-fun-0-/3» (D (n + 2)) (.atom a)
@@ -618,12 +618,12 @@ theorem mline_stepPK (a : String) {L : Term} (hL : MLine B L)
       simp [Elixir.Module.Types.Descr.«-map_dnf_fetch_static/2-fun-0-/3»,
         Elixir.Module.Types.Descr.«map_split_key_line/5», run, rc (n + 2) (by omega)]
     · rw [sc, or_comm]
-      refine or_congr Iff.rfl ⟨fun ho => long_of_restO ob a g (P := []) (by simp) (fun w => by simp) ho split₀.2
+      refine or_congr Iff.rfl ⟨fun ho => long_of_rest ob a g (P := []) (by simp) (fun w => by simp) ho split₀.2
         (by simp), ?_⟩
       rintro ⟨w, hw, rfl⟩
-      exact ((msem_atO ob g l a w).mp (inMLine_iff.mp hw).1).1
+      exact ((msem_at ob g l a w).mp (inMLine_iff.mp hw).1).1
   · have nnil : Term.list negs ≠ .nil := by cases negs <;> simp_all [Term.list]
-    obtain ⟨r, rr, ⟨rfl, N, mN, hN⟩ | ⟨P, rfl, hP, lP, sP⟩⟩ := msplit_negsO (den := den) ob a negs lits []
+    obtain ⟨r, rr, ⟨rfl, N, mN, hN⟩ | ⟨P, rfl, hP, lP, sP⟩⟩ := msplit_negs (den := den) ob a negs lits []
     · refine ⟨acc, fun n hn => ?_, fv_lvl mono (Nat.le_add_right _ _) ha, fun o => ⟨fun h => Or.inl h, fun h => h.elim id fun ⟨w, hw, _⟩ =>
         absurd (hN w) ((inMLine_iff.mp hw).2 N mN)⟩⟩
       rw [pureE]
@@ -666,10 +666,10 @@ theorem mline_stepPK (a : String) {L : Term} (hL : MLine B L)
           | cons p P => simp [run, Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr, rfull,
               Erlang.erlang.«==/2», ne, rk, rQ, rf, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
     · rw [sacc]
-      refine or_congr Iff.rfl ⟨fun ⟨w', hf', hr', out⟩ => long_of_restO ob a g hP sP hf' ((rest w').mp hr') out, ?_⟩
+      refine or_congr Iff.rfl ⟨fun ⟨w', hf', hr', out⟩ => long_of_rest ob a g hP sP hf' ((rest w').mp hr') out, ?_⟩
       rintro ⟨w, hw, rfl⟩
       obtain ⟨hmw, hnw⟩ := inMLine_iff.mp hw
-      obtain ⟨hfw, hrw⟩ := (msem_atO ob g l a w).mp hmw
+      obtain ⟨hfw, hrw⟩ := (msem_at ob g l a w).mp hmw
       exact ⟨eraseK a w, hfw, (rest _).mpr hrw, fun p mp hp => by
         obtain ⟨N, mN, hN⟩ := (sP w).mpr ⟨p, mp, hp⟩
         exact hnw N mN hN⟩
@@ -700,7 +700,7 @@ theorem mdnf_fetchPK (a : String) (lines : List Term)
           · exact Or.inr h
       · obtain ⟨k, rfl⟩ : ∃ k, m = k + 3 := ⟨m - 3, by omega⟩
         exact run k (by omega))
-    _ ⟨(let ⟨t, o, e, ht⟩ := (none_fieldO (den := den) ob).1; ⟨t, o, e, inB ht⟩ : FieldValue (F 0) _), fun o => by simp [(none_fieldO (den := den) ob).2 o]⟩
+    _ ⟨(let ⟨t, o, e, ht⟩ := (none_field (den := den) ob).1; ⟨t, o, e, inB ht⟩ : FieldValue (F 0) _), fun o => by simp [(none_field (den := den) ob).2 o]⟩
   exact ⟨Fv, fun n hn => by simpa [Elixir.Module.Types.Descr.«map_dnf_fetch_static/2»] using run (n + 3) (by omega),
     hF, sF⟩
 
@@ -2255,7 +2255,7 @@ theorem put_linesPK (a : String) {v : Term} (hv : B v) (lines : List Term)
       (∀ b ∈ bdds, MField (F (fcost lines)) b) ∧
       ∀ w, (∃ b ∈ bdds, denMF Ty den b w = Bool.true) ↔
         PutAt den v a w ∧ ∃ L ∈ lines, ∃ o, InMLine den L (setK a o w) := by
-  have lp := leafPut_putO obT a (subB hv)
+  have lp := leafPut_put obT a (subB hv)
   have hvF : F (fcost lines) v := lvl_le mono (Nat.zero_le _) (inB hv)
   have incF : ∀ {x}, F (fcost lines) x → Ty x := fun h => sub h
   obtain ⟨r, rr, fr, kr, sr⟩ := mdnf_popLU ob mz obT mono inB subB sub ops cv a lines hl hc
@@ -3463,7 +3463,7 @@ theorem dput_update_staticPK {s neg : Term} {P : (MW V → Prop) → MW V → Pr
         .ok (Term.list (ks.map Term.atom))) ∧ (∀ s ∈ ks, mapLookup N (.atom s) = none) ∧
       ∀ wb : Bdd (MLit B) b, Bdd (fun t => MLit B t ∧ LitIn (fun s => mapLookup N (.atom s) ≠ none ∨ s ∈ ks) t) b := by
     intro N _
-    obtain ⟨R, rR0, hR, -⟩ := neg_keysU ob N fb
+    obtain ⟨R, rR0, hR, -⟩ := neg_keys ob N fb
     obtain ⟨ks, rfl⟩ : ∃ ks : List String, R = ks.map Term.atom := by
       clear rR0
       induction R with
@@ -3474,7 +3474,7 @@ theorem dput_update_staticPK {s neg : Term} {P : (MW V → Prop) → MW V → Pr
         exact ⟨s :: B, rfl⟩
     refine ⟨ks, fun n hn => rR0 (n + 5), fun s ms => ?_, fun wb => ?_⟩
     · obtain ⟨s', e, h⟩ := hR _ (List.mem_map_of_mem ms); cases e; exact h
-    · obtain ⟨R', rR', -, lits, -⟩ := neg_keys_litsO ob N 0 wb
+    · obtain ⟨R', rR', -, lits, -⟩ := neg_keys_lits ob N 0 wb
       have e : R' = ks.map Term.atom := list_inj (Except.ok.inj (rR'.symm.trans (rR0 0)))
       subst e
       exact lits.mono fun t ⟨lt, it⟩ => ⟨lt, fun k tag l et s ms => (it k tag l et s ms).imp id (by simp)⟩

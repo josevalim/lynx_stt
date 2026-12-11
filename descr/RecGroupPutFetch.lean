@@ -465,67 +465,6 @@ theorem g_put_idempotent {node : Term} (cn : Canonical node) (rn : «recursive_n
         funext k; by_cases hk : k = .atom a <;> simp [setK, hk]
       rw [e]; exact hw⟩
 
-/-! Deleting an atom key, over an `OptBase`. -/
-
-section
-variable {E : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat}
-
-theorem delField_semO (ob : OptBase E V den K) (o : Option V) :
-    FieldSem den (.tuple #[.map [], .atom "true"]) o ↔ o = none := by
-  rw [show (Term.atom "true") = boolAtom Bool.true from rfl, fieldSem_mk]
-  constructor
-  · rintro (⟨h, -⟩ | ⟨x, rfl, hx⟩)
-    · exact h
-    · exact absurd (by rw [show (Term.atom "false") = boolAtom Bool.false from rfl, fieldSem_mk]; exact Or.inr ⟨x, rfl, hx⟩)
-        ((none_fieldO (den := den) ob).2 (some x))
-  · intro h; exact Or.inl ⟨h, rfl⟩
-
-/-- Deletions remove the key: closed literals already lack it, others store an absent field. -/
-theorem leafPut_delO (ob : OptBase E V den K) (a : String) :
-    LeafPut E den a (.map []) (.atom "true") (fun w => w (.atom a) = none) where
-  leaf := by
-    intro lit hl la
-    obtain ⟨⟨k, tag, l, rfl, g, sl⟩, ntop, key⟩ := hl
-    have lka := la k tag l rfl
-    have hd : FieldValue E (.tuple #[.map [], .atom "true"]) := ⟨.map [], Bool.true, rfl, ob.none⟩
-    by_cases closed : tag = .atom "closed"
-    · subst closed
-      refine ⟨_, ?_, ⟨⟨k, _, l, rfl, g, sl⟩, ntop, key⟩, ⟨k, _, _, rfl⟩, fun w => ?_⟩
-      · unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
-        simp [Erlang.erlang.«==/2»]
-      · apply Bool.eq_iff_iff.mpr
-        rw [Bool.and_eq_true, valM_leaf ob sl g, valM_leaf ob sl g, bp_true, msem_split_absent ob g lka,
-          fieldSem_tagV ob.mopsE ob.mdopsE ob.semR.sound g, tagSem_atom, ← msemExcept_erase lka]
-        simp
-    · obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ob g sl a hd
-      refine ⟨_, ?_, ml', ⟨k', tag, fieldsTerm l', rfl⟩, fun w => ?_⟩
-      · unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
-        rcases g with rfl | rfl | ⟨dl, rfl, -⟩
-        · simp [runS, leaf]
-        · exact absurd rfl closed
-        · have ne := fieldsTerm_ne_atom dl "closed"
-          generalize fieldsTerm dl = T at ne runS leaf ⊢
-          split
-          · rename_i h₁ _; exact absurd (tuple3_inj h₁).2.1 ne
-          · simp [runS, leaf]
-      · apply Bool.eq_iff_iff.mpr
-        rw [sem w, Bool.and_eq_true, valM_leaf ob sl g, bp_true, delField_semO ob, ← msemExcept_erase lka]
-  top := by
-    intro k
-    have sl : FieldsV E [] := ⟨by simp, by simp⟩
-    have hd : FieldValue E (.tuple #[.map [], .atom "true"]) := ⟨.map [], Bool.true, rfl, ob.none⟩
-    obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ob (Or.inl rfl) sl a hd
-    refine ⟨_, ?_, ml', ⟨k', .atom "open", fieldsTerm l', rfl⟩, fun w => ?_⟩
-    · unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
-      have e : fieldsTerm ([] : List (Term × Term)) = .nil := rfl
-      rw [e] at runS
-      simp [runS, leaf]
-    · apply Bool.eq_iff_iff.mpr
-      rw [sem w, bp_true, delField_semO ob]
-      exact ⟨fun h => h.2, fun h => ⟨⟨fun s _ => Or.inl rfl, fun k i => Or.inl rfl⟩, h⟩⟩
-
-end
-
 /-- The result of a put holds only maps. -/
 theorem putField_kind {Fn : Term → Prop} {Nd : List Term} {Tp : Term → Prop} {Kp : Nat}
     (gc : GClass Fn Nd Tp nodeExp Kp) {E : Term → Prop} {den : Term → GW → Prop} {a : String} {P : MW GW → Prop}
@@ -573,10 +512,10 @@ theorem g_put_delete {node : Term} (cn : Canonical node) (rn : «recursive_node?
   have onlyY := monly_of_maps pl sp' up tr subB lift po.tY po.kY ⟨_, po.inY hw₀ hy₀⟩
   have onlyX := monly_of_maps pl sp' up tr subB lift po.tX po.onlyX.1 ⟨_, hw₀⟩
   obtain ⟨r₁, run₁, ⟨rfl, n₁⟩ | ⟨Y₁, bY, rfl, -, hbY, fbY, p₁⟩⟩ := g_update_map pl sp sp' up tr mapC mono inF sub ops
-    lift obT po.tY po.sDY a (leafPut_delO obT a) (fun b hb => Nat.le_trans (hM₂ b hb) (by omega)) (m := m) (by omega)
+    lift obT po.tY po.sDY a (leafPut_del obT a) (fun b hb => Nat.le_trans (hM₂ b hb) (by omega)) (m := m) (by omega)
   · exact absurd onlyY n₁
   obtain ⟨r₂, run₂, ⟨rfl, n₂⟩ | ⟨Y₂, bX, rfl, -, hbX, fbX, p₂⟩⟩ := g_update_map pl sp sp' up tr mapC mono inF sub ops
-    lift obT po.tX po.sDX a (leafPut_delO obT a) (fun b hb => Nat.le_trans (hM₁ b hb) (by omega)) (m := m) (by omega)
+    lift obT po.tX po.sDX a (leafPut_del obT a) (fun b hb => Nat.le_trans (hM₁ b hb) (by omega)) (m := m) (by omega)
   · exact absurd onlyX n₂
   have mG : ∀ {Z : List (Term × Term)} {b : Term}, mapLookup Z (.atom "map") = some b → MField (TDA Nd L N J) b →
       ∀ w, MapsG Nd L N J Z w ↔ denMF Ty (TDen Nd Ty) b w = Bool.true := fun hb fb w => by

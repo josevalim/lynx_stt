@@ -114,16 +114,16 @@ theorem dg_project_del (ob : OptBase E V den K) (mz : MapEx E V den (K + 4)) {n 
     obtain ⟨rfl, rfl⟩ := e
     exact ⟨_, _, rfl, oField_litA fb na⟩
   have hA : FieldValue E absF := ⟨.map [], Bool.true, rfl, ob.none⟩
-  obtain ⟨b₀, rb₀, sb₀⟩ := field_empty_valO (den := den) ob (m := n + 2) (by omega) hA
+  obtain ⟨b₀, rb₀, sb₀⟩ := field_empty_val (den := den) ob (m := n + 2) (by omega) hA
   have b₀f : b₀ = Bool.false := by
     cases b₀
     · rfl
-    · exact absurd ((delField_semO ob none).mpr rfl) (sb₀.mp rfl none)
+    · exact absurd ((delField_sem ob none).mpr rfl) (sb₀.mp rfl none)
   subst b₀f
   obtain ⟨e, re, se⟩ := ob.empty1 (m := n + 2) (by omega) ht
-  obtain ⟨s₁, rs₁, ss₁⟩ := mkeeps_sndO (den := den) ob (m := n + 1) (by omega) P hP' (field := .tuple #[t, .atom "false"])
+  obtain ⟨s₁, rs₁, ss₁⟩ := mkeeps_snd (den := den) ob (m := n + 1) (by omega) P hP' (field := .tuple #[t, .atom "false"])
     ⟨t, Bool.false, rfl, ht⟩
-  obtain ⟨s₂, rs₂, ss₂⟩ := mkeeps_sndO (den := den) ob (m := n + 1) (by omega) P hP' hA
+  obtain ⟨s₂, rs₂, ss₂⟩ := mkeeps_snd (den := den) ob (m := n + 1) (by omega) P hP' hA
   -- The shortcuts: the full rest from a present key, and from an absent one.
   let s₁₇ := !e && s₁
   let s₂₇ := keep && o && s₂
@@ -132,8 +132,8 @@ theorem dg_project_del (ob : OptBase E V den K) (mz : MapEx E V den (K + 4)) {n 
   let pairs₁ := (if s₂₇ then [Term.tuple #[absF, rest]] else []) ++
     (if s₁₇ then [Term.tuple #[absF, rest]] else [])
   have ht₂ : E t₂ := by simp only [t₂]; split; exact ob.none; exact ht
-  obtain ⟨fe, rfe, sfe⟩ := field_empty_valO (den := den) ob (m := n + 2) (by omega) (⟨t₂, o₂, rfl, ht₂⟩ : FieldValue E _)
-  obtain ⟨Q', rQ', qQ', kQ', fQ', lQ', sQ'⟩ := mproject_pairsO ob mz hn P hP' ⟨t₂, o₂, rfl, ht₂⟩ hr nr
+  obtain ⟨fe, rfe, sfe⟩ := field_empty_val (den := den) ob (m := n + 2) (by omega) (⟨t₂, o₂, rfl, ht₂⟩ : FieldValue E _)
+  obtain ⟨Q', rQ', qQ', kQ', fQ', lQ', sQ'⟩ := mproject_pairs ob mz hn P hP' ⟨t₂, o₂, rfl, ht₂⟩ hr nr
   have up₁ : UpdQ E a absF Bool.true pairs₁ := by
     intro q mq
     simp only [pairs₁, List.mem_append] at mq
@@ -147,7 +147,7 @@ theorem dg_project_del (ob : OptBase E V den K) (mz : MapEx E V den (K + 4)) {n 
         exact ⟨_, rest, rfl, Or.inl rfl, hr, orest⟩
       · rw [ite_eq_right h] at mq; simp at mq
   obtain ⟨Qf, rQf, uQf, sAf, lQf⟩ := dg_del_fold ob (n := n + 1) (by omega) a Q' qQ' (kQ' _ orest kP) pairs₁ up₁
-  have nonx : ∀ x, ¬den (.map []) x := fun x h => (none_fieldO (den := den) ob).2 (some x)
+  have nonx : ∀ x, ¬den (.map []) x := fun x h => (none_field (den := den) ob).2 (some x)
     (by rw [show (Term.atom "false") = boolAtom Bool.false from rfl, fieldSem_mk]; exact Or.inr ⟨x, rfl, h⟩)
   have sem₁ : ∀ u, WithF E den absF pairs₁ u ↔ (s₂₇ = Bool.true ∨ s₁₇ = Bool.true) ∧
       denMF E den rest u = Bool.true := fun u => by
@@ -182,7 +182,7 @@ theorem dg_project_del (ob : OptBase E V den K) (mz : MapEx E V den (K + 4)) {n 
     intro h
     simp only [s₂₇, Bool.and_eq_true] at h
     obtain ⟨o₀, h₀, out⟩ := ss₂.mp h.2
-    rw [absF, delField_semO ob] at h₀
+    rw [absF, delField_sem ob] at h₀
     subst h₀
     exact ⟨h.1.1, h.1.2, fun u p mp ⟨f, nb, e, hf, _⟩ => out p mp f nb e hf⟩
   have o₂e : o₂ = Bool.true ↔ s₂₇ = Bool.false ∧ keep = Bool.true ∧ o = Bool.true := by
@@ -302,7 +302,7 @@ theorem dg_line_pairs_del {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool
     resp hn a g sl lits ne ha hj
   obtain ⟨w₀, hw₀⟩ := ne
   have nr : ∃ w, denMF B den (.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]) w = Bool.true :=
-    ⟨_, (rest _).mpr ((msem_atO ob g l a w₀).mp (inMLine_iff.mp hw₀).1).2⟩
+    ⟨_, (rest _).mpr ((msem_at ob g l a w₀).mp (inMLine_iff.mp hw₀).1).2⟩
   have orest := oField_litA hb (a := a) (by simp [lookup_eraseKey])
   obtain ⟨t, o, ef', ht⟩ := hf
   obtain ⟨Q, rQ, uQ, sA, lQ⟩ := dg_project_del ob mz hn a P hP ht hb orest nr keep
@@ -311,7 +311,7 @@ theorem dg_line_pairs_del {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool
         denMF B den (.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]) (eraseK a w) = Bool.true ∧
         ∀ p ∈ P, ¬MPairIn B den p o' (eraseK a w) := by
     intro w o'
-    rw [inMLine_iff, msem_atO ob g l a, ← ef', rest, eraseK_setK, and_assoc]
+    rw [inMLine_iff, msem_at ob g l a, ← ef', rest, eraseK_setK, and_assoc]
     simp only [setK, ite_true]
     refine and_congr Iff.rfl (and_congr Iff.rfl ⟨fun h p mp hp => ?_, fun h N mN hN => ?_⟩)
     · obtain ⟨N, mN, hN⟩ := (sP (setK a o' w)).mpr ⟨p, mp, by simpa [setK, eraseK_setK] using hp⟩
@@ -405,8 +405,8 @@ theorem dg_del_fold_lines {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool
       · rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_named_key/5-fun-0-/2».pure]
         simp [Elixir.Module.Types.Descr.«-map_update_named_key/5-fun-0-/4», rs, rp, USort.rev2])
     (.tuple #[.nil, .tuple #[.map [], .atom "false"]])
-    ⟨[], _, rfl, (let ⟨t, o, e, ht⟩ := (none_fieldO (den := den) ob).1; ⟨t, o, e, inB ht⟩ : FieldValue (F 0) _),
-      fun o => by simp [(none_fieldO (den := den) ob).2 o], by simp [UpdQ],
+    ⟨[], _, rfl, (let ⟨t, o, e, ht⟩ := (none_field (den := den) ob).1; ⟨t, o, e, inB ht⟩ : FieldValue (F 0) _),
+      fun o => by simp [(none_field (den := den) ob).2 o], by simp [UpdQ],
       fun w => by simp [withF_nil], by simp⟩
   exact ⟨pr, Fo, run, hF, sF, uQ, sA, lpr⟩
 
@@ -502,9 +502,9 @@ theorem dg_del_lines {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool)
       | nil => rfl
       | cons x xs => simp [Term.list] at en
     have ne : ∃ w, InMLine den (.tuple #[.atom "open", fieldsTerm l, Term.list []]) w := ne
-    obtain ⟨k, rpop, -, rest', -⟩ := pop_pairO (den := den) ob g sl a
+    obtain ⟨k, rpop, -, rest', -⟩ := pop_pair (den := den) ob g sl a
     obtain ⟨k', P, acc', Q, rs, rp, -, -, uQ, sA, lQ⟩ := dg_line_pairs_del ob mz mono inB ops resp
-      (n := n + 1) (by omega) a keep g sl (by simp) ne (j := 0) (fvB 0 (none_fieldO (den := den) ob).1)
+      (n := n + 1) (by omega) a keep g sl (by simp) ne (j := 0) (fvB 0 (none_field (den := den) ob).1)
       (by rw [lineCost_eq]; simp [fcost, lineCost, tlen] at hc ⊢; omega)
     have hP : k' = k ∧ P = [] := by
       simp only [Elixir.Module.Types.Descr.«map_split_key_line/5», rpop, Lynx.Except.ok_bind] at rs
@@ -525,10 +525,10 @@ theorem dg_del_lines {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool)
     have h₀ := (inMLine_iff (negs := []) .. |>.mp hw₀).1
     obtain ⟨bdds, rb, fb, sb⟩ := tail Q uQ (by rw [lineCost_eq] at lQ; simp [fcost, lineCost, tlen] at lQ ⊢; omega)
       (fun w => by simpa using sA w)
-    refine ⟨bdds, _, ?_, fb, fvB _ (fieldAt_okO ob g sl a), fun o => ?_, sb⟩
+    refine ⟨bdds, _, ?_, fb, fvB _ (fieldAt_ok ob g sl a), fun o => ?_, sb⟩
     · simp only [rpop, rp, Lynx.Except.ok_bind]
       exact rb fun b => pure (.tuple #[b, fieldAt (.atom "open") l a])
-    · rw [lit_valuesO ob g a h₀ o]
+    · rw [lit_values ob g a h₀ o]
       simp only [List.mem_singleton, exists_eq_left, LongM]
       exact ⟨fun ⟨w, hw, wa⟩ => ⟨w, (inMLine_iff (negs := [])).mpr ⟨hw, by simp⟩, wa⟩,
         fun ⟨w, hw, wa⟩ => ⟨w, ((inMLine_iff (negs := [])).mp hw).1, wa⟩⟩
@@ -558,7 +558,7 @@ theorem dg_del_key_sem {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
   · exact ⟨[], Fo, by simp [Elixir.Module.Types.Descr.«map_update_named_key/5», boolAtom, Lynx.Term.isMember,
       Term.list, rF], hF, fun _ => rfl, fun h => (by cases h)⟩
   rcases hmd with rfl | rfl | rfl
-  · obtain ⟨ba, rba, -, fba, sba⟩ := put_linesL ob mz obT mono inB subB sub ops cv hn a (leafPut_delO obT a) lines hl
+  · obtain ⟨ba, rba, -, fba, sba⟩ := put_linesL ob mz obT mono inB subB sub ops cv hn a (leafPut_del obT a) lines hl
       (by omega)
     refine ⟨ba, Fo, by simpa [boolAtom, cOp] using rba Bool.true Fo fun _ => rF, hF, fun h => (by cases h), fun _ =>
       ⟨fba, fun w => (sba w).trans ⟨fun ⟨hn, L, mL, o, hL⟩ => ⟨hn, ?_⟩, fun ⟨hn, h⟩ => ⟨hn, ?_⟩⟩⟩⟩
@@ -731,7 +731,7 @@ theorem dg_dom_val (ob : OptBase E V den K) {lines : List Term} (hl : ∀ L ∈ 
     (∃ L ∈ lines, LineTag den L (domKind k) x) ↔ KindVal (fun u => ∃ L ∈ lines, InMLine den L u) (domKind k) x := by
   constructor
   · rintro ⟨L, mL, hx⟩
-    obtain ⟨u, hu, κ, hκ, e⟩ := tag_witnessO ob (hl L mL).1 (hl L mL).2 (domKind_mem k) hx []
+    obtain ⟨u, hu, κ, hκ, e⟩ := tag_witness ob (hl L mL).1 (hl L mL).2 (domKind_mem k) hx []
     rcases hκ with ⟨h, -⟩ | ⟨k', j, ek, rfl⟩
     · exact absurd h (domKind_ne_atom k)
     · exact ⟨u, k', j, ⟨L, mL, hu⟩, ek.symm, e⟩
@@ -740,7 +740,7 @@ theorem dg_dom_val (ob : OptBase E V den K) {lines : List Term} (hl : ∀ L ∈ 
     obtain ⟨tag, l, negs, rfl, g, -, -⟩ := (hl L mL).1
     have := (inMLine_iff.mp hu).1.doms k' j
     rw [e] at this
-    exact ⟨_, mL, tag, l, negs, rfl, (tagSem_someO ob g _ x).mp this⟩
+    exact ⟨_, mL, tag, l, negs, rfl, (tagSem_some ob g _ x).mp this⟩
 
 /-- The kinds other than atoms whose keys the maps hold are those some line's tag allows. -/
 theorem dg_kind_held_ne (ob : OptBase E V den K) {lines : List Term}
@@ -1241,7 +1241,7 @@ theorem dg_dnf_flag_sem {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode m
         ∃ κ, SplitKey (rk.map Term.atom) neg (Ds.map Term.atom) κ ∧ w κ = some x)) := by
   have hDs : ∀ s ∈ Ds, s ∈ domainKinds := fun s ms => by
     obtain ⟨s', ms', e⟩ := ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
-  obtain ⟨R, rR, hR, swR⟩ := neg_keys_splitU (den := den) ob fb ok
+  obtain ⟨R, rR, hR, swR⟩ := neg_keys_split (den := den) ob fb ok
   have hMR := hM R rR
   obtain ⟨R', rfl⟩ := atoms_of fun r mr => let ⟨s, e, _⟩ := hR r mr; ⟨s, e⟩
   have hRk : R' = [] ∨ rk = [] := by
@@ -1273,7 +1273,7 @@ theorem dg_dnf_flag_sem {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode m
       obtain ⟨s, -, N, eN, -⟩ := hR _ (List.mem_map_of_mem ma)
       obtain ⟨s', ms', e⟩ := List.mem_map.mp (ok.hatom.mpr ⟨N, eN⟩)
       cases e; exact ms'
-    have pe := fun x => pieces_semO ob lines hl sl ok hR swR x
+    have pe := fun x => pieces_sem ob lines hl sl ok hR swR x
     simp only [List.map_nil, List.nil_append, List.not_mem_nil, false_and, exists_false, false_or] at pe ⊢
     constructor
     · rintro (⟨s, ms, L, mL, x, hx'⟩ | ⟨-, a, ma, L, mL, x, hx'⟩ | ⟨a, ma, ⟨L, mL, x, hx'⟩, -⟩)

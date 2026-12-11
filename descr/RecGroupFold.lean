@@ -102,17 +102,6 @@ theorem foldl_rel_atB {m : Nat} (mo nm : String) (caps : Array Term) (R : List T
     rw [Erlang.lists.«foldl_1/3».eq_def] at run
     simpa [Erlang.lists.«foldl/3», Lynx.Except.guard, Erlang.erlang.«is_function/2», Term.list] using run
 
-/-! Lengths of term lists. -/
-
-/-- The length of a term list. -/
-def tlen : Term → Nat
-  | .cons _ t => tlen t + 1
-  | _ => 0
-
-theorem tlen_list : ∀ l : List Term, tlen (Term.list l) = l.length
-  | [] => rfl
-  | _ :: l => by simp [tlen, tlen_list l]
-
 /-- The number of elements of a literal without negations. -/
 def pieceLen : Term → Nat
   | .tuple ⟨[_, l]⟩ => tlen l
@@ -804,15 +793,6 @@ theorem g_values_sound {node : Term} (cn : Canonical node) (rn : «recursive_nod
 section
 variable {E : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat}
 
-theorem flatMap_len_le {α β : Type} : ∀ (l : List α) (f : α → List β) (c : Nat), (∀ x ∈ l, (f x).length ≤ c) →
-    (l.flatMap f).length ≤ c * l.length
-  | [], _, _, _ => by simp
-  | x :: l, f, c, h => by
-    have h₁ := h x List.mem_cons_self
-    have h₂ := flatMap_len_le l f c fun y my => h y (List.mem_cons_of_mem _ my)
-    simp only [List.flatMap_cons, List.length_append, List.length_cons, Nat.mul_succ]
-    omega
-
 theorem splitH_len (i : Nat) (N : Term) : (splitH i N).length ≤ 1 := by
   unfold splitH
   split
@@ -1241,16 +1221,6 @@ theorem leaf_fetchO (ef : OptBase E V den K) {tag : String} (g : tag = "open" �
 end
 
 /-! The projections of tuple lines at an index, with optimized operations climbing leveled classes. -/
-
-/-- The levels `tuple_bdd_fetch_lines/3` climbs on a line: one per negated literal, one per pair a projection may
-split into, and one for the union. -/
-def lineCost : Term → Nat
-  | .tuple ⟨[_, _, negs]⟩ => tlen negs + 2 ^ tlen negs + 1
-  | _ => 0
-
-theorem lineCost_eq (a b : Term) (negs : List Term) :
-    lineCost (.tuple #[a, b, Term.list negs]) = negs.length + 2 ^ negs.length + 1 := by
-  simp [lineCost, tlen_list]
 
 /-- The levels `tuple_bdd_fetch_lines/3` climbs on lines. -/
 def fcost (lines : List Term) : Nat := (lines.map lineCost).sum

@@ -368,7 +368,7 @@ theorem dnf_gvfUO {n : Nat} (hn : K + 4 ≤ n)
       (f = Bool.true ↔ FoundG (fun u => denMF B den b u = Bool.true) rk Os neg Ds Do md st) := by
   have hD : ∀ s ∈ Ds ++ Do, s ∈ domainKinds := fun s ms => by
     obtain ⟨s', ms', e⟩ := gs.ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
-  obtain ⟨R, rR, hR, swR⟩ := neg_keys_splitU (den := den) ob fb gs.ok
+  obtain ⟨R, rR, hR, swR⟩ := neg_keys_split (den := den) ob fb gs.ok
   have hMR := hM R rR
   obtain ⟨R', rfl⟩ := atoms_strs fun r mr => let ⟨s, e, _⟩ := hR r mr; ⟨s, e⟩
   simp only [List.length_map] at hMR
@@ -383,7 +383,7 @@ theorem dnf_gvfUO {n : Nat} (hn : K + 4 ≤ n)
     (rR (n + 5)) hk _ h
   simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at e
   obtain ⟨rfl, rfl, rfl, rfl⟩ := e
-  have pe := fun x => pieces_semO ob lines hl sl gs.ok hR swR x
+  have pe := fun x => pieces_sem ob lines hl sl gs.ok hR swR x
   have lm := fun a o => longM_iff (E := B) (den := den) sl a o
   -- An atom outside the negated set means the split holds the atom kind.
   have rAt : ∀ a ∈ R', "atom" ∈ Ds ++ Do := fun a ma => by

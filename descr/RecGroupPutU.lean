@@ -324,7 +324,7 @@ theorem mkeeps_sndOU (ob : OptBase E V den K) (P : List Term) (hP : ∀ p ∈ P,
     (f := fun m => Elixir.Module.Types.Descr.«map_pair_projection_keeps_full_snd?/2» (D m) (Term.list P) field)
     (fun m hm => by
       obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
-      exact mkeeps_sndO (den := den) ob (m := n) (by omega) P hP hf)
+      exact mkeeps_snd (den := den) ob (m := n) (by omega) P hP hf)
   exact ⟨s, run, hs⟩
 
 /-- One step of `map_dnf_pop_key/2`, the same at every call depth: the map types of the maps of a non-empty line
@@ -338,16 +338,16 @@ theorem mline_popOU (ob : OptBase E V den K) (mz : MapEx E V den (K + 4)) (a : S
   obtain ⟨tag, l, negs, rfl, g, sl, lits⟩ := hL
   obtain ⟨w₀, hw₀⟩ := ne
   obtain ⟨hm₀, -⟩ := inMLine_iff.mp hw₀
-  obtain ⟨k, run, ⟨f, b, ef', hf, hb⟩, rest, -⟩ := pop_pairO (den := den) ob g sl a
+  obtain ⟨k, run, ⟨f, b, ef', hf, hb⟩, rest, -⟩ := pop_pair (den := den) ob g sl a
   simp only [Term.tuple.injEq] at ef'
   obtain ⟨rfl, rfl, -⟩ := ef'
-  have split₀ := (msem_atO ob g l a w₀).mp hm₀
+  have split₀ := (msem_at ob g l a w₀).mp hm₀
   have orest := oField_litA hb (a := a) (by simp [lookup_eraseKey])
   have key : ∀ w o, MSem den tag l (setK a o w) ↔
       FieldSem den (fieldAt tag l a) o ∧ denMF E den (.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]) (eraseK a w) =
         Bool.true := by
     intro w o
-    rw [msem_atO ob g l a, rest, eraseK_setK]
+    rw [msem_at ob g l a, rest, eraseK_setK]
     simp [setK]
   have cost : lineCost (.tuple #[tag, fieldsTerm l, Term.list negs]) = negs.length + 2 ^ negs.length + 1 :=
     lineCost_eq _ _ _
@@ -372,7 +372,7 @@ theorem mline_popOU (ob : OptBase E V den K) (mz : MapEx E V den (K + 4)) (a : S
     cases negs with
     | nil => exact absurd rfl nn
     | cons x xs => exact ⟨x, xs, rfl⟩
-  obtain ⟨r, rr, ⟨rfl, N, mN, hN⟩ | ⟨P, rfl, hP, lP, sP⟩⟩ := msplit_negsO (den := den) ob a (N₀ :: negs₀) lits []
+  obtain ⟨r, rr, ⟨rfl, N, mN, hN⟩ | ⟨P, rfl, hP, lP, sP⟩⟩ := msplit_negs (den := den) ob a (N₀ :: negs₀) lits []
   all_goals have rr' := rr; simp only [Term.list] at rr'
   · refine ⟨[], fun m hm => ?_, by simp, by simp, fun w => ?_⟩
     · obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
@@ -1157,7 +1157,7 @@ theorem g_put_mapU {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
     · simp [getMapKeys_single, sZ, Term.list]
       rfl
   obtain ⟨res, run, ⟨rfl, h⟩ | ⟨Y, b, rfl, h⟩⟩ :=
-    g_update_mapU pl sp sp' up tr mapC mono inF sub ops lift obT hX sD a (leafPut_putO obT a hv) hM
+    g_update_mapU pl sp sp' up tr mapC mono inF sub ops lift obT hX sD a (leafPut_put obT a hv) hM
   · exact ⟨_, fun m hm => by rw [shared, run m hm]; rfl, Or.inl ⟨rfl, h⟩⟩
   · exact ⟨_, fun m hm => by rw [shared, run m hm]; rfl, Or.inr ⟨Y, b, rfl, h⟩⟩
 

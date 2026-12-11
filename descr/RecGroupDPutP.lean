@@ -106,7 +106,7 @@ theorem put_linesLm {n : Nat} (hn : K + 4 ≤ n) (a : String) {v : Term} (hv : B
       (∀ b ∈ bdds, MField (F (fcost lines)) b) ∧
       ∀ w, (∃ b ∈ bdds, denMF Ty den b w = Bool.true) ↔
         PutAt den v a w ∧ ∃ L ∈ lines, ∃ o, InMLine den L (setK a o w) := by
-  have lp := leafPut_putO obT a (subB hv)
+  have lp := leafPut_put obT a (subB hv)
   have hvF : F (fcost lines) v := lvl_le mono (Nat.zero_le _) (inB hv)
   have incF : ∀ {x}, F (fcost lines) x → Ty x := fun h => sub h
   obtain ⟨r, rr, fr, kr, sr⟩ := mdnf_popL ob mz obT mono inB subB sub ops cv hn a lines hl hc

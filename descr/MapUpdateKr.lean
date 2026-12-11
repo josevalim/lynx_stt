@@ -505,16 +505,16 @@ theorem project_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
     obtain ⟨rfl, rfl⟩ := e
     exact ⟨_, _, rfl, oField_litA fb na⟩
   have hA : FieldValue E absF := ⟨.map [], Bool.true, rfl, ef.none⟩
-  obtain ⟨b₀, rb₀, sb₀⟩ := field_empty_val (den := den) ef (m := n + 2) (by omega) hA
+  obtain ⟨b₀, rb₀, sb₀⟩ := field_empty_val (den := den) ef.optBase (m := n + 2) (by omega) hA
   have b₀f : b₀ = Bool.false := by
     cases b₀
     · rfl
-    · exact absurd ((delField_sem ef none).mpr rfl) (sb₀.mp rfl none)
+    · exact absurd ((delField_sem ef.optBase none).mpr rfl) (sb₀.mp rfl none)
   subst b₀f
   obtain ⟨e, re, se⟩ := ef.empty1 (m := n + 2) (by omega) ht
-  obtain ⟨s₁, rs₁, ss₁⟩ := mkeeps_snd (den := den) ef (m := n + 1) (by omega) P hP' (field := .tuple #[t, .atom "false"])
+  obtain ⟨s₁, rs₁, ss₁⟩ := mkeeps_snd (den := den) ef.optBase (m := n + 1) (by omega) P hP' (field := .tuple #[t, .atom "false"])
     ⟨t, Bool.false, rfl, ht⟩
-  obtain ⟨s₂, rs₂, ss₂⟩ := mkeeps_snd (den := den) ef (m := n + 1) (by omega) P hP' hA
+  obtain ⟨s₂, rs₂, ss₂⟩ := mkeeps_snd (den := den) ef.optBase (m := n + 1) (by omega) P hP' hA
   -- The shortcuts: the full rest from a present key, and from an absent one.
   let s₁₇ := !e && s₁
   let s₂₇ := keep && o && s₂
@@ -523,8 +523,8 @@ theorem project_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
   let pairs₁ := (if s₂₇ then [Term.tuple #[absF, rest]] else []) ++
     (if s₁₇ then [Term.tuple #[absF, rest]] else [])
   have ht₂ : E t₂ := by simp only [t₂]; split; exact ef.none; exact ht
-  obtain ⟨fe, rfe, sfe⟩ := field_empty_val (den := den) ef (m := n + 2) (by omega) (⟨t₂, o₂, rfl, ht₂⟩ : FieldValue E _)
-  obtain ⟨Q', rQ', qQ', kQ', fQ', sQ'⟩ := mproject_pairs ef mz hn P hP' ⟨t₂, o₂, rfl, ht₂⟩ hr nr
+  obtain ⟨fe, rfe, sfe⟩ := field_empty_val (den := den) ef.optBase (m := n + 2) (by omega) (⟨t₂, o₂, rfl, ht₂⟩ : FieldValue E _)
+  obtain ⟨Q', rQ', qQ', kQ', fQ', -, sQ'⟩ := mproject_pairs ef.optBase mz hn P hP' ⟨t₂, o₂, rfl, ht₂⟩ hr nr
   have up₁ : UpdQ E a absF Bool.true pairs₁ := by
     intro q mq
     simp only [pairs₁, List.mem_append] at mq
@@ -538,7 +538,7 @@ theorem project_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
         exact ⟨_, rest, rfl, Or.inl rfl, hr, orest⟩
       · rw [ite_eq_right h] at mq; simp at mq
   obtain ⟨Qf, rQf, uQf, sAf⟩ := del_fold ef (n := n + 1) (by omega) a Q' qQ' (kQ' _ orest kP) pairs₁ up₁
-  have nonx : ∀ x, ¬den (.map []) x := fun x h => (none_field (den := den) ef).2 (some x)
+  have nonx : ∀ x, ¬den (.map []) x := fun x h => (none_field (den := den) ef.optBase).2 (some x)
     (by rw [show (Term.atom "false") = boolAtom Bool.false from rfl, fieldSem_mk]; exact Or.inr ⟨x, rfl, h⟩)
   have sem₁ : ∀ u, WithF E den absF pairs₁ u ↔ (s₂₇ = Bool.true ∨ s₁₇ = Bool.true) ∧
       denMF E den rest u = Bool.true := fun u => by
@@ -573,7 +573,7 @@ theorem project_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
     intro h
     simp only [s₂₇, Bool.and_eq_true] at h
     obtain ⟨o₀, h₀, out⟩ := ss₂.mp h.2
-    rw [absF, delField_sem ef] at h₀
+    rw [absF, delField_sem ef.optBase] at h₀
     subst h₀
     exact ⟨h.1.1, h.1.2, fun u p mp ⟨f, nb, e, hf, _⟩ => out p mp f nb e hf⟩
   have o₂e : o₂ = Bool.true ↔ s₂₇ = Bool.false ∧ keep = Bool.true ∧ o = Bool.true := by
@@ -673,7 +673,7 @@ theorem line_pairs_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n :
   obtain ⟨k, P, acc', run, hacc, sacc, hf, hb, rest, hP, sP⟩ := split_line ef mz hn a g sl lits ne ha
   obtain ⟨w₀, hw₀⟩ := ne
   have nr : ∃ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]) w = Bool.true :=
-    ⟨_, (rest _).mpr ((msem_at ef g l a w₀).mp (inMLine_iff.mp hw₀).1).2⟩
+    ⟨_, (rest _).mpr ((msem_at ef.optBase g l a w₀).mp (inMLine_iff.mp hw₀).1).2⟩
   have orest := oField_litA hb (a := a) (by simp [lookup_eraseKey])
   obtain ⟨t, o, ef', ht⟩ := hf
   obtain ⟨Q, rQ, uQ, sA⟩ := project_del ef mz hn a P hP ht hb orest nr keep
@@ -682,7 +682,7 @@ theorem line_pairs_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n :
         denMF E den (.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]) (eraseK a w) = Bool.true ∧
         ∀ p ∈ P, ¬MPairIn E den p o' (eraseK a w) := by
     intro w o'
-    rw [inMLine_iff, msem_at ef g l a, ← ef', rest, eraseK_setK, and_assoc]
+    rw [inMLine_iff, msem_at ef.optBase g l a, ← ef', rest, eraseK_setK, and_assoc]
     simp only [setK, ite_true]
     refine and_congr Iff.rfl (and_congr Iff.rfl ⟨fun h p mp hp => ?_, fun h N mN hN => ?_⟩)
     · obtain ⟨N, mN, hN⟩ := (sP (setK a o' w)).mpr ⟨p, mp, by simpa [setK, eraseK_setK] using hp⟩
@@ -764,7 +764,7 @@ theorem del_fold_lines (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n :
       · rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_named_key/5-fun-0-/2».pure]
         simp [Elixir.Module.Types.Descr.«-map_update_named_key/5-fun-0-/4», rs, rp, USort.rev2])
     (.tuple #[.nil, .tuple #[.map [], .atom "false"]])
-    ⟨[], _, rfl, (none_field ef).1, fun o => by simp [(none_field (den := den) ef).2 o], by simp [UpdQ],
+    ⟨[], _, rfl, (none_field ef.optBase).1, fun o => by simp [(none_field (den := den) ef.optBase).2 o], by simp [UpdQ],
       fun w => by simp [withF_nil]⟩
   exact ⟨pr, F, run, hF, sF, uQ, sA⟩
 
@@ -857,9 +857,9 @@ theorem del_lines (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat}
       | nil => rfl
       | cons x xs => simp [Term.list] at en
     have ne : ∃ w, InMLine den (.tuple #[.atom "open", fieldsTerm l, Term.list []]) w := ne
-    obtain ⟨k, rpop, -, rest', -⟩ := pop_pair (den := den) ef g sl a
+    obtain ⟨k, rpop, -, rest', -⟩ := pop_pair (den := den) ef.optBase g sl a
     obtain ⟨k', P, acc', Q, rs, rp, -, -, uQ, sA⟩ := line_pairs_del ef mz (n := n + 1) (by omega) a keep g sl
-      (by simp) ne (none_field ef).1
+      (by simp) ne (none_field ef.optBase).1
     have hP : k' = k ∧ P = [] := by
       simp only [Elixir.Module.Types.Descr.«map_split_key_line/5», rpop, Lynx.Except.ok_bind] at rs
       cases hfo : Elixir.Module.Types.Descr.«field_opt_union/3» (D (n + 1 + 2)) (fieldAt (.atom "open") l a)
@@ -877,17 +877,17 @@ theorem del_lines (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat}
     obtain ⟨rfl, rfl⟩ := hP
     obtain ⟨w₀, hw₀⟩ := ne
     have h₀ := (inMLine_iff (negs := []) .. |>.mp hw₀).1
-    obtain ⟨bdds, rb, fb, sb⟩ := tail Q (fieldAt (.atom "open") l a) uQ (fieldAt_ok ef g sl a)
+    obtain ⟨bdds, rb, fb, sb⟩ := tail Q (fieldAt (.atom "open") l a) uQ (fieldAt_ok ef.optBase g sl a)
       (fun o => by
-        rw [lit_values ef g a h₀ o]
+        rw [lit_values ef.optBase g a h₀ o]
         simp only [List.mem_singleton, exists_eq_left, LongM]
         exact ⟨fun ⟨w, hw, wa⟩ => ⟨w, (inMLine_iff (negs := [])).mpr ⟨hw, by simp⟩, wa⟩,
           fun ⟨w, hw, wa⟩ => ⟨w, ((inMLine_iff (negs := [])).mp hw).1, wa⟩⟩)
       (fun w => by simpa using sA w)
-    refine ⟨bdds, _, ?_, fb, fieldAt_ok ef g sl a, fun o => ?_, sb⟩
+    refine ⟨bdds, _, ?_, fb, fieldAt_ok ef.optBase g sl a, fun o => ?_, sb⟩
     · simp only [rpop, rp, Lynx.Except.ok_bind]
       exact rb fun b => pure (.tuple #[b, fieldAt (.atom "open") l a])
-    · rw [lit_values ef g a h₀ o]
+    · rw [lit_values ef.optBase g a h₀ o]
       simp only [List.mem_singleton, exists_eq_left, LongM]
       exact ⟨fun ⟨w, hw, wa⟩ => ⟨w, (inMLine_iff (negs := [])).mpr ⟨hw, by simp⟩, wa⟩,
         fun ⟨w, hw, wa⟩ => ⟨w, ((inMLine_iff (negs := [])).mp hw).1, wa⟩⟩
@@ -922,7 +922,7 @@ theorem del_key_sem (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
   · exact ⟨[], F, by simp [Elixir.Module.Types.Descr.«map_update_named_key/5», boolAtom, Lynx.Term.isMember,
       Term.list, rF], hF, fun _ => rfl, fun h => (by cases h)⟩
   rcases hmd with rfl | rfl | rfl
-  · obtain ⟨ba, rba, fba, sba⟩ := put_lines ef mz hn a (leafPut_del ef a) lines hl
+  · obtain ⟨ba, rba, fba, sba⟩ := put_lines ef mz hn a (leafPut_del ef.optBase a) lines hl
     refine ⟨ba, F, by simpa [boolAtom, cOp] using rba Bool.true F fun _ => rF, hF, fun h => (by cases h), fun _ =>
       ⟨fba, fun w => (sba w).trans ⟨fun ⟨hn, L, mL, o, hL⟩ => ⟨hn, ?_⟩, fun ⟨hn, h⟩ => ⟨hn, ?_⟩⟩⟩⟩
     · cases o with
@@ -2119,7 +2119,8 @@ theorem del_update_static (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {
         .ok (Term.list (ks.map Term.atom)) ∧ (∀ s ∈ ks, mapLookup N (.atom s) = none) ∧
       ∀ wb : Bdd (MLit E) b, Bdd (fun t => MLit E t ∧ LitIn (fun s => mapLookup N (.atom s) ≠ none ∨ s ∈ ks) t) b := by
     intro N _
-    obtain ⟨R, rR, hR, -⟩ := neg_keys (den := den) ef N (n + 5) fb
+    obtain ⟨R, rR, hR, -⟩ := neg_keys (den := den) ef.optBase N fb
+    replace rR := rR (n + 5)
     obtain ⟨ks, rfl⟩ : ∃ ks : List String, R = ks.map Term.atom := by
       clear rR
       induction R with
@@ -2130,7 +2131,7 @@ theorem del_update_static (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {
         exact ⟨s :: B, rfl⟩
     refine ⟨ks, rR, fun s ms => ?_, fun wb => ?_⟩
     · obtain ⟨s', e, h⟩ := hR _ (List.mem_map_of_mem ms); cases e; exact h
-    · obtain ⟨R', rR', -, lits, -⟩ := neg_keys_lits (den := den) ef N (n + 5) wb
+    · obtain ⟨R', rR', -, lits, -⟩ := neg_keys_lits (den := den) ef.optBase N (n + 5) wb
       have e : R' = ks.map Term.atom := list_inj (Except.ok.inj (rR'.symm.trans rR))
       subst e
       exact lits.mono fun t ⟨lt, it⟩ => ⟨lt, fun k tag l et s ms => (it k tag l et s ms).imp id (by simp)⟩
@@ -3076,7 +3077,8 @@ theorem dnf_found (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat}
       (f = Bool.true ↔ FoundS (fun u => denMF E den b u = Bool.true) rk neg Ds md st) := by
   have hDs : ∀ s ∈ Ds, s ∈ domainKinds := fun s ms => by
     obtain ⟨s', ms', e⟩ := ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
-  obtain ⟨R, rR, hR, swR⟩ := neg_keys_split (den := den) ef fb (n + 5) ok
+  obtain ⟨R, rR, hR, swR⟩ := neg_keys_split (den := den) ef.optBase fb ok
+  replace rR := rR (n + 5)
   obtain ⟨R', rfl⟩ := atoms_of fun r mr => let ⟨s, e, _⟩ := hR r mr; ⟨s, e⟩
   have hRk : R' = [] ∨ rk = [] := by
     cases R' with
@@ -3106,7 +3108,7 @@ theorem dnf_found (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat}
   rw [hf fo]
   by_cases rk0 : rk = []
   · subst rk0
-    have pe := fun x => pieces_sem ef lines hl sl ok hR swR x
+    have pe := fun x => pieces_sem ef.optBase lines hl sl ok hR swR x
     simp only [FoundS, fo, false_and, false_or, ne_eq, not_false_eq_true, true_and, not_true_eq_false, and_false,
       or_false, List.map_nil, List.nil_append, List.not_mem_nil, exists_false] at pe ⊢
     constructor

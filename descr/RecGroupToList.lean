@@ -908,7 +908,7 @@ theorem inner_runG {Kt : Nat} (spH : SPkg Fn Nd TyH nodeExp Kt) (hN : H 0 (.map 
         simp only [Term.atom.injEq] at he
         subst he
         exact me
-      obtain ⟨L, mL, tag, l, negs, rfl, hx'⟩ := unnamed_tagO ob (N := []) (R := S.map Prod.fst) lines hl' sl
+      obtain ⟨L, mL, tag, l, negs, rfl, hx'⟩ := unnamed_tag ob (N := []) (R := S.map Prod.fst) lines hl' sl
         (fun s' c _ _ ns nc w => swap_seenO ob.mopsE ob.mdopsE esem named
           (fun h => ns (List.mem_map.mpr ⟨_, h, rfl⟩)) (fun h => nc (List.mem_map.mpr ⟨_, h, rfl⟩)) w)
         (by simp [mapLookup]) (fun h => hs (notR s h)) hw hx
@@ -950,7 +950,7 @@ theorem inner_runG {Kt : Nat} (spH : SPkg Fn Nd TyH nodeExp Kt) (hN : H 0 (.map 
           · exact absurd e₁ (fieldsTerm_ne_atom dl "open")
           · exact absurd e₁ (fieldsTerm_ne_atom dl "closed")
           · rwa [fieldsTerm_inj e₁]
-        obtain ⟨w, hw, κ, -, wκ⟩ := tag_witnessO ob (hl _ mL).1 (hl _ mL).2 md
+        obtain ⟨w, hw, κ, -, wκ⟩ := tag_witness ob (hl _ mL).1 (hl _ mL).2 md
           ⟨fieldsTerm dl, l, negs, rfl, by rw [tagType_dom, dom_lookup_of_mem dv mem]; exact hvx⟩ []
         exact ⟨k, x, rfl, w, (sl w).mpr ⟨_, mL, hw⟩, κ, wκ⟩
       · exact ⟨k, x, rfl, w, (sl w).mpr ⟨L, mL, hL⟩, .atom s, hws⟩

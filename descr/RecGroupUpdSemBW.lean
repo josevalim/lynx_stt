@@ -2214,7 +2214,7 @@ theorem unnamed_oldBW (hne : lines ≠ []) {NK : List String} (lnNK : ∀ L ∈ 
       have sl : s ∉ keyStrs l := fun m => notIn _ mL ⟨tag, l, negs, rfl, Or.inl m⟩
       have := (inMLine_iff.mp hu).1.atoms s
       simp only [FSem, lookup_fresh' sl, ho] at this
-      exact ⟨tag, l, negs, rfl, (tagSem_someO ef g "atom" x).mp this⟩
+      exact ⟨tag, l, negs, rfl, (tagSem_some ef g "atom" x).mp this⟩
   · intro h
     obtain ⟨L, mL, hx⟩ : ∃ L ∈ lines, (o = none ∨ ∃ x, o = some x ∧ LineTag den L "atom" x) := by
       rcases h with rfl | ⟨x, rfl, L, mL, hL⟩
@@ -2232,7 +2232,7 @@ theorem unnamed_oldBW (hne : lines ≠ []) {NK : List String} (lnNK : ∀ L ∈ 
       rcases hx with rfl | ⟨x, rfl, tag', l', negs', e, hx⟩
       · exact tagSem_none tag "atom"
       · obtain ⟨rfl, -, -⟩ := tuple3_inj e
-        exact (tagSem_someO ef g "atom" x).mpr hx
+        exact (tagSem_some ef g "atom" x).mpr hx
     obtain ⟨u, hu, e⟩ := line_at h₀ lits sl sn ho
     exact ⟨u, ⟨_, mL, hu⟩, e⟩
 
@@ -2241,7 +2241,7 @@ theorem dom_valBW (k : Fin 11) (x : V) :
     (∃ L ∈ lines, LineTag den L (domKind k) x) ↔ KindVal (fun u => ∃ L ∈ lines, InMLine den L u) (domKind k) x := by
   constructor
   · rintro ⟨L, mL, hx⟩
-    obtain ⟨u, hu, κ, hκ, e⟩ := tag_witnessO ef (hl L mL).1 (hl L mL).2 (domKind_mem k) hx []
+    obtain ⟨u, hu, κ, hκ, e⟩ := tag_witness ef (hl L mL).1 (hl L mL).2 (domKind_mem k) hx []
     rcases hκ with ⟨h, -⟩ | ⟨k', j, ek, rfl⟩
     · exact absurd h (domKind_ne_atom k)
     · exact ⟨u, k', j, ⟨L, mL, hu⟩, ek.symm, e⟩
@@ -2250,7 +2250,7 @@ theorem dom_valBW (k : Fin 11) (x : V) :
     obtain ⟨tag, l, negs, rfl, g, -, -⟩ := (hl L mL).1
     have := (inMLine_iff.mp hu).1.doms k' j
     rw [e] at this
-    exact ⟨_, mL, tag, l, negs, rfl, (tagSem_someO ef g _ x).mp this⟩
+    exact ⟨_, mL, tag, l, negs, rfl, (tagSem_some ef g _ x).mp this⟩
 
 /-- The kinds other than atoms whose keys the maps hold are those some line's tag allows. -/
 theorem kind_held_neBW {d : String} (hd : d ∈ domainKinds) (da : d ≠ "atom") :

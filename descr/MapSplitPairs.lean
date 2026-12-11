@@ -8,6 +8,36 @@ public import Levels
 namespace Elixir.STTDescrProofsTest.Nest
 open Lynx Lynx.Term BddProofs
 
+/-! Lengths of term lists. -/
+
+/-- The length of a term list. -/
+def tlen : Term → Nat
+  | .cons _ t => tlen t + 1
+  | _ => 0
+
+theorem tlen_list : ∀ l : List Term, tlen (Term.list l) = l.length
+  | [] => rfl
+  | _ :: l => by simp [tlen, tlen_list l]
+
+theorem flatMap_len_le {α β : Type} : ∀ (l : List α) (f : α → List β) (c : Nat), (∀ x ∈ l, (f x).length ≤ c) →
+    (l.flatMap f).length ≤ c * l.length
+  | [], _, _, _ => by simp
+  | x :: l, f, c, h => by
+    have h₁ := h x List.mem_cons_self
+    have h₂ := flatMap_len_le l f c fun y my => h y (List.mem_cons_of_mem _ my)
+    simp only [List.flatMap_cons, List.length_append, List.length_cons, Nat.mul_succ]
+    omega
+
+/-- The levels `tuple_bdd_fetch_lines/3` climbs on a line: one per negated literal, one per pair a projection may
+split into, and one for the union. -/
+def lineCost : Term → Nat
+  | .tuple ⟨[_, _, negs]⟩ => tlen negs + 2 ^ tlen negs + 1
+  | _ => 0
+
+theorem lineCost_eq (a b : Term) (negs : List Term) :
+    lineCost (.tuple #[a, b, Term.list negs]) = negs.length + 2 ^ negs.length + 1 := by
+  simp [lineCost, tlen_list]
+
 section
 variable {nd : Term} {E : Term → Prop} {V : Type} {den : Term → V → Prop} {tl : V → Prop} {K : Nat}
 
@@ -64,12 +94,12 @@ theorem mpairIn_iff {f b : Term} {o : Option V} {w : MW V} :
     exact ⟨h₁, h₂⟩
   · intro h; exact ⟨f, b, rfl, h⟩
 
-theorem field_inter_val (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {f g : Term} (hf : FieldValue E f)
+theorem field_inter_val (ob : OptBase E V den K) {m : Nat} (hm : K ≤ m) {f g : Term} (hf : FieldValue E f)
     (hg : FieldValue E g) : ∃ h, FieldValue E h ∧ Elixir.Module.Types.Descr.«field_intersection/2» (D m) f g = .ok h ∧
       ∀ o, FieldSem den h o ↔ FieldSem den f o ∧ FieldSem den g o := by
   obtain ⟨t₁, o₁, rfl, h₁⟩ := hf
   obtain ⟨t₂, o₂, rfl, h₂⟩ := hg
-  obtain ⟨c, hc, run, sem⟩ := ef.inter h₁ h₂
+  obtain ⟨c, hc, run, sem⟩ := ob.inter h₁ h₂
   refine ⟨.tuple #[c, boolAtom (o₁ && o₂)], ⟨c, _, rfl, hc⟩, ?_, fun o => ?_⟩
   · simp only [Elixir.Module.Types.Descr.«field_intersection/2», run m hm]
     cases o₁ <;> cases o₂ <;> simp [boolAtom, Lynx.Except.andAlso]
@@ -78,12 +108,12 @@ theorem field_inter_val (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {f g : 
     | none => cases o₁ <;> cases o₂ <;> simp
     | some x => simp [sem x]
 
-theorem field_diff_val (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {f g : Term} (hf : FieldValue E f)
+theorem field_diff_val (ob : OptBase E V den K) {m : Nat} (hm : K ≤ m) {f g : Term} (hf : FieldValue E f)
     (hg : FieldValue E g) : ∃ h, FieldValue E h ∧ Elixir.Module.Types.Descr.«field_difference/2» (D m) f g = .ok h ∧
       ∀ o, FieldSem den h o ↔ FieldSem den f o ∧ ¬FieldSem den g o := by
   obtain ⟨t₁, o₁, rfl, h₁⟩ := hf
   obtain ⟨t₂, o₂, rfl, h₂⟩ := hg
-  obtain ⟨c, hc, run, sem⟩ := ef.diff h₁ h₂
+  obtain ⟨c, hc, run, sem⟩ := ob.diff h₁ h₂
   refine ⟨.tuple #[c, boolAtom (o₁ && !o₂)], ⟨c, _, rfl, hc⟩, ?_, fun o => ?_⟩
   · simp only [Elixir.Module.Types.Descr.«field_difference/2», run m hm]
     cases o₁ <;> cases o₂ <;> simp [boolAtom, Lynx.Except.andAlso, Erlang.erlang.«not/1»]
@@ -92,11 +122,11 @@ theorem field_diff_val (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {f g : T
     | none => cases o₁ <;> cases o₂ <;> simp
     | some x => simp [sem x]
 
-theorem field_empty_val (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {f : Term} (hf : FieldValue E f) :
+theorem field_empty_val (ob : OptBase E V den K) {m : Nat} (hm : K ≤ m) {f : Term} (hf : FieldValue E f) :
     ∃ b : Bool, Elixir.Module.Types.Descr.«field_empty?/1» (D m) f = .ok (boolAtom b) ∧
       (b = Bool.true ↔ ∀ o, ¬FieldSem den f o) := by
   obtain ⟨t, o, rfl, ht⟩ := hf
-  exact field_empty1_val ef.optBase hm ht o
+  exact field_empty1_val ob hm ht o
 
 /-- The union of the tuple types of pairs. -/
 theorem munion_pairs (P : List Term) (hP : ∀ p ∈ P, MPairOk E p) :
@@ -135,7 +165,7 @@ def MRestLit (E : Term → Prop) (den : Term → V → Prop) (p : Term) : Prop :
 
 /-- `map_pair_projection_keeps_full_fst?/2` checks for a remaining map outside every negated pair, first by finding a
 key every negated pair requires and the remaining literal may lack. -/
-theorem mkeeps_full (_ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {m : Nat} (hm : K + 4 ≤ m) (P : List Term) (hP : ∀ p ∈ P, MPairOk E p)
+theorem mkeeps_full (_ob : OptBase E V den K) (mz : MapEx E V den (K + 4)) {m : Nat} (hm : K + 4 ≤ m) (P : List Term) (hP : ∀ p ∈ P, MPairOk E p)
     (hPr : ∀ p ∈ P, MRestLit E den p) {k : Int} {tag : Term} {l : List (Term × Term)} (sl : FieldsV E l)
     (hb : MField E (.tuple #[.integer k, tag, fieldsTerm l]))
     (sb : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w)
@@ -212,15 +242,15 @@ def MInPairs (E : Term → Prop) (den : Term → V → Prop) (Q : List Term) (y 
   ∃ p ∈ Q, MPairIn E den p y w
 
 /-- `prepend_tuple_pair_unless_empty_diff/4` keeps the pair of the difference, unless it is empty. -/
-theorem mprepend_pair (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {f nv b : Term} (hf : FieldValue E f) (hnv : FieldValue E nv)
+theorem mprepend_pair (ob : OptBase E V den K) {m : Nat} (hm : K ≤ m) {f nv b : Term} (hf : FieldValue E f) (hnv : FieldValue E nv)
     (hb : MField E b) (nb : ∃ w, denMF E den b w = Bool.true) :
     ∃ new, (∀ A, Elixir.Module.Types.Descr.«prepend_map_pair_unless_empty_diff/4» (D m) f nv b (Term.list A) =
         .ok (Term.list (new ++ A))) ∧ MQOk E den new ∧ (∀ ok, OField ok b → KeepsQ ok new) ∧ FilledQ den new ∧
-      ∀ y w, MInPairs E den new y w ↔ (FieldSem den f y ∧ ¬FieldSem den nv y) ∧ denMF E den b w = Bool.true := by
-  obtain ⟨d, hd, rd, sd⟩ := field_diff_val (den := den) ef hm hf hnv
-  obtain ⟨e, re, se⟩ := field_empty_val (den := den) ef hm hd
+      new.length ≤ 1 ∧ ∀ y w, MInPairs E den new y w ↔ (FieldSem den f y ∧ ¬FieldSem den nv y) ∧ denMF E den b w = Bool.true := by
+  obtain ⟨d, hd, rd, sd⟩ := field_diff_val (den := den) ob hm hf hnv
+  obtain ⟨e, re, se⟩ := field_empty_val (den := den) ob hm hd
   cases e
-  · refine ⟨[.tuple #[d, b]], fun A => ?_, ?_, fun ok ob p mp => ?_, fun p mp => ?_, fun y w => ?_⟩
+  · refine ⟨[.tuple #[d, b]], fun A => ?_, ?_, fun ok ob p mp => ?_, fun p mp => ?_, by simp, fun y w => ?_⟩
     · simp [Elixir.Module.Types.Descr.«prepend_map_pair_unless_empty_diff/4»,
         rd, re, Lynx.Term.isMember, Term.list]
     · intro p mp; simp at mp; subst mp; exact ⟨d, b, rfl, hd, hb, nb⟩
@@ -230,7 +260,7 @@ theorem mprepend_pair (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {f nv b :
       have := se.mpr fun o h => none ⟨o, h⟩
       cases this
     · simp [MInPairs, mpairIn_iff, sd]
-  · refine ⟨[], fun A => ?_, by simp [MQOk], fun _ _ => by simp [KeepsQ], by simp [FilledQ], fun y w => ?_⟩
+  · refine ⟨[], fun A => ?_, by simp [MQOk], fun _ _ => by simp [KeepsQ], by simp [FilledQ], by simp, fun y w => ?_⟩
     · simp [Elixir.Module.Types.Descr.«prepend_map_pair_unless_empty_diff/4»,
         rd, re, Lynx.Term.isMember]
     · simp only [MInPairs, List.not_mem_nil, false_and, exists_false, false_iff, not_and]
@@ -238,11 +268,11 @@ theorem mprepend_pair (ef : LEF E V den tl K) {m : Nat} (hm : K ≤ m) {f nv b :
       exact se.mp rfl y ((sd y).mpr h₁)
 
 /-- One step of `tuple_project_negative_pairs/3`: a pair minus a negated pair, as pairs of non-empty tuple types. -/
-theorem mproject_step (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {m : Nat} (hm : K + 4 ≤ m) {nv nb x : Term} (hnv : FieldValue E nv)
+theorem mproject_step (ob : OptBase E V den K) (mz : MapEx E V den (K + 4)) {m : Nat} (hm : K + 4 ≤ m) {nv nb x : Term} (hnv : FieldValue E nv)
     (hnb : MField E nb) (hx : MQOk E den [x]) :
     ∃ new, (∀ A, Elixir.Module.Types.Descr.«-map_remove_negative/3-fun-0-/4» (D m) nb nv x (Term.list A) =
         .ok (Term.list (new ++ A))) ∧ MQOk E den new ∧ (∀ ok, OField ok nb → KeepsQ ok [x] → KeepsQ ok new) ∧
-      (FilledQ den [x] → FilledQ den new) ∧
+      (FilledQ den [x] → FilledQ den new) ∧ new.length ≤ 2 ∧
       ∀ y w, MInPairs E den new y w ↔ MPairIn E den x y w ∧ ¬(FieldSem den nv y ∧ denMF E den nb w = Bool.true) := by
   obtain ⟨f, b, rfl, hf, hb, nbw⟩ := hx _ List.mem_cons_self
   have kx : ∀ ok, KeepsQ ok [.tuple #[f, b]] → OField ok b := fun ok k => by
@@ -252,16 +282,16 @@ theorem mproject_step (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {m : 
     exact ob
   obtain ⟨ib, rib, tib, sib, -⟩ := map_inter_lh (den := den) hb hnb
   obtain ⟨eib, reib, seib⟩ := mz tib
-  obtain ⟨i_f, hif, rif, sif⟩ := field_inter_val (den := den) ef (show K ≤ m by omega) hf hnv
-  obtain ⟨e1, re1, se1⟩ := field_empty_val (den := den) ef (show K ≤ m by omega) hif
+  obtain ⟨i_f, hif, rif, sif⟩ := field_inter_val (den := den) ob (show K ≤ m by omega) hf hnv
+  obtain ⟨e1, re1, se1⟩ := field_empty_val (den := den) ob (show K ≤ m by omega) hif
   obtain ⟨db, rdb, tdb, sdb, -⟩ := map_diff_lh hb hnb
   obtain ⟨e2, re2, se2⟩ := mz tdb
-  obtain ⟨pnew, rp, qp, kp, fp, sp⟩ := mprepend_pair ef (m := m) (by omega) hf hnv hb nbw
+  obtain ⟨pnew, rp, qp, kp, fp, lp, sp⟩ := mprepend_pair ob (m := m) (by omega) hf hnv hb nbw
   have keepSem : ∀ y w, MInPairs E den [.tuple #[f, b]] y w ↔ MPairIn E den (.tuple #[f, b]) y w := fun y w => by
     simp [MInPairs]
   by_cases keep : (∃ k r, nb = .tuple #[k, .atom "closed", r]) ∧ eib = Bool.true
   · obtain ⟨⟨k, r, rfl⟩, rfl⟩ := keep
-    refine ⟨[.tuple #[f, b]], fun A => ?_, hx, fun _ _ k => k, id, fun y w => ?_⟩
+    refine ⟨[.tuple #[f, b]], fun A => ?_, hx, fun _ _ k => k, id, by simp, fun y w => ?_⟩
     · rw [Elixir.Module.Types.Descr.«-map_remove_negative/3-fun-0-/4».eq_def]
       simp [rib, reib m hm, Lynx.Term.isMember, Term.list]
     · rw [keepSem, mpairIn_iff]
@@ -272,7 +302,7 @@ theorem mproject_step (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {m : 
   -- The pair meets the negated pair: the intersection of the remaining tuples is not known to be empty.
   cases e1
   · cases e2
-    · refine ⟨pnew ++ [.tuple #[i_f, db]], fun A => ?_, ?_, fun ok onb k p mp => ?_, fun _ p mp => ?_, fun y w => ?_⟩
+    · refine ⟨pnew ++ [.tuple #[i_f, db]], fun A => ?_, ?_, fun ok onb k p mp => ?_, fun _ p mp => ?_, by simp; omega, fun y w => ?_⟩
       · rw [Elixir.Module.Types.Descr.«-map_remove_negative/3-fun-0-/4».eq_def]
         have rp' := rp (.tuple #[i_f, db] :: A)
         simp only [Term.list] at rp'
@@ -328,7 +358,7 @@ theorem mproject_step (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {m : 
             · exact absurd ⟨hn, h⟩ h₃
           · obtain ⟨p, mp, hp⟩ := (sp y w).mpr ⟨⟨h₁, hn⟩, h₂⟩
             exact ⟨p, Or.inl mp, hp⟩
-    · refine ⟨pnew, fun A => ?_, qp, fun ok _ k => kp ok (kx ok k), fun _ => fp, fun y w => ?_⟩
+    · refine ⟨pnew, fun A => ?_, qp, fun ok _ k => kp ok (kx ok k), fun _ => fp, by omega, fun y w => ?_⟩
       · rw [Elixir.Module.Types.Descr.«-map_remove_negative/3-fun-0-/4».eq_def]
         by_cases hc : ∃ k r, nb = .tuple #[k, .atom "closed", r]
         · obtain ⟨k, r, rfl⟩ := hc
@@ -350,7 +380,7 @@ theorem mproject_step (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {m : 
         constructor
         · rintro ⟨⟨h₁, h₂⟩, h₃⟩; exact ⟨⟨h₁, h₃⟩, fun h => h₂ h.1⟩
         · rintro ⟨⟨h₁, h₂⟩, h₃⟩; exact ⟨⟨h₁, fun hn => h₃ ⟨hn, cover w h₂⟩⟩, h₂⟩
-  · refine ⟨[.tuple #[f, b]], fun A => ?_, hx, fun _ _ k => k, id, fun y w => ?_⟩
+  · refine ⟨[.tuple #[f, b]], fun A => ?_, hx, fun _ _ k => k, id, by simp, fun y w => ?_⟩
     · rw [Elixir.Module.Types.Descr.«-map_remove_negative/3-fun-0-/4».eq_def]
       by_cases hc : ∃ k r, nb = .tuple #[k, .atom "closed", r]
       · obtain ⟨k, r, rfl⟩ := hc
@@ -368,32 +398,32 @@ theorem mproject_step (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {m : 
       refine ⟨fun h => ⟨h, fun h' => (se1.mp rfl) y ((sif y).mpr ⟨h.1, h'.1⟩)⟩, fun h => h.1⟩
 
 /-- `tuple_project_negative_pairs/3` splits a pair minus negated pairs into pairs of non-empty tuple types. -/
-theorem mproject_pairs (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) (P : List Term) (hP : ∀ p ∈ P, MPairOk E p)
+theorem mproject_pairs (ob : OptBase E V den K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) (P : List Term) (hP : ∀ p ∈ P, MPairOk E p)
     {value rest : Term} (hv : FieldValue E value) (hr : MField E rest) (nr : ∃ w, denMF E den rest w = Bool.true) :
     ∃ Q, Elixir.Module.Types.Descr.«map_remove_negative/3» (D (n + 2)) (Term.list P) value rest =
         .ok (Term.list Q) ∧ MQOk E den Q ∧ (∀ ok, OField ok rest → KeepsQ ok P → KeepsQ ok Q) ∧
-      ((∃ o, FieldSem den value o) → FilledQ den Q) ∧
+      ((∃ o, FieldSem den value o) → FilledQ den Q) ∧ Q.length ≤ 2 ^ P.length ∧
       ∀ y w, MInPairs E den Q y w ↔ FieldSem den value y ∧ denMF E den rest w = Bool.true ∧ ∀ p ∈ P, ¬MPairIn E den p y w := by
-  obtain ⟨r, ⟨Q, rfl, qQ, kQ, fQ, sQ⟩, run⟩ := foldl_rel_at (m := n + 2) "Elixir.Module.Types.Descr"
+  obtain ⟨r, ⟨Q, rfl, qQ, kQ, fQ, lQ, sQ⟩, run⟩ := foldl_rel_at (m := n + 2) "Elixir.Module.Types.Descr"
     "-map_remove_negative/3-fun-1-" #[]
     (fun pre a => ∃ Q, a = Term.list Q ∧ MQOk E den Q ∧ (∀ ok, OField ok rest → KeepsQ ok pre → KeepsQ ok Q) ∧
-      ((∃ o, FieldSem den value o) → FilledQ den Q) ∧
+      ((∃ o, FieldSem den value o) → FilledQ den Q) ∧ Q.length ≤ 2 ^ pre.length ∧
       ∀ y w, MInPairs E den Q y w ↔
         FieldSem den value y ∧ denMF E den rest w = Bool.true ∧ ∀ p ∈ pre, ¬MPairIn E den p y w) P
-    (fun pre x a mx ⟨Q, ea, qQ, kQ, fQ, sQ⟩ => by
+    (fun pre x a mx ⟨Q, ea, qQ, kQ, fQ, lQ, sQ⟩ => by
       subst ea
       obtain ⟨nv, nb, rfl, hnv, hnb⟩ := hP x mx
       have each : ∀ p ∈ Q, ∃ new, (∀ A, Elixir.Module.Types.Descr.«-map_remove_negative/3-fun-0-/4» (D n) nb nv
           p (Term.list A) = .ok (Term.list (new ++ A))) ∧ MQOk E den new ∧
           (∀ ok, OField ok nb → KeepsQ ok [p] → KeepsQ ok new) ∧ (FilledQ den [p] → FilledQ den new) ∧
-          ∀ y w, MInPairs E den new y w ↔ MPairIn E den p y w ∧ ¬(FieldSem den nv y ∧ denMF E den nb w = Bool.true) :=
-        fun p mp => mproject_step ef mz hn hnv hnb fun p' mp' => by rw [List.mem_singleton] at mp'; rw [mp']; exact qQ p mp
+          new.length ≤ 2 ∧ ∀ y w, MInPairs E den new y w ↔ MPairIn E den p y w ∧ ¬(FieldSem den nv y ∧ denMF E den nb w = Bool.true) :=
+        fun p mp => mproject_step ob mz hn hnv hnb fun p' mp' => by rw [List.mem_singleton] at mp'; rw [mp']; exact qQ p mp
       classical
       let h : Term → List Term := fun p => if hp : p ∈ Q then Classical.choose (each p hp) else []
       have hh : ∀ p ∈ Q, (∀ A, Elixir.Module.Types.Descr.«-map_remove_negative/3-fun-0-/4» (D n) nb nv
           p (Term.list A) = .ok (Term.list (h p ++ A))) ∧ MQOk E den (h p) ∧
           (∀ ok, OField ok nb → KeepsQ ok [p] → KeepsQ ok (h p)) ∧ (FilledQ den [p] → FilledQ den (h p)) ∧
-          ∀ y w, MInPairs E den (h p) y w ↔ MPairIn E den p y w ∧ ¬(FieldSem den nv y ∧ denMF E den nb w = Bool.true) := by
+          (h p).length ≤ 2 ∧ ∀ y w, MInPairs E den (h p) y w ↔ MPairIn E den p y w ∧ ¬(FieldSem den nv y ∧ denMF E den nb w = Bool.true) := by
         intro p mp
         simp only [h, dite_eq_left mp]
         exact Classical.choose_spec (each p mp)
@@ -402,7 +432,7 @@ theorem mproject_pairs (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n :
           rw [Erlang.program.«Elixir.Module.Types.Descr:-map_remove_negative/3-fun-0-/2».pure]
           exact (hh p mp).1 A) []
       refine ⟨Term.list (Q.reverse.flatMap h), ⟨Q.reverse.flatMap h, rfl, fun p mp => ?_, fun ok orest kpre p mp => ?_,
-        fun nv p mp => ?_, fun y w => ?_⟩, ?_⟩
+        fun nv p mp => ?_, ?_, fun y w => ?_⟩, ?_⟩
       · simp only [List.mem_flatMap, List.mem_reverse] at mp
         obtain ⟨q, mq, mp⟩ := mp
         exact (hh q mq).2.1 p mp
@@ -416,10 +446,14 @@ theorem mproject_pairs (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n :
       · simp only [List.mem_flatMap, List.mem_reverse] at mp
         obtain ⟨q, mq, mp⟩ := mp
         exact (hh q mq).2.2.2.1 (fun p' mp' => by rw [List.mem_singleton] at mp'; rw [mp']; exact fQ nv q mq) p mp
+      · have := flatMap_len_le (Q.reverse) h 2 fun q mq => (hh q (List.mem_reverse.mp mq)).2.2.2.2.1
+        simp only [List.length_reverse] at this
+        simp only [List.length_append, List.length_singleton, Nat.pow_succ]
+        omega
       · simp only [MInPairs, List.mem_flatMap, List.mem_reverse, List.mem_append, List.mem_singleton]
         constructor
         · rintro ⟨p, ⟨q, mq, mp⟩, hp⟩
-          obtain ⟨hq, hn'⟩ := ((hh q mq).2.2.2.2 y w).mp ⟨p, mp, hp⟩
+          obtain ⟨hq, hn'⟩ := ((hh q mq).2.2.2.2.2 y w).mp ⟨p, mp, hp⟩
           obtain ⟨h₁, h₂, h₃⟩ := (sQ y w).mp ⟨q, mq, hq⟩
           refine ⟨h₁, h₂, fun p' mp' hp' => ?_⟩
           rcases mp' with mp' | rfl
@@ -427,16 +461,16 @@ theorem mproject_pairs (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n :
           · exact hn' (mpairIn_iff.mp hp')
         · rintro ⟨h₁, h₂, h₃⟩
           obtain ⟨q, mq, hq⟩ := (sQ y w).mpr ⟨h₁, h₂, fun p' mp' => h₃ p' (Or.inl mp')⟩
-          obtain ⟨p, mp, hp⟩ := ((hh q mq).2.2.2.2 y w).mpr ⟨hq, fun h => h₃ _ (Or.inr rfl) (mpairIn_iff.mpr h)⟩
+          obtain ⟨p, mp, hp⟩ := ((hh q mq).2.2.2.2.2 y w).mpr ⟨hq, fun h => h₃ _ (Or.inr rfl) (mpairIn_iff.mpr h)⟩
           exact ⟨p, ⟨q, mq, mp⟩, hp⟩
       · rw [Erlang.program.«Elixir.Module.Types.Descr:-map_remove_negative/3-fun-1-/2».pure]
         simpa [Elixir.Module.Types.Descr.«-map_remove_negative/3-fun-1-/2»] using inner)
     (Term.list [.tuple #[value, rest]]) ⟨[.tuple #[value, rest]], rfl, fun p mp => by
       simp at mp; subst mp; exact ⟨value, rest, rfl, hv, hr, nr⟩,
       fun ok orest _ p mp => by simp at mp; subst mp; exact ⟨value, rest, rfl, orest⟩,
-      fun nv p mp => by simp at mp; subst mp; exact ⟨value, rest, rfl, nv⟩,
+      fun nv p mp => by simp at mp; subst mp; exact ⟨value, rest, rfl, nv⟩, by simp,
       fun y w => by simp [MInPairs, mpairIn_iff]⟩
-  exact ⟨Q, by simp [Elixir.Module.Types.Descr.«map_remove_negative/3», run], qQ, kQ, fQ, sQ⟩
+  exact ⟨Q, by simp [Elixir.Module.Types.Descr.«map_remove_negative/3», run], qQ, kQ, fQ, lQ, sQ⟩
 
 theorem fieldValue_cases {f : Term} (hf : FieldValue E f) : ∃ t o, f = .tuple #[t, boolAtom o] ∧ E t := hf
 
@@ -528,9 +562,9 @@ theorem mproj_value (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
       (.tuple #[c, boolAtom (o₁ || o₂)]) (.tuple #[t₂, boolAtom o₂]) = .eq
   · refine ⟨_, _, rc, Or.inl ⟨eq, rfl⟩, ha₀, fun o => ⟨Or.inl, fun h => h.elim id fun ⟨w, hf, _⟩ => ?_⟩⟩
     exact (fieldSem_cmp ef hc h₂ eq o).mp ((sc o).mpr (Or.inl hf))
-  obtain ⟨s, rs, ss⟩ := mkeeps_full (den := den) ef mz (m := n + 2) (by omega) P hP hPr sl hr sr nr
+  obtain ⟨s, rs, ss⟩ := mkeeps_full (den := den) ef.optBase mz (m := n + 2) (by omega) P hP hPr sl hr sr nr
   cases s
-  · obtain ⟨Q, rQ, qQ, -, -, sQ⟩ := mproject_pairs ef mz hn P hP hv₀ hr nr'
+  · obtain ⟨Q, rQ, qQ, -, -, -, sQ⟩ := mproject_pairs ef.optBase mz hn P hP hv₀ hr nr'
     obtain ⟨u, hu, ru, su⟩ := munion_fields ef (n := n + 1) (by omega) Q (fun p mp => by
       obtain ⟨f, b, e, hf, -⟩ := qQ p mp
       exact ⟨f, b, e, hf⟩) ha₀
@@ -564,7 +598,7 @@ open Lynx Lynx.Term BddProofs
 section
 variable {nd : Term} {E : Term → Prop} {V : Type} {den : Term → V → Prop} {tl : V → Prop} {K : Nat}
 
-theorem fieldAt_ok (ef : LEF E V den tl K) {tag : Term} (g : TagV E tag) {l : List (Term × Term)} (sl : FieldsV E l)
+theorem fieldAt_ok (ob : OptBase E V den K) {tag : Term} (g : TagV E tag) {l : List (Term × Term)} (sl : FieldsV E l)
     (a : String) : FieldValue E (fieldAt tag l a) := by
   unfold fieldAt
   cases h : mapLookup l (.atom a) with
@@ -572,7 +606,7 @@ theorem fieldAt_ok (ef : LEF E V den tl K) {tag : Term} (g : TagV E tag) {l : Li
     obtain ⟨e, me, rfl⟩ := lookup_mem h
     exact (sl.1 e me).2
   | none =>
-    obtain ⟨f, run, hf⟩ := tag_field_ok ef.term ef.none g.plain
+    obtain ⟨f, run, hf⟩ := tag_field_ok ob.term ob.none g.plain
     rw [key_tag_field g] at run
     cases run
     exact hf
@@ -588,7 +622,7 @@ theorem mleaf_field {k : Int} {tag : Term} (g : TagV E tag) {l : List (Term × T
     exact top ⟨e₂, fieldsTerm_eq_nil.mp e₃⟩
 
 /-- `map_pop_key_bdd/3` splits a map literal into a pair at a key. -/
-theorem pop_pair (ef : LEF E V den tl K) {tag : Term} (g : TagV E tag) {l : List (Term × Term)} (sl : FieldsV E l)
+theorem pop_pair (ob : OptBase E V den K) {tag : Term} (g : TagV E tag) {l : List (Term × Term)} (sl : FieldsV E l)
     (a : String) : ∃ k : Int, Elixir.Module.Types.Descr.«map_pop_key_bdd/3» tag (fieldsTerm l) (.atom a) =
       .ok (.tuple #[fieldAt tag l a, .tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]]) ∧
       MPairOk E (.tuple #[fieldAt tag l a, .tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]]) ∧
@@ -599,9 +633,9 @@ theorem pop_pair (ef : LEF E V den tl K) {tag : Term} (g : TagV E tag) {l : List
   obtain ⟨k, run, key⟩ := pop_val g sl a
   have sl' := fieldsV_eraseKey (a := a) sl
   have rest : ∀ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]) w = Bool.true ↔
-      MSem den tag (eraseKey a l) w := fun w => denMF_leaf ef.optBase sl' g w
-  refine ⟨k, run, ⟨_, _, rfl, fieldAt_ok ef g sl a, mleaf_field g sl' key⟩, rest, fun w => ?_⟩
-  rw [mpairIn_iff, rest, msem_at ef g]
+      MSem den tag (eraseKey a l) w := fun w => denMF_leaf ob sl' g w
+  refine ⟨k, run, ⟨_, _, rfl, fieldAt_ok ob g sl a, mleaf_field g sl' key⟩, rest, fun w => ?_⟩
+  rw [mpairIn_iff, rest, msem_at ob g]
 
 theorem msem_open_nil (w : MW V) : MSem den (.atom "open") [] w :=
   ⟨fun s => by simp [FSem, TagSem, mapLookup], fun k i => by simp [TagSem]⟩
@@ -613,14 +647,14 @@ def RestOk (E : Term → Prop) (den : Term → V → Prop) (a : String) (p : Ter
     ∀ w, denMF E den (.tuple #[.integer k, ntag, fieldsTerm nl]) w = Bool.true ↔ MSem den ntag nl w
 
 /-- `map_split_negative_pairs_key/3` splits negated literals at a key, unless one is the top literal. -/
-theorem msplit_negs (ef : LEF E V den tl K) (a : String) : ∀ (negs : List Term), (∀ N ∈ negs, MapLitV E N) →
+theorem msplit_negs (ob : OptBase E V den K) (a : String) : ∀ (negs : List Term), (∀ N ∈ negs, MapLitV E N) →
     ∀ (acc : List Term), ∃ r, Elixir.Module.Types.Descr.«map_split_negative_pairs_key/3» (Term.list negs) (.atom a)
         (Term.list acc) = .ok r ∧
       ((r = .atom "empty" ∧ ∃ N ∈ negs, ∀ w, NSem den N w) ∨
-        ∃ P, r = Term.list (P ++ acc) ∧ (∀ p ∈ P, MPairOk E p ∧ RestOk E den a p) ∧
+        ∃ P, r = Term.list (P ++ acc) ∧ (∀ p ∈ P, MPairOk E p ∧ RestOk E den a p) ∧ P.length = negs.length ∧
           ∀ w, (∃ N ∈ negs, NSem den N w) ↔ ∃ p ∈ P, MPairIn E den p (w (.atom a)) (eraseK a w))
   | [], _, acc => ⟨_, by rw [Elixir.Module.Types.Descr.«map_split_negative_pairs_key/3».eq_def]; rfl,
-      Or.inr ⟨[], by simp, by simp, fun w => by simp⟩⟩
+      Or.inr ⟨[], by simp, by simp, rfl, fun w => by simp⟩⟩
   | N :: rest, lits, acc => by
     obtain ⟨k, ntag, nl, rfl, gn, snl⟩ := lits _ List.mem_cons_self
     have lits' := fun N' (m : N' ∈ rest) => lits N' (List.mem_cons_of_mem _ m)
@@ -629,8 +663,8 @@ theorem msplit_negs (ef : LEF E V den tl K) (a : String) : ∀ (negs : List Term
       refine ⟨_, ?_, Or.inl ⟨rfl, _, List.mem_cons_self, fun w => nsem_lit.mpr (msem_open_nil w)⟩⟩
       rw [Elixir.Module.Types.Descr.«map_split_negative_pairs_key/3».eq_def]
       rfl
-    obtain ⟨k', run, ok, rest', sem⟩ := pop_pair (den := den) ef gn snl a
-    obtain ⟨r, rr, h⟩ := msplit_negs ef a rest lits'
+    obtain ⟨k', run, ok, rest', sem⟩ := pop_pair (den := den) ob gn snl a
+    obtain ⟨r, rr, h⟩ := msplit_negs ob a rest lits'
       (.tuple #[fieldAt ntag nl a, .tuple #[.integer k', ntag, fieldsTerm (eraseKey a nl)]] :: acc)
     have step : Elixir.Module.Types.Descr.«map_split_negative_pairs_key/3»
         (Term.list (.tuple #[.integer k, ntag, fieldsTerm nl] :: rest)) (.atom a) (Term.list acc) =
@@ -650,10 +684,10 @@ theorem msplit_negs (ef : LEF E V den tl K) (a : String) : ∀ (negs : List Term
       · rename_i heq; cases heq
       · rename_i h₁ h₂ h₃; exact absurd rfl (h₂ _ _ _ _)
     refine ⟨r, step.trans rr, ?_⟩
-    rcases h with ⟨rfl, N', mN', hN'⟩ | ⟨P, rfl, hP, sP⟩
+    rcases h with ⟨rfl, N', mN', hN'⟩ | ⟨P, rfl, hP, lP, sP⟩
     · exact Or.inl ⟨rfl, N', List.mem_cons_of_mem _ mN', hN'⟩
     refine Or.inr ⟨P ++ [.tuple #[fieldAt ntag nl a, .tuple #[.integer k', ntag, fieldsTerm (eraseKey a nl)]]], by simp,
-      fun p mp => ?_, fun w => ?_⟩
+      fun p mp => ?_, by simp [lP], fun w => ?_⟩
     · rcases List.mem_append.mp mp with mp | mp
       · exact hP p mp
       · rw [List.mem_singleton] at mp; subst mp
@@ -693,7 +727,7 @@ def pairRest : Term → Term × List (Term × Term)
   | _ => (.atom "open", [])
 
 /-- A value at a key with a rest outside the negated pairs is the value at the key of a map of the line. -/
-theorem long_of_rest (ef : LEF E V den tl K) (a : String) {tag : Term} (g : TagV E tag) {l : List (Term × Term)}
+theorem long_of_rest (ob : OptBase E V den K) (a : String) {tag : Term} (g : TagV E tag) {l : List (Term × Term)}
     {negs : List Term} {P : List Term} (hP : ∀ p ∈ P, MPairOk E p ∧ RestOk E den a p)
     (sP : ∀ w, (∃ N ∈ negs, NSem den N w) ↔ ∃ p ∈ P, MPairIn E den p (w (.atom a)) (eraseK a w)) {o : Option V}
     (ho : FieldSem den (fieldAt tag l a) o) {w' : MW V} (hw' : MSem den tag (eraseKey a l) w')
@@ -713,7 +747,7 @@ theorem long_of_rest (ef : LEF E V den tl K) (a : String) {tag : Term} (g : TagV
     (fun N mN hN' => by
       obtain ⟨-, p, mp, -, inc⟩ := hN N mN
       exact out p mp (inc w' hN'))
-  refine ⟨setK a o u, inMLine_iff.mpr ⟨(msem_at ef g l a _).mpr ⟨by simpa [setK] using ho, by
+  refine ⟨setK a o u, inMLine_iff.mpr ⟨(msem_at ob g l a _).mpr ⟨by simpa [setK] using ho, by
     rw [eraseK_setK, eraseK_of_none ua]; exact hu⟩, fun N mN hN' => ?_⟩, by simp [setK]⟩
   obtain ⟨p, mp, hp⟩ := (sP _).mp ⟨N, mN, hN'⟩
   rw [eraseK_setK, eraseK_of_none ua] at hp
@@ -733,10 +767,10 @@ theorem mline_step (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat
   obtain ⟨tag, l, negs, rfl, g, sl, lits⟩ := hL
   obtain ⟨w₀, hw₀⟩ := ne
   obtain ⟨hm₀, hn₀⟩ := inMLine_iff.mp hw₀
-  obtain ⟨k, run, ⟨f, b, ef', hf, hb⟩, rest, sem⟩ := pop_pair (den := den) ef g sl a
+  obtain ⟨k, run, ⟨f, b, ef', hf, hb⟩, rest, sem⟩ := pop_pair (den := den) ef.optBase g sl a
   simp only [Term.tuple.injEq] at ef'
   obtain ⟨rfl, rfl, -⟩ := ef'
-  have split₀ := (msem_at ef g l a w₀).mp hm₀
+  have split₀ := (msem_at ef.optBase g l a w₀).mp hm₀
   rw [Erlang.program.«Elixir.Module.Types.Descr:-map_dnf_fetch_static/2-fun-0-/2».pure]
   by_cases nn : negs = []
   · subst nn
@@ -747,12 +781,12 @@ theorem mline_step (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat
     · simp [Elixir.Module.Types.Descr.«-map_dnf_fetch_static/2-fun-0-/3»,
         Elixir.Module.Types.Descr.«map_split_key_line/5», run, rc]
     · rw [sc, or_comm]
-      refine or_congr Iff.rfl ⟨fun ho => long_of_rest ef a g (P := []) (by simp) (fun w => by simp) ho split₀.2
+      refine or_congr Iff.rfl ⟨fun ho => long_of_rest ef.optBase a g (P := []) (by simp) (fun w => by simp) ho split₀.2
         (by simp), ?_⟩
       rintro ⟨w, hw, rfl⟩
-      exact ((msem_at ef g l a w).mp (inMLine_iff.mp hw).1).1
+      exact ((msem_at ef.optBase g l a w).mp (inMLine_iff.mp hw).1).1
   · have nnil : Term.list negs ≠ .nil := by cases negs <;> simp_all [Term.list]
-    obtain ⟨r, rr, ⟨rfl, N, mN, hN⟩ | ⟨P, rfl, hP, sP⟩⟩ := msplit_negs (den := den) ef a negs lits []
+    obtain ⟨r, rr, ⟨rfl, N, mN, hN⟩ | ⟨P, rfl, hP, -, sP⟩⟩ := msplit_negs (den := den) ef.optBase a negs lits []
     · refine ⟨acc, ?_, ha, fun o => ⟨fun h => Or.inl h, fun h => h.elim id fun ⟨w, hw, _⟩ =>
         absurd (hN w) ((inMLine_iff.mp hw).2 N mN)⟩⟩
       simp only [Elixir.Module.Types.Descr.«-map_dnf_fetch_static/2-fun-0-/3»]
@@ -790,21 +824,21 @@ theorem mline_step (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat
           | cons p P => simp [run, Elixir.Module.Types.Descr.«map_split_negative_pairs_key/2», rr, rfull,
               Erlang.erlang.«==/2», ne, rk, rQ, rf, boolAtom, Term.list, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
     · rw [sacc]
-      refine or_congr Iff.rfl ⟨fun ⟨w', hf', hr', out⟩ => long_of_rest ef a g hP sP hf' ((rest w').mp hr') out, ?_⟩
+      refine or_congr Iff.rfl ⟨fun ⟨w', hf', hr', out⟩ => long_of_rest ef.optBase a g hP sP hf' ((rest w').mp hr') out, ?_⟩
       rintro ⟨w, hw, rfl⟩
       obtain ⟨hmw, hnw⟩ := inMLine_iff.mp hw
-      obtain ⟨hfw, hrw⟩ := (msem_at ef g l a w).mp hmw
+      obtain ⟨hfw, hrw⟩ := (msem_at ef.optBase g l a w).mp hmw
       exact ⟨eraseK a w, hfw, (rest _).mpr hrw, fun p mp hp => by
         obtain ⟨N, mN, hN⟩ := (sP w).mpr ⟨p, mp, hp⟩
         exact hnw N mN hN⟩
 
-theorem none_field (ef : LEF E V den tl K) : FieldValue E (.tuple #[.map [], .atom "false"]) ∧
+theorem none_field (ob : OptBase E V den K) : FieldValue E (.tuple #[.map [], .atom "false"]) ∧
     ∀ o, ¬FieldSem den (.tuple #[.map [], .atom "false"]) o := by
-  refine ⟨⟨_, Bool.false, rfl, ef.none⟩, fun o h => ?_⟩
+  refine ⟨⟨_, Bool.false, rfl, ob.none⟩, fun o h => ?_⟩
   rw [show (Term.atom "false") = boolAtom Bool.false from rfl, fieldSem_mk] at h
   rcases h with ⟨-, h⟩ | ⟨x, -, hx⟩
   · cases h
-  · exact ef.den_none x hx
+  · exact ob.den_none x hx
 
 /-- `map_dnf_fetch_static/2` unites the values at a key of the maps of non-empty lines. -/
 theorem mdnf_fetch (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) (a : String) (lines : List Term)
@@ -825,7 +859,7 @@ theorem mdnf_fetch (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat
       · rintro ⟨L', mL' | rfl, h⟩
         · exact Or.inl ⟨L', mL', h⟩
         · exact Or.inr h)
-    _ ⟨(none_field ef).1, fun o => by simp [(none_field (den := den) ef).2 o]⟩
+    _ ⟨(none_field ef.optBase).1, fun o => by simp [(none_field (den := den) ef.optBase).2 o]⟩
   exact ⟨F, by simpa [Elixir.Module.Types.Descr.«map_dnf_fetch_static/2»] using run, hF, sF⟩
 
 theorem mfield_three {x a b c : Term} (fx : MField E x) (h : x = .tuple ⟨[a, b, c]⟩) :
@@ -841,15 +875,15 @@ theorem mfield_three {x a b c : Term} (fx : MField E x) (h : x = .tuple ⟨[a, b
   · simp at h
 
 /-- A non-empty map literal holds maps with any value of its field at a key. -/
-theorem lit_values (ef : LEF E V den tl K) {tag : Term} (g : TagV E tag) {l : List (Term × Term)} (a : String)
+theorem lit_values (ob : OptBase E V den K) {tag : Term} (g : TagV E tag) {l : List (Term × Term)} (a : String)
     {w₀ : MW V} (h₀ : MSem den tag l w₀) (o : Option V) :
     FieldSem den (fieldAt tag l a) o ↔ ∃ w, MSem den tag l w ∧ w (.atom a) = o := by
   constructor
   · intro ho
-    refine ⟨setK a o w₀, (msem_at ef g l a _).mpr ⟨by simpa [setK] using ho, ?_⟩, by simp [setK]⟩
-    rw [eraseK_setK]; exact ((msem_at ef g l a w₀).mp h₀).2
+    refine ⟨setK a o w₀, (msem_at ob g l a _).mpr ⟨by simpa [setK] using ho, ?_⟩, by simp [setK]⟩
+    rw [eraseK_setK]; exact ((msem_at ob g l a w₀).mp h₀).2
   · rintro ⟨w, hw, rfl⟩
-    exact ((msem_at ef g l a w).mp hw).1
+    exact ((msem_at ob g l a w).mp hw).1
 
 end
 
@@ -1017,12 +1051,12 @@ theorem negNamed_mono {N a b : List (Term × Term)} (h : ∀ e ∈ a, e ∈ b) {
   fun k tag l e s ms ns => h _ (ht k tag l e s ms ns)
 
 /-- `orddict:fold/3` over fields adds their keys outside a negated set. -/
-theorem neg_fold (N : List (Term × Term)) (m : Nat) : ∀ (l : List (Term × Term)), FieldsV E l → ∀ es,
-    ∃ new, Erlang.orddict.«fold/3» (D m)
+theorem neg_fold (N : List (Term × Term)) : ∀ (l : List (Term × Term)), FieldsV E l → ∀ es,
+    ∃ new, (∀ m, Erlang.orddict.«fold/3» (D m)
         (.function false "Elixir.Module.Types.Descr" "-map_keys_from_negated_set/2-fun-0-" 3 #[.map N]) (.map es)
-        (fieldsTerm l) = .ok (.map (mapPutAll es new)) ∧ NegNew N new ∧
+        (fieldsTerm l) = .ok (.map (mapPutAll es new))) ∧ NegNew N new ∧
       ∀ s ∈ keyStrs l, mapLookup N (.atom s) = none → (.atom s, .atom "true") ∈ new
-  | [], _, es => ⟨[], by rw [Erlang.orddict.«fold/3».eq_def]; simp [fieldsTerm, Term.list,
+  | [], _, es => ⟨[], fun m => by rw [Erlang.orddict.«fold/3».eq_def]; simp [fieldsTerm, Term.list,
       Erlang.erlang.«is_function/2»], by simp [NegNew], by simp [keyStrs]⟩
   | (k, v) :: t, sl, es => by
     obtain ⟨⟨b, rfl⟩, ty, o, rfl, -⟩ := sl.1 _ List.mem_cons_self
@@ -1032,14 +1066,14 @@ theorem neg_fold (N : List (Term × Term)) (m : Nat) : ∀ (l : List (Term × Te
       cases h : (mapLookup N (.atom b)).isSome <;>
         simp [Elixir.Module.Types.Descr.«-map_keys_from_negated_set/2-fun-0-/4», Erlang.sets.«is_element/2», h,
           Lynx.Term.isMember, Erlang.maps.«put/3», Term.true, Term.false]
-    obtain ⟨new, run, hn, hk⟩ := neg_fold N m t (fieldsV_tail sl)
+    obtain ⟨new, run, hn, hk⟩ := neg_fold N t (fieldsV_tail sl)
       (if (mapLookup N (.atom b)).isSome then es else mapPut (.atom b) (.atom "true") es)
     cases h : (mapLookup N (.atom b)).isSome
     · simp only [h, Bool.false_eq_true, ↓reduceIte] at run
-      refine ⟨(.atom b, .atom "true") :: new, ?_, fun e me => ?_, fun s ms ns => ?_⟩
+      refine ⟨(.atom b, .atom "true") :: new, fun m => ?_, fun e me => ?_, fun s ms ns => ?_⟩
       · rw [Erlang.orddict.«fold/3».eq_def]
         simp [fieldsTerm_cons, Erlang.program.«Elixir.Module.Types.Descr:-map_keys_from_negated_set/2-fun-0-/3».pure,
-          step, h, run, mapPutAll]
+          step, h, run m, mapPutAll]
       · rcases List.mem_cons.mp me with rfl | me
         · exact ⟨b, rfl, by simpa using h⟩
         · exact hn e me
@@ -1048,63 +1082,64 @@ theorem neg_fold (N : List (Term × Term)) (m : Nat) : ∀ (l : List (Term × Te
         · simp
         · exact List.mem_cons_of_mem _ (hk s ms ns)
     · simp only [h, ↓reduceIte] at run
-      refine ⟨new, ?_, hn, fun s ms ns => ?_⟩
+      refine ⟨new, fun m => ?_, hn, fun s ms ns => ?_⟩
       · rw [Erlang.orddict.«fold/3».eq_def]
         simp [fieldsTerm_cons, Erlang.program.«Elixir.Module.Types.Descr:-map_keys_from_negated_set/2-fun-0-/3».pure,
-          step, h, run]
+          step, h, run m]
       · simp only [keyStrs, List.filterMap_cons, List.mem_cons] at ms
         rcases ms with rfl | ms
         · rw [ns] at h; cases h
         · exact hk s ms ns
 
-theorem neg_leaf (N : List (Term × Term)) (m : Nat) {t : Term} (ht : MapLitV E t) (es : List (Term × Term)) :
-    ∃ new, Lynx.Dispatcher.pure (D (m + 1))
+theorem neg_leaf (N : List (Term × Term)) {t : Term} (ht : MapLitV E t) (es : List (Term × Term)) :
+    ∃ new, (∀ m, Lynx.Dispatcher.pure (D (m + 1))
         (.function false "Elixir.Module.Types.Descr" "-map_keys_from_negated_set/2-fun-1-" 2 #[.map N]) #[t, .map es] =
-          .ok (.map (mapPutAll es new)) ∧ NegNew N new ∧ NegNamed N new t := by
+          .ok (.map (mapPutAll es new))) ∧ NegNew N new ∧ NegNamed N new t := by
   obtain ⟨k, tag, l, rfl, -, sl⟩ := ht
-  obtain ⟨new, run, hn, hk⟩ := neg_fold N m l sl es
-  refine ⟨new, ?_, hn, fun k' tag' l' e s ms ns => ?_⟩
+  obtain ⟨new, run, hn, hk⟩ := neg_fold N l sl es
+  refine ⟨new, fun m => ?_, hn, fun k' tag' l' e s ms ns => ?_⟩
   · rw [Erlang.program.«Elixir.Module.Types.Descr:-map_keys_from_negated_set/2-fun-1-/2».pure]
-    simpa [Elixir.Module.Types.Descr.«-map_keys_from_negated_set/2-fun-1-/3»] using run
+    simpa [Elixir.Module.Types.Descr.«-map_keys_from_negated_set/2-fun-1-/3»] using run m
   · obtain ⟨-, -, e₃⟩ := tuple3_inj e
     rw [← fieldsTerm_inj e₃] at ms
     exact hk s ms ns
 
 /-- `bdd_reduce/3` collects the field keys of a map BDD outside a negated set. -/
-theorem neg_reduce (N : List (Term × Term)) (m : Nat) {b : Term} (wb : Bdd (MLit E) b) :
-    ∀ es, ∃ new, Elixir.Module.Types.Descr.«bdd_reduce/3» (D (m + 1)) b (.map es)
+theorem neg_reduce (N : List (Term × Term)) {b : Term} (wb : Bdd (MLit E) b) :
+    ∀ es, ∃ new, (∀ m, Elixir.Module.Types.Descr.«bdd_reduce/3» (D (m + 1)) b (.map es)
         (.function false "Elixir.Module.Types.Descr" "-map_keys_from_negated_set/2-fun-1-" 2 #[.map N]) =
-          .ok (.map (mapPutAll es new)) ∧ NegNew N new ∧ Bdd (fun t => MLit E t ∧ NegNamed N new t) b := by
+          .ok (.map (mapPutAll es new))) ∧ NegNew N new ∧ Bdd (fun t => MLit E t ∧ NegNamed N new t) b := by
   refine Bdd.induction (P := fun ok b => (∀ t, ok t → MLit E t) → ∀ es, ∃ new,
-      Elixir.Module.Types.Descr.«bdd_reduce/3» (D (m + 1)) b (.map es)
+      (∀ m, Elixir.Module.Types.Descr.«bdd_reduce/3» (D (m + 1)) b (.map es)
         (.function false "Elixir.Module.Types.Descr" "-map_keys_from_negated_set/2-fun-1-" 2 #[.map N]) =
-          .ok (.map (mapPutAll es new)) ∧ NegNew N new ∧ Bdd (fun t => ok t ∧ NegNamed N new t) b)
+          .ok (.map (mapPutAll es new))) ∧ NegNew N new ∧ Bdd (fun t => ok t ∧ NegNamed N new t) b)
     ?_ ?_ ?_ ?_ (MLit E) b wb (fun _ h => h)
   · intro ok _ es
-    exact ⟨[], by rw [Elixir.Module.Types.Descr.«bdd_reduce/3».eq_def]; simp, by simp [NegNew], by simp [Bdd]⟩
+    exact ⟨[], fun m => by rw [Elixir.Module.Types.Descr.«bdd_reduce/3».eq_def]; simp, by simp [NegNew], by simp [Bdd]⟩
   · intro ok _ es
-    exact ⟨[], by rw [Elixir.Module.Types.Descr.«bdd_reduce/3».eq_def]; simp, by simp [NegNew], by simp [Bdd]⟩
+    exact ⟨[], fun m => by rw [Elixir.Module.Types.Descr.«bdd_reduce/3».eq_def]; simp, by simp [NegNew], by simp [Bdd]⟩
   · intro ok k x y okl lit es
-    obtain ⟨new, run, hn, hk⟩ := neg_leaf N m (lit _ okl).1 es
-    exact ⟨new, by rw [Elixir.Module.Types.Descr.«bdd_reduce/3».eq_def]; simpa using run, hn,
+    obtain ⟨new, run, hn, hk⟩ := neg_leaf N (lit _ okl).1 es
+    exact ⟨new, fun m => by rw [Elixir.Module.Types.Descr.«bdd_reduce/3».eq_def]; simpa using run m, hn,
       Bdd.leaf_iff.mpr ⟨okl, hk⟩⟩
   · intro ok h lit c u d isLeaf okl _ _ _ ic iu id lits es
     have lits' : ∀ t, Above ok lit t → MLit E t := fun t ht => lits t ht.1
-    obtain ⟨n₀, r₀, h₀, k₀⟩ := neg_leaf N m (lits _ okl).1 es
+    obtain ⟨n₀, r₀, h₀, k₀⟩ := neg_leaf N (lits _ okl).1 es
     obtain ⟨n₁, r₁, h₁, k₁⟩ := ic lits' (mapPutAll es n₀)
     obtain ⟨n₂, r₂, h₂, k₂⟩ := iu lits' (mapPutAll (mapPutAll es n₀) n₁)
     obtain ⟨n₃, r₃, h₃, k₃⟩ := id lits' (mapPutAll (mapPutAll (mapPutAll es n₀) n₁) n₂)
-    refine ⟨n₀ ++ n₁ ++ n₂ ++ n₃, ?_, negNew_append (negNew_append (negNew_append h₀ h₁) h₂) h₃, ?_⟩
+    refine ⟨n₀ ++ n₁ ++ n₂ ++ n₃, fun m => ?_, negNew_append (negNew_append (negNew_append h₀ h₁) h₂) h₃, ?_⟩
     · have shift : mapPutAll es (n₀ ++ n₁ ++ n₂ ++ n₃) =
           mapPutAll (mapPutAll (mapPutAll (mapPutAll es n₀) n₁) n₂) n₃ := by
         simp only [mapPutAll, List.foldl_append]
       rw [Elixir.Module.Types.Descr.«bdd_reduce/3».eq_def, shift]
-      simp [r₀, r₁, r₂, r₃]
+      simp [r₀ m, r₁ m, r₂ m, r₃ m]
     · have lift : ∀ (n' : List (Term × Term)), (∀ e ∈ n', e ∈ n₀ ++ n₁ ++ n₂ ++ n₃) →
           ∀ t, (Above ok lit t ∧ NegNamed N n' t) → Above (fun t => ok t ∧ NegNamed N (n₀ ++ n₁ ++ n₂ ++ n₃) t) lit t :=
         fun n' sub t ⟨⟨o, lt⟩, nt⟩ => ⟨⟨o, negNamed_mono sub nt⟩, lt⟩
       exact Bdd.node_iff.mpr ⟨isLeaf, ⟨okl, negNamed_mono (fun e me => by simp [me]) k₀⟩,
-        k₁.mono (lift n₁ (fun e me => by simp [me])), k₂.mono (lift n₂ (fun e me => by simp [me])), k₃.mono (lift n₃ (fun e me => by simp [me]))⟩
+        k₁.mono (lift n₁ (fun e me => by simp [me])), k₂.mono (lift n₂ (fun e me => by simp [me])),
+        k₃.mono (lift n₃ (fun e me => by simp [me]))⟩
 
 end
 
@@ -1259,15 +1294,15 @@ theorem domKind_ne_atom (k : Fin 11) : domKind k ≠ "atom" := by
   revert k; decide
 
 /-- Values a tag allows at the keys of a kind are those of the type it gives them. -/
-theorem tagSem_some (ef : LEF E V den tl K) {tag : Term} (g : TagV E tag) (kind : String) (x : V) :
+theorem tagSem_some (ob : OptBase E V den K) {tag : Term} (g : TagV E tag) (kind : String) (x : V) :
     TagSem den tag kind (some x) ↔ den (tagType tag kind) x := by
   rcases g with rfl | rfl | ⟨dl, rfl, -⟩
-  · simp [TagSem, tagType, ef.den_term]
+  · simp [TagSem, tagType, ob.den_term]
   · simp [TagSem, tagType]
-    exact fun h => ef.den_none x h
-  · rw [tagSem_dom_iff (fun v h => ef.den_none v h), tagType_dom]
+    exact fun h => ob.den_none x h
+  · rw [tagSem_dom_iff (fun v h => ob.den_none v h), tagType_dom]
     cases mapLookup dl (.atom kind) <;> simp
-    exact fun h' => ef.den_none x h'
+    exact fun h' => ob.den_none x h'
 
 def atomStrs (R : List Term) : List String := R.filterMap fun r => match r with
   | .atom s => some s
@@ -1332,20 +1367,20 @@ theorem neg_entries_key {N new : List (Term × Term)} (hn : NegNew N new) {e : T
 
 /-- `map_keys_from_negated_set/2` on a map type: atoms outside the negated set, beyond which the maps of the type
 hold the same values at any two atom keys outside the set. -/
-theorem neg_keys (ef : LEF E V den tl K) (N : List (Term × Term)) (m : Nat) {b : Term} (fb : MField E b) :
-    ∃ R, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (m + 1)) (.map N) b = .ok (Term.list R) ∧
+theorem neg_keys (ob : OptBase E V den K) (N : List (Term × Term)) {b : Term} (fb : MField E b) :
+    ∃ R, (∀ m, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (m + 1)) (.map N) b = .ok (Term.list R)) ∧
       (∀ r ∈ R, ∃ s, r = .atom s ∧ mapLookup N (.atom s) = none) ∧
       ∀ s c, mapLookup N (.atom s) = none → mapLookup N (.atom c) = none → .atom s ∉ R → .atom c ∉ R →
         ∀ w, denMF E den b (swapW s c w) = denMF E den b w := by
   rcases fb with ⟨k, rfl⟩ | wb
-  · refine ⟨[], ?_, by simp, fun s c _ _ _ _ w => by rw [denMF_top, denMF_top]⟩
+  · refine ⟨[], fun m => ?_, by simp, fun s c _ _ _ _ w => by rw [denMF_top, denMF_top]⟩
     simp [Elixir.Module.Types.Descr.«map_keys_from_negated_set/2», Elixir.Module.Types.Descr.«bdd_reduce/3»,
       Erlang.program.«Elixir.Module.Types.Descr:-map_keys_from_negated_set/2-fun-1-/2».pure,
       Elixir.Module.Types.Descr.«-map_keys_from_negated_set/2-fun-1-/3», Erlang.orddict.«fold/3»,
       Erlang.erlang.«is_function/2», Erlang.maps.«keys/1»]
-  obtain ⟨new, run, hn, hk⟩ := neg_reduce N m wb []
-  refine ⟨(mapEntries (mapPutAll [] new)).map Prod.fst, ?_, fun r mr => ?_, fun s c sN cN ns nc w => ?_⟩
-  · simp [Elixir.Module.Types.Descr.«map_keys_from_negated_set/2», run, Erlang.maps.«keys/1»]
+  obtain ⟨new, run, hn, hk⟩ := neg_reduce N wb []
+  refine ⟨(mapEntries (mapPutAll [] new)).map Prod.fst, fun m => ?_, fun r mr => ?_, fun s c sN cN ns nc w => ?_⟩
+  · simp [Elixir.Module.Types.Descr.«map_keys_from_negated_set/2», run m, Erlang.maps.«keys/1»]
   · obtain ⟨e, me, rfl⟩ := List.mem_map.mp mr
     obtain ⟨s, es, hs⟩ := neg_entries_key hn me
     exact ⟨s, es, hs⟩
@@ -1356,12 +1391,12 @@ theorem neg_keys (ef : LEF E V den tl K) (N : List (Term × Term)) (m : Nat) {b 
         mapLookup l (.atom a) = none := fun a aN na =>
       lookup_fresh' fun ma => na (neg_entries_atom (nt k tag l rfl a ma aN))
     have lit : MapLitV E (.tuple #[.integer k, tag, fieldsTerm l]) := lt.1
-    rw [Bool.eq_iff_iff, valM_iff ef.mopsE ef.mdopsE ef.semR lit, valM_iff ef.mopsE ef.mdopsE ef.semR lit, nsem_lit,
+    rw [Bool.eq_iff_iff, valM_iff ob.mopsE ob.mdopsE ob.semR lit, valM_iff ob.mopsE ob.mdopsE ob.semR lit, nsem_lit,
       nsem_lit, msem_swapW_iff (fresh s sN ns) (fresh c cN nc)]
 
 /-- Values at an atom key outside a negated set and the keys a map type names are values its lines allow at atoms
 outside their fields. -/
-theorem unnamed_tag (ef : LEF E V den tl K) {b : Term} {N : List (Term × Term)} {R : List Term} (lines : List Term)
+theorem unnamed_tag (ob : OptBase E V den K) {b : Term} {N : List (Term × Term)} {R : List Term} (lines : List Term)
     (hl : ∀ L ∈ lines, MLine E L) (sl : ∀ w, denMF E den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w)
     (swap : ∀ s c, mapLookup N (.atom s) = none → mapLookup N (.atom c) = none → .atom s ∉ R → .atom c ∉ R →
       ∀ w, denMF E den b (swapW s c w) = denMF E den b w)
@@ -1382,11 +1417,11 @@ theorem unnamed_tag (ef : LEF E V den tl K) {b : Term} {N : List (Term × Term)}
   have sw : swapW s c w (.atom c) = some x := by
     unfold swapW; simp [show MKey.atom c ≠ MKey.atom s from fun e => cs (MKey.atom.inj e), hx]
   rw [sw] at hm
-  exact ⟨_, mL, tag, l, negs, rfl, (tagSem_some ef g "atom" x).mp hm⟩
+  exact ⟨_, mL, tag, l, negs, rfl, (tagSem_some ob g "atom" x).mp hm⟩
 
 /-- Values a line allows at the keys of a kind occur at such a key in a map of the line, outside a negated set of
 atoms for the atom kind. -/
-theorem tag_witness (ef : LEF E V den tl K) {L : Term} (hL : MLine E L) (ne : ∃ w, InMLine den L w) {kind : String}
+theorem tag_witness (ob : OptBase E V den K) {L : Term} (hL : MLine E L) (ne : ∃ w, InMLine den L w) {kind : String}
     (hk : kind ∈ domainKinds) {x : V} (hx : LineTag den L kind x) (N : List (Term × Term)) :
     ∃ w, InMLine den L w ∧ ∃ κ, ((kind = "atom" ∧ ∃ c, κ = .atom c ∧ mapLookup N (.atom c) = none) ∨
       ∃ k i, kind = domKind k ∧ κ = .dom k i) ∧ w κ = some x := by
@@ -1394,7 +1429,7 @@ theorem tag_witness (ef : LEF E V den tl K) {L : Term} (hL : MLine E L) (ne : �
   obtain ⟨tag', l', negs', e, hx⟩ := hx
   obtain ⟨rfl, -, -⟩ := tuple3_inj e
   obtain ⟨w₀, h₀⟩ := ne
-  have hs := (tagSem_some ef g kind x).mpr hx
+  have hs := (tagSem_some ob g kind x).mpr hx
   by_cases ka : kind = "atom"
   · subst ka
     let M := ((keyStrs l ++ keyStrs N).map String.length).foldr max 0
@@ -1418,20 +1453,21 @@ theorem tag_witness (ef : LEF E V den tl K) {L : Term} (hL : MLine E L) (ne : �
 
 /-- The atoms `map_keys_from_negated_set/2` adds for a split: none without a negated set, otherwise atoms outside it
 whose swaps with other such atoms leave the maps of the type unchanged. -/
-theorem neg_keys_split (ef : LEF E V den tl K) {b : Term} (fb : MField E b) (m : Nat) {rs : List Term} {neg : Term}
+theorem neg_keys_split (ob : OptBase E V den K) {b : Term} (fb : MField E b) {rs : List Term} {neg : Term}
     {ds : List Term} (hs : SplitOk rs neg ds) :
-    ∃ R, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (m + 1)) neg b = .ok (Term.list R) ∧
+    ∃ R, (∀ m, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (m + 1)) neg b = .ok (Term.list R)) ∧
       (∀ r ∈ R, ∃ s, r = .atom s ∧ ∃ N, neg = .map N ∧ mapLookup N (.atom s) = none) ∧
       ∀ N, neg = .map N → ∀ s c, mapLookup N (.atom s) = none → mapLookup N (.atom c) = none → .atom s ∉ R →
         .atom c ∉ R → ∀ w, denMF E den b (swapW s c w) = denMF E den b w := by
   rcases hs.hneg with rfl | ⟨N, rfl⟩
-  · exact ⟨[], by simp [Elixir.Module.Types.Descr.«map_keys_from_negated_set/2»], by simp, fun N e => by cases e⟩
-  · obtain ⟨R, rR, hR, swR⟩ := neg_keys ef N m fb
+  · exact ⟨[], fun m => by simp [Elixir.Module.Types.Descr.«map_keys_from_negated_set/2»], by simp,
+      fun N e => by cases e⟩
+  · obtain ⟨R, rR, hR, swR⟩ := neg_keys ob N fb
     exact ⟨R, rR, fun r mr => let ⟨s, e, h⟩ := hR r mr; ⟨s, e, N, rfl, h⟩, fun N' e => by cases e; exact swR⟩
 
 /-- The values a split selects in the maps of the non-empty lines of a type: those at its atoms and at the atoms
 `map_keys_from_negated_set/2` adds, and those the tags of the lines give its kinds. -/
-theorem pieces_sem (ef : LEF E V den tl K) {b : Term} (lines : List Term)
+theorem pieces_sem (ob : OptBase E V den K) {b : Term} (lines : List Term)
     (hl : ∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w)
     (sl : ∀ w, denMF E den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w) {rs : List Term} {neg : Term}
     {ds : List Term} (hs : SplitOk rs neg ds) {R : List Term}
@@ -1455,7 +1491,7 @@ theorem pieces_sem (ef : LEF E V den tl K) {b : Term} (lines : List Term)
         by_cases ka : kind = "atom"
         · subst ka; obtain ⟨N, eN⟩ := hs.hatom.mp mk; exact ⟨N, fun _ => eN⟩
         · exact ⟨[], fun e => absurd e ka⟩
-      obtain ⟨w, hw, κ, hκ, wκ⟩ := tag_witness ef (hl L mL).1 (hl L mL).2 hk hx N
+      obtain ⟨w, hw, κ, hκ, wκ⟩ := tag_witness ob (hl L mL).1 (hl L mL).2 hk hx N
       refine ⟨w, (sl w).mpr ⟨L, mL, hw⟩, κ, ?_, wκ⟩
       rcases hκ with ⟨ka, c, rfl, hc⟩ | ⟨k, i, rfl, rfl⟩
       · exact Or.inr ⟨N, eN ka, hc⟩
@@ -1468,13 +1504,13 @@ theorem pieces_sem (ef : LEF E V den tl K) {b : Term} (lines : List Term)
       · exact Or.inl (Or.inl ⟨s, ms, L, mL, w, hL, hx⟩)
       · by_cases sR : .atom s ∈ R
         · exact Or.inl (Or.inr ⟨s, sR, L, mL, w, hL, hx⟩)
-        · obtain ⟨L', mL', ht⟩ := unnamed_tag ef lines hl' sl (swR N eN) hN sR hw hx
+        · obtain ⟨L', mL', ht⟩ := unnamed_tag ob lines hl' sl (swR N eN) hN sR hw hx
           exact Or.inr ⟨"atom", hs.hatom.mpr ⟨N, eN⟩, L', mL', ht⟩
     | dom k i =>
       obtain ⟨tag, l, negs, rfl, g, -, -⟩ := hl' L mL
       have := (inMLine_iff.mp hL).1.doms k i
       rw [hx] at this
-      exact Or.inr ⟨domKind k, sk, _, mL, tag, l, negs, rfl, (tagSem_some ef g _ x).mp this⟩
+      exact Or.inr ⟨domKind k, sk, _, mL, tag, l, negs, rfl, (tagSem_some ob g _ x).mp this⟩
 
 end
 
