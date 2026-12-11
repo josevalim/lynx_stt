@@ -2951,6 +2951,18 @@ abbrev D (n : Nat) : Dispatcher := Dispatcher.ofTable Erlang.program.fun_table n
 
 def boolAtom (o : Bool) : Term := .atom (if o then "true" else "false")
 
+/-- The booleans of runs returning boolean atoms: cheaper than `cases` and `simp_all` in large contexts. -/
+theorem ok_boolAtom_inj {p q : Bool} (h : (.ok (boolAtom p) : Except Exception Term) = .ok (boolAtom q)) : p = q := by
+  cases p <;> cases q <;> simp_all [boolAtom]
+
+theorem ok_boolAtom_true {p : Bool} (h : (.ok (boolAtom p) : Except Exception Term) = .ok (.atom "true")) :
+    p = Bool.true := by
+  cases p <;> simp_all [boolAtom]
+
+theorem ok_boolAtom_false {p : Bool} (h : (.ok (boolAtom p) : Except Exception Term) = .ok (.atom "false")) :
+    p = Bool.false := by
+  cases p <;> simp_all [boolAtom]
+
 theorem mapM_ok {α β : Type} (f : α → Except Exception β) (h : α → β) :
     ∀ xs : List α, (∀ x ∈ xs, f x = .ok (h x)) → xs.mapM f = .ok (xs.map h)
   | [], _ => rfl

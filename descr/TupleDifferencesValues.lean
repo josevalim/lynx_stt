@@ -1228,7 +1228,7 @@ theorem OptBase.node_inh (ef : OptBase E V den K) {e : Term} (he : E e) (ht : Is
   obtain ⟨m, hm⟩ : ∃ m, K = m + 1 := ⟨K - 1, by have := ef.pos; omega⟩
   have r := run (m + 1) (by omega)
   rw [empty_node ht.node m] at r
-  have : b = Bool.false := by cases b <;> simp_all [boolAtom]
+  have : b = Bool.false := ok_boolAtom_false r.symm
   subst this
   have h := ex rfl
   exact Classical.byContradiction fun hn => absurd (h.mpr fun w hw => hn ⟨w, hw⟩) (by decide)
@@ -1288,7 +1288,7 @@ theorem walk_exact {C : Term → Prop} {Safe : List (Term × Term) → Prop} (ef
       fun v _ _ => by rw [agree, ← denTF_bdd wx]; exact unsat v
     simp only [Term.list] at t
     rw [t] at run
-    cases b <;> simp_all [boolAtom]
+    exact ok_boolAtom_true run.symm
 
 theorem lh_explit {t : Term} (ex : ExpLit t) : lh t = 1 := by
   obtain ⟨k, r, a, rfl⟩ := ex
@@ -2016,7 +2016,7 @@ theorem tuple_disj_exact (ef : EF nd E V den tl K) {x y : Term} (fx : TField E x
     have e : Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D (K + 1)) (.atom "tuple") x (.atom "bdd_bot") (.map S) =
         .ok (.atom "true") := by unfold Elixir.Module.Types.Descr.«bdd_disjoint?/4»; split <;> simp_all
     rw [e] at run
-    have : b = Bool.true := by cases b <;> simp_all [boolAtom]
+    have : b = Bool.true := ok_boolAtom_true run.symm
     subst this
     simp [denTF_eval fy]
   by_cases same : compareExact (fuel y x) y x = .eq
@@ -2024,7 +2024,7 @@ theorem tuple_disj_exact (ef : EF nd E V den tl K) {x y : Term} (fx : TField E x
     have re' := re (K + 1) (Nat.le_refl _)
     simp only [Elixir.Module.Types.Descr.«empty_key?/3»] at run
     rw [re'] at run
-    have : be = b := by cases be <;> cases b <;> simp_all [boolAtom]
+    have : be = b := ok_boolAtom_inj run
     subst this
     rw [ee N hx hS.toT]
     have dy : ∀ v, denTF E den y v = denTF E den x v := fun v =>
@@ -2035,7 +2035,7 @@ theorem tuple_disj_exact (ef : EF nd E V den tl K) {x y : Term} (fx : TField E x
   rw [disj_step rfl xb yb same fresh] at run
   by_cases z : max (lh x) (lh y) = 0
   · rw [tuple_walk_tops _ (topT_of_lh fx xb (by omega)) (topT_of_lh fy yb (by omega))] at run
-    have : b = Bool.false := by cases b <;> simp_all [boolAtom]
+    have : b = Bool.false := ok_boolAtom_false run.symm
     subst this
     simp only [Bool.false_eq_true, false_iff]
     intro h
@@ -2056,7 +2056,7 @@ theorem tuple_disj_exact (ef : EF nd E V den tl K) {x y : Term} (fx : TField E x
       (fun _ h => h.2) bY (fun _ h => h.2)
     have bb : b' = b := by
       rw [run'] at run
-      cases b <;> cases b' <;> simp_all [boolAtom]
+      exact ok_boolAtom_inj run
     subst bb
     rw [ex]
     have agree : ∀ {z : Term}, TField E z → Bdd (fun t => TupleLit E t ∧ TupleLit C t) z → ∀ v,
@@ -2681,7 +2681,7 @@ theorem nl_list_empty (ef : EF nd E V den tl K) {x : Term} (wx : Bdd (LLit E) x)
           subst put; rw [mapPut_fresh fresh]; exact safe)
         fun v ne nl => by rw [agree v]; exact unsat v ⟨ne, nl⟩
       rw [run] at this
-      cases b <;> simp_all [boolAtom]
+      exact ok_boolAtom_true this
   · have shape : x = .atom "bdd_top" ∨ x = .atom "bdd_bot" := by
       rcases wx.shape with h | h | ⟨k, a, c, rfl⟩ | ⟨h, lit, c, u, d, rfl⟩
       · exact Or.inl h
@@ -2715,7 +2715,7 @@ theorem nl_list_empty (ef : EF nd E V den tl K) {x : Term} (wx : Bdd (LLit E) x)
       simp at this
     · have := list_empty_bot (D (K + 2)) S
       rw [run] at this
-      have : b = Bool.true := by cases b <;> simp_all [boolAtom]
+      have : b = Bool.true := ok_boolAtom_true this
       subst this
       simp
 
@@ -3629,12 +3629,12 @@ theorem nl_disj_exact (ef : EF nd E V den tl K) {x y : Term} (wx : LF E x) (wy :
     have e : Elixir.Module.Types.Descr.«bdd_disjoint?/4» (D (K + 2)) (.atom "list") x (.atom "bdd_bot") (.map S) =
         .ok (.atom "true") := by unfold Elixir.Module.Types.Descr.«bdd_disjoint?/4»; split <;> simp_all
     rw [e] at run
-    have : b = Bool.true := by cases b <;> simp_all [boolAtom]
+    have : b = Bool.true := ok_boolAtom_true run.symm
     subst this
     simp [nl_dL_bot]
   by_cases same : compareExact (fuel y x) y x = .eq
   · rw [disjoint_same _ _ _ _ _ same xb yb, re (K + 2) (Nat.le_refl _)] at run
-    have : be = b := by cases be <;> cases b <;> simp_all [boolAtom]
+    have : be = b := ok_boolAtom_inj run
     subst this
     rw [ee N hx hS]
     have dy : ∀ v, dL E den y v = dL E den x v := fun v =>
@@ -3656,7 +3656,7 @@ theorem nl_disj_exact (ef : EF nd E V den tl K) {x y : Term} (wx : LF E x) (wy :
     (m := K + 2) (by omega) bx (fun _ h => h.2) bY (fun _ h => h.2)
   have bb : b' = b := by
     rw [run'] at run
-    cases b <;> cases b' <;> simp_all [boolAtom]
+    exact ok_boolAtom_inj run
   subst bb
   rw [ex]
   have agree : ∀ {z : Term} (wz : LF E z) (bz : Bdd (fun t => LLit E t ∧ LLit (EB E (max (lh x) (lh y))) t) z) v,
@@ -4272,7 +4272,7 @@ theorem fieldC_empty (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (
     obtain ⟨b, run, snd⟩ := total hH
     refine ⟨b, run, fun N hx hS' => ⟨fun h => ?_, fun hb p ok => snd N hx hS' hb p ok.1 (ok.2.2.2.2.2 rfl)⟩⟩
     have := (comp N hx hS' fun p r f => h p (ptOk_fun r f)).symm.trans run
-    cases b <;> simp_all [boolAtom]
+    exact ok_boolAtom_true this.symm
   · obtain ⟨b, run, ex⟩ := ks.l.empty S (fieldC_list fx)
     exact ⟨b, run m hm, fun N hx hS' => ⟨fun h => (ex N hx hS').mpr fun p v => h p (ptOk_list ks v),
       fun hb p ok => (ex N hx hS').mp hb p (ok.2.2.1 rfl)⟩⟩
@@ -5000,7 +5000,7 @@ theorem keySub_sound (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (
         · obtain ⟨fw, -⟩ := k kw
           obtain ⟨b, rb, ex⟩ := fieldC_empty ks fc hH (show K ≤ m by omega) fw [] (fun _ => hS)
           have hb : b = Bool.true := by
-            have := rb.symm.trans e; cases b <;> simp_all [boolAtom]
+            exact ok_boolAtom_true (rb.symm.trans e)
           exact (ex (lh w + 1) (by omega) (safeN_nil _)).2 hb p ok
     rw [gone, hx] at hd
     cases hdy : dn name (some y) p
@@ -5012,7 +5012,7 @@ theorem keySub_sound (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) (
     all_goals
       obtain ⟨b, rb, ex⟩ := fieldC_empty ks fc hH (show K ≤ m by omega) fx [] (fun _ => hS)
       have hb : b = Bool.true := by
-        have := rb.symm.trans e; cases b <;> simp_all [boolAtom]
+        exact ok_boolAtom_true (rb.symm.trans e)
       have := (ex (lh x + 1) (by omega) (safeN_nil _)).2 hb p ok
       rw [hx] at this; cases this
 
@@ -5128,7 +5128,7 @@ theorem keySubS_sound (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H)
           have lw' : lh w < N := by have := lw hH; have := lh_field_le hy; omega
           obtain ⟨b, rb, ex⟩ := ex w fw lw'
           have hb : b = Bool.true := by
-            have := rb.symm.trans e; cases b <;> simp_all [boolAtom]
+            exact ok_boolAtom_true (rb.symm.trans e)
           exact ex.2 hb p ok
     rw [gone, hx] at hd
     cases hdy : dn name (some y) p
@@ -5137,7 +5137,7 @@ theorem keySubS_sound (ks : KindsZ K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H)
   · exfalso
     obtain ⟨b, rb, ex⟩ := ex x fx lx
     have hb : b = Bool.true := by
-      have := rb.symm.trans e; cases b <;> simp_all [boolAtom]
+      exact ok_boolAtom_true (rb.symm.trans e)
     have := ex.2 hb p ok
     rw [hx] at this; cases this
 
@@ -5457,7 +5457,7 @@ theorem walk_disj_sem (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) 
         obtain ⟨b, rb, exb⟩ := fieldC_disj ks lz (sX.fields name x hx) (sY.fields name y hy) S
         have hb : b = Bool.true := by
           have := (rb d' (by omega)).symm.trans run
-          cases b <;> simp_all [boolAtom]
+          exact ok_boolAtom_true this
         have lx := lh_field_le hx
         have ly := lh_field_le hy
         exact (exb N (by omega) (by omega) safe).mp hb p ok
@@ -5474,7 +5474,7 @@ theorem walk_disj_sem (ks : Kinds K TF LF MF TV LV MV) (fc : FunC K Fn FV FS H) 
           obtain ⟨b, rb, ex'⟩ := fieldC_empty ks fc hH (show K ≤ d' by omega) fw S (fun _ => hS)
           have hb : b = Bool.true := by
             have := rb.symm.trans (by simpa using out)
-            cases b <;> simp_all [boolAtom]
+            exact ok_boolAtom_true this
           have lw := (k kw).2 hH
           have lx := lh_field_le hx
           have ly := lh_field_le hy

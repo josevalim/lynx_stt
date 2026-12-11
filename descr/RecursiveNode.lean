@@ -201,7 +201,7 @@ theorem diff_node_r {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
   have ne' := expN_ne_none e k
   subst h
   rw [Elixir.Module.Types.Descr.«bare_difference/2».eq_def, Elixir.Module.Types.Descr.«bare_difference/2».eq_def]
-  simp_all [Erlang.erlang.«==/2», unfold_map, expN]
+  simp [Erlang.erlang.«==/2», unfold_map, expN, *]
 
 theorem upper_expN (d : Dispatcher) (e : Term) (k : Int) :
     Elixir.Module.Types.Descr.«upper_bound/1» d (expN e k) = .ok (expN e k) := by
@@ -383,8 +383,8 @@ theorem diff_node_l {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
   case atom name =>
     by_cases ht : name = "term"
     · exact absurd (by rw [ht]) hb
-    · simp_all [Erlang.erlang.«==/2», unfold_map, expN]
-  all_goals simp_all [Erlang.erlang.«==/2», unfold_map, expN]
+    · simp [Erlang.erlang.«==/2», unfold_map, expN, *]
+  all_goals simp [Erlang.erlang.«==/2», unfold_map, expN, *]
 
 theorem union_node_l {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k)) (b : Term) (hb : b ≠ .atom "term")
@@ -399,8 +399,8 @@ theorem union_node_l {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
   case atom name =>
     by_cases ht : name = "term"
     · exact absurd (by rw [ht]) hb
-    · simp_all [Erlang.erlang.«==/2», unfold_map, expN]
-  all_goals simp_all [Erlang.erlang.«==/2», unfold_map, expN]
+    · simp [Erlang.erlang.«==/2», unfold_map, expN, *]
+  all_goals simp [Erlang.erlang.«==/2», unfold_map, expN, *]
 
 theorem union_node_r {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k)) (a : Term) (ha : a ≠ .atom "term")
@@ -415,8 +415,8 @@ theorem union_node_r {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
   case atom name =>
     by_cases ht : name = "term"
     · exact absurd (by rw [ht]) ha
-    · simp_all [Erlang.erlang.«==/2», unfold_map, expN]
-  all_goals simp_all [Erlang.erlang.«==/2», unfold_map, expN]
+    · simp [Erlang.erlang.«==/2», unfold_map, expN, *]
+  all_goals simp [Erlang.erlang.«==/2», unfold_map, expN, *]
 
 /-! The nodes the laws accept share the expansion literal of `t`, so BDDs of expansion literals hold a single
 literal. -/
@@ -2537,18 +2537,18 @@ theorem denF_empty {a : Term} {S : List (Term × Term)} {m : Nat} {b : Bool} (ha
   · have : Elixir.Module.Types.Descr.«empty_seen?/2» (D m) (.atom "term") (.map S) = .ok (boolAtom Bool.false) := by
       rw [Elixir.Module.Types.Descr.«empty_seen?/2».eq_def]; rfl
     rw [this] at run
-    have : b = Bool.false := by cases b <;> simp_all [boolAtom]
+    have : b = Bool.false := (ok_boolAtom_inj run).symm
     subst this
     simp only [Bool.false_eq_true, false_iff]
     exact fun none => none (.bit 0) trivial
   by_cases nil : M = []
   · subst nil
     rw [empty_none_seen] at run
-    have : b = Bool.true := by cases b <;> simp_all [boolAtom]
+    have : b = Bool.true := ok_boolAtom_true run.symm
     subst this
     simp [denF_none]
   · rw [empty_basic (D m) bM hS nil] at run
-    have : b = Bool.false := by cases b <;> simp_all [boolAtom]
+    have : b = Bool.false := ok_boolAtom_false run.symm
     subst this
     simp only [Bool.false_eq_true, false_iff]
     exact fun none => nil (basic_nil_of bM none)
@@ -2764,7 +2764,7 @@ theorem denF_sub {a b : Term} {S : List (Term × Term)} {m : Nat} {s : Bool} (ha
       · exact Or.inl rfl
       · exact Or.inr ⟨A, rfl, bA.static⟩
     rw [edsub_term_right _ _ hA] at run
-    have : s = Bool.true := by cases s <;> simp_all [boolAtom]
+    have : s = Bool.true := ok_boolAtom_true run.symm
     subst this
     simp [denF_term]
   obtain ⟨A, bA, walk, hd⟩ : ∃ A, Basic A ∧ Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) a (.map B) (.map S) =
@@ -2785,7 +2785,7 @@ theorem denF_sub {a b : Term} {S : List (Term × Term)} {m : Nat} {s : Bool} (ha
     have := iterator_subS (D m) B (.map S) (mapEntries A)
       ((flat_keys bA bB hS m).mpr fun v h => incl v ((hd v).mpr h))
     rw [this] at run
-    cases s <;> simp_all [boolAtom]
+    exact ok_boolAtom_true run.symm
 
 theorem flatSem : ElemSem LElem 2 FV denF SafeF :=
   ⟨⟨denF_term, fun ha hb hm run => denF_inter ha hb hm run, fun ha hb hm run => denF_diff ha hb hm run,
@@ -5163,7 +5163,7 @@ theorem EF.sem (ef : EF nd E V den tl K) (N : Nat) : ElemSem (EB E N) K V den (S
   empty := fun {a S m b} ha hS hm run => by
     obtain ⟨b', run', h⟩ := ef.empty S ha.1
     rw [run' _ hm] at run
-    have : b' = b := by cases b <;> cases b' <;> simp_all [boolAtom]
+    have : b' = b := ok_boolAtom_inj run
     subst this
     exact h N ha.2 hS
   inhabited := ef.inhabited
@@ -5174,7 +5174,7 @@ theorem EF.semS (ef : EF nd E V den tl K) (N : Nat) : ElemSemS (EB E N) K V den 
   sub := fun {a b S m s} ha hb hS hm run => by
     obtain ⟨s', run', h⟩ := ef.esub S ha.1 hb.1
     rw [run' _ hm] at run
-    have : s' = s := by cases s <;> cases s' <;> simp_all [boolAtom]
+    have : s' = s := ok_boolAtom_inj run
     subst this
     exact h N ha.2 hb.2 hS
 

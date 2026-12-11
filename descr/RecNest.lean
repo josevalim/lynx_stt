@@ -988,6 +988,16 @@ theorem hashD_tuple3 {N : Nat} {Lf : Term → Prop} {a b c : Term} :
 theorem hashD_mem {N : Nat} {Lf : Term → Prop} {l : List Term} {x : Term} (h : HashD N Lf (.tuple ⟨l⟩)) (m : x ∈ l) : HashD N Lf x :=
   (hashD_tuple.mp h).1 x m
 
+/-- Closes `HashD N Lf x` from a hypothesis on a tuple that holds `x`, at any depth: a reducible search, much cheaper
+than decomposing every hypothesis with `simp_all`. -/
+macro "hashd_mem_search" : tactic => `(tactic| solve_by_elim (maxDepth := 12) (exfalso := false) (intro := false)
+  (constructor := false) (transparency := .reducible) only [hashD_mem, List.mem_cons_self, List.mem_cons_of_mem, *])
+
+/-- `hashd_mem_search`, after unifying the tuples of a matched equation `heq` when there is one. -/
+macro "hashd_mem" : tactic => `(tactic| first
+  | (cases ‹Term.tuple _ = Term.tuple _›; hashd_mem_search)
+  | hashd_mem_search)
+
 /-- Computations whose returns keep node hashes in `(-N, N)`. -/
 @[irreducible] def RetD (N : Nat) (Lf : Term → Prop) (e : Except Exception Term) : Prop := ∀ v, e = .ok v → HashD N Lf v
 
@@ -1132,7 +1142,7 @@ macro "retd" : tactic => `(tactic| repeat' (first
   | (with_reducible apply RetD.post3 (by assumption))
   | (with_reducible apply RetD.post4 (by assumption))
   | (with_reducible apply compare_hashD (by assumption))
-  | (refine (?_ : HashD _ _ _); simp_all only [hashD_tuple, List.forall_mem_cons, List.forall_mem_nil, and_true]; done)
+  | (refine (?_ : HashD _ _ _); hashd_mem)
   | split))
 
 theorem RetD.same_lit {N : Nat} {Lf : Term → Prop} {a b : Term} : RetD N Lf (Elixir.Module.Types.Descr.«same_lit?/2» a b) := by
@@ -1903,7 +1913,7 @@ macro "retd2" : tactic => `(tactic| repeat' (first
   | (with_reducible apply RetD.sunion)
   | (with_reducible apply RetD.sintersection)
   | (with_reducible apply RetD.ssubtract)
-  | (refine (?_ : HashD _ _ _); simp_all only [hashD_tuple, List.forall_mem_cons, List.forall_mem_nil, and_true]; done)
+  | (refine (?_ : HashD _ _ _); hashd_mem)
   | split))
 
 section

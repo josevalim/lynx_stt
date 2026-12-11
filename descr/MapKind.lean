@@ -13954,8 +13954,8 @@ theorem opt_union_node_l {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : 
   case atom name =>
     by_cases ht : name = "term"
     · exact absurd (by rw [ht]) hb
-    · simp_all [Erlang.erlang.«==/2», unfold_map, expN]
-  all_goals simp_all [Erlang.erlang.«==/2», unfold_map, expN]
+    · simp [Erlang.erlang.«==/2», unfold_map, expN, *]
+  all_goals simp [Erlang.erlang.«==/2», unfold_map, expN, *]
 
 theorem opt_union_node_r {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k)) (a S : Term)
@@ -13970,8 +13970,8 @@ theorem opt_union_node_r {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : 
   case atom name =>
     by_cases ht : name = "term"
     · exact absurd (by rw [ht]) ha
-    · simp_all [Erlang.erlang.«==/2», unfold_map, expN]
-  all_goals simp_all [Erlang.erlang.«==/2», unfold_map, expN]
+    · simp [Erlang.erlang.«==/2», unfold_map, expN, *]
+  all_goals simp [Erlang.erlang.«==/2», unfold_map, expN, *]
 
 theorem opt_inter_node_l {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k)) (b S : Term)
@@ -13984,8 +13984,8 @@ theorem opt_inter_node_l {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : 
   case atom name =>
     by_cases ht : name = "term"
     · exact absurd (by rw [ht]) hb
-    · simp_all [unfold_map, expN]
-  all_goals simp_all [unfold_map, expN]
+    · simp [unfold_map, expN, *]
+  all_goals simp [unfold_map, expN, *]
 
 theorem opt_inter_node_r {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k)) (a S : Term)
@@ -13998,8 +13998,8 @@ theorem opt_inter_node_r {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : 
   case atom name =>
     by_cases ht : name = "term"
     · exact absurd (by rw [ht]) ha
-    · simp_all [unfold_map, expN]
-  all_goals simp_all [unfold_map, expN]
+    · simp [unfold_map, expN, *]
+  all_goals simp [unfold_map, expN, *]
 
 theorem opt_diff_node_l {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k)) (b S : Term)
@@ -14016,8 +14016,8 @@ theorem opt_diff_node_l {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : I
   case atom name =>
     by_cases ht : name = "term"
     · exact absurd (by rw [ht]) hb
-    · simp_all [Erlang.erlang.«==/2», unfold_map, expN, Elixir.Module.Types.Descr.«unfold/1»]
-  all_goals simp_all [Erlang.erlang.«==/2», unfold_map, expN, Elixir.Module.Types.Descr.«unfold/1»]
+    · simp [Erlang.erlang.«==/2», unfold_map, expN, Elixir.Module.Types.Descr.«unfold/1», *]
+  all_goals simp [Erlang.erlang.«==/2», unfold_map, expN, Elixir.Module.Types.Descr.«unfold/1», *]
 
 theorem opt_diff_node_r {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : Int}
     (run : Elixir.Module.Types.Descr.«expand_node/1» (D (m + 1)) e = .ok (expN e k)) (a S : Term) :
@@ -14027,7 +14027,7 @@ theorem opt_diff_node_r {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : I
   have ne' := expN_ne_none e k
   subst h
   rw [Elixir.Module.Types.Descr.«opt_difference/3».eq_def, Elixir.Module.Types.Descr.«opt_difference/3».eq_def]
-  simp_all [Erlang.erlang.«==/2», unfold_map, expN]
+  simp [Erlang.erlang.«==/2», unfold_map, expN, *]
 
 theorem opt_union_none_l (d : Dispatcher) {a b S : Term} (at' : a ≠ .atom "term") (bt : b ≠ .atom "term")
     (none : Term.compare (Term.fuel a (.map [])) a (.map []) = .eq) : Elixir.Module.Types.Descr.«opt_union/3» d a b S = .ok b := by

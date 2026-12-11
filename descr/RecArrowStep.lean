@@ -1430,7 +1430,7 @@ theorem walk_disj_exact (K' : Nat) (B : List (Term × Term)) (Sm : Term) (Q : Te
   · intro h
     have f := iter_disj_false_seen K' B Sm es keys (fun e me y hy => all e me y hy (h e me y hy)) m hm
     rw [run] at f
-    cases b <;> simp_all [boolAtom]
+    exact ok_boolAtom_false f
 
 /-- `disjoint_seen?/3` of static maps walks the map with fewer fields over the other. -/
 theorem disj_seen_walk_le (d : Dispatcher) {A B : List (Term × Term)} (Sm : Term)
@@ -1826,7 +1826,7 @@ theorem arrow_subQ (dc : DomClosed N L) {d₁ d' : Nat} (h₁ : j + 1 ≤ d₁) 
       · obtain ⟨k, x, S', e⟩ := gcA.shape a mn; rw [e]; exact edsub_node_term _ _
       · exact edsub_term_right _ _ (Or.inr ⟨A, rfl, sA.static⟩)
     rw [r] at run
-    have : s = Bool.true := by cases s <;> simp_all [boolAtom]
+    have : s = Bool.true := ok_boolAtom_true run.symm
     subst this
     exact ⟨fun _ w _ => (tyBase gcA).den_term w, fun _ => rfl⟩
   obtain ⟨A, uA, sA, hA, eA⟩ := unfQ g no (d' := d') (by omega) ha
@@ -1907,7 +1907,7 @@ theorem arrow_subQ (dc : DomClosed N L) {d₁ d' : Nat} (h₁ : j + 1 ≤ d₁) 
       cases this)
   rw [rb] at run
   have es : s = b' := by
-    cases s <;> cases b' <;> simp_all [boolAtom]
+    exact (ok_boolAtom_inj run).symm
   subst es
   rw [sb, entries_sub_iff gcA sA.keys]
   exact ⟨fun h w hw => (eB w).mpr (h w ((eA w).mp hw)), fun h w hw => (eB w).mp (h w ((eA w).mpr hw))⟩
@@ -2035,7 +2035,7 @@ theorem lazy_single_exact {d₁ d' : Nat} (h₁ : j + 1 ≤ d₁) (le : d₁ ≤
       cases hy'
       obtain ⟨d'', hd'', r⟩ := o.1 lz
       have r' : Except.ok (boolAtom b) = Except.ok (Term.atom "true") := (rb d'' hd'').symm.trans r
-      have : b = Bool.true := by cases b <;> simp_all [boolAtom]
+      have : b = Bool.true := ok_boolAtom_true r'
       subst this
       exact fun d₂ hd₂ => rb d₂ hd₂)
     (fun e me y' hy' q d'' hd'' => ⟨fun _ => q d'' hd'', fun nl => by
@@ -2061,7 +2061,7 @@ theorem lazy_single_exact {d₁ d' : Nat} (h₁ : j + 1 ≤ d₁) (le : d₁ ≤
     have q := ex'.mp rfl e me y (by rw [e1, lookup_single_self])
     rw [e1, exv] at q
     have := (rb m (by omega)).symm.trans (q m (by omega))
-    cases b <;> simp_all [boolAtom]
+    exact ok_boolAtom_true this
 
 end
 
@@ -2104,7 +2104,7 @@ theorem arrow_disjQ (dc : DomClosed N L) {d₁ d' : Nat} (h₁ : j + 1 ≤ d₁)
     rw [runc m (by omega)] at r
     obtain ⟨bE, rE, sE⟩ := em hS hN hc
     have e := (rE m (by omega)).symm.trans r
-    have : bE = s := by cases bE <;> cases s <;> simp_all [boolAtom]
+    have : bE = s := ok_boolAtom_inj e
     subst this
     rw [sE]
     exact ⟨fun h v hva hvb => h v ((semc v).mpr ⟨hva, hvb⟩), fun h v hv => h v ((semc v).mp hv).1 ((semc v).mp hv).2⟩
@@ -2142,7 +2142,7 @@ theorem arrow_disjQ (dc : DomClosed N L) {d₁ d' : Nat} (h₁ : j + 1 ≤ d₁)
         fun q d'' hd => ⟨fun _ => ?_, fun nl => absurd lz nl⟩⟩
       · obtain ⟨d'', hd, r⟩ := o.1 lz
         have r' : Except.ok (boolAtom b) = Except.ok (Term.atom "true") := (rb d'' (by omega)).symm.trans r
-        have : b = Bool.true := by cases b <;> simp_all [boolAtom]
+        have : b = Bool.true := ok_boolAtom_true r'
         exact sb.mp this
       · have := rb d'' (by omega)
         rw [sb.mpr q] at this
@@ -2160,7 +2160,7 @@ theorem arrow_disjQ (dc : DomClosed N L) {d₁ d' : Nat} (h₁ : j + 1 ≤ d₁)
           rcases o' with o' | o'
           · rw [kw] at o'; cases o'
           · rw [rbb] at o'
-            exact sbb.mp (by cases bb <;> simp_all [boolAtom])
+            exact sbb.mp (ok_boolAtom_true o')
       · obtain ⟨w, r, kf, kt⟩ := fi hS hN fx fy hxH hyH d'' (by omega)
         refine ⟨w, r, ?_⟩
         cases kw : kept (.atom name, w)
@@ -2223,7 +2223,7 @@ theorem arrow_exactQ (dc : DomClosed N L) {d₁ d' : Nat} (h₁ : j + 1 ≤ d₁
       subst hS'
       obtain ⟨bE, rE, sE⟩ := em hS hN ha
       have e := (rE m (by omega)).symm.trans run
-      have : bE = b := by cases bE <;> cases b <;> simp_all [boolAtom]
+      have : bE = b := ok_boolAtom_inj e
       subst this
       exact sE
     inhabited := ⟨⟨.atm .nil, wf_atm _⟩⟩
@@ -2884,7 +2884,7 @@ theorem tuple_kind_exactC {x : Term} (fx : TField C x) {S : List (Term × Term)}
       ⟨"open", [], rfl, Or.inl rfl, by simp⟩ (by simp) fun v _ _ => h v
     simp only [Term.list] at t
     rw [t] at r
-    cases b <;> simp_all [boolAtom]
+    exact ok_boolAtom_true r.symm
 
 omit hK in
 theorem list_kind_exactC
@@ -2911,7 +2911,7 @@ theorem list_kind_exactC
   · have t := list_empty_val ops dops sem tsem ⟨⟨.atm .nil, wf_atm _⟩, by simp [tlw, GVal.IsList]⟩ (m := K' + 2)
       (Nat.le_refl _) fx S (fun S' put' => by rw [put] at put'; cases put'; rfl) fun v ne nl => h v ne nl
     rw [t] at r
-    cases b <;> simp_all [boolAtom]
+    exact ok_boolAtom_true r.symm
 
 theorem map_kind_exactC (jops : ElemDisj C K') {x : Term} (fx : MField C x) {S : List (Term × Term)}
     (fresh : seenK S (.cons (.atom "map") x) = Bool.false)
@@ -2947,7 +2947,7 @@ theorem map_kind_exactC (jops : ElemDisj C K') {x : Term} (fx : MField C x) {S :
         .nil x (.atom "bdd_top") (.map (S ++ [(.cons (.atom "map") x, .atom "true")])) = .ok (.atom "true") := by
       simpa [Term.list, fieldsTerm] using t
     rw [t'] at r
-    cases b <;> simp_all [boolAtom]
+    exact ok_boolAtom_true r.symm
 
 /-- The kind check of a structural field over the subclass, under a seen set without its key, decides whether the
 field, as a map with that field only, holds values, when the checks of the subclass are exact under the seen set with
@@ -3233,7 +3233,7 @@ theorem subG
       cases this)
   rw [rb] at run
   have es : s = b' := by
-    cases s <;> cases b' <;> simp_all [boolAtom]
+    exact (ok_boolAtom_inj run).symm
   subst es
   rw [sb, entries_sub_iff gcA sA.keys]
 
@@ -3319,7 +3319,7 @@ theorem disjG
         fun q d'' hd => ⟨fun _ => ?_, fun nl => absurd lz nl⟩⟩
       · obtain ⟨d'', hd, r⟩ := o.1 lz
         have r' : Except.ok (boolAtom b) = Except.ok (Term.atom "true") := (rb d'' (by omega)).symm.trans r
-        have : b = Bool.true := by cases b <;> simp_all [boolAtom]
+        have : b = Bool.true := ok_boolAtom_true r'
         exact sb.mp this
       · have := rb d'' (by omega)
         rw [sb.mpr q] at this
@@ -3337,7 +3337,7 @@ theorem disjG
           rcases o' with o' | o'
           · rw [kw] at o'; cases o'
           · rw [rbb] at o'
-            exact sbb.mp (by cases bb <;> simp_all [boolAtom])
+            exact sbb.mp (ok_boolAtom_true o')
       · obtain ⟨w, r, kf, kt⟩ := field_interG gcA up fe fpInter fx fy (m := d'') (by omega)
         refine ⟨w, r, ?_⟩
         cases kw : kept (.atom name, w)
@@ -3866,7 +3866,7 @@ theorem lazy_exactT {m : Nat} (hm : m + 1 ≤ d') (IH : ∀ j, j ≤ m → Claim
         cases hy'
         obtain ⟨d'', hd'', r⟩ := o.1 lz
         have r' : Except.ok (boolAtom b) = Except.ok (Term.atom "true") := (rb d'' hd'').symm.trans r
-        have : b = Bool.true := by cases b <;> simp_all [boolAtom]
+        have : b = Bool.true := ok_boolAtom_true r'
         subst this
         exact fun d₂ hd₂ => rb d₂ hd₂)
       (fun e me y' hy' q d'' hd'' => ⟨fun _ => q d'' hd'', fun nl => by
@@ -3892,7 +3892,7 @@ theorem lazy_exactT {m : Nat} (hm : m + 1 ≤ d') (IH : ∀ j, j ≤ m → Claim
       have q := ex'.mp rfl e me y (by rw [e1, lookup_single_self])
       rw [e1, exv] at q
       have := (rb mm (by omega)).symm.trans (q mm (by omega))
-      cases b <;> simp_all [boolAtom]
+      exact ok_boolAtom_true this
   obtain ⟨j0, hj0, le0, min0⟩ := least_nat (P := fun j => FieldT Nd L N j name x ∧ FieldT Nd L N j name y)
     (n := m) ⟨fx, fy⟩
   have np0 : ¬(FieldP Nd L N (j0) name x ∧ FieldP Nd L N (j0) name y) :=
@@ -4353,7 +4353,7 @@ theorem claim_succ (dc : DomClosed N L) {n : Nat} (hn : n + 1 ≤ d') (IH : ∀ 
       subst hS'
       obtain ⟨bE, rE, sE⟩ := emptyS ha
       have e := (rE m (by omega)).symm.trans run
-      have : bE = b := by cases bE <;> cases b <;> simp_all [boolAtom]
+      have : bE = b := ok_boolAtom_inj e
       subst this
       exact sE
     inhabited := ⟨⟨.atm .nil, wf_atm _⟩⟩
@@ -4368,7 +4368,7 @@ theorem claim_succ (dc : DomClosed N L) {n : Nat} (hn : n + 1 ≤ d') (IH : ∀ 
           · obtain ⟨k, x, S', e⟩ := gcA.shape a mn; rw [e]; exact edsub_node_term _ _
           · exact edsub_term_right _ _ (Or.inr ⟨A, rfl, sA.static⟩)
         rw [r] at run
-        have : s = Bool.true := by cases s <;> simp_all [boolAtom]
+        have : s = Bool.true := ok_boolAtom_true run.symm
         subst this
         exact ⟨fun _ w _ => (tyBase gcA).den_term w, fun _ => rfl⟩
       obtain ⟨A, uA, hA, eA⟩ := unfT ha
@@ -4392,7 +4392,7 @@ theorem claim_succ (dc : DomClosed N L) {n : Nat} (hn : n + 1 ≤ d') (IH : ∀ 
       rw [runc m (by omega)] at r
       obtain ⟨bE, rE, sE⟩ := emptyS hc'
       have e := (rE m (by omega)).symm.trans r
-      have : bE = s := by cases bE <;> cases s <;> simp_all [boolAtom]
+      have : bE = s := ok_boolAtom_inj e
       subst this
       rw [sE]
       exact ⟨fun h v hva hvb => h v ((semc v).mpr ⟨hva, hvb⟩), fun h v hv => h v ((semc v).mp hv).1 ((semc v).mp hv).2⟩
