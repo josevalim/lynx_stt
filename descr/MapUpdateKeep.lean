@@ -109,7 +109,7 @@ theorem all_in_true {xs ys : List Term} (h : ∀ x ∈ xs, x ∈ ys) :
 /-- Permutations are `permutation?/2`. -/
 theorem permutation_true {xs ys : List Term} (h : xs.Perm ys) :
     Elixir.STTDescrProofsTest.«permutation?/2» (Term.list xs) (Term.list ys) = .ok (.atom "true") := by
-  simp [Elixir.STTDescrProofsTest.«permutation?/2», length_list, h.length_eq, Erlang.erlang.«==/2»,
+  simp [Elixir.STTDescrProofsTest.«permutation?/2», h.length_eq, Erlang.erlang.«==/2»,
     all_in_true fun x mx => h.mem_iff.mp mx, all_in_true fun x mx => h.mem_iff.mpr mx, Lynx.Except.andAlso]
 
 theorem mt_of_pt (q : PN t n) (hq : q.1.1 = "map") :
@@ -1184,7 +1184,7 @@ theorem box_runG {n : Nat} (hn : K + 4 ≤ n) (lines : List Term) (bdd : Term)
         (Term.list (Ds.map Term.atom)) (cOp nt nopt md) (Term.list (AK.map Term.atom)) = .ok res := by
     intro res c0 cS c1 c2 c3
     have lenD : Erlang.erlang.«length/1» (Term.list (Ds.map Term.atom)) = .ok (.integer (Ds.length : Int)) := by
-      simpa using length_list (Ds.map Term.atom)
+      simp
     have cmpNil : ∀ l : List Term, (Term.compare ((Term.list l).fuel .nil) (Term.list l) .nil == .eq) =
         decide (l = []) := fun l => by
       cases l with
@@ -1231,7 +1231,7 @@ theorem box_runG {n : Nat} (hn : K + 4 ≤ n) (lines : List Term) (bdd : Term)
                  | (have hL' : ¬((Ds.length : Int) = 12) := by omega
                     simpa [cOp, boolAtom, Erlang.erlang.«/=/2», lenD, hL', rbu] using c2'.symm)
              · have c3' := c3 h0 hS hp hu
-               cases nopt <;> simp [cOp, boolAtom, lenD] at hu ⊢ <;>
+               cases nopt <;> simp [cOp, boolAtom] at hu ⊢ <;>
                  first | exact c3'.symm | (have hL' : ¬((Ds.length : Int) = 12) := by omega
                                            simp [hL'] at hu) | simp [hu] <;> exact c3'.symm)
         all_goals done
@@ -1280,7 +1280,7 @@ theorem box_runG {n : Nat} (hn : K + 4 ≤ n) (lines : List Term) (bdd : Term)
                    | (have hL' : ¬((Ds.length : Int) = 12) := by omega
                       simpa [cOp, boolAtom, Erlang.erlang.«/=/2», lenD, hL', rbu] using c2'.symm)
                · have c3' := c3 h0 hS hp hu
-                 cases nopt <;> simp [cOp, boolAtom, lenD] at hu ⊢ <;>
+                 cases nopt <;> simp [cOp, boolAtom] at hu ⊢ <;>
                    first | exact c3'.symm | (have hL' : ¬((Ds.length : Int) = 12) := by omega
                                              simp [hL'] at hu) | simp [hu] <;> exact c3'.symm)
           all_goals done
@@ -1304,7 +1304,7 @@ theorem box_runG {n : Nat} (hn : K + 4 ≤ n) (lines : List Term) (bdd : Term)
                    | (have hL' : ¬((Ds.length : Int) = 12) := by omega
                       simpa [cOp, boolAtom, Erlang.erlang.«/=/2», lenD, hL', rbu] using c2'.symm)
                · have c3' := c3 h0 hS hp hu
-                 cases nopt <;> simp [cOp, boolAtom, lenD] at hu ⊢ <;>
+                 cases nopt <;> simp [cOp, boolAtom] at hu ⊢ <;>
                    first | exact c3'.symm | (have hL' : ¬((Ds.length : Int) = 12) := by omega
                                              simp [hL'] at hu) | simp [hu] <;> exact c3'.symm)
           all_goals done

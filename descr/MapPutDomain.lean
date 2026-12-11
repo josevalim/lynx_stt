@@ -187,7 +187,7 @@ theorem replace_domain (ef : LB E Ty V den K) {tag : Term} {d : String} (hd : d 
       · by_cases k : kind = d <;> simp [k, tagType, nn, drop e]
     · refine ⟨fieldsTerm [(.atom d, type)], fun m => ?_, fun d' lt => Or.inr ⟨_, rfl, ?_, ?_⟩, fun kind x => ?_⟩
       · rw [Elixir.Module.Types.Descr.«map_replace_domain/3».eq_def]
-        simp [eqq_val, e, boolAtom, Erlang.lists.«usort/1», Erlang.lists.«map/2», Erlang.lists.«map_1/2», Erlang.erlang.«is_function/2», fieldsTerm, Term.list,
+        simp [eqq_val, e, boolAtom, usort_cons_nil, Erlang.lists.«map/2», Erlang.lists.«map_1/2», Erlang.erlang.«is_function/2», fieldsTerm, Term.list,
           Erlang.program.«Elixir.Module.Types.Descr:-map_replace_domain/3-anonymous-1-/1».pure,
           Elixir.Module.Types.Descr.«-map_replace_domain/3-anonymous-1-/2»]
       · exact ⟨fun e me => by simp at me; subst me; exact ⟨⟨d, rfl, hd⟩, hty⟩, by simp⟩
@@ -582,78 +582,43 @@ theorem opt_neg_val (ef : LC E E' Ty V den K) {v : Term} (hv : E v)
     simpa [Elixir.Module.Types.Descr.«opt_difference/2», Elixir.Module.Types.Descr.«term/0», unfold_map] using run m hm
 
 
-theorem lk_mem {s z : Term} : ∀ {A : List Term}, USort.lk (fun x : Term => x) s A = some z →
-    z ∈ A ∧ Term.compare (Term.fuel z s) z s = .eq
-  | [], h => by simp at h
-  | x :: xs, h => by
-    rw [USort.lk_cons] at h
-    by_cases hx : Term.compare (Term.fuel x s) x s = .eq
-    · simp only [hx, ↓reduceIte, Option.some.injEq] at h; subst h; exact ⟨List.mem_cons_self, hx⟩
-    · simp only [hx, ↓reduceIte] at h
-      obtain ⟨m, e⟩ := lk_mem h
-      exact ⟨List.mem_cons_of_mem _ m, e⟩
-
-/-- Strictly sorted lists of atoms with the same first element at every key are equal. -/
-theorem sa_eqv_eq : ∀ (A B : List String), USort.SA (fun x : Term => x) (A.map Term.atom) →
-    USort.SA (fun x : Term => x) (B.map Term.atom) → USort.Eqv (fun x : Term => x) (A.map Term.atom) (B.map Term.atom) →
-    A = B
+/-- Strictly sorted lists with the same elements are equal. -/
+theorem sak_uniq : ∀ {l₁ l₂ : List Term}, SAK l₁ → SAK l₂ → (∀ x, x ∈ l₁ ↔ x ∈ l₂) → l₁ = l₂
   | [], [], _, _, _ => rfl
-  | [], b :: B, _, _, e => by
-    have := e (.atom b); simp [USort.lk_cons] at this
-  | a :: A, [], _, _, e => by
-    have := e (.atom a); simp [USort.lk_cons] at this
-  | a :: A, b :: B, sA, sB, e => by
-    simp only [List.map_cons] at sA sB e
-    have hA := USort.SA_cons.mp sA
-    have hB := USort.SA_cons.mp sB
+  | [], b :: _, _, _, e => absurd ((e b).mpr List.mem_cons_self) (by simp)
+  | a :: _, [], _, _, e => absurd ((e a).mp List.mem_cons_self) (by simp)
+  | a :: t₁, b :: t₂, h₁, h₂, e => by
+    have h₁' := List.pairwise_cons.mp h₁
+    have h₂' := List.pairwise_cons.mp h₂
     have ab : a = b := by
-      by_cases c : a = b
-      · exact c
-      · have ea := e (.atom a)
-        have eb := e (.atom b)
-        simp only [USort.lk_cons, Lynx.Term.compare_self, ↓reduceIte, atom_cmp_eq, c, Ne.symm c] at ea eb
-        obtain ⟨ma, -⟩ := lk_mem ea.symm
-        obtain ⟨mb, -⟩ := lk_mem eb
-        have l₁ := hB.1 _ ma
-        have l₂ := hA.1 _ mb
-        rw [USort.c_gt_of_lt l₂] at l₁; cases l₁
+      by_cases ne : a = b
+      · exact ne
+      exfalso
+      have ma : a ∈ t₂ := by
+        rcases List.mem_cons.mp ((e a).mp List.mem_cons_self) with h | h
+        · exact absurd h ne
+        · exact h
+      have mb : b ∈ t₁ := by
+        rcases List.mem_cons.mp ((e b).mpr List.mem_cons_self) with h | h
+        · exact absurd h.symm ne
+        · exact h
+      exact cmp_lt_ne (cmp_lt_trans (h₁'.1 b mb) (h₂'.1 a ma)) rfl
     subst ab
     congr 1
-    refine sa_eqv_eq A B hA.2 hB.2 fun s => ?_
-    have es := e s
-    simp only [USort.lk_cons] at es
-    by_cases c : Term.compare (Term.fuel (.atom a) s) (.atom a) s = .eq
-    · have no : ∀ L : List String, (∀ y ∈ L.map Term.atom, Term.compare (Term.fuel (.atom a) y) (.atom a) y = .lt) →
-          USort.lk (fun x : Term => x) s (L.map Term.atom) = none := fun L hL =>
-        USort.lk_none fun x mx h => by
-          have := USort.c_eq_trans c (USort.c_eq_symm h)
-          rw [hL x mx] at this; cases this
-      rw [no A hA.1, no B hB.1]
-    · simpa [c] using es
-
+    refine sak_uniq h₁'.2 h₂'.2 fun x => ⟨fun m => ?_, fun m => ?_⟩
+    · rcases List.mem_cons.mp ((e x).mp (List.mem_cons_of_mem _ m)) with rfl | h
+      · exact absurd (h₁'.1 _ m) (fun h => cmp_lt_ne h rfl)
+      · exact h
+    · rcases List.mem_cons.mp ((e x).mpr (List.mem_cons_of_mem _ m)) with rfl | h
+      · exact absurd (h₂'.1 _ m) (fun h => cmp_lt_ne h rfl)
+      · exact h
 
 /-- `lists:usort/1` of a strictly sorted list of atoms is the list. -/
 theorem usort_sorted (A : List String) (sA : USort.SA (fun x : Term => x) (A.map Term.atom)) :
     Erlang.lists.«usort/1» (Term.list (A.map Term.atom)) = .ok (Term.list (A.map Term.atom)) := by
-  obtain ⟨R, run, sR, eR⟩ := USort.usort_spec (A.map Term.atom) (fun x mx a b => by
-    obtain ⟨s, -, rfl⟩ := List.mem_map.mp mx
-    rw [Lynx.Term.compare_step]; simp [Lynx.Term.Compare.compareStep])
-  -- The elements of the result are atoms of the list.
-  have atoms : ∀ r ∈ R, ∃ s, r = .atom s := fun r mr => by
-    obtain ⟨z, hz⟩ := USort.lk_some (κ := fun x : Term => x) mr (Lynx.Term.compare_self r)
-    rw [eR] at hz
-    obtain ⟨mz, ez⟩ := lk_mem hz
-    obtain ⟨s, -, rfl⟩ := List.mem_map.mp mz
-    exact ⟨s, ((Lynx.Term.compare_eq_atom r s).mp (USort.c_eq_symm ez))⟩
-  obtain ⟨B, rfl⟩ : ∃ B : List String, R = B.map Term.atom := by
-    clear run sR eR
-    induction R with
-    | nil => exact ⟨[], rfl⟩
-    | cons r rs ih =>
-      obtain ⟨s, rfl⟩ := atoms r List.mem_cons_self
-      obtain ⟨B, rfl⟩ := ih fun x mx => atoms x (List.mem_cons_of_mem _ mx)
-      exact ⟨s :: B, rfl⟩
-  rw [run, sa_eqv_eq B A sR sA eR]
+  obtain ⟨R, run, sR, mR⟩ := usort_atoms (A.map Term.atom) fun x mx => by
+    obtain ⟨s, -, rfl⟩ := List.mem_map.mp mx; exact ⟨s, rfl⟩
+  rw [run, sak_uniq sR sA mR]
 
 
 /-- Dictionaries of atoms that compare equal hold equal-comparing values at each key. -/
@@ -900,7 +865,7 @@ theorem replace_domain_any (ef : LB E Ty V den K) {tag : Term} (g : TagV E tag) 
       · by_cases k : kind = d <;> simp [k, tagType, nn, drop e]
     · refine ⟨fieldsTerm [(.atom d, type)], fun m => ?_, Or.inr (Or.inr ⟨_, rfl, ?_⟩), fun kind mk x => ?_⟩
       · rw [Elixir.Module.Types.Descr.«map_replace_domain/3».eq_def]
-        simp [eqq_val, e, boolAtom, Erlang.lists.«usort/1», Erlang.lists.«map/2», Erlang.lists.«map_1/2»,
+        simp [eqq_val, e, boolAtom, usort_cons_nil, Erlang.lists.«map/2», Erlang.lists.«map_1/2»,
           Erlang.erlang.«is_function/2», fieldsTerm, Term.list,
           Erlang.program.«Elixir.Module.Types.Descr:-map_replace_domain/3-anonymous-1-/1».pure,
           Elixir.Module.Types.Descr.«-map_replace_domain/3-anonymous-1-/2»]
@@ -1043,7 +1008,7 @@ theorem box_unsetD (ef : LC E E' Ty V den K) (ks AK Ds : List String)
     rcases List.mem_append.mp this with mk | mk <;> obtain ⟨s, -, rfl⟩ := List.mem_map.mp mk <;> exact ⟨s, rfl⟩)
   obtain ⟨b, rb, fb, lb, sb⟩ := map_new_leaf ef.lb' gT sl
   refine ⟨b, fun m hm => ?_, fb, lb, fun w => (sb w).trans ?_⟩
-  · simp [Elixir.Module.Types.Descr.«map_update_box_unset/4», rnt (m + 2) (by omega), rT m, append_list, rR, rl (m + 1), rb]
+  · simp [Elixir.Module.Types.Descr.«map_update_box_unset/4», rnt (m + 2) (by omega), rT m, rR, rl (m + 1), rb]
   · have inR : ∀ s, .atom s ∈ R ↔ s ∈ ks ∨ s ∈ AK := fun s => by
       rw [mR]; simp
     rw [msem_keys]
@@ -1118,37 +1083,6 @@ theorem box_unsetD (ef : LC E E' Ty V den K) (ks AK Ds : List String)
           rcases hd k i dk with h | ⟨y, h, hy⟩
           · rw [o] at h; cases h
           · rw [o] at h; cases h; exact (snt x).mpr hy
-
-/-- Strictly sorted lists with the same elements are equal. -/
-theorem sak_uniq : ∀ {l₁ l₂ : List Term}, SAK l₁ → SAK l₂ → (∀ x, x ∈ l₁ ↔ x ∈ l₂) → l₁ = l₂
-  | [], [], _, _, _ => rfl
-  | [], b :: _, _, _, e => absurd ((e b).mpr List.mem_cons_self) (by simp)
-  | a :: _, [], _, _, e => absurd ((e a).mp List.mem_cons_self) (by simp)
-  | a :: t₁, b :: t₂, h₁, h₂, e => by
-    have h₁' := List.pairwise_cons.mp h₁
-    have h₂' := List.pairwise_cons.mp h₂
-    have ab : a = b := by
-      by_cases ne : a = b
-      · exact ne
-      exfalso
-      have ma : a ∈ t₂ := by
-        rcases List.mem_cons.mp ((e a).mp List.mem_cons_self) with h | h
-        · exact absurd h ne
-        · exact h
-      have mb : b ∈ t₁ := by
-        rcases List.mem_cons.mp ((e b).mpr List.mem_cons_self) with h | h
-        · exact absurd h.symm ne
-        · exact h
-      exact cmp_lt_ne (cmp_lt_trans (h₁'.1 b mb) (h₂'.1 a ma)) rfl
-    subst ab
-    congr 1
-    refine sak_uniq h₁'.2 h₂'.2 fun x => ⟨fun m => ?_, fun m => ?_⟩
-    · rcases List.mem_cons.mp ((e x).mp (List.mem_cons_of_mem _ m)) with rfl | h
-      · exact absurd (h₁'.1 _ m) (fun h => cmp_lt_ne h rfl)
-      · exact h
-    · rcases List.mem_cons.mp ((e x).mpr (List.mem_cons_of_mem _ m)) with rfl | h
-      · exact absurd (h₂'.1 _ m) (fun h => cmp_lt_ne h rfl)
-      · exact h
 
 theorem map_atom_inj : ∀ {A B : List String}, A.map Term.atom = B.map Term.atom → A = B
   | [], [], _ => rfl
@@ -3113,7 +3047,7 @@ theorem box_runD (lines : List Term) (bdd : Term)
       Erlang.erlang.«==/2»]
     have eQ := eqq_val (Term.list Q') .nil
     have lenD : Erlang.erlang.«length/1» (Term.list (Ds.map Term.atom)) = .ok (.integer (Ds.length : Int)) := by
-      simpa using length_list (Ds.map Term.atom)
+      simp
     have cmpD : Term.compare (Term.fuel (Term.integer (Ds.length : Int)) (.integer 12)) (.integer (Ds.length : Int))
         (.integer 12) ≠ .eq := by
       rw [Lynx.Term.compare_integers]
@@ -3124,7 +3058,7 @@ theorem box_runD (lines : List Term) (bdd : Term)
     by_cases e : Term.compare (Term.fuel T allTerm) T allTerm = .eq <;>
       simp only [T2, e, ↓reduceIte] at rbo <;>
       simp [e, boolAtom, rbo, Erlang.erlang.«/=/2», rbp, Erlang.erlang.«=:=/2», rbu, rr]
-    all_goals by_cases q : Term.list Q' = .nil <;> simp [lenD, hL', neL]
+    all_goals by_cases q : Term.list Q' = .nil <;> simp [hL', neL]
   · rcases hr with ⟨rfl, emp⟩ | ⟨c, rfl, fc, sc⟩
     · refine Or.inl ⟨rfl, fun w ⟨hb, hu⟩ => ?_⟩
       have := emp w
@@ -4268,8 +4202,7 @@ theorem union_named {v : Term} (hv : B v) (lines : List Term)
         rw [Erlang.lists.«foldl_1/3».eq_def]
         simp only [Term.list, List.map] at rbr ⊢
         simp [Erlang.program.«Elixir.Module.Types.Descr:-map_update_named_keys/8-fun-0-/2».pure,
-          Elixir.Module.Types.Descr.«-map_update_named_keys/8-fun-0-/9», rba n hn,
-          append_list]
+          Elixir.Module.Types.Descr.«-map_update_named_keys/8-fun-0-/9», rba n hn]
         simpa [boolAtom, Term.list] using rbr
       · rcases List.mem_append.mp mb with mb | mb
         · exact fbr b mb
@@ -4566,12 +4499,12 @@ theorem box_runAll (lines : List Term) (bdd : Term)
       Erlang.erlang.«==/2»]
     have eQ := eqq_val (Term.list Q') .nil
     have lenD : Erlang.erlang.«length/1» (Term.list (Ds.map Term.atom)) = .ok (.integer (Ds.length : Int)) := by
-      simpa using length_list (Ds.map Term.atom)
+      simp
     have hL' : ((Ds.length : Int) = 12) := by omega
     by_cases e : Term.compare (Term.fuel T allTerm) T allTerm = .eq <;>
       simp only [T2, e, ↓reduceIte] at rbo <;>
       simp [e, boolAtom, rbo, Erlang.erlang.«/=/2», rbp, Erlang.erlang.«=:=/2», neL]
-    all_goals by_cases q : Term.list Q' = .nil <;> simp [lenD, hL', ra, rR]
+    all_goals by_cases q : Term.list Q' = .nil <;> simp [hL', ra, rR]
 
 omit ob mz obT mono fT fN ops inB in
 /-- The result type of a put whose maps a family of map types gives through a map field fixed at every call depth:
@@ -4647,7 +4580,7 @@ theorem neg_static_dnf (bdd : Term) (lines : List Term)
     have := mR' (.atom s); simp at this; exact this
   obtain ⟨Ks, rKs, mKs, ndKs, subKs, lenKs⟩ := kinds_usort ds hds
   have appNil : ∀ a : List Term, Erlang.erlang.«++/2» (Term.list a) .nil = .ok (Term.list a) := fun a => by
-    simpa using append_list a []
+    simp
   have dsNe : Erlang.erlang.«/=/2» (Term.list ds) .nil = .ok (.atom "true") := by
     cases ds with
     | nil => simp at hat
@@ -4657,7 +4590,7 @@ theorem neg_static_dnf (bdd : Term) (lines : List Term)
     | nil => simp at hat
     | cons d ds => rw [Lynx.Term.compare_step]; simp [Lynx.Term.Compare.compareStep]
   have lenK : Erlang.erlang.«length/1» (Term.list (Ks.map Term.atom)) = .ok (.integer (Ks.length : Int)) := by
-    simpa using length_list (Ks.map Term.atom)
+    simp
   have aK : "atom" ∈ Ks := (mKs _).mpr hat
   have none0 : ∀ n acc, Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (n + 6)) acc
       (Term.list lines) (Term.list []) (forceOp v) (.atom "true") (.atom "true") (.atom "false") (.atom "true") =
@@ -4685,7 +4618,7 @@ theorem neg_static_dnf (bdd : Term) (lines : List Term)
       unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
       simp [splitT, hR n hn, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember, Erlang.erlang.«--/2»,
         Erlang.erlang.«not/1», Term.properList?, Erlang.sets.«to_list/1»,
-        Erlang.maps.«keys/1», keysN, appNil, append_list, rR', rKs]
+        Erlang.maps.«keys/1», keysN, appNil, rR', rKs]
       simp [dsCmp, lenK]
       simp [hL', rR, Erlang.erlang.«element/2»]
       rcases tail R mR lR with ⟨rfl, rfl⟩ | ⟨c, ne, lc, ⟨rfl, rfl⟩ | ⟨bot, rfl⟩⟩
@@ -4729,7 +4662,7 @@ theorem neg_static_dnf (bdd : Term) (lines : List Term)
         unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
         simp [splitT, hR n hn, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember, Erlang.erlang.«--/2»,
           Erlang.erlang.«not/1», Term.properList?, Erlang.sets.«to_list/1»,
-          Erlang.maps.«keys/1», keysN, appNil, append_list, rR', rKs]
+          Erlang.maps.«keys/1», keysN, appNil, rR', rKs]
         simp [dsCmp, lenK]
         simp [hL', part, rres, wn', Erlang.erlang.«element/2»]
         rcases tail R₁ m₁ rfl with ⟨rfl, rfl⟩ | ⟨c, ne, lc, ⟨rfl, rfl⟩ | ⟨bot, rfl⟩⟩
@@ -4795,7 +4728,7 @@ theorem neg_static_dnf (bdd : Term) (lines : List Term)
         unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
         simp [splitT, hR n hn, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember, Erlang.erlang.«--/2»,
           Erlang.erlang.«not/1», Term.properList?, Erlang.sets.«to_list/1»,
-          Erlang.maps.«keys/1», keysN, appNil, append_list, rR', rKs]
+          Erlang.maps.«keys/1», keysN, appNil, rR', rKs]
         simp [dsCmp, lenK]
         simp [hL', part, rres, Erlang.erlang.«element/2»]
         simp [Ws] at wsCmp rW
@@ -4846,7 +4779,7 @@ theorem fin_static_dnf {v : Term} (hv : B v)
     constructor
     · rintro ⟨a, ma, p, L, mL, o, h⟩; exact ⟨a, ma, p, o, L, mL, h⟩
     · rintro ⟨a, ma, p, o, L, mL, h⟩; exact ⟨a, ma, p, L, mL, o, h⟩
-  have appDs : Erlang.erlang.«++/2» (Term.list ds) .nil = .ok (Term.list ds) := by simpa using append_list ds []
+  have appDs : Erlang.erlang.«++/2» (Term.list ds) .nil = .ok (Term.list ds) := by simp
   have UN := union_named ob mz obT mono inB (fun h => sub (inB h)) sub (fun S i hi => (ops S i hi).toU) cv
     hv lines hl (by unfold finLvl at hM; omega) A
   by_cases dn : ds = []
@@ -4944,8 +4877,8 @@ theorem fin_static_dnf {v : Term} (hv : B v)
         unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
         simp [splitT, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2», Erlang.erlang.«==/2», Erlang.erlang.«/=/2»,
           Lynx.Term.isMember, Erlang.erlang.«--/2», Erlang.erlang.«not/1», Term.properList?]
-        simp only [e0, nil', appNil0, Lynx.Except.ok_bind]
-        simp [appDs, dsCmp, rKs, rW]
+        simp only [e0, nil']
+        simp [dsCmp, rKs, rW]
         simp [rbs', nk₂, rr]
         by_cases bot : r = .atom "bdd_bot"
         · obtain rfl := hY₁ bot; subst bot; rfl
@@ -5005,8 +4938,8 @@ theorem fin_static_dnf {v : Term} (hv : B v)
         unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
         simp [splitT, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2», Erlang.erlang.«==/2», Erlang.erlang.«/=/2»,
           Lynx.Term.isMember, Erlang.erlang.«--/2», Erlang.erlang.«not/1», Term.properList?]
-        simp only [e0, nil', appNil0, Lynx.Except.ok_bind]
-        simp [appDs, dsCmp, rKs, rW]
+        simp only [e0, nil']
+        simp [dsCmp, rKs, rW]
         simp [ne, getMapKeys_single, lc, rbs', nk₂, rr]
         by_cases bot : r = .atom "bdd_bot"
         · obtain rfl := hY₁ bot; subst bot; rfl
@@ -5048,13 +4981,13 @@ theorem neg_static_dnf_empty (bdd : Term) (lines : List Term)
       exact ⟨s :: B, rfl⟩
   obtain ⟨Ks, rKs, mKs, ndKs, subKs, lenKs⟩ := kinds_usort ds hds
   have appNil : ∀ a : List Term, Erlang.erlang.«++/2» (Term.list a) .nil = .ok (Term.list a) := fun a => by
-    simpa using append_list a []
+    simp
   have dsCmp : Term.compare ((Term.list ds).fuel .nil) (Term.list ds) .nil ≠ .eq := by
     cases ds with
     | nil => simp at hat
     | cons d ds => rw [Lynx.Term.compare_step]; simp [Lynx.Term.Compare.compareStep]
   have lenK : Erlang.erlang.«length/1» (Term.list (Ks.map Term.atom)) = .ok (.integer (Ks.length : Int)) := by
-    simpa using length_list (Ks.map Term.atom)
+    simp
   have none0 : ∀ n acc, Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (n + 6)) acc
       (Term.list lines) (Term.list []) (forceOp v) (.atom "true") (.atom "true") (.atom "false") (.atom "true") =
       .ok acc := fun n acc => by
@@ -5070,7 +5003,7 @@ theorem neg_static_dnf_empty (bdd : Term) (lines : List Term)
     unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
     simp [splitT, hR n hn, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember, Erlang.erlang.«--/2»,
       Erlang.erlang.«not/1», Term.properList?, Erlang.sets.«to_list/1»,
-      Erlang.maps.«keys/1», keysN, appNil, append_list, rR', rKs]
+      Erlang.maps.«keys/1», keysN, appNil, rR', rKs]
     simp [dsCmp, lenK]
     simp [hL', box n hn Ks subKs, Erlang.erlang.«element/2»]
     simp [none0, runs, Elixir.Module.Types.Descr.«map_union_all/1», Term.list]
@@ -5089,7 +5022,7 @@ theorem neg_static_dnf_empty (bdd : Term) (lines : List Term)
       unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
       simp [splitT, hR n hn, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember, Erlang.erlang.«--/2»,
         Erlang.erlang.«not/1», Term.properList?, Erlang.sets.«to_list/1»,
-        Erlang.maps.«keys/1», keysN, appNil, append_list, rR', rKs]
+        Erlang.maps.«keys/1», keysN, appNil, rR', rKs]
       simp [dsCmp, lenK]
       simp [hL', part, rb, wn', Erlang.erlang.«element/2»]
       simp [none0, runs, Elixir.Module.Types.Descr.«map_union_all/1», Term.list]
@@ -5125,7 +5058,7 @@ theorem neg_static_dnf_empty (bdd : Term) (lines : List Term)
         unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
         simp [splitT, hR n hn, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember, Erlang.erlang.«--/2»,
           Erlang.erlang.«not/1», Term.properList?, Erlang.sets.«to_list/1»,
-          Erlang.maps.«keys/1», keysN, appNil, append_list, rR', rKs]
+          Erlang.maps.«keys/1», keysN, appNil, rR', rKs]
         simp [dsCmp, lenK]
         simp [hL', part, rb, Erlang.erlang.«element/2»]
         simp [Ws] at wsCmp rW
@@ -5166,7 +5099,7 @@ theorem fin_static_dnf_empty {v : Term} (hv : B v)
         mergeOk_true (A.length + 1) (fcost lines + wlev lines) bs lb (by unfold finLvl at hM; omega)
         (fun b mb => ⟨fb b mb, OField.mono (fun _ _ => trivial) (fb b mb)⟩)
       exact ⟨r, fun n => rr (n + K + 6) (by omega), fty fr, sr⟩
-  have appDs : Erlang.erlang.«++/2» (Term.list ds) .nil = .ok (Term.list ds) := by simpa using append_list ds []
+  have appDs : Erlang.erlang.«++/2» (Term.list ds) .nil = .ok (Term.list ds) := by simp
   have UN := union_named ob mz obT mono inB (fun h => sub (inB h)) sub (fun S i hi => (ops S i hi).toU) cv
     hv lines hl (by unfold finLvl at hM; omega) A
   have noPut : ∀ w, ¬∃ a ∈ A, PutAt den v a w ∧ ∃ L ∈ lines, ∃ o, InMLine den L (setK a o w) :=
@@ -5235,8 +5168,8 @@ theorem fin_static_dnf_empty {v : Term} (hv : B v)
         unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
         simp [splitT, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2», Erlang.erlang.«==/2», Erlang.erlang.«/=/2»,
           Lynx.Term.isMember, Erlang.erlang.«--/2», Erlang.erlang.«not/1», Term.properList?]
-        simp only [e0, nil', appNil0, Lynx.Except.ok_bind]
-        simp [appDs, dsCmp, rKs, rW]
+        simp only [e0, nil']
+        simp [dsCmp, rKs, rW]
         simp [rbs', nk₂, rr]
         by_cases bot : r = .atom "bdd_bot"
         · obtain rfl := hY₁ bot; subst bot; rfl
@@ -5285,8 +5218,8 @@ theorem fin_static_dnf_empty {v : Term} (hv : B v)
         unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
         simp [splitT, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2», Erlang.erlang.«==/2», Erlang.erlang.«/=/2»,
           Lynx.Term.isMember, Erlang.erlang.«--/2», Erlang.erlang.«not/1», Term.properList?]
-        simp only [e0, nil', appNil0, Lynx.Except.ok_bind]
-        simp [appDs, dsCmp, rKs, rW]
+        simp only [e0, nil']
+        simp [dsCmp, rKs, rW]
         simp [ne, getMapKeys_single, lc, rbs', nk₂, rr]
         by_cases bot : r = .atom "bdd_bot"
         · obtain rfl := hY₁ bot; subst bot; rfl

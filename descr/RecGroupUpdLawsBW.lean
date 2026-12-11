@@ -129,9 +129,9 @@ theorem upd_dnf_nilBW {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
         MapsYL (F M) Ty den Y (UpdSemKR den (fun u => ∃ L ∈ lines, InMLine den L u) A (.atom "nil") Dm v keep) := by
   classical
   have m₂ : Erlang.erlang.«++/2» (Term.list (A.map Term.atom)) .nil = .ok (Term.list (A.map Term.atom)) := by
-    simpa using append_list (A.map Term.atom) []
+    simp
   have m₃ : Erlang.erlang.«++/2» (Term.list (Ds.map Term.atom)) .nil = .ok (Term.list (Ds.map Term.atom)) := by
-    simpa using append_list (Ds.map Term.atom) []
+    simp
   have e00 : ∀ L : List Term, List.foldl (fun acc y => List.eraseP (fun x => decide (compareExact (x.fuel y) x y = .eq)) acc)
       ([] : List Term) L = [] := fun L => by induction L <;> simp_all
   have mm : Erlang.erlang.«--/2» .nil (Term.list (A.map Term.atom)) = .ok .nil := by
@@ -159,7 +159,7 @@ theorem upd_dnf_nilBW {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
       (.function false "Elixir.Module.Types.Descr" "-map_update_static_dnf/6-fun-1-" 1 #[]) (Term.list mis₁) =
       .ok (Term.list errs) := rE
   have mv : Erlang.erlang.«++/2» (Term.list val₁) .nil = .ok (Term.list val₁) := by
-    simpa using append_list val₁ []
+    simp
   have a0 : Erlang.erlang.«++/2» (Term.list ([] : List Term)) .nil = .ok .nil := by
     simp [Erlang.erlang.«++/2»]
   unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
@@ -371,9 +371,9 @@ theorem upd_dnf_negBW {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
   have hAK : ∀ s, s ∈ AK ↔ s ∈ ks ∨ s ∈ setStrs N := fun s => by
     have := mR' (.atom s); simp at this; exact this
   have m₃ : Erlang.erlang.«++/2» (Term.list (Ds.map Term.atom)) .nil = .ok (Term.list (Ds.map Term.atom)) := by
-    simpa using append_list (Ds.map Term.atom) []
+    simp
   have mk0 : Erlang.erlang.«++/2» (Term.list (ks.map Term.atom)) .nil = .ok (Term.list (ks.map Term.atom)) := by
-    simpa using append_list (ks.map Term.atom) []
+    simp
   have e00 : ∀ L : List Term, List.foldl (fun acc y => List.eraseP (fun x => decide (compareExact (x.fuel y) x y = .eq)) acc)
       ([] : List Term) L = [] := fun L => by induction L <;> simp_all
   have a0 : Erlang.erlang.«++/2» (Term.list ([] : List Term)) .nil = .ok .nil := by
@@ -401,12 +401,12 @@ theorem upd_dnf_negBW {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
       (.function false "Elixir.Module.Types.Descr" "-map_update_static_dnf/6-fun-1-" 1 #[]) (Term.list mis₁) =
       .ok (Term.list errs) := rE
   have mv : Erlang.erlang.«++/2» (Term.list val₁) .nil = .ok (Term.list val₁) := by
-    simpa using append_list val₁ []
+    simp
   unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
   cases keep
   · simp [splitT, hR, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember, Erlang.erlang.«not/1», mv,
       modeT, r₁', r₂', rE', Erlang.erlang.«--/2», Term.properList?, mk0, Erlang.sets.«to_list/1»,
-      Erlang.maps.«keys/1», keysN, append_list, rR']
+      Erlang.maps.«keys/1», keysN, rR']
     have hks' : ∀ s ∈ ks, s ∉ setStrs N := fun s m h => setStrs_mem.mp h (hks s m)
     have lnKS' : ∀ L ∈ lines, ∀ s, LineNames L s → s ∈ setStrs N ∨ s ∈ ks := fun L mL s h =>
       (lnKS L mL s h).imp setStrs_mem.mpr id
@@ -483,7 +483,7 @@ theorem upd_dnf_negBW {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
         | nil => exact absurd rfl v0
         | cons _ _ => simp [Term.list]
       have lenK : Erlang.erlang.«length/1» (Term.list (Ks.map Term.atom)) = .ok (.integer (Ks.length : Int)) := by
-        simpa using length_list (Ks.map Term.atom)
+        simp
       have fullI : Ks.length = 12 ↔ FullK Ks := by
         rw [lenKs]
         exact ⟨fun h d md => (mKs d).mpr (h d md), fun h d md => (mKs d).mp (h d md)⟩
@@ -666,7 +666,7 @@ theorem upd_dnf_negBW {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
 
   · simp [splitT, hR, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember, Erlang.erlang.«not/1», m₃,
       modeT, r₁', r₂', rE', Erlang.erlang.«--/2», Term.properList?, mk0, Erlang.sets.«to_list/1»,
-      Erlang.maps.«keys/1», keysN, append_list, rR']
+      Erlang.maps.«keys/1», keysN, rR']
     have hks' : ∀ s ∈ ks, s ∉ setStrs N := fun s m h => setStrs_mem.mp h (hks s m)
     have lnKS' : ∀ L ∈ lines, ∀ s, LineNames L s → s ∈ setStrs N ∨ s ∈ ks := fun L mL s h =>
       (lnKS L mL s h).imp setStrs_mem.mpr id
@@ -848,9 +848,9 @@ theorem upd_dnf_negreqBW {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
   have hAK : ∀ s, s ∈ AK ↔ s ∈ ks ∨ s ∈ setStrs N := fun s => by
     have := mR' (.atom s); simp at this; exact this
   have m₃ : Erlang.erlang.«++/2» (Term.list (Ds.map Term.atom)) .nil = .ok (Term.list (Ds.map Term.atom)) := by
-    simpa using append_list (Ds.map Term.atom) []
+    simp
   have mk0 : Erlang.erlang.«++/2» (Term.list (ks.map Term.atom)) .nil = .ok (Term.list (ks.map Term.atom)) := by
-    simpa using append_list (ks.map Term.atom) []
+    simp
   have e00 : ∀ L : List Term, List.foldl (fun acc y => List.eraseP (fun x => decide (compareExact (x.fuel y) x y = .eq)) acc)
       ([] : List Term) L = [] := fun L => by induction L <;> simp_all
   have a0 : Erlang.erlang.«++/2» (Term.list ([] : List Term)) .nil = .ok .nil := by
@@ -881,12 +881,12 @@ theorem upd_dnf_negreqBW {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
       (.function false "Elixir.Module.Types.Descr" "-map_update_static_dnf/6-fun-1-" 1 #[]) (Term.list mis₁) =
       .ok (Term.list errs) := rE
   have mv : Erlang.erlang.«++/2» (Term.list val₁) .nil = .ok (Term.list val₁) := by
-    simpa using append_list val₁ []
+    simp
   unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
   cases keep
   · simp [splitT, hR, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember, Erlang.erlang.«not/1», mv,
       modeT, r₁', r₂', rE', minusKA, minusK0, mk0, Erlang.sets.«to_list/1»,
-      Erlang.maps.«keys/1», keysN, append_list, rR']
+      Erlang.maps.«keys/1», keysN, rR']
     have hks' : ∀ s ∈ ks, s ∉ setStrs N := fun s m h => setStrs_mem.mp h (hks s m)
     have lnKS' : ∀ L ∈ lines, ∀ s, LineNames L s → s ∈ setStrs N ∨ s ∈ ks := fun L mL s h =>
       (lnKS L mL s h).imp setStrs_mem.mpr id
@@ -961,7 +961,7 @@ theorem upd_dnf_negreqBW {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
         | nil => exact absurd rfl v0
         | cons _ _ => simp [Term.list]
       have lenK : Erlang.erlang.«length/1» (Term.list (Ks.map Term.atom)) = .ok (.integer (Ks.length : Int)) := by
-        simpa using length_list (Ks.map Term.atom)
+        simp
       have fullI : Ks.length = 12 ↔ FullK Ks := by
         rw [lenKs]
         exact ⟨fun h d md => (mKs d).mpr (h d md), fun h d md => (mKs d).mp (h d md)⟩
@@ -1138,7 +1138,7 @@ theorem upd_dnf_negreqBW {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
 
   · simp [splitT, hR, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember, Erlang.erlang.«not/1», m₃,
       modeT, r₁', r₂', rE', minusKA, minusK0, mk0, Erlang.sets.«to_list/1»,
-      Erlang.maps.«keys/1», keysN, append_list, rR']
+      Erlang.maps.«keys/1», keysN, rR']
     have hks' : ∀ s ∈ ks, s ∉ setStrs N := fun s m h => setStrs_mem.mp h (hks s m)
     have lnKS' : ∀ L ∈ lines, ∀ s, LineNames L s → s ∈ setStrs N ∨ s ∈ ks := fun L mL s h =>
       (lnKS L mL s h).imp setStrs_mem.mpr id

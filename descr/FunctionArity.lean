@@ -38,7 +38,7 @@ theorem fun_none_run (n : Nat) : ∃ k : Int, ∀ m, 1 ≤ m →
   have hl : Erlang.erlang.«is_list/1» (noneArgs n) = .ok (.atom "true") := by
     cases n <;> simp [noneArgs, Erlang.erlang.«is_list/1», Term.list, List.replicate]
   unfold Elixir.Module.Types.Descr.«fun/2» Elixir.Module.Types.Descr.«fun_descr/2»
-  simp [hl, length_list, run m hm, split_static (Or.inl rfl), Lynx.Except.orElse, isMember,
+  simp [hl, run m hm, split_static (Or.inl rfl), Lynx.Except.orElse, isMember,
     Elixir.Module.Types.Descr.«fun_new/3», leaf]
 
 /-- The top function of arity `n` without its arrow leaves the negated leaf. -/

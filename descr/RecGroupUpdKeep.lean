@@ -53,8 +53,6 @@ theorem updf_force_static_dnf {n : Nat} (hn : K + 4 ≤ n) (a : String) {v : Ter
       Erlang.erlang.«not/1», Erlang.lists.«foldl/3», Erlang.lists.«foldl_1/3», Erlang.erlang.«is_function/2»,
       Erlang.program.«Elixir.Module.Types.Descr:-map_update_named_keys/8-fun-0-/2».pure,
       Elixir.Module.Types.Descr.«-map_update_named_keys/8-fun-0-/9», rb, Elixir.Module.Types.Descr.«opt_union/2», rT]
-    rw [show (Term.nil) = Term.list [] from rfl, append_list]
-    simp
   have nk₂ : ∀ acc, Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (n + 4)) acc (Term.list lines) .nil
       (.tuple #[.tuple #[.atom "constant", .tuple #[v, .atom "false"]], .atom "force"])
       (.atom "false") (.atom "true") (.atom "true") (.atom "true") = .ok acc := fun acc => by
@@ -901,7 +899,7 @@ theorem updk_keep_fold {n : Nat} (hn : K + 4 ≤ n) (a : String) {v : Term} (hv 
           · exact Or.inr ⟨hk, L', mL', h⟩
           · exact Or.inl ⟨hk, h⟩
       · rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_named_key/5-fun-0-/2».pure]
-        simp [Elixir.Module.Types.Descr.«-map_update_named_key/5-fun-0-/4», rs, rp, USort.rev2])
+        simp [Elixir.Module.Types.Descr.«-map_update_named_key/5-fun-0-/4», rs, rp])
     (.tuple #[.nil, .tuple #[.map [], .atom "false"]])
     ⟨[], _, rfl, (let ⟨t, o, e, ht⟩ := (none_field (den := den) ob).1; ⟨t, o, e, inB ht⟩ : FieldValue (F 0) _),
       fun o => by simp [(none_field (den := den) ob).2 o], by simp [UpdQ],
@@ -1096,7 +1094,6 @@ theorem updk_keep_static_dnf {n : Nat} (hn : K + 4 ≤ n) (a : String) {v : Term
         Erlang.program.«Elixir.Module.Types.Descr:-map_update_named_keys/8-fun-0-/2».pure,
         Elixir.Module.Types.Descr.«-map_update_named_keys/8-fun-0-/9», rb', re, Elixir.Module.Types.Descr.«opt_union/2»,
         rT, Lynx.Term.isMember, boolAtom, Lynx.Except.andAlso, Lynx.Except.orElse]
-    all_goals rw [show (Term.nil) = Term.list [] from rfl, append_list]; simp
   have nk₂ : ∀ acc, Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (n + 4)) acc (Term.list lines) .nil
       (.tuple #[.tuple #[.atom "constant", .tuple #[v, .atom "false"]], modeT keep])
       (.atom "false") (.atom "true") (.atom "true") (.atom "true") = .ok acc := fun acc => by

@@ -3055,7 +3055,7 @@ theorem strategy_start (d : Dispatcher) (t₁ t₂ : String) (g₁ : t₁ = "ope
   rcases g₁ with rfl | rfl <;> rcases g₂ with rfl | rfl <;>
     by_cases e : l₁.length = l₂.length <;> by_cases e' : l₁.length ≤ l₂.length <;>
     by_cases e'' : l₂.length ≤ l₁.length <;>
-    simp [Erlang.erlang.«=:=/2», length_list, Erlang.erlang.«==/2», Erlang.erlang.«and/2»,
+    simp [Erlang.erlang.«=:=/2», Erlang.erlang.«==/2», Erlang.erlang.«and/2»,
       Erlang.erlang.«=</2», Erlang.erlang.«>=/2», le, ge, eqc, e, e', e'',
       Term.true, Term.false] <;> omega
 
@@ -5598,7 +5598,7 @@ theorem leaf_key_val (l : List Term) (h : Int) :
   have isList : Erlang.erlang.«is_list/1» (Term.list l) = .ok (.atom "true") := by
     cases l <;> simp [Erlang.erlang.«is_list/1», Term.true]
   unfold Elixir.Module.Types.Descr.«bdd_leaf_key/2»
-  simp [isList, length_list, Erlang.erlang.«bsl/2», Int.shiftLeft_eq]
+  simp [isList, Erlang.erlang.«bsl/2», Int.shiftLeft_eq]
 
 theorem tuple3_inj {a b c a' b' c' : Term} (h : Term.tuple #[a, b, c] = Term.tuple #[a', b', c']) :
     a = a' ∧ b = b' ∧ c = c' := by
@@ -5751,7 +5751,7 @@ theorem fuse_leaf_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (f
     rcases out with rfl | ⟨l, rfl, hl, ll, sl⟩
     · refine ⟨_, fun m hm => ?_, Or.inl rfl⟩
       unfold Elixir.Module.Types.Descr.«opt_tuple_fuse_leaf/2»
-      simp [Erlang.erlang.«=:=/2», length_list, Erlang.erlang.«==/2», len, Erlang.erlang.«and/2»,
+      simp [Erlang.erlang.«=:=/2», Erlang.erlang.«==/2», len, Erlang.erlang.«and/2»,
         Term.true]
       have run := run m hm
       simp only [Term.list] at run
@@ -5761,7 +5761,7 @@ theorem fuse_leaf_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (f
         cases l <;> simp [Term.list]
       refine ⟨_, fun m hm => ?_, Or.inr ⟨k, l, rfl, hl, by simpa using ll, key, fun v => by simpa using sl (t₂ == "closed") v⟩⟩
       unfold Elixir.Module.Types.Descr.«opt_tuple_fuse_leaf/2»
-      simp [Erlang.erlang.«=:=/2», length_list, Erlang.erlang.«==/2», len, Erlang.erlang.«and/2»,
+      simp [Erlang.erlang.«=:=/2», Erlang.erlang.«==/2», len, Erlang.erlang.«and/2»,
         Term.true]
       have run := run m hm
       simp only [Term.list] at run
@@ -5771,9 +5771,9 @@ theorem fuse_leaf_sem (ef : OptBase E V den K) (inc : ∀ {a}, Ein a → E a) (f
     by_cases tags : t₂ = t₁
     · subst tags
       have len : ¬(l₁.length : Int) = l₂.length := by simp at same; omega
-      simp [Erlang.erlang.«=:=/2», length_list, Erlang.erlang.«==/2», len, Erlang.erlang.«and/2»,
+      simp [Erlang.erlang.«=:=/2», Erlang.erlang.«==/2», len, Erlang.erlang.«and/2»,
         Term.true, Term.false]
-    · simp [Lynx.Except.guard, Erlang.erlang.«=:=/2», length_list, Erlang.erlang.«==/2», tags, Erlang.erlang.«and/2»,
+    · simp [Lynx.Except.guard, Erlang.erlang.«=:=/2», Erlang.erlang.«==/2», tags, Erlang.erlang.«and/2»,
         Lynx.Except.tryWith, Term.true, Term.false]
       by_cases len : (l₁.length : Int) = l₂.length <;> simp [len]
 

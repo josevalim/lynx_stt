@@ -1422,7 +1422,7 @@ theorem strategy_core_g {Xs : List (Term × Term)} {fd Fd : Term} (fdNil : Bool)
       · rintro ⟨h, -⟩
         exact bp_true.mpr h
   unfold Elixir.Module.Types.Descr.«fun_apply_with_strategy/4»
-  simp [anyU, boolAtom_false, length_list, hnb, rA, hfdNil, allE, h15]
+  simp [anyU, boolAtom_false, hnb, rA, hfdNil, allE, h15]
   have gT : getMapKeys [Term.atom "dynamic"] (Term.atom "term") = [] := by simp [getMapKeys]
   rcases gd.shape with hdt | ⟨Y, hY⟩
   all_goals first
@@ -1660,7 +1660,7 @@ theorem strategy_gsem_g {Xs : List (Term × Term)} (hXs : TDA Nd L N (j + 1) (.m
     · unfold Elixir.Module.Types.Descr.«fun_apply_with_strategy/4»
       simp only [pure_bind]
       simp only [anyU]
-      simp [boolAtom_false, length_list]
+      simp [boolAtom_false]
       generalize Elixir.Module.Types.Descr.«fun_normalize_both/3» (D (m + 1)) (.map Xs) fd (.integer args.length) = nb
         at n2 okNB ⊢
       cases nb with

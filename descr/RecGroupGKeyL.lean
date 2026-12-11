@@ -1311,7 +1311,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
     have := mR' (.atom s); simp at this; exact this
   obtain ⟨Ks, rKs, mKs, ndKs, subKs, lenKs⟩ := kinds_usort ds hds
   have appNil : ∀ a : List Term, Erlang.erlang.«++/2» (Term.list a) .nil = .ok (Term.list a) := fun a => by
-    simpa using append_list a []
+    simp
   have kdA' : List.foldl (fun acc y => List.eraseP (fun x => decide (compareExact (x.fuel y) x y = .eq)) acc)
       (ks.map Term.atom) (A.map Term.atom) = ks.map Term.atom := by
     have : ∀ B : List String, (∀ a ∈ B, a ∈ A) → List.foldl (fun acc y => List.eraseP
@@ -1343,7 +1343,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
     | nil => simp at hat
     | cons d ds => rw [Lynx.Term.compare_step]; simp [Lynx.Term.Compare.compareStep]
   have lenK : Erlang.erlang.«length/1» (Term.list (Ks.map Term.atom)) = .ok (.integer (Ks.length : Int)) := by
-    simpa using length_list (Ks.map Term.atom)
+    simp
   have aK : "atom" ∈ Ks := (mKs _).mpr hat
   have hks' : ∀ s ∈ ks, s ∉ setStrs N := fun s m h => setStrs_mem.mp h (hks s m)
   have lnKS' : ∀ L ∈ lines, ∀ s, LineNames L s → s ∈ setStrs N ∨ s ∈ ks := fun L mL s h =>
@@ -1390,7 +1390,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
     · obtain ⟨U, rR, MM, lU⟩ := hRb (n + 2) (by omega)
       unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
       simp [hR n hn, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember, kd0, kdA,
-        Erlang.erlang.«not/1», Erlang.sets.«to_list/1», Erlang.maps.«keys/1», keysN, appNil, append_list, rR', rKs]
+        Erlang.erlang.«not/1», Erlang.sets.«to_list/1», Erlang.maps.«keys/1», keysN, appNil, rR', rKs]
       simp [dsCmp, lenK]
       simp [hL', rR, Erlang.erlang.«element/2»]
       cases oR with
@@ -1448,7 +1448,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
         rw [filter_eq_single ndKs aK] at part
         unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
         simp [hR n hn, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember, kd0, kdA,
-          Erlang.erlang.«not/1», Erlang.sets.«to_list/1», Erlang.maps.«keys/1», keysN, appNil, append_list, rR', rKs]
+          Erlang.erlang.«not/1», Erlang.sets.«to_list/1», Erlang.maps.«keys/1», keysN, appNil, rR', rKs]
         simp [dsCmp, lenK]
         simp [hL', part, rres, wn', Erlang.erlang.«element/2»]
         generalize hoc : mapLookup R₁ (.atom "map") = oc at rbs rr
@@ -1529,7 +1529,7 @@ theorem negreq_static_dnfGK (bdd : Term) (lines : List Term)
         have wsCmp := wsCmp
         unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
         simp [hR n hn, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember, kd0, kdA,
-          Erlang.erlang.«not/1», Erlang.sets.«to_list/1», Erlang.maps.«keys/1», keysN, appNil, append_list, rR', rKs]
+          Erlang.erlang.«not/1», Erlang.sets.«to_list/1», Erlang.maps.«keys/1», keysN, appNil, rR', rKs]
         simp [dsCmp, lenK]
         simp [hL', part, rres, Erlang.erlang.«element/2»]
         simp [Ws] at wsCmp rW
@@ -1590,7 +1590,7 @@ theorem negreq_static_dnf_emptyGK (bdd : Term) (lines : List Term)
     have := mR' (.atom s); simp at this; exact this
   obtain ⟨Ks, rKs, mKs, ndKs, subKs, lenKs⟩ := kinds_usort ds hds
   have appNil : ∀ a : List Term, Erlang.erlang.«++/2» (Term.list a) .nil = .ok (Term.list a) := fun a => by
-    simpa using append_list a []
+    simp
   have kdA' : List.foldl (fun acc y => List.eraseP (fun x => decide (compareExact (x.fuel y) x y = .eq)) acc)
       (ks.map Term.atom) (A.map Term.atom) = ks.map Term.atom := by
     have : ∀ B : List String, (∀ a ∈ B, a ∈ A) → List.foldl (fun acc y => List.eraseP
@@ -1622,7 +1622,7 @@ theorem negreq_static_dnf_emptyGK (bdd : Term) (lines : List Term)
     | nil => simp at hat
     | cons d ds => rw [Lynx.Term.compare_step]; simp [Lynx.Term.Compare.compareStep]
   have lenK : Erlang.erlang.«length/1» (Term.list (Ks.map Term.atom)) = .ok (.integer (Ks.length : Int)) := by
-    simpa using length_list (Ks.map Term.atom)
+    simp
   have runs := fun n => named_keys_skip (n + 5) lines (ks.map Term.atom) (v := v)
   have box := fun n (hn : K + 4 ≤ n) Ds hD => box_run_empty ob mz obT mono sub fT fN ops inB (n := n + 2) (by omega)
     lines bdd hl hv nv ks AK Ds hD (by unfold negLvl at hM'; omega)
@@ -1661,7 +1661,7 @@ theorem negreq_static_dnf_emptyGK (bdd : Term) (lines : List Term)
     refine finish 0 none (Nat.zero_le _) none₀ (fun n hn Y bs r rbs rr hY₁ hY₂ => ?_)
     unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
     simp [hR n hn, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember, kd0, kdA,
-      Erlang.erlang.«not/1», Erlang.sets.«to_list/1», Erlang.maps.«keys/1», keysN, appNil, append_list, rR', rKs]
+      Erlang.erlang.«not/1», Erlang.sets.«to_list/1», Erlang.maps.«keys/1», keysN, appNil, rR', rKs]
     simp [dsCmp, lenK]
     simp [hL', box n hn Ks subKs, Erlang.erlang.«element/2»]
     simp only [Option.toList, List.append_nil] at rbs rr
@@ -1686,7 +1686,7 @@ theorem negreq_static_dnf_emptyGK (bdd : Term) (lines : List Term)
       simp only [List.map, Term.list] at rb
       unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
       simp [hR n hn, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember, kd0, kdA,
-        Erlang.erlang.«not/1», Erlang.sets.«to_list/1», Erlang.maps.«keys/1», keysN, appNil, append_list, rR', rKs]
+        Erlang.erlang.«not/1», Erlang.sets.«to_list/1», Erlang.maps.«keys/1», keysN, appNil, rR', rKs]
       simp [dsCmp, lenK]
       simp [hL', part, rb, wn', Erlang.erlang.«element/2»]
       simp only [Option.toList, List.append_nil] at rbs rr
@@ -1728,7 +1728,7 @@ theorem negreq_static_dnf_emptyGK (bdd : Term) (lines : List Term)
       have wsCmp := wsCmp
       unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
       simp [hR n hn, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember, kd0, kdA,
-        Erlang.erlang.«not/1», Erlang.sets.«to_list/1», Erlang.maps.«keys/1», keysN, appNil, append_list, rR', rKs]
+        Erlang.erlang.«not/1», Erlang.sets.«to_list/1», Erlang.maps.«keys/1», keysN, appNil, rR', rKs]
       simp [dsCmp, lenK]
       simp [hL', part, rb, Erlang.erlang.«element/2»]
       simp [Ws] at wsCmp rW

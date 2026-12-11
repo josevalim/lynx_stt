@@ -163,7 +163,7 @@ theorem tuple_cmp (ef : OptBase E V den K) (a₁ a₂ type : Term) (h₁ : TLit 
   by_cases d : Disj t₁ t₂ l₁.length l₂.length
   · refine ⟨.atom "disjoint", fun n _ => ?_, Or.inl ⟨rfl, fun ρ ⟨v, e⟩ => ?_⟩⟩
     · rw [Elixir.Module.Types.Descr.«opt_tuple_leaf_difference/3».eq_def]
-      simp [length_list, hv, disj.mpr d]
+      simp [hv, disj.mpr d]
     · subst e
       apply Bool.eq_false_iff.mpr
       intro h

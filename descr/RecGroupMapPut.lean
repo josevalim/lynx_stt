@@ -67,8 +67,6 @@ theorem put_static_dnfL (a : String) {v ov : Term} {P : MW V → Prop}
       Erlang.erlang.«not/1», Erlang.lists.«foldl/3», Erlang.lists.«foldl_1/3», Erlang.erlang.«is_function/2»,
       Erlang.program.«Elixir.Module.Types.Descr:-map_update_named_keys/8-fun-0-/2».pure,
       Elixir.Module.Types.Descr.«-map_update_named_keys/8-fun-0-/9», rb']
-    rw [show (Term.nil) = Term.list [] from rfl, append_list]
-    simp
   have nk₂ : ∀ acc, Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (n + 4)) acc (Term.list lines) .nil
       (.tuple #[.tuple #[.atom "constant", .tuple #[v, ov]], .atom "force"])
       (.atom "false") (.atom "true") (.atom "false") (.atom "true") = .ok acc := fun acc => by

@@ -403,20 +403,13 @@ theorem lk_spec {κ : Term → Term} {s z : Term} {A : List Term} (h : USort.lk 
     · simp [USort.lk_cons, e] at h; subst h; simp [e]
     · simp [USort.lk_cons, e] at h; have := ih h; exact ⟨by simp [this.1], this.2⟩
 
-theorem atom_kdu (s : String) : USort.KdU (.atom s) := by
-  intro a b e
-  have := (Term.compare_eq_atom _ _).mp (USort.c_eq_symm e)
-  cases this
-
 /-- `lists:usort/1` of atoms sorts them strictly, keeping the same atoms. -/
 theorem usort_atoms (ks : List Term) (ha : ∀ k ∈ ks, ∃ s, k = .atom s) :
     ∃ R, Erlang.lists.«usort/1» (Term.list ks) = .ok (Term.list R) ∧ SAK R ∧ ∀ k, k ∈ R ↔ k ∈ ks := by
-  obtain ⟨R, run, sr, er⟩ := USort.usort_spec ks (fun x hx => by obtain ⟨s, rfl⟩ := ha x hx; exact atom_kdu s)
-  refine ⟨R, run, sr, fun k => ⟨fun hk => USort.mem_of_eqv sr.ne er hk, fun hk => ?_⟩⟩
+  obtain ⟨R, run, sr, mem, cov⟩ := USort.usort_spec ks
+  refine ⟨R, run, sr, fun k => ⟨mem k, fun hk => ?_⟩⟩
   obtain ⟨s, rfl⟩ := ha k hk
-  obtain ⟨z, hz⟩ := USort.lk_some (κ := fun x => x) hk (Term.compare_self _)
-  have hz' : USort.lk (fun x => x) (.atom s) R = some z := (er _).trans hz
-  obtain ⟨mz, ez⟩ := lk_spec hz'
+  obtain ⟨z, mz, ez⟩ := cov _ hk
   have := (Term.compare_eq_atom _ _).mp ez
   subst this
   exact mz

@@ -1053,7 +1053,7 @@ theorem fun2_run (args : List Term) (hargs : ∀ e ∈ args, Static e) {ret : Te
   have hl : Erlang.erlang.«is_list/1» (Term.list args) = .ok (.atom "true") := by
     cases args <;> simp [Erlang.erlang.«is_list/1»]
   unfold Elixir.Module.Types.Descr.«fun/2» Elixir.Module.Types.Descr.«fun_descr/2»
-  simp [hl, length_list, run m hm, split_static hr, Lynx.Except.orElse, isMember,
+  simp [hl, run m hm, split_static hr, Lynx.Except.orElse, isMember,
     Elixir.Module.Types.Descr.«fun_new/3», leaf]
 
 theorem descrC_fn {Fn Fn' TF LF MF : Term → Prop} (h : ∀ x, Fn x → Fn' x) {X : List (Term × Term)}
@@ -1293,7 +1293,7 @@ theorem strategy_ok {X : List (Term × Term)} {args : List Term} {d : Dispatcher
       Elixir.Module.Types.Descr.«fun_apply_static/2» d (Term.list args) a = .ok r := by
   subst hdom
   unfold Elixir.Module.Types.Descr.«fun_apply_with_strategy/4» at run
-  simp [hany, length_list, hnb, hT, hall, getMapKeys_single, sT, sY] at run
+  simp [hany, hnb, hT, hall, getMapKeys_single, sT, sY] at run
   cases hs : Elixir.Module.Types.Descr.«subtype?/2» d (.map T) (.map Y) with
   | error e => simp [hs] at run
   | ok v =>
@@ -1315,7 +1315,7 @@ theorem strategy_needs {X : List (Term × Term)} {args : List Term} {d : Dispatc
       .ok (.tuple #[.atom "ok", r])) :
     ∃ dom a₁ a₂, nb = .tuple #[.atom "ok", dom, a₁, a₂] := by
   unfold Elixir.Module.Types.Descr.«fun_apply_with_strategy/4» at run
-  simp [hany, length_list, hnb] at run
+  simp [hany, hnb] at run
   split at run
   · exact ⟨_, _, _, rfl⟩
   · simp only [Except.ok.injEq] at run
@@ -1330,7 +1330,7 @@ theorem strategy_fail {X : List (Term × Term)} {args : List Term} {d : Dispatch
     Elixir.Module.Types.Descr.«fun_apply_with_strategy/4» d (.map X) (.atom "nil") (Term.list args) s =
       .ok nb := by
   unfold Elixir.Module.Types.Descr.«fun_apply_with_strategy/4»
-  simp [hany, length_list, hnb]
+  simp [hany, hnb]
   done
 
 /-- The static branch of `fun_apply_with_strategy/4` succeeds when the arguments are in the domain. -/
@@ -1349,7 +1349,7 @@ theorem strategy_run {X : List (Term × Term)} {args : List Term} {d : Dispatche
     Elixir.Module.Types.Descr.«fun_apply_with_strategy/4» d (.map X) (.atom "nil") (Term.list args) s =
       .ok (.tuple #[.atom "ok", r]) := by
   unfold Elixir.Module.Types.Descr.«fun_apply_with_strategy/4»
-  simp [hany, length_list, hnb, hT, hall, getMapKeys_single, sT, sY, sub]
+  simp [hany, hnb, hT, hall, getMapKeys_single, sT, sY, sub]
   unfold Elixir.Module.Types.Descr.«fun_apply_result/5»
   simp [app, Erlang.erlang.«/=/2», Lynx.Except.andAlso]
 

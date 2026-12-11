@@ -14,11 +14,8 @@ theorem split3_list : ∀ (l acc : List Term) (i : Nat), i ≤ l.length →
     Erlang.lists.«split/3» (.integer i) (Term.list l) (Term.list acc) =
       .ok (.tuple #[Term.list (acc.reverse ++ l.take i), Term.list (l.drop i)])
   | l, acc, 0, _ => by
-    have := reverse_list acc []
     rw [Erlang.lists.«split/3».eq_def]
-    simp only [List.append_nil] at this
-    simp [Term.list] at this
-    simp [this]
+    simp
   | [], _, _ + 1, h => by simp at h
   | x :: l, acc, j + 1, h => by
     have ih := split3_list l (x :: acc) j (by simp at h; omega)
@@ -88,14 +85,14 @@ theorem insert_leaf_run {tag : String} (g : tag = "open" ∨ tag = "closed") (l 
       have sp := split_list (l ++ List.replicate (i - l.length) (.atom "term")) i (by simp; omega)
       have e : fillT "open" l i = l ++ List.replicate (i - l.length) (.atom "term") := by simp [fillT, short]
       rw [insL, e] at run
-      simp [Elixir.Module.Types.Descr.«tuple_insert_leaf/4», Lynx.Except.andAlso, length_list, Erlang.erlang.«</2»,
+      simp [Elixir.Module.Types.Descr.«tuple_insert_leaf/4», Lynx.Except.andAlso, Erlang.erlang.«</2»,
         Int.compare_eq_lt, short, fill, sp, ← list_cons, Erlang.erlang.«==/2», insL, e]
       rw [append_list, Lynx.Except.ok_bind, run]
     · have sp := split_list l i (by omega)
       have e : fillT "open" l i = l := by simp [fillT, short]
       rw [insL, e] at run
       have nlt : ¬(l.length : Int) < i := by omega
-      simp [Elixir.Module.Types.Descr.«tuple_insert_leaf/4», Lynx.Except.andAlso, length_list, Erlang.erlang.«</2»,
+      simp [Elixir.Module.Types.Descr.«tuple_insert_leaf/4», Lynx.Except.andAlso, Erlang.erlang.«</2»,
         Int.compare_eq_lt, nlt, sp, ← list_cons, Erlang.erlang.«==/2», insL, e]
       rw [append_list, Lynx.Except.ok_bind, run]
   · have e : fillT "closed" l i = l := by simp [fillT]
@@ -103,7 +100,7 @@ theorem insert_leaf_run {tag : String} (g : tag = "open" ∨ tag = "closed") (l 
     · left
       refine ⟨rfl, short, ?_⟩
       have lt : (l.length : Int) < i := by omega
-      simp [Elixir.Module.Types.Descr.«tuple_insert_leaf/4», length_list,
+      simp [Elixir.Module.Types.Descr.«tuple_insert_leaf/4»,
         Erlang.erlang.«</2», Int.compare_eq_lt, lt, pure, Except.pure]
     · right
       have sp := split_list l i (by omega)
@@ -111,7 +108,7 @@ theorem insert_leaf_run {tag : String} (g : tag = "open" ∨ tag = "closed") (l 
       refine ⟨Or.inr (by omega), k, ?_, key⟩
       have nlt : ¬(l.length : Int) < i := by omega
       simp [Elixir.Module.Types.Descr.«tuple_insert_leaf/4», Lynx.Except.andAlso, sp, ← list_cons,
-        Erlang.erlang.«==/2», insL, e, length_list, Erlang.erlang.«</2»,
+        Erlang.erlang.«==/2», insL, e, Erlang.erlang.«</2»,
         Int.compare_eq_lt, nlt]
       rw [append_list, Lynx.Except.ok_bind, run]
 

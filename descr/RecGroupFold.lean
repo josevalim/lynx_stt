@@ -1067,7 +1067,7 @@ theorem pos_sizeO (ef : OptBase E V den K) (n : Nat) {ok : Term → Prop} {r : T
     · refine ⟨decide (n ≤ l.length), ?_, fun h v hv _ => ?_⟩
       · rw [e]
         unfold Elixir.Module.Types.Descr.«tuple_bdd_positive_size_at_least?/3»
-        by_cases h : n ≤ l.length <;> simp [length_list, boolAtom, h]
+        by_cases h : n ≤ l.length <;> simp [boolAtom, h]
       · simp only [decide_eq_true_eq] at h
         rw [eval_leaf, e] at hv
         have := (lit_sem (valT_lit ef.semR.toElemSemOps ⟨k', tag, l, rfl, gt, el⟩ hv)).length_le
@@ -1087,7 +1087,7 @@ theorem pos_sizeO (ef : OptBase E V den K) (n : Nat) {ok : Term → Prop} {r : T
         have rc' := rc
         by_cases hn : n ≤ l.length <;> simp only [hn, decide_true, decide_false, boolAtom_true, boolAtom_false] at rc' <;>
           cases bu <;> cases bc <;> cases bd <;>
-          simp [length_list, ru, rc', rd, Lynx.Except.andAlso, boolAtom, hn]
+          simp [ru, rc', rd, Lynx.Except.andAlso, boolAtom, hn]
       · simp only [Bool.and_eq_true] at hb
         rw [eval_node] at hv
         simp only [Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at hv

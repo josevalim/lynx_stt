@@ -126,10 +126,10 @@ theorem named_keepUG {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v) (vne : �
         cases e
         · cases o <;> cases req <;> cases f <;>
             simp [re, Lynx.Term.isMember, Elixir.Module.Types.Descr.«opt_union/2», ru, boolAtom, Lynx.Except.andAlso,
-              Lynx.Except.orElse, Erlang.erlang.«not/1», append_list] at r₁ ⊢ <;> exact r₁
+              Lynx.Except.orElse, Erlang.erlang.«not/1»] at r₁ ⊢ <;> exact r₁
         · obtain rfl := eo rfl
           cases req <;> cases f <;>
-            simp [re, Lynx.Term.isMember, boolAtom, append_list] at r₁ ⊢ <;> exact r₁
+            simp [re, Lynx.Term.isMember, boolAtom] at r₁ ⊢ <;> exact r₁
       · rw [sT']
         simp only [List.mem_cons]
         have hx : den (if e then T else u) x ↔ den T x ∨ ∃ L ∈ lines, LongM den L a (some x) := by
@@ -220,9 +220,9 @@ theorem dnf_keep_oldUG {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
       simp [Erlang.erlang.«--/2», e0, Term.properList?, Term.list]
     · simp [Erlang.erlang.«--/2», Term.properList?, Term.list]
   have m₂ : Erlang.erlang.«++/2» (Term.list (R.map Term.atom)) .nil = .ok (Term.list (R.map Term.atom)) := by
-    simpa using append_list (R.map Term.atom) []
+    simp
   have m₃ : Erlang.erlang.«++/2» (Term.list (Ds.map Term.atom)) .nil = .ok (Term.list (Ds.map Term.atom)) := by
-    simpa using append_list (Ds.map Term.atom) []
+    simp
   obtain ⟨c, hc⟩ := any_named_ok ob mz obT mono inB sub (fun S i hi => (ops S i hi).toU) (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) (n := n) (by omega) lines hl (by omega) (rk ++ R)
   have hcb : (D (n + 5)).pure (.function false "Elixir.Module.Types.Descr" "-map_update_static_dnf/6-fun-0-" 0
       #[Term.list lines, Term.list (R.map Term.atom), Term.list (rk.map Term.atom)]) #[] = .ok (boolAtom c) := by
@@ -247,7 +247,7 @@ theorem dnf_keep_oldUG {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v)
       (.function false "Elixir.Module.Types.Descr" "-map_update_static_dnf/6-fun-1-" 1 #[]) (Term.list mis₁) =
       .ok (Term.list errs) := rE
   have mv : Erlang.erlang.«++/2» (Term.list val₁) .nil = .ok (Term.list val₁) := by
-    simpa using append_list val₁ []
+    simp
   let lk : String → Bool := fun a => decide (Lacking den lines a)
   have hlk : ∀ a, lk a = Bool.true ↔ Lacking den lines a := fun a => by simp [lk]
   have sem : ∀ T' T'' : Term, (∀ x, den T' x ↔ den T₁ x ∨ ∃ a ∈ rk, ∃ L ∈ lines, LongM den L a (some x)) →

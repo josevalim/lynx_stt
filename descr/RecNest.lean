@@ -156,7 +156,7 @@ theorem fun_run (args : List Term) (hargs : ∀ a ∈ args, GStatic a) (ret : Te
   have hl : Erlang.erlang.«is_list/1» (Term.list args) = .ok (.atom "true") := by
     cases args <;> simp [Erlang.erlang.«is_list/1»]
   unfold Elixir.Module.Types.Descr.«fun/2» Elixir.Module.Types.Descr.«fun_descr/2»
-  simp [hl, length_list, run m hm, split_gstatic hret, Lynx.Except.orElse, isMember,
+  simp [hl, run m hm, split_gstatic hret, Lynx.Except.orElse, isMember,
     Elixir.Module.Types.Descr.«fun_new/3», leaf]
 
 /-! The syntax of equations. -/

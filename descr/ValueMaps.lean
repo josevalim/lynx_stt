@@ -1518,7 +1518,7 @@ theorem check_val (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSemS E K 
       refine ⟨(nl.length == 12) && b, ?_, ?_⟩
       · have ne := fieldsTerm_ne_atom nl
         have len : Erlang.erlang.«length/1» (fieldsTerm nl) = .ok (.integer nl.length) := by
-          simpa [fieldsTerm] using length_list (nl.map fun e => .tuple #[e.1, e.2])
+          simp [fieldsTerm]
         have all : Erlang.lists.«all/2» (D m) _ (fieldsTerm nl) = _ := run
         generalize fieldsTerm nl = T at ne len all
         rw [Elixir.Module.Types.Descr.«map_check_domain_keys?/3».eq_def]
@@ -1702,7 +1702,7 @@ theorem check_sound (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSoundS 
       refine ⟨(nl.length == 12) && b, ?_, ?_⟩
       · have ne := fieldsTerm_ne_atom nl
         have len : Erlang.erlang.«length/1» (fieldsTerm nl) = .ok (.integer nl.length) := by
-          simpa [fieldsTerm] using length_list (nl.map fun e => .tuple #[e.1, e.2])
+          simp [fieldsTerm]
         have all : Erlang.lists.«all/2» (D m) _ (fieldsTerm nl) = _ := run
         generalize fieldsTerm nl = T at ne len all
         rw [Elixir.Module.Types.Descr.«map_check_domain_keys?/3».eq_def]

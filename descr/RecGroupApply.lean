@@ -420,7 +420,7 @@ theorem ga_apply_ok {X : List (Term × Term)} (hX : TDA Nd L N (j + 1) (.map X))
           (.integer args.length) with
       | error e =>
         unfold Elixir.Module.Types.Descr.«fun_apply_with_strategy/4» at strat
-        simp [anyF m' (by omega), length_list, hnb] at strat
+        simp [anyF m' (by omega), hnb] at strat
       | ok nb =>
         have n4 := normalize_both_neg hF hnb
         rw [Elixir.Module.Types.Descr.«fun_normalize_both/3».eq_def] at hnb

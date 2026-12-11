@@ -1395,7 +1395,7 @@ theorem dnf_rt_exPU (m : Nat) (bdd dnf Rk Ok neg : Term) (Dr Do : List Term) (v 
     cases (Dr ++ Do).isEmpty <;> simp
   unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6» at h₁ ⊢
   simp [Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Erlang.erlang.«not/1», Lynx.Term.isMember,
-    Lynx.Except.andAlso, append_list] at h₁ ⊢
+    Lynx.Except.andAlso] at h₁ ⊢
   simp only [bind, Except.bind] at h₁ ⊢
   -- The prefix shared by both runs.
   split at h₁ <;> (try (cases h₁; done))

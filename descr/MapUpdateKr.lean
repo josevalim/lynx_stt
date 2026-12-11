@@ -804,7 +804,7 @@ theorem del_fold_lines {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool)
           · exact Or.inr (Or.inr ⟨hk, L', mL', h⟩)
           · exact Or.inl (Or.inr ⟨hk, h⟩)
       · rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_named_key/5-fun-0-/2».pure]
-        simp [Elixir.Module.Types.Descr.«-map_update_named_key/5-fun-0-/4», rs, rp, USort.rev2])
+        simp [Elixir.Module.Types.Descr.«-map_update_named_key/5-fun-0-/4», rs, rp])
     (.tuple #[.nil, .tuple #[.map [], .atom "false"]])
     ⟨[], _, rfl, (let ⟨t, o, e, ht⟩ := (none_field (den := den) ob).1; ⟨t, o, e, inB ht⟩ : FieldValue (F 0) _),
       fun o => by simp [(none_field (den := den) ob).2 o], by simp [UpdQ],
@@ -1072,7 +1072,7 @@ theorem named_del {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode md)
         rw [rb']
         rcases hmd with rfl | rfl | rfl <;> cases e <;> cases o <;> cases req <;> cases f <;> cases st <;>
           simp [re, Lynx.Term.isMember, Elixir.Module.Types.Descr.«opt_union/2», ru, boolAtom, Lynx.Except.andAlso,
-            Lynx.Except.orElse, Erlang.erlang.«not/1», append_list] <;>
+            Lynx.Except.orElse, Erlang.erlang.«not/1»] <;>
           first
           | exact ⟨_, _, _, ⟨rfl, rfl, rfl, rfl⟩, hu⟩
           | exact ⟨_, _, _, ⟨rfl, rfl, rfl, rfl⟩, hT1⟩
@@ -1276,9 +1276,9 @@ theorem upd_dnf_nil_del {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode m
   classical
   have hmd₀ := hmd
   have m₂ : Erlang.erlang.«++/2» (Term.list (A.map Term.atom)) .nil = .ok (Term.list (A.map Term.atom)) := by
-    simpa using append_list (A.map Term.atom) []
+    simp
   have m₃ : Erlang.erlang.«++/2» (Term.list (Ds.map Term.atom)) .nil = .ok (Term.list (Ds.map Term.atom)) := by
-    simpa using append_list (Ds.map Term.atom) []
+    simp
   have e00 : ∀ L : List Term, List.foldl (fun acc y => List.eraseP (fun x => decide (compareExact (x.fuel y) x y = .eq)) acc)
       ([] : List Term) L = [] := fun L => by induction L <;> simp_all
   have mm : Erlang.erlang.«--/2» .nil (Term.list (A.map Term.atom)) = .ok .nil := by
@@ -1306,7 +1306,7 @@ theorem upd_dnf_nil_del {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode m
       (.function false "Elixir.Module.Types.Descr" "-map_update_static_dnf/6-fun-1-" 1 #[]) (Term.list mis₁) =
       .ok (Term.list errs) := rE
   have mv : Erlang.erlang.«++/2» (Term.list val₁) .nil = .ok (Term.list val₁) := by
-    simpa using append_list val₁ []
+    simp
   have a0 : Erlang.erlang.«++/2» (Term.list ([] : List Term)) .nil = .ok .nil := by
     simp [Erlang.erlang.«++/2»]
   have hl' : ∀ L ∈ lines, MLine B L := fun L mL => (hl L mL).1
@@ -1589,9 +1589,9 @@ theorem upd_dnf_neg_del {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode m
   have hAK : ∀ s, s ∈ AK ↔ s ∈ ks ∨ s ∈ setStrs N := fun s => by
     have := mR' (.atom s); simp at this; exact this
   have m₃ : Erlang.erlang.«++/2» (Term.list (Ds.map Term.atom)) .nil = .ok (Term.list (Ds.map Term.atom)) := by
-    simpa using append_list (Ds.map Term.atom) []
+    simp
   have mk0 : Erlang.erlang.«++/2» (Term.list (ks.map Term.atom)) .nil = .ok (Term.list (ks.map Term.atom)) := by
-    simpa using append_list (ks.map Term.atom) []
+    simp
   have e00 : ∀ L : List Term, List.foldl (fun acc y => List.eraseP (fun x => decide (compareExact (x.fuel y) x y = .eq)) acc)
       ([] : List Term) L = [] := fun L => by induction L <;> simp_all
   have a0 : Erlang.erlang.«++/2» (Term.list ([] : List Term)) .nil = .ok .nil := by
@@ -1619,12 +1619,12 @@ theorem upd_dnf_neg_del {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode m
       (.function false "Elixir.Module.Types.Descr" "-map_update_static_dnf/6-fun-1-" 1 #[]) (Term.list mis₁) =
       .ok (Term.list errs) := rE
   have mv : Erlang.erlang.«++/2» (Term.list val₁) .nil = .ok (Term.list val₁) := by
-    simpa using append_list val₁ []
+    simp
   unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
   rcases hmd with rfl | rfl | rfl
   · simp [splitT, hR, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember, Erlang.erlang.«not/1», m₃,
       r₁', r₂', rE', Erlang.erlang.«--/2», Term.properList?, mk0, Erlang.sets.«to_list/1»,
-      Erlang.maps.«keys/1», keysN, append_list, rR', Lynx.Except.andAlso]
+      Erlang.maps.«keys/1», keysN, rR', Lynx.Except.andAlso]
     have hks' : ∀ s ∈ ks, s ∉ setStrs N := fun s m h => setStrs_mem.mp h (hks s m)
     have lnKS' : ∀ L ∈ lines, ∀ s, LineNames L s → s ∈ setStrs N ∨ s ∈ ks := fun L mL s h =>
       (lnKS L mL s h).imp setStrs_mem.mpr id
@@ -1642,7 +1642,7 @@ theorem upd_dnf_neg_del {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode m
     have o2 : Lynx.Except.orElse (Except.ok (boolAtom f₁)) (Except.ok (.atom "false")) Bool.true = .ok (boolAtom f₁) := by
       cases f₁ <;> rfl
     have lenK : Erlang.erlang.«length/1» (Term.list (Ks.map Term.atom)) = .ok (.integer (Ks.length : Int)) := by
-      simpa using length_list (Ks.map Term.atom)
+      simp
     have fullI : Ks.length = 12 ↔ FullK Ks := by
       rw [lenKs]
       exact ⟨fun h d md => (mKs d).mpr (h d md), fun h d md => (mKs d).mp (h d md)⟩
@@ -1821,7 +1821,7 @@ theorem upd_dnf_neg_del {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode m
             simp [Term.list] at rN1; simp [rN1, rN2, rr]
   · simp [splitT, hR, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember, Erlang.erlang.«not/1», m₃,
       r₁', r₂', rE', Erlang.erlang.«--/2», Term.properList?, mk0, Erlang.sets.«to_list/1»,
-      Erlang.maps.«keys/1», keysN, append_list, rR']
+      Erlang.maps.«keys/1», keysN, rR']
     have hks' : ∀ s ∈ ks, s ∉ setStrs N := fun s m h => setStrs_mem.mp h (hks s m)
     have lnKS' : ∀ L ∈ lines, ∀ s, LineNames L s → s ∈ setStrs N ∨ s ∈ ks := fun L mL s h =>
       (lnKS L mL s h).imp setStrs_mem.mpr id
@@ -1963,7 +1963,7 @@ theorem upd_dnf_neg_del {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode m
             simp [Term.list] at rN1 <;> simp [rN1, rN2, rr]
   · simp [splitT, hR, Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember, Erlang.erlang.«not/1», mv,
       r₁', r₂', rE', Erlang.erlang.«--/2», Term.properList?, mk0, Erlang.sets.«to_list/1»,
-      Erlang.maps.«keys/1», keysN, append_list, rR']
+      Erlang.maps.«keys/1», keysN, rR']
     have hks' : ∀ s ∈ ks, s ∉ setStrs N := fun s m h => setStrs_mem.mp h (hks s m)
     have lnKS' : ∀ L ∈ lines, ∀ s, LineNames L s → s ∈ setStrs N ∨ s ∈ ks := fun L mL s h =>
       (lnKS L mL s h).imp setStrs_mem.mpr id
@@ -2039,7 +2039,7 @@ theorem upd_dnf_neg_del {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode m
         | nil => exact absurd rfl v0
         | cons _ _ => simp [Term.list]
       have lenK : Erlang.erlang.«length/1» (Term.list (Ks.map Term.atom)) = .ok (.integer (Ks.length : Int)) := by
-        simpa using length_list (Ks.map Term.atom)
+        simp
       have fullI : Ks.length = 12 ↔ FullK Ks := by
         rw [lenKs]
         exact ⟨fun h d md => (mKs d).mpr (h d md), fun h d md => (mKs d).mp (h d md)⟩
@@ -3084,9 +3084,9 @@ theorem dnf_flag {n : Nat} (hn : K + 4 ≤ n) (fld : Term) {md : String} (hmd : 
       simp [Erlang.erlang.«--/2», e0, Term.properList?, Term.list]
     · simp [Erlang.erlang.«--/2», Term.properList?, Term.list]
   have m₂ : Erlang.erlang.«++/2» (Term.list (R.map Term.atom)) .nil = .ok (Term.list (R.map Term.atom)) := by
-    simpa using append_list (R.map Term.atom) []
+    simp
   have m₃ : Erlang.erlang.«++/2» (Term.list (Ds.map Term.atom)) .nil = .ok (Term.list (Ds.map Term.atom)) := by
-    simpa using append_list (Ds.map Term.atom) []
+    simp
   obtain ⟨c, hc', sc⟩ := any_named_sem ob mz obT mono inB sub ops resp (n := n) (by omega) lines hl (by omega) (rk ++ R)
   have hcb : (D (n + 5)).pure (.function false "Elixir.Module.Types.Descr" "-map_update_static_dnf/6-fun-0-" 0
       #[Term.list lines, Term.list (R.map Term.atom), Term.list (rk.map Term.atom)]) #[] = .ok (boolAtom c) := by
@@ -3112,7 +3112,7 @@ theorem dnf_flag {n : Nat} (hn : K + 4 ≤ n) (fld : Term) {md : String} (hmd : 
       .ok (.tuple #[.atom "false", .nil, .nil, T₁]) := by
     simp [Elixir.Module.Types.Descr.«map_update_get_domains/5», Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2»]
   have mv : Erlang.erlang.«++/2» (Term.list val₁) .nil = .ok (Term.list val₁) := by
-    simpa using append_list val₁ []
+    simp
   -- The found flag of the named keys, from the domains.
   have fSem : ∀ f₀ f₂ f₃ : Bool, (f₀ = Bool.true ↔ f₁ = Bool.true) →
       (f₂ = Bool.true ↔ f₀ = Bool.true ∨ (md = "force" ∧ rk ≠ []) ∨
@@ -4196,7 +4196,7 @@ theorem app_nil_l (l : List Term) : Erlang.erlang.«++/2» .nil (Term.list l) = 
 theorem app_nil0 : Erlang.erlang.«++/2» .nil .nil = .ok .nil := append_list [] []
 
 theorem app_nil_r (l : List Term) : Erlang.erlang.«++/2» (Term.list l) .nil = .ok (Term.list l) := by
-  simpa using append_list l []
+  simp
 
 theorem dnf_opt_relB_force (m : Nat) (bdd dnf : Term) (Rs Os Dr Do : List Term) (c : Term) (st₁ st₂ : Term) {r₁ r₂ : Term}
     (h₁ : Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (m + 2)) bdd dnf
@@ -4210,14 +4210,14 @@ theorem dnf_opt_relB_force (m : Nat) (bdd dnf : Term) (Rs Os Dr Do : List Term) 
         "-map_update_static_dnf/6-fun-0-" 0 #[dnf, .nil, Term.list (Rs ++ Os)]) #[] := by
     rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_static_dnf/6-fun-0-/0».pure,
       Erlang.program.«Elixir.Module.Types.Descr:-map_update_static_dnf/6-fun-0-/0».pure]
-    simp [Elixir.Module.Types.Descr.«-map_update_static_dnf/6-fun-0-/3», append_list, app_nil_r]
+    simp [Elixir.Module.Types.Descr.«-map_update_static_dnf/6-fun-0-/3»]
   have gnil : ∀ a cb, Elixir.Module.Types.Descr.«map_update_get_domains/5» (D (m + 2)) dnf .nil a (.atom "true") cb =
       .ok (.tuple #[.atom "false", .nil, .nil, a]) := fun a cb => by
     simp [Elixir.Module.Types.Descr.«map_update_get_domains/5», Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2»]
   unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6» at h₁ h₂
   simp only [splitT, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2»] at h₁ h₂
   simp [Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Erlang.erlang.«not/1», Lynx.Term.isMember,
-    Lynx.Except.andAlso, minus_nil, minus_nil0, app_nil0, app_nil_l, app_nil_r, append_list, gnil] at h₁ h₂
+    Lynx.Except.andAlso, minus_nil, minus_nil0, app_nil0, app_nil_l, gnil] at h₁ h₂
   -- The first run looks up the required domains and then the optional ones.
   obtain ⟨G, hG⟩ : ∃ G, Elixir.Module.Types.Descr.«map_update_get_domains/5» (D (m + 2)) dnf (Term.list Dr)
       (.map []) (.atom "true") (.function false "Elixir.Module.Types.Descr" "-map_update_static_dnf/6-fun-0-" 0
@@ -4320,14 +4320,14 @@ theorem dnf_opt_relB_keep (m : Nat) (bdd dnf : Term) (Rs Os Dr Do : List Term) (
         "-map_update_static_dnf/6-fun-0-" 0 #[dnf, .nil, Term.list (Rs ++ Os)]) #[] := by
     rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_static_dnf/6-fun-0-/0».pure,
       Erlang.program.«Elixir.Module.Types.Descr:-map_update_static_dnf/6-fun-0-/0».pure]
-    simp [Elixir.Module.Types.Descr.«-map_update_static_dnf/6-fun-0-/3», append_list, app_nil_r]
+    simp [Elixir.Module.Types.Descr.«-map_update_static_dnf/6-fun-0-/3»]
   have gnil : ∀ a cb, Elixir.Module.Types.Descr.«map_update_get_domains/5» (D (m + 2)) dnf .nil a (.atom "true") cb =
       .ok (.tuple #[.atom "false", .nil, .nil, a]) := fun a cb => by
     simp [Elixir.Module.Types.Descr.«map_update_get_domains/5», Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2»]
   unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6» at h₁ h₂
   simp only [splitT, Elixir.Module.Types.Descr.«map_keys_from_negated_set/2»] at h₁ h₂
   simp [Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember,
-    Lynx.Except.andAlso, minus_nil, minus_nil0, app_nil0, app_nil_l, app_nil_r, append_list, gnil] at h₁ h₂
+    Lynx.Except.andAlso, minus_nil, minus_nil0, app_nil0, app_nil_l, gnil] at h₁ h₂
   -- The first run looks up the required domains and then the optional ones.
   obtain ⟨G, hG⟩ : ∃ G, Elixir.Module.Types.Descr.«map_update_get_domains/5» (D (m + 2)) dnf (Term.list Dr)
       (.map []) (.atom "true") (.function false "Elixir.Module.Types.Descr" "-map_update_static_dnf/6-fun-0-" 0
@@ -4430,7 +4430,7 @@ theorem dnf_opt_relB_reject (m : Nat) (bdd dnf : Term) (Rs Os Dr Do : List Term)
         "-map_update_static_dnf/6-fun-0-" 0 #[dnf, .nil, Term.list (Rs ++ Os)]) #[] := by
     rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_static_dnf/6-fun-0-/0».pure,
       Erlang.program.«Elixir.Module.Types.Descr:-map_update_static_dnf/6-fun-0-/0».pure]
-    simp [Elixir.Module.Types.Descr.«-map_update_static_dnf/6-fun-0-/3», append_list, app_nil_r]
+    simp [Elixir.Module.Types.Descr.«-map_update_static_dnf/6-fun-0-/3»]
   have gnil : ∀ a cb, Elixir.Module.Types.Descr.«map_update_get_domains/5» (D (m + 2)) dnf .nil a (.atom "true") cb =
       .ok (.tuple #[.atom "false", .nil, .nil, a]) := fun a cb => by
     simp [Elixir.Module.Types.Descr.«map_update_get_domains/5», Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2»]
@@ -4557,7 +4557,7 @@ theorem dnf_neg_relB_keep (m : Nat) (bdd dnf : Term) (Rq : Term) (N : List (Term
     simp [Elixir.Module.Types.Descr.«map_update_get_domains/5», Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2»]
   unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6» at h₁ h₂
   simp [Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Lynx.Term.isMember,
-    Lynx.Except.andAlso, app_nil_r, append_list, gnil] at h₁ h₂
+    Lynx.Except.andAlso, gnil] at h₁ h₂
   simp only [bind, Except.bind] at h₁ h₂
   repeat' (split at h₁ <;> (try (cases h₁; done)) <;> (revert h₁; simp only [*] at h₂; intro h₁))
   rename_i xo opt2 hopt
@@ -4652,7 +4652,7 @@ theorem dnf_neg_relB_force (m : Nat) (bdd dnf : Term) (Rq : Term) (N : List (Ter
     simp [Elixir.Module.Types.Descr.«map_update_get_domains/5», Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2»]
   unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6» at h₁ h₂
   simp [Erlang.erlang.«==/2», Erlang.erlang.«/=/2», Erlang.erlang.«not/1», Lynx.Term.isMember,
-    Lynx.Except.andAlso, app_nil_r, append_list, gnil] at h₁ h₂
+    Lynx.Except.andAlso, gnil] at h₁ h₂
   simp only [bind, Except.bind] at h₁ h₂
   repeat' (split at h₁ <;> (try (cases h₁; done)) <;> (revert h₁; simp only [*] at h₂; intro h₁))
   rename_i xo opt2 hopt

@@ -1331,7 +1331,7 @@ theorem line_cons (d : Dispatcher) (tag : String) (l : List Term) (k : Int) (nta
   · rename_i heq _
     simp at heq
     obtain ⟨⟨rfl, rfl, rfl⟩, rfl⟩ := heq
-    simp [length_list, Erlang.erlang.«==/2», Erlang.erlang.«</2», Erlang.erlang.«>/2», Lynx.Except.orElse,
+    simp [Erlang.erlang.«==/2», Erlang.erlang.«</2», Erlang.erlang.«>/2», Lynx.Except.orElse,
       Lynx.Except.andAlso]
     by_cases tc : tag = "closed" <;> by_cases nc : ntag = "closed" <;>
       rcases Nat.lt_trichotomy l.length nl.length with h | h | h <;>
@@ -1487,14 +1487,14 @@ theorem dup_nat (x : Term) (n : Nat) :
 theorem append_list (a b : List Term) : Erlang.erlang.«++/2» (Term.list a) (Term.list b) = .ok (Term.list (a ++ b)) := by
   induction a with
   | nil => simp [Erlang.erlang.«++/2»]
-  | cons h t ih => simp [Term.list, Erlang.erlang.«++/2»] at ih ⊢; simp [ih]
+  | cons h t ih => simp [Term.list, Erlang.erlang.«++/2»] at ih ⊢
 
 theorem fill_list (l : List Term) (k : Nat) (h : l.length ≤ k) :
     Elixir.Module.Types.Descr.«tuple_fill/2» (Term.list l) (.integer k) =
       .ok (Term.list (l ++ List.replicate (k - l.length) (Term.atom "term"))) := by
   have pad : ((k : Int) - (l.length : Int)) = ((k - l.length : Nat) : Int) := by omega
   have nonneg : ¬((k - l.length : Nat) : Int) < 0 := by omega
-  simp [Elixir.Module.Types.Descr.«tuple_fill/2», length_list, pad, nonneg, dup_nat, append_list]
+  simp [Elixir.Module.Types.Descr.«tuple_fill/2», pad, nonneg, dup_nat]
 
 /-- `tuple_empty_sizes?/5` checks the closed tuples of each size from `i` below `m`. -/
 theorem sizes_all (d : Dispatcher) (l : List Term) (m : Nat) (rest S : Term)
@@ -2672,8 +2672,7 @@ theorem fieldsTerm_cons (x : Term × Term) (l : List (Term × Term)) :
 
 theorem reverse_fields (acc t : List (Term × Term)) :
     Erlang.lists.«reverse/2» (fieldsTerm acc) (fieldsTerm t) = .ok (fieldsTerm (acc.reverse ++ t)) := by
-  have := reverse_list (acc.map fun e => .tuple #[e.1, e.2]) (t.map fun e => .tuple #[e.1, e.2])
-  simpa [fieldsTerm, List.map_reverse] using this
+  simp [fieldsTerm, List.map_reverse]
 
 theorem fields_append {a b : List (Term × Term)} (ha : ∀ e ∈ a, FieldValue E e.2)
     (hb : ∀ e ∈ b, FieldValue E e.2) : ∀ e ∈ a.reverse ++ b, FieldValue E e.2 := by

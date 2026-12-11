@@ -50,6 +50,9 @@ theorem put_all_dom {d : String} (hd : d ∈ domainKinds) (v : Term) (m : Nat) :
 theorem usort_one (x : Term) : Erlang.lists.«usort/1» (Term.list [x]) = .ok (Term.list [x]) := by
   rw [Erlang.lists.«usort/1».eq_def]; rfl
 
+/-- `usort_one` once `Term.list` is unfolded. -/
+theorem usort_cons_nil (x : Term) : Erlang.lists.«usort/1» (.cons x .nil) = .ok (.cons x .nil) := usort_one x
+
 theorem ukeysort_nil : Erlang.lists.«ukeysort/2» (.integer 1) .nil = .ok .nil := by
   rw [Erlang.lists.«ukeysort/2».eq_def]
   simp [Erlang.erlang.«>/2», cmp10, Erlang.erlang.«and/2»]

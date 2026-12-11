@@ -278,7 +278,7 @@ theorem dnf_neg_exPR (m : Nat) (bdd dnf : Term) (rk : List String) (N : List (Te
     cases V₁ <;> cases V₂ <;> simp
   rcases hmd with rfl | rfl | rfl
   all_goals
-    simp [cb, hH, hG, hG', gnil, hE₁, hE₂, append_list, app_nil_r, Erlang.erlang.«==/2», Erlang.erlang.«/=/2»,
+    simp [cb, hH, hG, hG', gnil, hE₁, hE₂, Erlang.erlang.«==/2», Erlang.erlang.«/=/2»,
       Lynx.Except.andAlso, Erlang.erlang.«not/1», Lynx.Term.isMember] at h₂ ⊢
   all_goals
     rw [hfound]
@@ -361,7 +361,7 @@ theorem dnf_nil_exPR (m : Nat) (bdd dnf : Term) (rs os : List String) (Dr Do : L
     simp only [cb, cb₂]
     rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_static_dnf/6-fun-0-/0».pure,
       Erlang.program.«Elixir.Module.Types.Descr:-map_update_static_dnf/6-fun-0-/0».pure]
-    simp [Elixir.Module.Types.Descr.«-map_update_static_dnf/6-fun-0-/3», append_list, app_nil_r]
+    simp [Elixir.Module.Types.Descr.«-map_update_static_dnf/6-fun-0-/3»]
   have gdF : ∀ cb l a, Elixir.Module.Types.Descr.«map_update_get_domains/5» (D (m + 2)) dnf (Term.list l) a (.atom "true") cb =
       Erlang.lists.«foldl_1/3» (D (m + 2)) (.function false "Elixir.Module.Types.Descr"
         "-map_update_get_domains/5-fun-0-" 2 #[dnf, .atom "true", cb]) (.tuple #[.atom "false", .nil, .nil, a])
@@ -426,7 +426,7 @@ theorem dnf_nil_exPR (m : Nat) (bdd dnf : Term) (rs os : List String) (Dr Do : L
     cases V₁ <;> cases V₂ <;> simp
   rcases hmd with rfl | rfl | rfl
   all_goals
-    simp [cb, cb₂, hH, hG, hG', gnil, minus_nil, minus_nil0, app_nil_l, app_nil0, hE₁, hE₂, append_list, app_nil_r, Erlang.erlang.«==/2», Erlang.erlang.«/=/2»,
+    simp [cb, cb₂, hH, hG, hG', gnil, minus_nil, minus_nil0, app_nil_l, app_nil0, hE₁, hE₂, Erlang.erlang.«==/2», Erlang.erlang.«/=/2»,
       Lynx.Except.andAlso, Erlang.erlang.«not/1», Lynx.Term.isMember] at h₂ ⊢
   all_goals
     rw [hfound]

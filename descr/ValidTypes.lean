@@ -3166,7 +3166,7 @@ theorem zip_elems (ops : ElemOk E K P) (l₁ : List Term) (h₁ : ∀ e ∈ l₁
 theorem length_list (l : List Term) : Erlang.erlang.«length/1» (Term.list l) = .ok (.integer l.length) := by
   induction l with
   | nil => rfl
-  | cons h t ih => simp [Erlang.erlang.«length/1»] at ih ⊢; simp [ih]
+  | cons h t ih => simp [Erlang.erlang.«length/1»] at ih ⊢
 
 /-- Lines of tuples: a tag and element types. -/
 def TuplePos (E : Term → Prop) (p : Term) : Prop :=
@@ -5063,7 +5063,7 @@ theorem fun_literal_spec (hE : NestedOk E depth) {lit lower : Term} {n : Int} (c
     rename_i k
     obtain ⟨l, rfl, hl⟩ := elements_spec hE (canon_tuple cl _ (by simp)) hargs
     simp [Erlang.erlang.«>/2»] at hgt
-    simp [length_list, Erlang.erlang.«==/2», Term.true] at hlen
+    simp [Erlang.erlang.«==/2», Term.true] at hlen
     exact ⟨⟨k, _, _, rfl⟩, Lynx.Term.compare_lt_of_gt hgt, k, l, ret, rfl, hlen, hl, hE _ (canon_tuple cl _ (by simp)) hret⟩
   · simp [Term.true] at h
 

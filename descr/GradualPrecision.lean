@@ -340,7 +340,7 @@ theorem gdel {X : List (Term × Term)} (gX : GC (level t (d + 1)) (.map X)) {Dy 
     refine ⟨.tuple #[.atom "error", Term.list se], ?_,
       ⟨fun ⟨_, _, _, h⟩ => (by cases h), fun ⟨_, ⟨w, hw⟩, _⟩ => absurd hw (noD w)⟩, fun _ _ _ h => by cases h⟩
     rcases eS' with ⟨rfl, rfl, rfl, rfl⟩ | ⟨fs, rfl⟩ <;>
-      simp [rrS, Lynx.Term.isMember, app_nil_r, app_nil0, Term.list]
+      simp [rrS, Lynx.Term.isMember, app_nil0, Term.list]
   have dmS : ∀ {M : MW (level t (d + 1)).V → Prop} {Dm : List String},
       (∀ d', d' ∈ Dm ↔ d' ∈ Ds ∧ (md ≠ "reject" ∨ KindHeld M d')) →
       ∀ w, DelS t (d + 1) M rk neg Ds md w ↔ UpdSemD (level t (d + 1)).den M rk neg Dm md w := fun mDm w =>
@@ -352,7 +352,7 @@ theorem gdel {X : List (Term × Term)} (gX : GC (level t (d + 1)) (.map X)) {Dy 
     refine ⟨.tuple #[.atom "error", Term.list (se ++ erd)], ?_,
       ⟨fun ⟨_, _, _, h⟩ => (by cases h), fun ⟨_, _, h⟩ => absurd h nf⟩, fun _ _ _ h => by cases h⟩
     rcases eS' with ⟨rfl, rfl, rfl, rfl⟩ | ⟨fs, rfl⟩ <;>
-      simp [rrS, Lynx.Term.isMember, append_list, app_nil_l, boolAtom]
+      simp [rrS, Lynx.Term.isMember, app_nil_l, boolAtom]
   have fd' : FoundS (MT t (d + 1) (dynL Dy)) rk neg Ds md Bool.false := hfd.mp rfl
   -- The union of the static deletions and the dynamic ones.
   have fin : ∃ c, Elixir.Module.Types.Descr.«opt_union/2» (D (k + 8)) (.map Sd) (.map [(.atom "dynamic", .map Yd)]) =
@@ -390,9 +390,9 @@ theorem gdel {X : List (Term × Term)} (gX : GC (level t (d + 1)) (.map X)) {Dy 
     rcases cases₁ with ⟨de, rfl⟩ | ⟨hn, rfl⟩
     · rcases de with rfl | ⟨Z, rfl, sZ⟩
       · rcases eS' with ⟨rfl, rfl, rfl, rfl⟩ | ⟨fs, rfl⟩ <;>
-          simp [rrS, boolAtom, Lynx.Term.isMember, getMapKeys, fY, rRT, rc, append_list, app_nil_l]
+          simp [rrS, boolAtom, Lynx.Term.isMember, getMapKeys, fY, rRT, rc, app_nil_l]
       · rcases eS' with ⟨rfl, rfl, rfl, rfl⟩ | ⟨fs, rfl⟩ <;>
-          simp [rrS, boolAtom, Lynx.Term.isMember, getMapKeys_single, sZ.static, sYd, rRT, rc, append_list, app_nil_l]
+          simp [rrS, boolAtom, Lynx.Term.isMember, getMapKeys_single, sZ.static, sYd, rRT, rc, app_nil_l]
     · obtain ⟨q₁, q₂, q₃, rfl⟩ := node_tuple hn
       have ex := (level t d).unf_run hn (k + 7)
       obtain ⟨Y, eY, sY⟩ := (level t d).unf_shape hn
@@ -402,7 +402,7 @@ theorem gdel {X : List (Term × Term)} (gX : GC (level t (d + 1)) (.map X)) {Dy 
         unfold Elixir.Module.Types.Descr.«dynamic/1»; simp [getMapKeys_single, sY]
       have gt : getMapKeys [Term.atom "dynamic"] (.tuple #[q₁, q₂, q₃]) = [] := by simp [getMapKeys]
       rcases eS' with ⟨rfl, rfl, rfl, rfl⟩ | ⟨fs, rfl⟩ <;>
-        simp [rrS, boolAtom, Lynx.Term.isMember, gt, ex, unfold_map, dY, getMapKeys_single, sYd, rRT, rc, append_list,
+        simp [rrS, boolAtom, Lynx.Term.isMember, gt, ex, unfold_map, dY, getMapKeys_single, sYd, rRT, rc,
           app_nil_l]
   simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at e
   obtain ⟨rfl, rfl, rfl⟩ := e

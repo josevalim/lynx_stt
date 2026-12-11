@@ -16,9 +16,9 @@ theorem dnf_domains (m : Nat) (bdd dnf rs os neg : Term) (rds ods : List Term) (
       Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D m) bdd dnf
         (.tuple #[rs, os, neg, Term.list (rds ++ ods), .nil]) (forceOp v) (.atom "false") st := by
   have appNil : Erlang.erlang.«++/2» (Term.list (rds ++ ods)) .nil = .ok (Term.list (rds ++ ods)) := by
-    simpa using append_list (rds ++ ods) []
+    simp
   unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
-  simp [forceOp, Erlang.erlang.«==/2», Erlang.erlang.«not/1», Lynx.Term.isMember, append_list, appNil]
+  simp [forceOp, Erlang.erlang.«==/2», Erlang.erlang.«not/1», Lynx.Term.isMember, appNil]
 
 theorem foldl1_list_append (d : Dispatcher) (f : Term) : ∀ (xs ys : List Term) (acc : Term),
     Erlang.lists.«foldl_1/3» d f acc (Term.list (xs ++ ys)) =
@@ -91,7 +91,7 @@ theorem dnf_optional (m : Nat) (bdd dnf : Term) (rs os ds : List Term) (v st : T
   have app1 : Erlang.erlang.«++/2» (Term.list []) (Term.list os) = .ok (Term.list os) := by
     simpa using append_list [] os
   have app2 : Erlang.erlang.«++/2» (Term.list []) .nil = .ok .nil := by simpa using append_list [] []
-  have app3 : Erlang.erlang.«++/2» (Term.list ds) .nil = .ok (Term.list ds) := by simpa using append_list ds []
+  have app3 : Erlang.erlang.«++/2» (Term.list ds) .nil = .ok (Term.list ds) := by simp
   have e0 : ∀ L : List Term, List.foldl (fun acc y => List.eraseP (fun x => decide (compareExact (x.fuel y) x y = .eq)) acc)
       ([] : List Term) L = [] := fun L => by induction L <;> simp_all
   have nilL : Term.list ([] : List Term) = .nil := rfl

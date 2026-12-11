@@ -2867,7 +2867,7 @@ theorem do_take : ∀ (l₁ : List Term) (x : Term) (l₂ acc : List Term),
     Elixir.Module.Types.Descr.«do_tuple_take_element/3» (Term.list (l₁ ++ x :: l₂)) (.integer l₁.length) (Term.list acc) =
       .ok (.tuple #[x, Term.list (acc.reverse ++ l₁ ++ l₂)])
   | [], x, l₂, acc => by
-    simp [Elixir.Module.Types.Descr.«do_tuple_take_element/3», Term.list, reverse_list]
+    simp [Elixir.Module.Types.Descr.«do_tuple_take_element/3», Term.list]
   | h :: l₁, x, l₂, acc => by
     have ih := do_take l₁ x l₂ (h :: acc)
     have ne : ((l₁.length + 1 : Nat) : Int) ≠ 0 := by omega
@@ -3731,7 +3731,7 @@ theorem take_val (a : String) : ∀ {l : List (Term × Term)}, FieldsV E l → �
         simp only [eraseKey, List.filter_cons] at this ⊢
         simp [this]
       rw [Erlang.orddict.«take_1/3».eq_def, lookup_cons_atom, ite_eq_left rfl, er]
-      simp [fieldsTerm, Term.list, Erlang.erlang.«</2», Erlang.erlang.«>/2», reverse_list]
+      simp [fieldsTerm, Term.list, Erlang.erlang.«</2», Erlang.erlang.«>/2»]
     · have ne : b ≠ a := by
         rintro rfl; rw [compare_self] at cmp; cases cmp
       have ih := take_val a st ((.atom b, v) :: acc)

@@ -95,7 +95,7 @@
 # Set LYNX_PATH to verify against a local checkout of Lynx instead of the pinned commit.
 lynx =
   case System.get_env("LYNX_PATH") do
-    nil -> {:lynx, github: "josevalim/lynx", ref: "f47201015ca0cf311c55b693eb84752fe870026e"}
+    nil -> {:lynx, github: "josevalim/lynx", ref: "0d1c4a35b2156262228118b5fbf61d83baea5a71"}
     path -> {:lynx, path: Path.expand(path)}
   end
 
@@ -876,8 +876,6 @@ defmodule STTDescrProofsTest do
     termination_suffix(&Descr.map_to_list/2, ~LEAN"partial_fixpoint", recur: true)
     termination_suffix(&:lists.ukeymerge3_1/11, ~LEAN"partial_fixpoint", recur: true)
     termination_suffix(&:lists.rukeymerge3_1/11, ~LEAN"partial_fixpoint", recur: true)
-    termination_suffix(&:lists.umergel/3, ~LEAN"partial_fixpoint", recur: true)
-    termination_suffix(&:lists.mergel/2, ~LEAN"partial_fixpoint", recur: true)
     termination_suffix(&:lists.ukeymergel/3, ~LEAN"partial_fixpoint", recur: true)
     termination_suffix(&Descr.fields_put_all_new/3, ~LEAN"partial_fixpoint", recur: true)
     termination_suffix(&Descr.tuple_elim_sizes/4, ~LEAN"partial_fixpoint", recur: true)
@@ -3083,7 +3081,7 @@ defmodule STTDescrProofsTest do
           Nest.permutation_true (((List.reverse_perm _).trans (perm.filter lk)).map _)
         have lenE : (A.filter lk).length = A.length ↔ ∀ a ∈ A, lk a = Bool.true := List.length_filter_eq_length_iff
         simp only [Lynx.apply_eq, «map_update_missing_atoms:ensures/6»]
-      · simp [rA, runU, rL, length_list, Erlang.erlang.«==/2», lenE.mpr all, pE, Lynx.Term.true,
+      · simp [rA, runU, rL, Erlang.erlang.«==/2», lenE.mpr all, pE, Lynx.Term.true,
           Lynx.Except.andAlso]
       · have lt : (A.filter lk).length < A.length := by
           have := List.length_filter_le lk A
@@ -3091,7 +3089,7 @@ defmodule STTDescrProofsTest do
           omega
         have ltc : compare ((A.filter lk).length : Int) (A.length : Int) = .lt :=
           Int.compare_eq_lt.mpr (by exact_mod_cast lt)
-        simp [rA, runU, rL, length_list, Erlang.erlang.«</2», ltc, pE, runX, gX, eq₂, rU, eq₁, Lynx.Term.true,
+        simp [rA, runU, rL, Erlang.erlang.«</2», ltc, pE, runX, gX, eq₂, rU, eq₁, Lynx.Term.true,
           Lynx.Except.andAlso]
       """
     )
@@ -7412,7 +7410,7 @@ defmodule STTDescrProofsTest do
           · simp at hok
       have top := law depth hB r run
       simp only [Lynx.apply_eq, «fun_apply_arity:ensures/5»]
-      simp [length_list, fun_arity_run, top, Lynx.Term.true]
+      simp [fun_arity_run, top, Lynx.Term.true]
       """
     )
 

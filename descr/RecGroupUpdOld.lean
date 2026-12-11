@@ -97,13 +97,13 @@ theorem named_oldUG {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v) (lines : 
       · rw [Erlang.lists.«foldl_1/3».eq_def]
         simp only [Term.list, List.map] at r₀ ⊢
         simp [Erlang.program.«Elixir.Module.Types.Descr:-map_update_named_keys/8-fun-0-/2».pure,
-          Elixir.Module.Types.Descr.«-map_update_named_keys/8-fun-0-/9», append_list, rb₀]
+          Elixir.Module.Types.Descr.«-map_update_named_keys/8-fun-0-/9», rb₀]
         simpa [boolAtom, Term.list] using r₀
       · rw [Erlang.lists.«foldl_1/3».eq_def]
         simp only [Term.list, List.map] at r₁ ⊢
         cases req <;> cases f <;>
         simp [Lynx.Except.orElse, Erlang.program.«Elixir.Module.Types.Descr:-map_update_named_keys/8-fun-0-/2».pure,
-          Elixir.Module.Types.Descr.«-map_update_named_keys/8-fun-0-/9», append_list, rb₁, Lynx.Term.isMember,
+          Elixir.Module.Types.Descr.«-map_update_named_keys/8-fun-0-/9», rb₁, Lynx.Term.isMember,
           Elixir.Module.Types.Descr.«opt_union/2», ru, Erlang.erlang.«not/1»] <;>
         simpa [boolAtom, Term.list] using r₁
       · rw [sT', su]
@@ -159,9 +159,9 @@ theorem dnf_oldUG {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v) (bdd : Term
       .ok (Term.list (R.map Term.atom)) := by
     exact minus_disj R rk hRk
   have m₂ : Erlang.erlang.«++/2» (Term.list (R.map Term.atom)) .nil = .ok (Term.list (R.map Term.atom)) := by
-    simpa using append_list (R.map Term.atom) []
+    simp
   have m₃ : Erlang.erlang.«++/2» (Term.list (Ds.map Term.atom)) .nil = .ok (Term.list (Ds.map Term.atom)) := by
-    simpa using append_list (Ds.map Term.atom) []
+    simp
   let OK := R
   have mOK : ∀ a, a ∈ OK ↔ a ∈ R := fun a => Iff.rfl
   obtain ⟨c, hc⟩ := any_named_ok ob mz obT mono inB sub (fun S i hi => (ops S i hi).toU) (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) (n := n) (by omega) lines hl (by omega) (rk ++ OK)

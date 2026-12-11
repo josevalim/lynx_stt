@@ -135,7 +135,7 @@ def dkdTabTL : Fin 11 → Term
   | 2 => .map [(.atom "bitmap", .integer 16)]
   | 3 => .map [(.atom "fun", .tuple #[.atom "negation", .map []])]
   | 4 => .map [(.atom "bitmap", .integer 8)]
-  | 5 => .map [(.atom "list", .tuple #[.integer 46675407, .atom "term", .atom "term"]), (.atom "bitmap", .integer 4)]
+  | 5 => .map [(.atom "bitmap", .integer 4), (.atom "list", .tuple #[.integer 46675407, .atom "term", .atom "term"])]
   | 6 => .map [(.atom "map", .tuple #[.integer 61102469, .atom "open", .nil])]
   | 7 => .map [(.atom "bitmap", .integer 32)]
   | 8 => .map [(.atom "bitmap", .integer 64)]
@@ -1413,7 +1413,8 @@ theorem kind_key_runTL (kk : Fin 11) (m : Nat) : ∃ Y,
       · have hR : mapLookup [(Term.atom "list", Term.tuple #[.integer 46675407, .atom "term", .atom "term"])] q = none := by
           simp [mapLookup, equalExact_eq_decide, e]
         rw [s₁ hR]
-        simp [dkdFieldsTL, dkdTabTL, mapLookup, equalExact_eq_decide, e]
+        by_cases e' : compareExact (fuel q (.atom "bitmap")) q (.atom "bitmap") = .eq <;>
+          simp [dkdFieldsTL, dkdTabTL, mapLookup, equalExact_eq_decide, e, e']
     have hl : mapLookup U (.atom "list") = some (.tuple #[.integer 46675407, .atom "term", .atom "term"]) := by
       rw [lk]; simp [dkdFieldsTL, dkdTabTL, mapLookup]
     refine ⟨U, ?_, lk⟩

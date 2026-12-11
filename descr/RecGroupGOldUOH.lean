@@ -369,13 +369,13 @@ theorem gupd_runUO {m : Nat} {X : List (Term × Term)} {Dy : Term} (hD : mapLook
     simpa [mapLookup] using sY
   cases fd
   · rcases sS with ⟨rfl, rfl, rfl, rfl⟩ | ⟨fs, rfl⟩ <;>
-      simp [boolAtom, Lynx.Term.isMember, append_list, app_nil_l]
+      simp [boolAtom, Lynx.Term.isMember, app_nil_l]
   rcases hTd with ⟨sh, rfl⟩ | ⟨x, y, z, A, rfl, uA, sA, rfl⟩
   · rcases sh with rfl | ⟨Z, rfl, sZ⟩
     · rcases sS with ⟨rfl, rfl, rfl, rfl⟩ | ⟨fs, rfl⟩ <;>
-        simp [boolAtom, Lynx.Term.isMember, getMapKeys, fY, rT, rR, append_list, app_nil_l]
+        simp [boolAtom, Lynx.Term.isMember, getMapKeys, fY, rT, rR, app_nil_l]
     · rcases sS with ⟨rfl, rfl, rfl, rfl⟩ | ⟨fs, rfl⟩ <;>
-        simp [boolAtom, Lynx.Term.isMember, getMapKeys_single, sZ, sY, rT, rR, append_list, app_nil_l]
+        simp [boolAtom, Lynx.Term.isMember, getMapKeys_single, sZ, sY, rT, rR, app_nil_l]
   · have dA : Elixir.Module.Types.Descr.«dynamic/1» (D m) (.map A) = .ok (.map [(.atom "dynamic", .map A)]) := by
       unfold Elixir.Module.Types.Descr.«dynamic/1»; simp [getMapKeys_single, sA]
     have gt : getMapKeys [Term.atom "dynamic"] (.tuple #[x, y, z]) = [] := by simp [getMapKeys]
@@ -383,10 +383,10 @@ theorem gupd_runUO {m : Nat} {X : List (Term × Term)} {Dy : Term} (hD : mapLook
     · cases e
     · cases e
     · rcases sS with ⟨rfl, rfl, rfl, rfl⟩ | ⟨fs, rfl⟩ <;>
-        simp [boolAtom, Lynx.Term.isMember, gt, rr, unfold_term, ta, dA, getMapKeys_single, sY, rT, rR, append_list,
+        simp [boolAtom, Lynx.Term.isMember, gt, rr, unfold_term, ta, dA, getMapKeys_single, sY, rT, rR,
           app_nil_l]
     · rcases sS with ⟨rfl, rfl, rfl, rfl⟩ | ⟨fs, rfl⟩ <;>
-        simp [boolAtom, Lynx.Term.isMember, gt, rr, unfold_map, dA, getMapKeys_single, sY, rT, rR, append_list,
+        simp [boolAtom, Lynx.Term.isMember, gt, rr, unfold_map, dA, getMapKeys_single, sY, rT, rR,
           app_nil_l]
 
 section

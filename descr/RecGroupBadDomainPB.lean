@@ -92,7 +92,8 @@ theorem kind_type_listPB (m : Nat) : ∃ U,
     · have hR : mapLookup [(Term.atom "list", Term.tuple #[.integer 46675407, .atom "term", .atom "term"])] q = none := by
         simp [mapLookup, equalExact_eq_decide, e]
       rw [s₁ hR]
-      simp [dkdFieldsTL, dkdTabTL, mapLookup, equalExact_eq_decide, e]
+      by_cases e' : compareExact (fuel q (.atom "bitmap")) q (.atom "bitmap") = .eq <;>
+        simp [dkdFieldsTL, dkdTabTL, mapLookup, equalExact_eq_decide, e, e']
   refine ⟨U, ?_, lk⟩
   simp [Elixir.STTDescrProofsTest.«kind_type/1», Elixir.Module.Types.Descr.«empty_list/0»,
     Elixir.Module.Types.Descr.«term/0», non_empty_list_top, rU]
