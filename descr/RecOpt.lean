@@ -195,20 +195,6 @@ end
 theorem GClass.ftop {Fn : Term → Prop} {Nd : List Term} {Ty : Term → Prop} {exp : Term → Term} {K : Nat}
     (gc : GClass Fn Nd Ty exp K) : ∀ {x}, FunTop x → Fn x := fun {_} h => (show _ = funTopT from h) ▸ gc.fn.top
 
-/-- Semantic types unfold, the top type included, to map types holding the same values. -/
-theorem eld_unfTF {Fn : Term → Prop} {Nd : List Term} {Ty : Term → Prop} {exp : Term → Term} {K : Nat}
-    (gc : GClass Fn Nd Ty exp K) {a : Term} (ha : Ty a) :
-    ∃ A, (∀ m, 3 ≤ m → Unf (D m) a A) ∧
-      DescrC Fn (TField Ty) (LF Ty) (MField Ty) A ∧
-      (∀ w, gdw Ty Nd exp a w ↔ gdw Ty Nd exp (.map A) w) := by
-  by_cases ta : a = .atom "term"
-  · subst ta
-    obtain ⟨T, term, -⟩ := unfolded_term_fields
-    obtain ⟨-, sT⟩ := gdw_unfolded_term gc term ⟨GVal.atm .nil, wf_atm _⟩
-    exact ⟨T, fun m _ => Or.inl ⟨rfl, term⟩, sT, fun w =>
-      ⟨fun _ => (gdw_unfolded_term gc term w).1, fun _ => gden_term (term_notin gc) w.1⟩⟩
-  · exact eld_unf gc ha ta
-
 theorem mftop_tn {x : Term} (h : MFTop x) : MField TN x := OField.mono (fun _ h => MLit.mono (fun _ h => h.elim) h) h
 
 section
@@ -266,7 +252,8 @@ theorem tn_opt_interU {x y : Term} (fx : MField TN x) (fy : MField TN y) (S : Li
     ∃ r, (∀ m, Ke + 3 ≤ m → Elixir.Module.Types.Descr.«opt_map_intersection/3» (D m) x y (.map S) = .ok r) ∧
       MField TN r ∧
       ∀ w, denMF Ty (gdw Ty Nd exp) r w = (denMF Ty (gdw Ty Nd exp) x w && denMF Ty (gdw Ty Nd exp) y w) := by
-  obtain ⟨r, run, fr, sem⟩ := opt_map_inter_valU (tn_base gc ef) id tn_term tn_none fx fy S
+  obtain ⟨r, run, fr, sem⟩ := opt_map_inter_valU (tn_base gc ef) id id tn_term tn_none
+    (fun ha hb => (tn_base gc ef).mopsE.bi ha hb) fx fy S
     ((tn_seen gc S _ _ _).mono fun _ h => h.toI)
   refine ⟨r, run, fr, fun w => ?_⟩
   rw [← tn_tr gc fr, ← tn_tr gc fx, ← tn_tr gc fy, sem]
@@ -1154,7 +1141,7 @@ theorem om_unfT {a : Term} (ha : OM Nd L N a) :
     ∃ A, (∀ m, 3 ≤ m → Unf (D m) a A) ∧ OMap Nd L N A ∧ HashD N (· ∈ L) (.map A) ∧
       (∀ w, gdw Ty Nd exp a w ↔ gdw Ty Nd exp (.map A) w) := by
   obtain ⟨A, uA, sA, hA⟩ := om_unf g no mfx ha
-  obtain ⟨A', uA', -, eA⟩ := eld_unfTF gc (omty ha)
+  obtain ⟨A', uA', -, eA⟩ := eld_unfT gc (omty ha)
   obtain rfl := unf_det (uA' 3 (Nat.le_refl _)) (uA 3 (Nat.le_refl _))
   exact ⟨A', uA, sA, hA, eA⟩
 
@@ -1620,27 +1607,6 @@ end
 
 /-! Element fusions of the group's own types with types one depth deeper. -/
 
-theorem denTF_leafO {E : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat} (ef : OptBase E V den K)
-    {k : Int} {tag : String} {l : List Term} (g : tag = "open" ∨ tag = "closed") (hl : ∀ e ∈ l, E e) (v : List V) :
-    denTF E den (.tuple #[.integer k, .atom tag, Term.list l]) v = valT E den v (.tuple #[.integer k, .atom tag, Term.list l]) := by
-  by_cases top : tag = "open" ∧ l = []
-  · obtain ⟨rfl, rfl⟩ := top
-    have : valT E den v (.tuple #[.integer k, .atom "open", Term.list []]) = Bool.true := by
-      rw [vT_lit ef g hl]
-      cases v <;> simp [InT]
-    rw [this]; exact denTF_top _ _
-  · have nt : isOpenTop (.tuple #[.integer k, .atom tag, Term.list l]) = Bool.false := by
-      cases l with
-      | nil =>
-        have : tag ≠ "open" := fun e => top ⟨e, rfl⟩
-        simp only [Term.list]
-        unfold isOpenTop
-        split
-        · rename_i heq; simp at heq; exact absurd heq.2 this
-        · rfl
-      | cons _ _ => simp [isOpenTop, Term.list]
-    simp [denTF, denO, nt]
-
 /-- Element fusions of two maps are the same at every call depth at which their union and the fusions of the elements
 of their tuple literals are. -/
 theorem fuse_maps_congr {E Ein : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat} (ef : OptBase E V den K)
@@ -1790,8 +1756,8 @@ theorem om_fuse {a b : Term} (n : Int) {m : Nat} (ha : OM Nd L N a) (hb : TD Fn 
               have one : mapLookup [(.atom "tuple", .tuple #[.integer k, .atom tB, Term.list l])] (.atom "tuple") =
                   some (.tuple #[.integer k, .atom tB, Term.list l]) := by simp [mapLookup]
               have hA' : ∀ e ∈ lA, TD Fn Nd L N B e := fun e me => e0ty (elA e me)
-              rw [one, hxA, hxB, dn_tupleT hv, dn_tupleT hv, dn_tupleT hv, denTF_leafO ef gA hl,
-                denTF_leafO ef gA hA', denTF_leafO ef gA elB,
+              rw [one, hxA, hxB, dn_tupleT hv, dn_tupleT hv, dn_tupleT hv, denTF_leaf ef gA hl,
+                denTF_leaf ef gA hA', denTF_leaf ef gA elB,
                 vT_fused ef (k₁ := kA) (k₂ := kB) gA gA hA' elB hl (fun w => by simpa using sl (tB == "closed") w),
                 Bool.or_eq_true]
             · have none : mapLookup [(.atom "tuple", .tuple #[.integer k, .atom tB, Term.list l])] (.atom name) =

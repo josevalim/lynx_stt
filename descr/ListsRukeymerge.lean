@@ -3048,7 +3048,7 @@ theorem put_leaf (ob : OptBase E V den K) (a : String) {v : Term} (hv : E v) {li
       ∀ w, valM E den w lit' = (valM E den (eraseK a w) lit && bp (PutAt den v a w)) := by
   obtain ⟨⟨k, tag, l, rfl, g, sl⟩, -, -⟩ := hl
   have lka := la k tag l rfl
-  obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ob g sl a (putFieldV hv)
+  obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ob id g sl a (putFieldV hv)
   refine ⟨_, ?_, ml', ⟨k', tag, fieldsTerm l', rfl⟩, fun w => ?_⟩
   · unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
     simp [runS, leaf]
@@ -3062,7 +3062,7 @@ theorem put_top (ob : OptBase E V den K) (a : String) {v : Term} (hv : E v) (k :
     ∃ lit', Elixir.Module.Types.Descr.«map_put_key_leaf/4» (.tuple #[.integer k, .atom "open", .nil]) (.atom a)
         v (.atom "false") = .ok lit' ∧ MLit E lit' ∧ IsLeaf lit' ∧ ∀ w, valM E den w lit' = bp (PutAt den v a w) := by
   have sl : FieldsV E [] := ⟨by simp, by simp⟩
-  obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ob (Or.inl rfl) sl a (putFieldV hv)
+  obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ob id (Or.inl rfl) sl a (putFieldV hv)
   refine ⟨_, ?_, ml', ⟨k', .atom "open", fieldsTerm l', rfl⟩, fun w => ?_⟩
   · unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
     have e : fieldsTerm ([] : List (Term × Term)) = .nil := rfl
@@ -3113,7 +3113,7 @@ theorem leafPut_del (ob : OptBase E V den K) (a : String) :
         rw [Bool.and_eq_true, valM_leaf ob sl g, valM_leaf ob sl g, bp_true, msem_split_absent ob g lka,
           fieldSem_tagV ob.mopsE ob.mdopsE ob.semR.sound g, tagSem_atom, ← msemExcept_erase lka]
         simp
-    · obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ob g sl a hd
+    · obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ob id g sl a hd
       refine ⟨_, ?_, ml', ⟨k', tag, fieldsTerm l', rfl⟩, fun w => ?_⟩
       · unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
         rcases g with rfl | rfl | ⟨dl, rfl, -⟩
@@ -3130,7 +3130,7 @@ theorem leafPut_del (ob : OptBase E V den K) (a : String) :
     intro k
     have sl : FieldsV E [] := ⟨by simp, by simp⟩
     have hd : FieldValue E (.tuple #[.map [], .atom "true"]) := ⟨.map [], Bool.true, rfl, ob.none⟩
-    obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ob (Or.inl rfl) sl a hd
+    obtain ⟨k', l', runS, leaf, ml', sem⟩ := store_leaf (den := den) ob id (Or.inl rfl) sl a hd
     refine ⟨_, ?_, ml', ⟨k', .atom "open", fieldsTerm l', rfl⟩, fun w => ?_⟩
     · unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
       have e : fieldsTerm ([] : List (Term × Term)) = .nil := rfl

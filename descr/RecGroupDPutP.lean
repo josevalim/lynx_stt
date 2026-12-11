@@ -22,7 +22,7 @@ theorem put_leafM (ob : OptBase Ty V den K) (inc : ∀ {a}, E a → Ty a) (a : S
     ∃ lit', Elixir.Module.Types.Descr.«map_put_key_leaf/4» lit (.atom a) v (.atom "false") = .ok lit' ∧
       MLit E lit' ∧ IsLeaf lit' := by
   obtain ⟨⟨k, tag, l, rfl, g, sl⟩, -, -⟩ := hl
-  obtain ⟨k', l', runS, leaf, ml', -⟩ := store_leafL (den := den) ob inc g sl a (putFieldV hv)
+  obtain ⟨k', l', runS, leaf, ml', -⟩ := store_leaf (den := den) ob inc g sl a (putFieldV hv)
   refine ⟨_, ?_, ml', ⟨k', tag, fieldsTerm l', rfl⟩⟩
   unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
   simp [runS, leaf]
@@ -31,7 +31,7 @@ theorem put_topM (ob : OptBase Ty V den K) (inc : ∀ {a}, E a → Ty a) (a : St
     ∃ lit', Elixir.Module.Types.Descr.«map_put_key_leaf/4» (.tuple #[.integer k, .atom "open", .nil]) (.atom a)
         v (.atom "false") = .ok lit' ∧ MLit E lit' ∧ IsLeaf lit' := by
   have sl : FieldsV E [] := ⟨by simp, by simp⟩
-  obtain ⟨k', l', runS, leaf, ml', -⟩ := store_leafL (den := den) ob inc (Or.inl rfl) sl a (putFieldV hv)
+  obtain ⟨k', l', runS, leaf, ml', -⟩ := store_leaf (den := den) ob inc (Or.inl rfl) sl a (putFieldV hv)
   refine ⟨_, ?_, ml', ⟨k', .atom "open", fieldsTerm l', rfl⟩⟩
   unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
   have e : fieldsTerm ([] : List (Term × Term)) = .nil := rfl

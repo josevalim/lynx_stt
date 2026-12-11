@@ -29,7 +29,7 @@ theorem put_leafMBW (ob : OptBase Ty V den K) (inc : ∀ {a}, E a → Ty a) (a :
     rcases hov with rfl | ⟨rfl, -⟩
     · exact ⟨v, Bool.false, rfl, hv⟩
     · exact ⟨v, Bool.true, rfl, hv⟩
-  obtain ⟨k', l', runS, leaf, ml', -⟩ := store_leafL (den := den) ob inc g sl a fv
+  obtain ⟨k', l', runS, leaf, ml', -⟩ := store_leaf (den := den) ob inc g sl a fv
   rcases hov with rfl | ⟨rfl, rfl⟩
   · refine ⟨_, ?_, ml', ⟨k', tag, fieldsTerm l', rfl⟩⟩
     unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
@@ -52,7 +52,7 @@ theorem put_topMBW (ob : OptBase Ty V den K) (inc : ∀ {a}, E a → Ty a) (a : 
     rcases hov with rfl | ⟨rfl, -⟩
     · exact ⟨v, Bool.false, rfl, hv⟩
     · exact ⟨v, Bool.true, rfl, hv⟩
-  obtain ⟨k', l', runS, leaf, ml', -⟩ := store_leafL (den := den) ob inc (Or.inl rfl) sl a fv
+  obtain ⟨k', l', runS, leaf, ml', -⟩ := store_leaf (den := den) ob inc (Or.inl rfl) sl a fv
   refine ⟨_, ?_, ml', ⟨k', .atom "open", fieldsTerm l', rfl⟩⟩
   unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
   have e : fieldsTerm ([] : List (Term × Term)) = .nil := rfl

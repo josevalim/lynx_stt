@@ -720,8 +720,8 @@ theorem inter_valU (ops : ElemOk E K) (dops : ElemDiff E K) (esem : ElemSound E 
         .ok pos') ∧ MapPosV E pos' ∧ ∀ w, InPosM den pos' w ↔ InPosM den pos w ∧ NSem den lit w := by
   obtain ⟨tag, l, rfl, gt, sl⟩ := hp
   obtain ⟨k, ntag, nl, rfl, gn, snl⟩ := hl
-  rcases literal_valIU ops dops esem (fun n => K + 1 ≤ n) (fun n => n) (fun _ h => by omega) id ops.term ops.none
-    (bare_ifunU (c := 0) ops esem) (bare_ifunU (c := 1) ops esem) hS gt gn sl snl with
+  rcases literal_valIU ops dops esem (fun n => K + 1 ≤ n) (fun n => n) (fun _ h => by omega) id id ops.term ops.none
+    (bare_ifunU (c := 0) ops esem) (bare_ifunU (c := 1) ops esem) ops.bi hS gt gn sl snl with
     ⟨tR, l', run, gR, sl', sem⟩ | ⟨disj, run⟩
   · right
     refine ⟨_, fun m hm => ?_, ⟨tR, l', rfl, gR, sl'⟩, fun w => ?_⟩

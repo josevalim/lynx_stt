@@ -2727,6 +2727,19 @@ theorem descr_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
 
 end
 
+/-- Semantic types unfold, the top type included, to map types holding the same values. -/
+theorem eld_unfT {Fn : Term → Prop} {Nd : List Term} {Ty : Term → Prop} {exp : Term → Term} {K : Nat}
+    (gc : GClass Fn Nd Ty exp K) {a : Term} (ha : Ty a) :
+    ∃ A, (∀ m, 3 ≤ m → Unf (D m) a A) ∧
+      DescrC Fn (TField Ty) (LF Ty) (MField Ty) A ∧
+      (∀ w, gdw Ty Nd exp a w ↔ gdw Ty Nd exp (.map A) w) := by
+  by_cases ta : a = .atom "term"
+  · subst ta
+    obtain ⟨T, term, -⟩ := unfolded_term_fields
+    obtain ⟨-, sT⟩ := gdw_unfolded_term gc term ⟨GVal.atm .nil, wf_atm _⟩
+    exact ⟨T, fun m _ => Or.inl ⟨rfl, term⟩, sT, fun w =>
+      ⟨fun _ => (gdw_unfolded_term gc term w).1, fun _ => gden_term (term_notin gc) w.1⟩⟩
+  · exact eld_unf gc ha ta
 
 section
 variable {Nd : List Term} {Ty : Term → Prop} {K : Nat} {exp : Term → Term} (gc : GClass FunTop Nd Ty exp K)
@@ -2755,19 +2768,6 @@ theorem kind_step {K' n : Nat} (hK : K + 3 ≤ K') (ops : ElemOk Ty K')
       tuple_step gc hK ops dops IH (fieldC_tuple fx) fresh gS hw le lt (m := m) (by omega)
   · simpa [Elixir.Module.Types.Descr.«empty_key?/3»] using
       map_step gc hK ops dops jops IH (fieldC_map fx) fresh gS hw le lt (m := m) hm
-
-/-- Semantic types unfold, the top type included, to map types holding the same values. -/
-theorem eld_unfT {a : Term} (ha : Ty a) :
-    ∃ A, (∀ m, 3 ≤ m → Unf (D m) a A) ∧
-      DescrC FunTop (TField Ty) (LF Ty) (MField Ty) A ∧
-      (∀ w, gdw Ty Nd exp a w ↔ gdw Ty Nd exp (.map A) w) := by
-  by_cases ta : a = .atom "term"
-  · subst ta
-    obtain ⟨T, term, -⟩ := unfolded_term_fields
-    obtain ⟨-, sT⟩ := gdw_unfolded_term gc term ⟨GVal.atm .nil, wf_atm _⟩
-    exact ⟨T, fun m _ => Or.inl ⟨rfl, term⟩, sT, fun w =>
-      ⟨fun _ => (gdw_unfolded_term gc term w).1, fun _ => gden_term (term_notin gc) w.1⟩⟩
-  · exact eld_unf gc ha ta
 
 /-- The inclusion check of semantic types, under a seen set whose keys hold no values below a size, answers true only
 when the values below the size of the first are in the second. -/

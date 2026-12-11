@@ -812,7 +812,7 @@ theorem updk_put_leaf (a : String) {v : Term} (hv : C v) {lit : Term} (hl : MLit
     ∃ lit', Elixir.Module.Types.Descr.«map_put_key_leaf/4» lit (.atom a) v (.atom "false") = .ok lit' ∧
       MLit C lit' ∧ IsLeaf lit' := by
   obtain ⟨⟨k, tag, l, rfl, g, sl⟩, -, -⟩ := hl
-  obtain ⟨k', l', runS, leaf, ml', -⟩ := store_leafL (den := den) obT inc g sl a (putFieldV hv)
+  obtain ⟨k', l', runS, leaf, ml', -⟩ := store_leaf (den := den) obT inc g sl a (putFieldV hv)
   refine ⟨_, ?_, ml', ⟨k', tag, fieldsTerm l', rfl⟩⟩
   unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
   simp [runS, leaf]
@@ -821,7 +821,7 @@ theorem updk_put_top (a : String) {v : Term} (hv : C v) (k : Int) :
     ∃ lit', Elixir.Module.Types.Descr.«map_put_key_leaf/4» (.tuple #[.integer k, .atom "open", .nil]) (.atom a)
         v (.atom "false") = .ok lit' ∧ MLit C lit' ∧ IsLeaf lit' := by
   have sl : FieldsV C [] := ⟨by simp, by simp⟩
-  obtain ⟨k', l', runS, leaf, ml', -⟩ := store_leafL (den := den) obT inc (Or.inl rfl) sl a (putFieldV hv)
+  obtain ⟨k', l', runS, leaf, ml', -⟩ := store_leaf (den := den) obT inc (Or.inl rfl) sl a (putFieldV hv)
   refine ⟨_, ?_, ml', ⟨k', .atom "open", fieldsTerm l', rfl⟩⟩
   unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
   have e : fieldsTerm ([] : List (Term × Term)) = .nil := rfl
@@ -839,7 +839,7 @@ theorem updk_del_leaf (hN : C (.map [])) (a : String) {lit : Term} (hl : MLit C 
     refine ⟨_, ?_, ⟨⟨k, _, l, rfl, g, sl⟩, ntop, key⟩, ⟨k, _, _, rfl⟩⟩
     unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
     simp [Erlang.erlang.«==/2»]
-  · obtain ⟨k', l', runS, leaf, ml', -⟩ := store_leafL (den := den) obT inc g sl a hd
+  · obtain ⟨k', l', runS, leaf, ml', -⟩ := store_leaf (den := den) obT inc g sl a hd
     refine ⟨_, ?_, ml', ⟨k', tag, fieldsTerm l', rfl⟩⟩
     unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
     rcases g with rfl | rfl | ⟨dl, rfl, -⟩
@@ -856,7 +856,7 @@ theorem updk_del_top (hN : C (.map [])) (a : String) (k : Int) :
         (.map []) (.atom "true") = .ok lit' ∧ MLit C lit' ∧ IsLeaf lit' := by
   have sl : FieldsV C [] := ⟨by simp, by simp⟩
   have hd : FieldValue C (.tuple #[.map [], .atom "true"]) := ⟨.map [], Bool.true, rfl, hN⟩
-  obtain ⟨k', l', runS, leaf, ml', -⟩ := store_leafL (den := den) obT inc (Or.inl rfl) sl a hd
+  obtain ⟨k', l', runS, leaf, ml', -⟩ := store_leaf (den := den) obT inc (Or.inl rfl) sl a hd
   refine ⟨_, ?_, ml', ⟨k', .atom "open", fieldsTerm l', rfl⟩⟩
   unfold Elixir.Module.Types.Descr.«map_put_key_leaf/4»
   have e : fieldsTerm ([] : List (Term × Term)) = .nil := rfl
