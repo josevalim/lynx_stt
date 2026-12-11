@@ -766,7 +766,7 @@ theorem key_gformUK {key : Term} (gk : GG Nd L N (d + 1) key)
   · obtain ⟨rs, neg, ds, run, ok, nr, nn, -⟩ := split_mapKG pk tk sA
       (fun S h q hq => aset_atom (hA A (Or.inl rfl) "union" S h (Or.inl rfl)) hq)
     exact stat (upper_static sA) run ok nr (naOf (hA A (Or.inl rfl)) nn)
-  · obtain ⟨Yd, Rs, Os, neg, Ds, Ds', unf, tYd, sYd, run, ex, ok, sk⟩ := gsplitXGK pk hD tS tD shD incl
+  · obtain ⟨Yd, Rs, Os, neg, Ds, Ds', unf, tYd, sYd, run, ex, ok, sk⟩ := gsplitKG pk hD tS tD shD incl
       (fun tag S h ht => hA X (Or.inl rfl) tag S h ht)
       (fun Y e tag S h ht => hA Y (Or.inr ⟨X, rfl, by rw [hD, e]⟩) tag S h ht)
     rw [upper_dyn hD]

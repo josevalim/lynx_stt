@@ -3237,32 +3237,36 @@ theorem foldl_rel {K : Nat} (mo nm : String) (caps : Array Term) (R : List Term 
     rw [Erlang.lists.«foldl_1/3».eq_def] at this
     simpa [Erlang.lists.«foldl/3», Lynx.Except.guard, Erlang.erlang.«is_function/2», Term.list] using this
 
-theorem foldl1_rel_atB {m : Nat} (f : Term) (R : List Term → Term → Prop) (l : List Term)
+/-- Folds whose steps keep a relation between the elements folded so far and the accumulator, knowing the elements
+still to fold, with the same steps at every call depth satisfying `Q`. -/
+theorem foldl1_rel_atQ {Q : Nat → Prop} (f : Term) (R : List Term → Term → Prop) (l : List Term)
     (step : ∀ pre x a, (∃ rest, pre ++ x :: rest = l) → R pre a → ∃ a', R (pre ++ [x]) a' ∧
-      (D m).pure f #[x, a] = .ok a') :
+      ∀ m, Q m → (D m).pure f #[x, a] = .ok a') :
     ∀ (rest pre : List Term) acc, pre ++ rest = l → R pre acc →
-      ∃ r, R (pre ++ rest) r ∧ Erlang.lists.«foldl_1/3» (D m) f acc (Term.list rest) = .ok r := by
+      ∃ r, R (pre ++ rest) r ∧ ∀ m, Q m → Erlang.lists.«foldl_1/3» (D m) f acc (Term.list rest) = .ok r := by
   intro rest
   induction rest with
-  | nil => intro pre acc _ h; exact ⟨acc, by simpa using h, by simp [Erlang.lists.«foldl_1/3»]⟩
+  | nil => intro pre acc _ h; exact ⟨acc, by simpa using h, fun m _ => by simp [Erlang.lists.«foldl_1/3»]⟩
   | cons x xs ih =>
     intro pre acc e h
     obtain ⟨a', h', run⟩ := step pre x acc ⟨xs, e⟩ h
     obtain ⟨r, hr, rest⟩ := ih (pre ++ [x]) a' (by simpa using e) h'
-    refine ⟨r, by simpa using hr, ?_⟩
+    refine ⟨r, by simpa using hr, fun m hm => ?_⟩
+    have rest := rest m hm
     rw [Erlang.lists.«foldl_1/3».eq_def]
     simp only at rest ⊢
-    simp only [run, Lynx.Except.ok_bind]
+    simp only [run m hm, Lynx.Except.ok_bind]
     exact rest
 
-/-- Folds at a call depth whose steps keep a relation between the elements folded so far and the accumulator, knowing
-the elements still to fold. -/
-theorem foldl_rel_atB {m : Nat} (mo nm : String) (caps : Array Term) (R : List Term → Term → Prop) (l : List Term)
-    (step : ∀ pre x a, (∃ rest, pre ++ x :: rest = l) → R pre a → ∃ a', R (pre ++ [x]) a' ∧
-      (D m).pure (.function false mo nm 2 caps) #[x, a] = .ok a') (acc : Term) (h : R [] acc) :
-    ∃ r, R l r ∧ Erlang.lists.«foldl/3» (D m) (.function false mo nm 2 caps) acc (Term.list l) = .ok r := by
-  obtain ⟨r, hr, run⟩ := foldl1_rel_atB (.function false mo nm 2 caps) R l step l [] acc (by simp) h
-  refine ⟨r, by simpa using hr, ?_⟩
+/-- Folds whose steps keep a relation between the elements folded so far and the accumulator, knowing the elements
+still to fold, with the same steps at every call depth satisfying `Q`. -/
+theorem foldl_rel_atQ {Q : Nat → Prop} (mo nm : String) (caps : Array Term) (R : List Term → Term → Prop)
+    (l : List Term) (step : ∀ pre x a, (∃ rest, pre ++ x :: rest = l) → R pre a → ∃ a', R (pre ++ [x]) a' ∧
+      ∀ m, Q m → (D m).pure (.function false mo nm 2 caps) #[x, a] = .ok a') (acc : Term) (h : R [] acc) :
+    ∃ r, R l r ∧ ∀ m, Q m → Erlang.lists.«foldl/3» (D m) (.function false mo nm 2 caps) acc (Term.list l) = .ok r := by
+  obtain ⟨r, hr, run⟩ := foldl1_rel_atQ (.function false mo nm 2 caps) R l step l [] acc (by simp) h
+  refine ⟨r, by simpa using hr, fun m hm => ?_⟩
+  have run := run m hm
   cases l with
   | nil =>
     have e : acc = r := by simpa [Term.list, Erlang.lists.«foldl_1/3», pure, Except.pure] using run
@@ -3271,6 +3275,16 @@ theorem foldl_rel_atB {m : Nat} (mo nm : String) (caps : Array Term) (R : List T
   | cons x xs =>
     rw [Erlang.lists.«foldl_1/3».eq_def] at run
     simpa [Erlang.lists.«foldl/3», Lynx.Except.guard, Erlang.erlang.«is_function/2», Term.list] using run
+
+/-- Folds at a call depth whose steps keep a relation between the elements folded so far and the accumulator, knowing
+the elements still to fold. -/
+theorem foldl_rel_atB {m : Nat} (mo nm : String) (caps : Array Term) (R : List Term → Term → Prop) (l : List Term)
+    (step : ∀ pre x a, (∃ rest, pre ++ x :: rest = l) → R pre a → ∃ a', R (pre ++ [x]) a' ∧
+      (D m).pure (.function false mo nm 2 caps) #[x, a] = .ok a') (acc : Term) (h : R [] acc) :
+    ∃ r, R l r ∧ Erlang.lists.«foldl/3» (D m) (.function false mo nm 2 caps) acc (Term.list l) = .ok r :=
+  let ⟨r, hr, run⟩ := foldl_rel_atQ (Q := (· = m)) mo nm caps R l (fun pre x a e hr =>
+    let ⟨a', h', s⟩ := step pre x a e hr; ⟨a', h', fun _ e => e ▸ s⟩) acc h
+  ⟨r, hr, run m rfl⟩
 
 /-- Folds at a call depth whose steps keep a relation between the elements folded so far and the accumulator. -/
 theorem foldl_rel_at {m : Nat} (mo nm : String) (caps : Array Term) (R : List Term → Term → Prop) (l : List Term)
@@ -3289,42 +3303,13 @@ theorem bool_unif {f : Nat → Except Exception Term} {K : Nat} {Q : Prop}
   rw [r]
   cases b <;> by_cases q : Q <;> simp_all
 
-theorem foldl1_rel_atBU {K : Nat} (f : Term) (R : List Term → Term → Prop) (l : List Term)
-    (step : ∀ pre x a, (∃ rest, pre ++ x :: rest = l) → R pre a → ∃ a', R (pre ++ [x]) a' ∧
-      ∀ m, K ≤ m → (D m).pure f #[x, a] = .ok a') :
-    ∀ (rest pre : List Term) acc, pre ++ rest = l → R pre acc →
-      ∃ r, R (pre ++ rest) r ∧ ∀ m, K ≤ m → Erlang.lists.«foldl_1/3» (D m) f acc (Term.list rest) = .ok r := by
-  intro rest
-  induction rest with
-  | nil => intro pre acc _ h; exact ⟨acc, by simpa using h, fun m _ => by simp [Erlang.lists.«foldl_1/3»]⟩
-  | cons x xs ih =>
-    intro pre acc e h
-    obtain ⟨a', h', run⟩ := step pre x acc ⟨xs, e⟩ h
-    obtain ⟨r, hr, rest⟩ := ih (pre ++ [x]) a' (by simpa using e) h'
-    refine ⟨r, by simpa using hr, fun m hm => ?_⟩
-    have rest := rest m hm
-    rw [Erlang.lists.«foldl_1/3».eq_def]
-    simp only at rest ⊢
-    simp only [run m hm, Lynx.Except.ok_bind]
-    exact rest
-
 /-- Folds whose steps keep a relation between the elements folded so far and the accumulator, knowing the elements
 still to fold, with the same steps at every call depth from `K`. -/
 theorem foldl_rel_atBU {K : Nat} (mo nm : String) (caps : Array Term) (R : List Term → Term → Prop) (l : List Term)
     (step : ∀ pre x a, (∃ rest, pre ++ x :: rest = l) → R pre a → ∃ a', R (pre ++ [x]) a' ∧
       ∀ m, K ≤ m → (D m).pure (.function false mo nm 2 caps) #[x, a] = .ok a') (acc : Term) (h : R [] acc) :
-    ∃ r, R l r ∧ ∀ m, K ≤ m → Erlang.lists.«foldl/3» (D m) (.function false mo nm 2 caps) acc (Term.list l) = .ok r := by
-  obtain ⟨r, hr, run⟩ := foldl1_rel_atBU (.function false mo nm 2 caps) R l step l [] acc (by simp) h
-  refine ⟨r, by simpa using hr, fun m hm => ?_⟩
-  have run := run m hm
-  cases l with
-  | nil =>
-    have e : acc = r := by simpa [Term.list, Erlang.lists.«foldl_1/3», pure, Except.pure] using run
-    subst e
-    simp [Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2»]
-  | cons x xs =>
-    rw [Erlang.lists.«foldl_1/3».eq_def] at run
-    simpa [Erlang.lists.«foldl/3», Lynx.Except.guard, Erlang.erlang.«is_function/2», Term.list] using run
+    ∃ r, R l r ∧ ∀ m, K ≤ m → Erlang.lists.«foldl/3» (D m) (.function false mo nm 2 caps) acc (Term.list l) = .ok r :=
+  foldl_rel_atQ (Q := (K ≤ ·)) mo nm caps R l step acc h
 
 theorem foldl1_lists_at {m : Nat} (f : Term) (h : Term → List Term) :
     ∀ l : List Term, (∀ x ∈ l, ∀ (A : List Term), (D m).pure f #[x, Term.list A] = .ok (Term.list (h x ++ A))) →

@@ -280,8 +280,9 @@ theorem g_updatesMA {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
         Classical.byContradiction fun h => ne fun w hw => h ⟨w, hw⟩
       have onlyH : MOnlyT Nd Tp Hs :=
         ⟨fun w hw => only.1 w ((tr tyX w).mp ((sc w).mp ((tr tyHs w).mpr hw)).1), w₀, (tr tyHs w₀).mp hw₀⟩
-      obtain ⟨res, run, ⟨-, no⟩ | ⟨Ya, ba, rfl, -, hba, -, pa⟩⟩ := g_put_map pl sp sp' up tr mapC mono inF sub ops lift
-        obT tHs sHs a hv sv (fun b' hb' => hMH a List.mem_cons_self Hs b' eH hb') (m := m + 1) (by omega)
+      obtain ⟨res, run, ⟨-, no⟩ | ⟨Ya, ba, rfl, -, hba, -, pa⟩⟩ :=
+          exU_at (g_put_map pl sp sp' up tr mapC mono inF sub ops lift
+            obT tHs sHs a hv sv (fun b' hb' => hMH a List.mem_cons_self Hs b' eH hb')) (m := m + 1) (by omega)
       · exact absurd onlyH no
       obtain ⟨c, tc, rcU, scU⟩ := eld_union sp'.gc (putField_tp sp up mapC pa) tU'
       obtain ⟨r, fr, eY, sr⟩ := pa

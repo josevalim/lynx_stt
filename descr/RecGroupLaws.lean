@@ -347,91 +347,341 @@ theorem recursive_group_pkg {e : Term} (ce : Canonical e) (h : «recursive_node?
     g.hN, g.leaf⟩
   exact tda_mono (Nat.zero_le d) (tda_zero (td_tyT g no 0 T t))
 
+/-! Semantic classes with exact checks at the empty seen set, for gradual types over them. -/
+
+/-- A semantic class of a group whose checks with no seen set are exact, from call depth `K`. -/
+structure SPkg (Fn : Term → Prop) (Nd : List Term) (Ty : Term → Prop) (exp : Term → Term) (K : Nat) : Prop where
+  gc : GClass Fn Nd Ty exp K
+  tyT : ∀ T, Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T) → Ty (.map T)
+  empty : ∀ {a : Term} {m : Nat} {b : Bool}, Ty a → K ≤ m →
+    Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map []) = .ok (boolAtom b) →
+    (b = Bool.true ↔ ∀ w, ¬gdw Ty Nd exp a w)
+  esub : ∀ {a b : Term} {m : Nat} {s : Bool}, Ty a → Ty b → K ≤ m →
+    Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) a b (.map []) = .ok (boolAtom s) →
+    (s = Bool.true ↔ ∀ w, gdw Ty Nd exp a w → gdw Ty Nd exp b w)
+  sub3 : ∀ {a b : Term} {m : Nat} {s : Bool}, Ty a → Ty b → K ≤ m →
+    Elixir.Module.Types.Descr.«subtype?/3» (D m) a b (.map []) = .ok (boolAtom s) →
+    (s = Bool.true ↔ ∀ w, gdw Ty Nd exp a w → gdw Ty Nd exp b w)
+
+/-! Gradual types over a semantic class with exact checks. -/
+
+abbrev TDen (Nd : List Term) (Ty : Term → Prop) (a : Term) (w : GW) : Prop := gdw Ty Nd nodeExp a w
+
+def TSub (Nd : List Term) (Ty : Term → Prop) (a b : Term) : Prop := ∀ w, TDen Nd Ty a w → TDen Nd Ty b w
+
+/-- Gradual types over a class: the top type or static maps of the class, or maps whose static part and dynamic part
+are types of the class, the static part holding values of the dynamic one only, and the dynamic part the top type or a
+map. -/
+def GGT (Nd : List Term) (Ty : Term → Prop) (a : Term) : Prop :=
+  (Ty a ∧ (a = .atom "term" ∨ ∃ A, a = .map A ∧ mapLookup A (.atom "dynamic") = none)) ∨
+  ∃ X Dy, a = .map X ∧ mapLookup X (.atom "dynamic") = some Dy ∧ Ty (.map (rmDyn X)) ∧
+    Ty Dy ∧ TSub Nd Ty (.map (rmDyn X)) Dy ∧ (Dy = .atom "term" ∨ ∃ B, Dy = .map B)
+
+section
+variable {Fn : Term → Prop} {Nd : List Term} {Ty : Term → Prop} {K : Nat} (sp : SPkg Fn Nd Ty nodeExp K)
+include sp
+
+
+theorem g_sub3T {a b : Term} (ha : Ty a) (hb : Ty b) {m : Nat} (hm : K ≤ m) :
+    Elixir.Module.Types.Descr.«subtype?/3» (D m) a b (.map []) = .ok (boolAtom (bp (TSub Nd Ty a b))) := by
+  obtain ⟨s, hs⟩ := sp.gc.ops.gsub ha hb []
+  rw [hs m hm, bool_bp (sp.sub3 ha hb hm (hs m hm))]
+  rfl
+
+theorem g_esubT {a b : Term} (ha : Ty a) (hb : Ty b) {m : Nat} (hm : K ≤ m) :
+    Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) a b (.map []) =
+      .ok (boolAtom (bp (TSub Nd Ty a b))) := by
+  obtain ⟨s, hs⟩ := sp.gc.ops.sub ha hb []
+  rw [hs m hm, bool_bp (sp.esub ha hb hm (hs m hm))]
+  rfl
+
+theorem g_sstatT {a b : Term} (ha : Ty a) (hb : Ty b) {m : Nat} (hm : K ≤ m) :
+    Elixir.Module.Types.Descr.«subtype_static?/3» (D m) a b (.map []) = .ok (boolAtom (bp (TSub Nd Ty a b))) := by
+  rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def]
+  by_cases same : compareExact (fuel b a) b a = .eq
+  · have c := compare_eq_of_compareExact_eq _ _ same
+    rw [bp_true.mpr (show TSub Nd Ty a b from fun w h => gdw_resp sp.gc hb ha c w h)]
+    simp [Erlang.erlang.«=:=/2», same]
+  · simp [Erlang.erlang.«=:=/2», same, g_esubT sp ha hb hm]
+
+theorem g_emptyT {a : Term} (ha : Ty a) {m : Nat} (hm : K ≤ m) :
+    Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map []) =
+      .ok (boolAtom (bp (∀ w, ¬TDen Nd Ty a w))) := by
+  obtain ⟨s, hs⟩ := sp.gc.ops.empty ha []
+  rw [hs m hm, bool_bp (sp.empty ha hm (hs m hm))]
+
+theorem g_empty1T {a : Term} (ha : Ty a) {m : Nat} (hm : K ≤ m) :
+    Elixir.Module.Types.Descr.«empty?/1» (D m) a = .ok (boolAtom (bp (∀ w, ¬TDen Nd Ty a w))) := by
+  rcases sp.gc.cases ha with rfl | mn | ⟨A, rfl, -⟩
+  · rw [empty1_term, bp_false.mpr fun h => h ⟨.atm .nil, wf_atm _⟩ ((tyBase sp.gc).den_term _)]
+    rfl
+  · obtain ⟨k, x, S, rfl⟩ := sp.gc.shape _ mn
+    rw [empty1_triple]; exact g_emptyT sp ha hm
+  · rw [empty1_map]; exact g_emptyT sp ha hm
+
+/-- Types with arrows equal by comparison hold the same values. -/
+theorem g_respT {a b : Term} (ha : Ty a) (hb : Ty b)
+    (c : Term.compare (Term.fuel a b) a b = .eq) (w : GW) : TDen Nd Ty a w ↔ TDen Nd Ty b w :=
+  ⟨fun h => gdw_resp sp.gc hb ha (Term.compare_eq_symm c) w h, fun h => gdw_resp sp.gc ha hb c w h⟩
+
+/-- Maps hold the values of their fields other than the dynamic part. -/
+theorem gdw_rmDynT (X : List (Term × Term)) (w : GW) :
+    TDen Nd Ty (.map (rmDyn X)) w ↔ TDen Nd Ty (.map X) w := by
+  dsimp only [TDen]
+  rw [gdw_map_iff sp.gc, gdw_map_iff sp.gc, lookup_rmDyn_name X (names_ne_dyn (gptW _ _ _ w).2.1)]
+
+/-- Gradual maps equal by comparison hold the same values in their static parts. -/
+theorem gdw_lower_congrT {X Y : List (Term × Term)} (hX : Ty (.map (rmDyn X)))
+    (hY : Ty (.map (rmDyn Y)))
+    (c : Term.compare (Term.fuel (.map X) (.map Y)) (.map X) (.map Y) = .eq) (w : GW) :
+    TDen Nd Ty (.map (rmDyn X)) w ↔ TDen Nd Ty (.map (rmDyn Y)) w := by
+  obtain ⟨X', eX, sX⟩ : ∃ M, Term.map (rmDyn X) = .map M ∧
+      DescrC (Fn) (TField (Ty)) (LF (Ty)) (MField (Ty)) M := by
+    rcases sp.gc.cases hX with h | mn | h
+    · cases h
+    · exact absurd mn (map_notin sp.gc _)
+    · exact h
+  obtain ⟨Y', eY, sY⟩ : ∃ M, Term.map (rmDyn Y) = .map M ∧
+      DescrC (Fn) (TField (Ty)) (LF (Ty)) (MField (Ty)) M := by
+    rcases sp.gc.cases hY with h | mn | h
+    · cases h
+    · exact absurd mn (map_notin sp.gc _)
+    · exact h
+  simp only [Term.map.injEq] at eX eY
+  dsimp only [TDen]
+  rw [gdw_map_iff sp.gc, gdw_map_iff sp.gc]
+  have ne := names_ne_dyn (gptW (Ty) Nd nodeExp w).2.1
+  rw [lookup_rmDyn_name X ne, lookup_rmDyn_name Y ne]
+  have rel := lookup_rel_cmp c (.atom (gptW (Ty) Nd nodeExp w).1.1)
+  cases hx : mapLookup X (.atom (gptW (Ty) Nd nodeExp w).1.1) <;>
+    cases hy : mapLookup Y (.atom (gptW (Ty) Nd nodeExp w).1.1) <;> rw [hx, hy] at rel <;> cases rel
+  rename_i x y cmp
+  have fx := sX.fields _ x (by rw [← eX, lookup_rmDyn_name X ne]; exact hx)
+  have fy := sY.fields _ y (by rw [← eY, lookup_rmDyn_name Y ne]; exact hy)
+  rw [fieldC_congr (FV := FVal (Ty) (gdw (Ty) Nd nodeExp)) (kindsCongr _ _ tlw)
+    (fun f => sp.gc.fn.ops.funF f) fx fy cmp _ (gptW _ _ _ w).2.2]
+
+end
+
+section
+variable {Fn : Term → Prop} {Nd : List Term} {Ty : Term → Prop} {K : Nat}
+
+
+theorem GGT.lo {a : Term} (ga : GGT Nd Ty a) : Ty (lower a) := by
+  rcases ga with ⟨ha, rfl | ⟨A, rfl, sA⟩⟩ | ⟨X, Dy, rfl, hD, hX, -, -⟩
+  · exact ha
+  · simpa [lower, rmDyn_static sA] using ha
+  · exact hX
+
+theorem GGT.up {a : Term} (ga : GGT Nd Ty a) : Ty (upper a) := by
+  rcases ga with ⟨ha, rfl | ⟨A, rfl, sA⟩⟩ | ⟨X, Dy, rfl, hD, -, hDy, -⟩
+  · exact ha
+  · simpa [upper, sA] using ha
+  · rw [upper_dyn hD]; exact hDy
+
+theorem GGT.inv {a : Term} (ga : GGT Nd Ty a) : TSub Nd Ty (lower a) (upper a) := by
+  rcases ga with ⟨ha, rfl | ⟨A, rfl, sA⟩⟩ | ⟨X, Dy, rfl, hD, -, -, inv, -⟩
+  · exact fun _ h => h
+  · simp only [lower, upper, rmDyn_static sA, sA, Option.getD_none]; exact fun _ h => h
+  · rw [upper_dyn hD]; exact inv
+
+theorem GGT.shape {a : Term} (ga : GGT Nd Ty a) : a = .atom "term" ∨ ∃ X, a = .map X := by
+  rcases ga with ⟨-, rfl | ⟨A, rfl, -⟩⟩ | ⟨X, Dy, rfl, -⟩
+  · exact Or.inl rfl
+  · exact Or.inr ⟨A, rfl⟩
+  · exact Or.inr ⟨X, rfl⟩
+
+
+variable (sp : SPkg Fn Nd Ty nodeExp K)
+include sp
+
+
+/-- Gradual types of a group equal by comparison have the same bounds. -/
+theorem gg_congrT {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b)
+    (c : Term.compare (Term.fuel a b) a b = .eq) (w : GW) :
+    (TDen Nd Ty (lower a) w ↔ TDen Nd Ty (lower b) w) ∧
+      (TDen Nd Ty (upper a) w ↔ TDen Nd Ty (upper b) w) := by
+  rcases ga.shape with rfl | ⟨X, rfl⟩ <;> rcases gb.shape with rfl | ⟨Y, rfl⟩
+  · exact ⟨Iff.rfl, Iff.rfl⟩
+  · rw [compare_step] at c; simp [Compare.compareStep] at c
+  · rw [compare_step] at c; simp [Compare.compareStep] at c
+  · have rel := lookup_rel_cmp c (.atom "dynamic")
+    cases hx : mapLookup X (.atom "dynamic") <;> cases hy : mapLookup Y (.atom "dynamic") <;> rw [hx, hy] at rel <;>
+      cases rel
+    · have lx := ga.lo; have ly := gb.lo
+      simp only [lower, upper, rmDyn_static hx, rmDyn_static hy, hx, hy, Option.getD_none] at lx ly ⊢
+      exact ⟨g_respT sp lx ly c w, g_respT sp lx ly c w⟩
+    · rename_i x y cmp
+      have ux := ga.up; have uy := gb.up
+      rw [upper_dyn hx] at ux ⊢; rw [upper_dyn hy] at uy ⊢
+      exact ⟨gdw_lower_congrT sp ga.lo gb.lo c w, g_respT sp ux uy cmp w⟩
+
+/-- Gradual subtyping on maps of a group compares both bounds exactly. -/
+theorem gg_sub_mapsT {X Y : List (Term × Term)} (gX : GGT Nd Ty (.map X)) (gY : GGT Nd Ty (.map Y))
+    {m : Nat} (hm : K ≤ m) :
+    Elixir.Module.Types.Descr.«subtype?/2» (D m) (.map X) (.map Y) =
+      .ok (boolAtom (bp (TSub Nd Ty (lower (.map X)) (lower (.map Y)) ∧
+        TSub Nd Ty (upper (.map X)) (upper (.map Y))))) := by
+  have iX := gX.inv
+  have iY := gY.inv
+  have lX := gX.lo
+  have lY := gY.lo
+  have uX := gX.up
+  have uY := gY.up
+  cases hx : mapLookup X (.atom "dynamic") with
+  | none =>
+    have eX : lower (.map X) = .map X := by simp [lower, rmDyn_static hx]
+    have eX' : upper (.map X) = .map X := by simp [upper, hx]
+    rw [eX] at lX iX ⊢; rw [eX'] at iX ⊢
+    cases hy : mapLookup Y (.atom "dynamic") with
+    | none =>
+      have eY : lower (.map Y) = .map Y := by simp [lower, rmDyn_static hy]
+      have eY' : upper (.map Y) = .map Y := by simp [upper, hy]
+      rw [eY] at lY ⊢; rw [eY']
+      rw [sub2_eq, g_sub3T sp lX lY hm, bp_congr (and_self_iff (a := TSub Nd Ty (.map X) (.map Y))).symm]
+    | some Dy =>
+      have run := g_sstatT sp lX lY hm
+      have e : TSub Nd Ty (.map X) (lower (.map Y)) ∧ TSub Nd Ty (.map X) (upper (.map Y)) ↔
+          TSub Nd Ty (.map X) (lower (.map Y)) := ⟨fun h => h.1, fun h => ⟨h, fun v hv => iY v (h v hv)⟩⟩
+      rw [bp_congr e]
+      simp only [lower] at run ⊢
+      unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3»
+      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, hy, any_key, Lynx.Except.andAlso,
+        Erlang.erlang.«not/1», Erlang.erlang.«/=/2», Erlang.maps.«remove/2»]
+      simpa [rmDyn] using run
+  | some Dx =>
+    cases hy : mapLookup Y (.atom "dynamic") with
+    | none =>
+      have eY : lower (.map Y) = .map Y := by simp [lower, rmDyn_static hy]
+      have eY' : upper (.map Y) = .map Y := by simp [upper, hy]
+      rw [eY] at lY ⊢; rw [eY']
+      rw [upper_dyn hx] at uX iX ⊢
+      have run := g_sstatT sp uX lY hm
+      have e : TSub Nd Ty (lower (.map X)) (.map Y) ∧ TSub Nd Ty Dx (.map Y) ↔ TSub Nd Ty Dx (.map Y) :=
+        ⟨fun h => h.2, fun h => ⟨fun v hv => h v (iX v hv), h⟩⟩
+      rw [bp_congr e]
+      unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3»
+      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, hy, any_key, Lynx.Except.andAlso,
+        Erlang.erlang.«not/1», Erlang.erlang.«/=/2», map_get_dyn hx, run]
+    | some Dy =>
+      rw [upper_dyn hx] at uX
+      rw [upper_dyn hy] at uY
+      have r₁ := g_esubT sp uX uY hm
+      have r₂ := g_esubT sp lX lY hm
+      rw [upper_dyn hx, upper_dyn hy]
+      simp only [lower] at r₂ ⊢
+      unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3»
+      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, hy, any_key, Lynx.Except.andAlso,
+        Erlang.erlang.«not/1», Erlang.erlang.«/=/2»]
+      rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def]
+      by_cases sm : compareExact (fuel (.map Y) (.map X)) (.map Y) (.map X) = .eq
+      · have cg := gg_congrT sp gY gX (compare_eq_of_compareExact_eq _ _ sm)
+        have P : TSub Nd Ty (.map (rmDyn X)) (.map (rmDyn Y)) ∧ TSub Nd Ty Dx Dy := by
+          refine ⟨fun w h => (cg w).1.mpr h, fun w h => ?_⟩
+          have := (cg w).2.mpr (by rw [upper_dyn hx]; exact h)
+          rwa [upper_dyn hy] at this
+        simp [Erlang.erlang.«=:=/2», sm, bp_true.mpr P]
+      · simp [Erlang.erlang.«=:=/2», sm]
+        rw [Elixir.Module.Types.Descr.«empty_difference_subtype?/3».eq_def]
+        simp [getMapKeys_single, hx, hy, r₁, Erlang.maps.«remove/2», Lynx.Except.andAlso]
+        rw [← rmDyn, ← rmDyn, r₂]
+        by_cases h₁ : TSub Nd Ty Dx Dy <;> by_cases h₂ : TSub Nd Ty (.map (rmDyn X)) (.map (rmDyn Y)) <;>
+          simp [h₁, h₂, boolAtom]
+
+omit sp in
+theorem gsub_congrT {x x' y y' : Term} (hx : ∀ w, TDen Nd Ty x w ↔ TDen Nd Ty x' w)
+    (hy : ∀ w, TDen Nd Ty y w ↔ TDen Nd Ty y' w) : TSub Nd Ty x y ↔ TSub Nd Ty x' y' :=
+  ⟨fun h w hw => (hy w).mp (h w ((hx w).mpr hw)), fun h w hw => (hy w).mpr (h w ((hx w).mp hw))⟩
+
+/-- Gradual subtyping of a group compares both bounds exactly. -/
+theorem gg_subT {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) {m : Nat} (hm : K ≤ m) :
+    Elixir.Module.Types.Descr.«subtype?/2» (D m) a b =
+      .ok (boolAtom (bp (TSub Nd Ty (lower a) (lower b) ∧ TSub Nd Ty (upper a) (upper b)))) := by
+  obtain ⟨T, term, -, -, -, sT⟩ := unfolded_term_fields
+  have gT : GGT Nd Ty (.map T) := Or.inl ⟨sp.tyT T term, Or.inr ⟨T, rfl, sT⟩⟩
+  have lT : ∀ w, TDen Nd Ty (lower (.map T)) w ↔ TDen Nd Ty (lower (.atom "term")) w := fun w => by
+    rw [show lower (.map T) = .map T by simp [lower, rmDyn_static sT]]
+    exact ⟨fun _ => (tyBase sp.gc).den_term w, fun _ => (gdw_unfolded_term sp.gc term w).1⟩
+  have uT : ∀ w, TDen Nd Ty (upper (.map T)) w ↔ TDen Nd Ty (upper (.atom "term")) w := fun w => by
+    rw [show upper (.map T) = .map T by simp [upper, sT]]
+    exact ⟨fun _ => (tyBase sp.gc).den_term w, fun _ => (gdw_unfolded_term sp.gc term w).1⟩
+  have fin : ∀ {P Q : Prop}, (P ↔ Q) → Except.ok (ε := Exception) (boolAtom (bp P)) = .ok (boolAtom (bp Q)) :=
+    fun h => by rw [bp_congr h]
+  rcases ga.shape with rfl | ⟨X, rfl⟩ <;> rcases gb.shape with rfl | ⟨Y, rfl⟩
+  · rw [subtype_term_l term, subtype_term_r term, gg_sub_mapsT sp gT gT hm]
+    exact fin (and_congr (gsub_congrT lT lT) (gsub_congrT uT uT))
+  · rw [subtype_term_l term, gg_sub_mapsT sp gT gb hm]
+    exact fin (and_congr (gsub_congrT lT fun _ => Iff.rfl) (gsub_congrT uT fun _ => Iff.rfl))
+  · rw [subtype_term_r term, gg_sub_mapsT sp ga gT hm]
+    exact fin (and_congr (gsub_congrT (fun _ => Iff.rfl) lT) (gsub_congrT (fun _ => Iff.rfl) uT))
+  · exact gg_sub_mapsT sp ga gb hm
+
+/-- `equal?/2` on gradual types of a group checks subtyping both ways. -/
+theorem gg_equalT {a b : Term} (ga : GGT Nd Ty a) (gb : GGT Nd Ty b) {m : Nat} (hm : K ≤ m) :
+    Elixir.Module.Types.Descr.«equal?/2» (D m) a b =
+      .ok (boolAtom (bp (TSub Nd Ty (lower a) (lower b) ∧ TSub Nd Ty (upper a) (upper b)) &&
+        bp (TSub Nd Ty (lower b) (lower a) ∧ TSub Nd Ty (upper b) (upper a)))) := by
+  have r₁ := gg_subT sp ga gb hm
+  have r₂ := gg_subT sp gb ga hm
+  by_cases c : Term.compare (Term.fuel a b) a b = .eq
+  · have cg := gg_congrT sp ga gb c
+    rw [bp_true.mpr ⟨fun v => (cg v).1.mp, fun v => (cg v).2.mp⟩,
+      bp_true.mpr ⟨fun v => (cg v).1.mpr, fun v => (cg v).2.mpr⟩]
+    simp [Elixir.Module.Types.Descr.«equal?/2», Lynx.Except.orElse, Erlang.erlang.«==/2», c, Term.true]
+  · simp [Elixir.Module.Types.Descr.«equal?/2», Lynx.Except.orElse, Lynx.Except.andAlso, Erlang.erlang.«==/2», c,
+      Term.false, r₁, r₂]
+    cases bp (TSub Nd Ty (lower a) (lower b) ∧ TSub Nd Ty (upper a) (upper b)) <;> rfl
+
+end
+
+/-- The types with arrows of a group of a package form a semantic class with exact checks. -/
+theorem GPkg.sp {Nd L : List Term} {N d K : Nat} (pk : GPkg Nd L N d K) :
+    SPkg (FunA (TDA Nd L N d)) Nd (TDA Nd L N d) nodeExp K :=
+  ⟨pk.gc, pk.tyT, fun ha hm run => pk.ex.1.empty ha rfl hm run, fun ha hb hm run => pk.ex.1.sub ha hb rfl hm run,
+    fun ha hb hm run => pk.ex.2.2 ha hb hm run⟩
+
 section
 variable {Nd L : List Term} {N d K : Nat} (pk : GPkg Nd L N d K)
 include pk
 
 theorem g_sub3 {a b : Term} (ha : TDA Nd L N d a) (hb : TDA Nd L N d b) {m : Nat} (hm : K ≤ m) :
-    Elixir.Module.Types.Descr.«subtype?/3» (D m) a b (.map []) = .ok (boolAtom (bp (GSub Nd L N d a b))) := by
-  obtain ⟨s, hs⟩ := pk.gc.ops.gsub ha hb []
-  rw [hs m hm, bool_bp (pk.ex.2.2 ha hb hm (hs m hm))]
-  rfl
+    Elixir.Module.Types.Descr.«subtype?/3» (D m) a b (.map []) = .ok (boolAtom (bp (GSub Nd L N d a b))) :=
+  g_sub3T pk.sp ha hb hm
 
 theorem g_esub {a b : Term} (ha : TDA Nd L N d a) (hb : TDA Nd L N d b) {m : Nat} (hm : K ≤ m) :
     Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) a b (.map []) =
-      .ok (boolAtom (bp (GSub Nd L N d a b))) := by
-  obtain ⟨s, hs⟩ := pk.gc.ops.sub ha hb []
-  rw [hs m hm, bool_bp (pk.ex.1.sub ha hb rfl hm (hs m hm))]
-  rfl
+      .ok (boolAtom (bp (GSub Nd L N d a b))) :=
+  g_esubT pk.sp ha hb hm
 
 theorem g_sstat {a b : Term} (ha : TDA Nd L N d a) (hb : TDA Nd L N d b) {m : Nat} (hm : K ≤ m) :
-    Elixir.Module.Types.Descr.«subtype_static?/3» (D m) a b (.map []) = .ok (boolAtom (bp (GSub Nd L N d a b))) := by
-  have run : ∃ s, Elixir.Module.Types.Descr.«subtype_static?/3» (D m) a b (.map []) = .ok (boolAtom s) := by
-    rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def]
-    by_cases same : compareExact (fuel b a) b a = .eq
-    · exact ⟨Bool.true, by simp [Erlang.erlang.«=:=/2», same]⟩
-    · have r := g_esub pk ha hb hm
-      exact ⟨bp (GSub Nd L N d a b), by simp [Erlang.erlang.«=:=/2», same, r]⟩
-  obtain ⟨s, hs⟩ := run
-  rw [hs, bool_bp (pk.ex.1.static_sub ha hb rfl hm hs)]
-  rfl
+    Elixir.Module.Types.Descr.«subtype_static?/3» (D m) a b (.map []) = .ok (boolAtom (bp (GSub Nd L N d a b))) :=
+  g_sstatT pk.sp ha hb hm
 
 theorem g_empty {a : Term} (ha : TDA Nd L N d a) {m : Nat} (hm : K ≤ m) :
     Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map []) =
-      .ok (boolAtom (bp (∀ w, ¬GDen Nd L N d a w))) := by
-  obtain ⟨s, hs⟩ := pk.gc.ops.empty ha []
-  rw [hs m hm, bool_bp (pk.ex.1.empty ha rfl hm (hs m hm))]
+      .ok (boolAtom (bp (∀ w, ¬GDen Nd L N d a w))) :=
+  g_emptyT pk.sp ha hm
 
 theorem g_empty1 {a : Term} (ha : TDA Nd L N d a) {m : Nat} (hm : K ≤ m) :
-    Elixir.Module.Types.Descr.«empty?/1» (D m) a = .ok (boolAtom (bp (∀ w, ¬GDen Nd L N d a w))) := by
-  rcases pk.gc.cases ha with rfl | mn | ⟨A, rfl, -⟩
-  · rw [empty1_term, bp_false.mpr fun h => h ⟨.atm .nil, wf_atm _⟩ ((tyBase pk.gc).den_term _)]
-    rfl
-  · obtain ⟨k, x, S, rfl⟩ := pk.gc.shape _ mn
-    rw [empty1_triple]; exact g_empty pk ha hm
-  · rw [empty1_map]; exact g_empty pk ha hm
+    Elixir.Module.Types.Descr.«empty?/1» (D m) a = .ok (boolAtom (bp (∀ w, ¬GDen Nd L N d a w))) :=
+  g_empty1T pk.sp ha hm
 
 /-- Types with arrows equal by comparison hold the same values. -/
 theorem g_resp {a b : Term} (ha : TDA Nd L N d a) (hb : TDA Nd L N d b)
     (c : Term.compare (Term.fuel a b) a b = .eq) (w : GW) : GDen Nd L N d a w ↔ GDen Nd L N d b w :=
-  ⟨fun h => gdw_resp pk.gc hb ha (Term.compare_eq_symm c) w h, fun h => gdw_resp pk.gc ha hb c w h⟩
+  g_respT pk.sp ha hb c w
 
 /-- Maps hold the values of their fields other than the dynamic part. -/
 theorem gdw_rmDyn (X : List (Term × Term)) (w : GW) :
-    GDen Nd L N d (.map (rmDyn X)) w ↔ GDen Nd L N d (.map X) w := by
-  dsimp only [GDen]
-  rw [gdw_map_iff pk.gc, gdw_map_iff pk.gc, lookup_rmDyn_name X (names_ne_dyn (gptW _ _ _ w).2.1)]
+    GDen Nd L N d (.map (rmDyn X)) w ↔ GDen Nd L N d (.map X) w :=
+  gdw_rmDynT pk.sp X w
 
 /-- Gradual maps equal by comparison hold the same values in their static parts. -/
 theorem gdw_lower_congr {X Y : List (Term × Term)} (hX : TDA Nd L N d (.map (rmDyn X)))
     (hY : TDA Nd L N d (.map (rmDyn Y)))
     (c : Term.compare (Term.fuel (.map X) (.map Y)) (.map X) (.map Y) = .eq) (w : GW) :
-    GDen Nd L N d (.map (rmDyn X)) w ↔ GDen Nd L N d (.map (rmDyn Y)) w := by
-  obtain ⟨X', eX, sX⟩ : ∃ M, Term.map (rmDyn X) = .map M ∧
-      DescrC (FunA (TDA Nd L N d)) (TField (TDA Nd L N d)) (LF (TDA Nd L N d)) (MField (TDA Nd L N d)) M := by
-    rcases pk.gc.cases hX with h | mn | h
-    · cases h
-    · exact absurd mn (map_notin pk.gc _)
-    · exact h
-  obtain ⟨Y', eY, sY⟩ : ∃ M, Term.map (rmDyn Y) = .map M ∧
-      DescrC (FunA (TDA Nd L N d)) (TField (TDA Nd L N d)) (LF (TDA Nd L N d)) (MField (TDA Nd L N d)) M := by
-    rcases pk.gc.cases hY with h | mn | h
-    · cases h
-    · exact absurd mn (map_notin pk.gc _)
-    · exact h
-  simp only [Term.map.injEq] at eX eY
-  dsimp only [GDen]
-  rw [gdw_map_iff pk.gc, gdw_map_iff pk.gc]
-  have ne := names_ne_dyn (gptW (TDA Nd L N d) Nd nodeExp w).2.1
-  rw [lookup_rmDyn_name X ne, lookup_rmDyn_name Y ne]
-  have rel := lookup_rel_cmp c (.atom (gptW (TDA Nd L N d) Nd nodeExp w).1.1)
-  cases hx : mapLookup X (.atom (gptW (TDA Nd L N d) Nd nodeExp w).1.1) <;>
-    cases hy : mapLookup Y (.atom (gptW (TDA Nd L N d) Nd nodeExp w).1.1) <;> rw [hx, hy] at rel <;> cases rel
-  rename_i x y cmp
-  have fx := sX.fields _ x (by rw [← eX, lookup_rmDyn_name X ne]; exact hx)
-  have fy := sY.fields _ y (by rw [← eY, lookup_rmDyn_name Y ne]; exact hy)
-  rw [fieldC_congr (FV := FVal (TDA Nd L N d) (gdw (TDA Nd L N d) Nd nodeExp)) (kindsCongr _ _ tlw)
-    (fun f => pk.gc.fn.ops.funF f) fx fy cmp _ (gptW _ _ _ w).2.2]
+    GDen Nd L N d (.map (rmDyn X)) w ↔ GDen Nd L N d (.map (rmDyn Y)) w :=
+  gdw_lower_congrT pk.sp hX hY c w
 
 end
 
@@ -449,29 +699,21 @@ def GG (Nd L : List Term) (N d : Nat) (a : Term) : Prop :=
 section
 variable {Nd L : List Term} {N d K : Nat}
 
-theorem GG.lo {a : Term} (ga : GG Nd L N d a) : TDA Nd L N d (lower a) := by
-  rcases ga with ⟨ha, rfl | ⟨A, rfl, sA⟩⟩ | ⟨X, Dy, rfl, hD, hX, -, -⟩
-  · exact ha
-  · simpa [lower, rmDyn_static sA] using ha
-  · exact hX
+/-- Gradual types of a group are gradual types over its types with arrows. -/
+theorem GG.toT {a : Term} (ga : GG Nd L N d a) : GGT Nd (TDA Nd L N d) a :=
+  ga.imp id fun ⟨X, Dy, e, hD, hX, hDy, inc, _, sh⟩ => ⟨X, Dy, e, hD, hX, hDy, inc, sh⟩
 
-theorem GG.up {a : Term} (ga : GG Nd L N d a) : TDA Nd L N d (upper a) := by
-  rcases ga with ⟨ha, rfl | ⟨A, rfl, sA⟩⟩ | ⟨X, Dy, rfl, hD, -, hDy, -⟩
-  · exact ha
-  · simpa [upper, sA] using ha
-  · rw [upper_dyn hD]; exact hDy
+theorem GG.lo {a : Term} (ga : GG Nd L N d a) : TDA Nd L N d (lower a) :=
+  ga.toT.lo
 
-theorem GG.inv {a : Term} (ga : GG Nd L N d a) : GSub Nd L N d (lower a) (upper a) := by
-  rcases ga with ⟨ha, rfl | ⟨A, rfl, sA⟩⟩ | ⟨X, Dy, rfl, hD, -, -, inv, -⟩
-  · exact fun _ h => h
-  · simp only [lower, upper, rmDyn_static sA, sA, Option.getD_none]; exact fun _ h => h
-  · rw [upper_dyn hD]; exact inv
+theorem GG.up {a : Term} (ga : GG Nd L N d a) : TDA Nd L N d (upper a) :=
+  ga.toT.up
 
-theorem GG.shape {a : Term} (ga : GG Nd L N d a) : a = .atom "term" ∨ ∃ X, a = .map X := by
-  rcases ga with ⟨-, rfl | ⟨A, rfl, -⟩⟩ | ⟨X, Dy, rfl, -⟩
-  · exact Or.inl rfl
-  · exact Or.inr ⟨A, rfl⟩
-  · exact Or.inr ⟨X, rfl⟩
+theorem GG.inv {a : Term} (ga : GG Nd L N d a) : GSub Nd L N d (lower a) (upper a) :=
+  ga.toT.inv
+
+theorem GG.shape {a : Term} (ga : GG Nd L N d a) : a = .atom "term" ∨ ∃ X, a = .map X :=
+  ga.toT.shape
 
 variable (pk : GPkg Nd L N d K)
 include pk
@@ -480,93 +722,16 @@ include pk
 theorem gg_congr {a b : Term} (ga : GG Nd L N d a) (gb : GG Nd L N d b)
     (c : Term.compare (Term.fuel a b) a b = .eq) (w : GW) :
     (GDen Nd L N d (lower a) w ↔ GDen Nd L N d (lower b) w) ∧
-      (GDen Nd L N d (upper a) w ↔ GDen Nd L N d (upper b) w) := by
-  rcases ga.shape with rfl | ⟨X, rfl⟩ <;> rcases gb.shape with rfl | ⟨Y, rfl⟩
-  · exact ⟨Iff.rfl, Iff.rfl⟩
-  · rw [compare_step] at c; simp [Compare.compareStep] at c
-  · rw [compare_step] at c; simp [Compare.compareStep] at c
-  · have rel := lookup_rel_cmp c (.atom "dynamic")
-    cases hx : mapLookup X (.atom "dynamic") <;> cases hy : mapLookup Y (.atom "dynamic") <;> rw [hx, hy] at rel <;>
-      cases rel
-    · have lx := ga.lo; have ly := gb.lo
-      simp only [lower, upper, rmDyn_static hx, rmDyn_static hy, hx, hy, Option.getD_none] at lx ly ⊢
-      exact ⟨g_resp pk lx ly c w, g_resp pk lx ly c w⟩
-    · rename_i x y cmp
-      have ux := ga.up; have uy := gb.up
-      rw [upper_dyn hx] at ux ⊢; rw [upper_dyn hy] at uy ⊢
-      exact ⟨gdw_lower_congr pk ga.lo gb.lo c w, g_resp pk ux uy cmp w⟩
+      (GDen Nd L N d (upper a) w ↔ GDen Nd L N d (upper b) w) :=
+  gg_congrT pk.sp ga.toT gb.toT c w
 
 /-- Gradual subtyping on maps of a group compares both bounds exactly. -/
 theorem gg_sub_maps {X Y : List (Term × Term)} (gX : GG Nd L N d (.map X)) (gY : GG Nd L N d (.map Y))
     {m : Nat} (hm : K ≤ m) :
     Elixir.Module.Types.Descr.«subtype?/2» (D m) (.map X) (.map Y) =
       .ok (boolAtom (bp (GSub Nd L N d (lower (.map X)) (lower (.map Y)) ∧
-        GSub Nd L N d (upper (.map X)) (upper (.map Y))))) := by
-  have iX := gX.inv
-  have iY := gY.inv
-  have lX := gX.lo
-  have lY := gY.lo
-  have uX := gX.up
-  have uY := gY.up
-  cases hx : mapLookup X (.atom "dynamic") with
-  | none =>
-    have eX : lower (.map X) = .map X := by simp [lower, rmDyn_static hx]
-    have eX' : upper (.map X) = .map X := by simp [upper, hx]
-    rw [eX] at lX iX ⊢; rw [eX'] at iX ⊢
-    cases hy : mapLookup Y (.atom "dynamic") with
-    | none =>
-      have eY : lower (.map Y) = .map Y := by simp [lower, rmDyn_static hy]
-      have eY' : upper (.map Y) = .map Y := by simp [upper, hy]
-      rw [eY] at lY ⊢; rw [eY']
-      rw [sub2_eq, g_sub3 pk lX lY hm, bp_congr (and_self_iff (a := GSub Nd L N d (.map X) (.map Y))).symm]
-    | some Dy =>
-      have run := g_sstat pk lX lY hm
-      have e : GSub Nd L N d (.map X) (lower (.map Y)) ∧ GSub Nd L N d (.map X) (upper (.map Y)) ↔
-          GSub Nd L N d (.map X) (lower (.map Y)) := ⟨fun h => h.1, fun h => ⟨h, fun v hv => iY v (h v hv)⟩⟩
-      rw [bp_congr e]
-      simp only [lower] at run ⊢
-      unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3»
-      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, hy, any_key, Lynx.Except.andAlso,
-        Erlang.erlang.«not/1», Erlang.erlang.«/=/2», Erlang.maps.«remove/2»]
-      simpa [rmDyn] using run
-  | some Dx =>
-    cases hy : mapLookup Y (.atom "dynamic") with
-    | none =>
-      have eY : lower (.map Y) = .map Y := by simp [lower, rmDyn_static hy]
-      have eY' : upper (.map Y) = .map Y := by simp [upper, hy]
-      rw [eY] at lY ⊢; rw [eY']
-      rw [upper_dyn hx] at uX iX ⊢
-      have run := g_sstat pk uX lY hm
-      have e : GSub Nd L N d (lower (.map X)) (.map Y) ∧ GSub Nd L N d Dx (.map Y) ↔ GSub Nd L N d Dx (.map Y) :=
-        ⟨fun h => h.2, fun h => ⟨fun v hv => h v (iX v hv), h⟩⟩
-      rw [bp_congr e]
-      unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3»
-      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, hy, any_key, Lynx.Except.andAlso,
-        Erlang.erlang.«not/1», Erlang.erlang.«/=/2», map_get_dyn hx, run]
-    | some Dy =>
-      rw [upper_dyn hx] at uX
-      rw [upper_dyn hy] at uY
-      have r₁ := g_esub pk uX uY hm
-      have r₂ := g_esub pk lX lY hm
-      rw [upper_dyn hx, upper_dyn hy]
-      simp only [lower] at r₂ ⊢
-      unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3»
-      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, hy, any_key, Lynx.Except.andAlso,
-        Erlang.erlang.«not/1», Erlang.erlang.«/=/2»]
-      rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def]
-      by_cases sm : compareExact (fuel (.map Y) (.map X)) (.map Y) (.map X) = .eq
-      · have cg := gg_congr pk gY gX (compare_eq_of_compareExact_eq _ _ sm)
-        have P : GSub Nd L N d (.map (rmDyn X)) (.map (rmDyn Y)) ∧ GSub Nd L N d Dx Dy := by
-          refine ⟨fun w h => (cg w).1.mpr h, fun w h => ?_⟩
-          have := (cg w).2.mpr (by rw [upper_dyn hx]; exact h)
-          rwa [upper_dyn hy] at this
-        simp [Erlang.erlang.«=:=/2», sm, bp_true.mpr P]
-      · simp [Erlang.erlang.«=:=/2», sm]
-        rw [Elixir.Module.Types.Descr.«empty_difference_subtype?/3».eq_def]
-        simp [getMapKeys_single, hx, hy, r₁, Erlang.maps.«remove/2», Lynx.Except.andAlso]
-        rw [← rmDyn, ← rmDyn, r₂]
-        by_cases h₁ : GSub Nd L N d Dx Dy <;> by_cases h₂ : GSub Nd L N d (.map (rmDyn X)) (.map (rmDyn Y)) <;>
-          simp [h₁, h₂, boolAtom]
+        GSub Nd L N d (upper (.map X)) (upper (.map Y))))) :=
+  gg_sub_mapsT pk.sp gX.toT gY.toT hm
 
 omit pk in
 theorem gsub_congr {x x' y y' : Term} (hx : ∀ w, GDen Nd L N d x w ↔ GDen Nd L N d x' w)
@@ -576,41 +741,15 @@ theorem gsub_congr {x x' y y' : Term} (hx : ∀ w, GDen Nd L N d x w ↔ GDen Nd
 /-- Gradual subtyping of a group compares both bounds exactly. -/
 theorem gg_sub {a b : Term} (ga : GG Nd L N d a) (gb : GG Nd L N d b) {m : Nat} (hm : K ≤ m) :
     Elixir.Module.Types.Descr.«subtype?/2» (D m) a b =
-      .ok (boolAtom (bp (GSub Nd L N d (lower a) (lower b) ∧ GSub Nd L N d (upper a) (upper b)))) := by
-  obtain ⟨T, term, -, -, -, sT⟩ := unfolded_term_fields
-  have gT : GG Nd L N d (.map T) := Or.inl ⟨pk.tyT T term, Or.inr ⟨T, rfl, sT⟩⟩
-  have lT : ∀ w, GDen Nd L N d (lower (.map T)) w ↔ GDen Nd L N d (lower (.atom "term")) w := fun w => by
-    rw [show lower (.map T) = .map T by simp [lower, rmDyn_static sT]]
-    exact ⟨fun _ => (tyBase pk.gc).den_term w, fun _ => (gdw_unfolded_term pk.gc term w).1⟩
-  have uT : ∀ w, GDen Nd L N d (upper (.map T)) w ↔ GDen Nd L N d (upper (.atom "term")) w := fun w => by
-    rw [show upper (.map T) = .map T by simp [upper, sT]]
-    exact ⟨fun _ => (tyBase pk.gc).den_term w, fun _ => (gdw_unfolded_term pk.gc term w).1⟩
-  have fin : ∀ {P Q : Prop}, (P ↔ Q) → Except.ok (ε := Exception) (boolAtom (bp P)) = .ok (boolAtom (bp Q)) :=
-    fun h => by rw [bp_congr h]
-  rcases ga.shape with rfl | ⟨X, rfl⟩ <;> rcases gb.shape with rfl | ⟨Y, rfl⟩
-  · rw [subtype_term_l term, subtype_term_r term, gg_sub_maps pk gT gT hm]
-    exact fin (and_congr (gsub_congr lT lT) (gsub_congr uT uT))
-  · rw [subtype_term_l term, gg_sub_maps pk gT gb hm]
-    exact fin (and_congr (gsub_congr lT fun _ => Iff.rfl) (gsub_congr uT fun _ => Iff.rfl))
-  · rw [subtype_term_r term, gg_sub_maps pk ga gT hm]
-    exact fin (and_congr (gsub_congr (fun _ => Iff.rfl) lT) (gsub_congr (fun _ => Iff.rfl) uT))
-  · exact gg_sub_maps pk ga gb hm
+      .ok (boolAtom (bp (GSub Nd L N d (lower a) (lower b) ∧ GSub Nd L N d (upper a) (upper b)))) :=
+  gg_subT pk.sp ga.toT gb.toT hm
 
 /-- `equal?/2` on gradual types of a group checks subtyping both ways. -/
 theorem gg_equal {a b : Term} (ga : GG Nd L N d a) (gb : GG Nd L N d b) {m : Nat} (hm : K ≤ m) :
     Elixir.Module.Types.Descr.«equal?/2» (D m) a b =
       .ok (boolAtom (bp (GSub Nd L N d (lower a) (lower b) ∧ GSub Nd L N d (upper a) (upper b)) &&
-        bp (GSub Nd L N d (lower b) (lower a) ∧ GSub Nd L N d (upper b) (upper a)))) := by
-  have r₁ := gg_sub pk ga gb hm
-  have r₂ := gg_sub pk gb ga hm
-  by_cases c : Term.compare (Term.fuel a b) a b = .eq
-  · have cg := gg_congr pk ga gb c
-    rw [bp_true.mpr ⟨fun v => (cg v).1.mp, fun v => (cg v).2.mp⟩,
-      bp_true.mpr ⟨fun v => (cg v).1.mpr, fun v => (cg v).2.mpr⟩]
-    simp [Elixir.Module.Types.Descr.«equal?/2», Lynx.Except.orElse, Erlang.erlang.«==/2», c, Term.true]
-  · simp [Elixir.Module.Types.Descr.«equal?/2», Lynx.Except.orElse, Lynx.Except.andAlso, Erlang.erlang.«==/2», c,
-      Term.false, r₁, r₂]
-    cases bp (GSub Nd L N d (lower a) (lower b) ∧ GSub Nd L N d (upper a) (upper b)) <;> rfl
+        bp (GSub Nd L N d (lower b) (lower a) ∧ GSub Nd L N d (upper b) (upper a)))) :=
+  gg_equalT pk.sp ga.toT gb.toT hm
 
 end
 

@@ -166,9 +166,9 @@ theorem g_dput_within {node : Term} (cn : Canonical node) (rn : «recursive_node
   · refine ⟨.atom "badmap", .atom "badmap", by simp [Elixir.Module.Types.Descr.«map_put_key/3»],
       by simp [Elixir.Module.Types.Descr.«map_put/3»], Or.inl rfl⟩
   obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
-  obtain ⟨res₁, run₁, ⟨rfl, -⟩ | ⟨Y₁, b, rfl, -, hb, fb, p₁⟩⟩ := g_put_map pl sp sp' up tr mapC mono inF sub
+  obtain ⟨res₁, run₁, ⟨rfl, -⟩ | ⟨Y₁, b, rfl, -, hb, fb, p₁⟩⟩ := exU_at (g_put_map pl sp sp' up tr mapC mono inF sub
     (M := M₁ + M₂) (fun S i hi => ops S i hi) lift obT tM sD s tyV svV
-    (fun b hb => by have := hM₁ b (by simpa [gMapsOf] using hb); omega) (m := m' + 1) (by omega)
+    (fun b hb => by have := hM₁ b (by simpa [gMapsOf] using hb); omega)) (m := m' + 1) (by omega)
   · obtain ⟨res₂, run₂, -⟩ := g_dputS pl sp sp' up tr mapC mono inF sub
       (M := M₁ + M₂) (fun S i hi => ops S i hi) lift obT fT fN tM sD tV svV ok nr na
       (fun b hb => by have := hM₂ b (by simpa [gMapsOf] using hb); omega) (B := m' + 1) (by omega)

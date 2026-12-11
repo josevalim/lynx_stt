@@ -9,7 +9,7 @@ namespace Elixir.STTDescrProofsTest.Nest
 open Lynx Lynx.Term BddProofs
 
 /-! Laws reading the results of `tuple_replace_at/3` for any recursive node: the replaced map is fixed at every call
-depth (`g_replaceU`), so a second deep invariant covers it, where it is a type of the group of a larger depth holding
+depth (`g_replace`), so a second deep invariant covers it, where it is a type of the group of a larger depth holding
 the tuples with the element at the index replaced (`g_replace_setup`). -/
 
 /-- What a replacement gives under a second deep invariant covering its result: the packages and levels of the group,
@@ -64,7 +64,7 @@ theorem g_replace_setup {node : Term} (cn : Canonical node) (rn : «recursive_no
   obtain ⟨M₀, U₀, hM₀⟩ := del_bound pl₀ X
   obtain ⟨K', Kp', Kl', Kg', Kz', Fn', Ty', Tp', Tz', F', G', sp₀, sp₀', up₀, tr₀, mapC₀, mono₀, -, -, inF₀, sub₀,
     ops₀, lift₀, gmono₀, gTy₀, gob₀, gfu₀, tG₀, spZ₀, zU₀, mapZ₀, trZ₀⟩ := lev₀ (n + 1 + 1) M₀ U₀
-  obtain ⟨rres, rr⟩ := g_replaceU pl₀ sp₀ sp₀' up₀ tr₀ mapC₀ mono₀ inF₀ sub₀ ops₀ lift₀ gmono₀ gTy₀ gob₀ gfu₀ tG₀
+  obtain ⟨rres, rr, -⟩ := g_replace pl₀ sp₀ sp₀' up₀ tr₀ mapC₀ mono₀ inF₀ sub₀ ops₀ lift₀ gmono₀ gTy₀ gob₀ gfu₀ tG₀
     spZ₀ zU₀ mapZ₀ trZ₀ tT₀ sD i tV₀ sV (fun b hb wb lines r => hM₀ b hb wb _ lines r)
   by_cases hres : ∃ Y₀, rres = .map Y₀
   rotate_left
@@ -80,8 +80,8 @@ theorem g_replace_setup {node : Term} (cn : Canonical node) (rn : «recursive_no
   obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, -, -, inF, sub, ops, lift,
     gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ, Bz, hBz⟩ := lev (n + 1 + 1) M U
   obtain ⟨res, run, ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨onlyX, short, r, rfl, tr', sr⟩⟩ :=
-    g_replace pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG spZ zU mapZ trZ tX sD i tV sV
-      (fun b hb wb lines r => hM b hb wb _ lines r)
+    exU_at (g_replace pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG spZ zU mapZ trZ tX sD i tV sV
+      (fun b hb wb lines r => hM b hb wb _ lines r))
       (m := K₀' + K₀' + 3 + Kp' + Kl' + K' + Kg' + Kz' + 5 + (K₁ + K₁ + 3 + Kp + Kl + K + Kg + Kz + 5)) (by omega)
   · rw [rr _ (by omega)] at run; cases run
   · rw [rr _ (by omega)] at run; cases run
@@ -232,8 +232,8 @@ theorem g_replace_idempotent {node : Term} (cn : Canonical node) (rn : «recursi
   obtain ⟨y₀, hy₀⟩ := ro.value_ne pl.pk (m := m) (by have := pl.pk.gc.hK; omega) hne
   have onlyY := ro.onlyY hy₀
   obtain ⟨res, run, ⟨rfl, nonly⟩ | ⟨rfl, -, short⟩ | ⟨-, -, r, rfl, tr', sr⟩⟩ :=
-    g_replace pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG spZ zU mapZ trZ ro.tY ro.sDY i ro.tV
-      ro.sV (fun b hb wb lines r => hM b hb wb _ lines r) (m := m) (by omega)
+    exU_at (g_replace pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG spZ zU mapZ trZ ro.tY ro.sDY i ro.tV
+      ro.sV (fun b hb wb lines r => hM b hb wb _ lines r)) (m := m) (by omega)
   · exact absurd onlyY nonly
   · obtain ⟨u, hu, lu⟩ := short
     obtain ⟨x, y, hx, lx, -, rfl⟩ := (ro.sem u).mp hu

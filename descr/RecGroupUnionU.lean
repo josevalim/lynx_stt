@@ -116,8 +116,8 @@ theorem ins_mono {V : Type} {P P' : List V → Prop} {i : Nat} {Q : V → Prop} 
 
 /-- `tuple_insert_at_checked/3` of a static value of a group into a map type of a group, under a deep invariant
 covering the intermediate results: from a bound on, at the levels of a fold of any large enough depth, a map result is
-a gradual type whose bounds are in the first level, and whose upper bound holds the tuples of the upper bound of the
-input with a value inserted. -/
+a gradual type whose bounds are in the first level and hold the tuples of the same bounds of the input with a value
+inserted. -/
 theorem g_ins_any {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL Nd L N d K) (lev : DLevC Nd L N) {n : Nat}
     {X : List (Term × Term)} (gX : GG Nd L N (n + 1) (.map X)) {x : Term} (hx : TDA Nd L N n x) (i : Nat) {k : Int}
     (rk : Elixir.Module.Types.Descr.«tuple_of_size_at_least/1» (.integer i) = .ok (tszG k i))
@@ -148,6 +148,8 @@ theorem g_ins_any {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL Nd L N
       ∀ m, B + Kl + 3 ≤ m → ∀ R,
         Elixir.Module.Types.Descr.«tuple_insert_at_checked/3» (D m) (.map X) (.integer i) x = .ok (.map R) →
         GGT Nd Ty (.map R) ∧ F 1 (lower (.map R)) ∧ F 1 (upper (.map R)) ∧
+        (∀ w, TDen Nd Ty (lower (.map R)) w ↔ ∃ u, w = gwTup u ∧
+          Ins (fun v => GDen Nd L N (n + 1) (lower (.map X)) (gwTup v)) i (GDen Nd L N (n + 1) x) u) ∧
         ∀ w, TDen Nd Ty (upper (.map R)) w ↔ ∃ u, w = gwTup u ∧
           Ins (fun v => GDen Nd L N (n + 1) (upper (.map X)) (gwTup v)) i (GDen Nd L N (n + 1) x) u := by
   obtain ⟨K₀, pl₀⟩ := pkL n
@@ -170,8 +172,9 @@ theorem g_ins_any {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL Nd L N
     have sR : mapLookup R (.atom "dynamic") = none := by rw [e, lookup_put]; simpa using hD
     have tR : TDA Nd L N (J + 1) (.map R) := tda_mono (by omega) tsX
     rw [upper_static sR, lower_static sR]
-    refine ⟨Or.inl ⟨sub (inF tR), Or.inr ⟨R, rfl, sR⟩⟩, mono (inF tR), mono (inF tR), fun w => ?_⟩
-    rw [← lift tR, ← gden_up pkL (show n + 1 ≤ J + 1 by omega) tsX, semX onlyX, upper_static hD]
+    refine ⟨Or.inl ⟨sub (inF tR), Or.inr ⟨R, rfl, sR⟩⟩, mono (inF tR), mono (inF tR), fun w => ?_, fun w => ?_⟩
+    · rw [← lift tR, ← gden_up pkL (show n + 1 ≤ J + 1 by omega) tsX, semX onlyX, lower_static hD]
+    · rw [← lift tR, ← gden_up pkL (show n + 1 ≤ J + 1 by omega) tsX, semX onlyX, upper_static hD]
   | some Dy =>
     obtain ⟨Bp, Jn, C₂, SR, sC₂, sSR, facts, runEq⟩ := g_ins_grad_pre pkL lev gX hD hx i rk key hT (h₁ Dy hD)
       (h₂ Dy hD) h₃
@@ -192,11 +195,12 @@ theorem g_ins_any {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL Nd L N
       · cases h
       · cases h
       · exact h
-    obtain ⟨R', rR', gR', lR', uR', -, suR'⟩ := g_dyn_unionGT pk sp mono fT fN inF sub cg ops lift unf (M := 0)
+    obtain ⟨R', rR', gR', lR', uR', slR', suR'⟩ := g_dyn_unionGT pk sp mono fT fN inF sub cg ops lift unf (M := 0)
       (inF tC₂) (Or.inr ⟨C₂, rfl, sC₂⟩) (inF tSR) (m := m) (by omega)
     have eR := Except.ok.inj (rR'.symm.trans ru)
     subst eR
-    refine ⟨gR', lR', uR', fun w => ?_⟩
+    refine ⟨gR', lR', uR', fun w => ?_, fun w => ?_⟩
+    · rw [slR', ← lift tSR, semSR onlyS]; rfl
     rw [suR', ← lift tC₂, ← lift tSR, semC₂, semSR onlyS, upper_dyn hD]
     constructor
     · rintro (⟨u, rfl, h⟩ | ⟨u, rfl, h⟩)
@@ -321,7 +325,7 @@ theorem g_insert_upper {node : Term} (cn : Canonical node) (rn : «recursive_nod
     rw [upper_bound_run ubv, uvv] at ruv; cases ruv
     obtain ⟨tR₂, sR₂⟩ := rhs m (by omega) R₂ run₂
     rw [insert_at_static _ _ _ sv] at run
-    obtain ⟨gR, -, uR, sem⟩ := fv (Jv + n + 1) (by omega) pl₂.pk sp mono fT fN inF sub cg
+    obtain ⟨gR, -, uR, -, sem⟩ := fv (Jv + n + 1) (by omega) pl₂.pk sp mono fT fN inF sub cg
       (fun j hj => ops j (by omega)) lift (fun h u => unf h u) m (by omega) R run
     have tR₂J : TDA Nd L N (Jv + n + 1 + 1) (.map R₂) := tda_mono (by omega) tR₂
     refine ⟨_, upper_bound_run (GGT.ubGN gR), gT_eq_true sp (sub uR) (sub (inF tR₂J)) (by omega) fun w => ?_⟩
@@ -352,7 +356,7 @@ theorem g_insert_upper {node : Term} (cn : Canonical node) (rn : «recursive_nod
       rw [← lift tR₂J, ← gden_up pkL (show n + 1 + 1 ≤ Jd + Js + n + 1 + 1 by omega) tR₂, sR₂]
     obtain ⟨R₁, r₁, cs⟩ := ins_at_grad_run hV (shd m (by omega)) (shs m (by omega))
       (g_empty1 pl₁.pk tVs (show K₁ ≤ m by omega)) run
-    obtain ⟨gR₁, -, uR₁, sem₁⟩ := fd (Jd + Js + n + 1) (by omega) pl₂.pk sp mono fT fN inF sub cg
+    obtain ⟨gR₁, -, uR₁, -, sem₁⟩ := fd (Jd + Js + n + 1) (by omega) pl₂.pk sp mono fT fN inF sub cg
       (fun j hj => ops j (by omega)) lift (fun h u => unf h u) m (by omega) R₁ r₁
     rw [hu] at sem₁
     have shU₁ : upper (.map R₁) = .atom "term" ∨ ∃ Z, upper (.map R₁) = .map Z := by
@@ -372,7 +376,7 @@ theorem g_insert_upper {node : Term} (cn : Canonical node) (rn : «recursive_nod
       refine ⟨_, upper_bound_run ub, ?_⟩
       rw [upper_dyn lw]
       exact gT_eq_true sp (sub uR₁) (sub (inF tR₂J)) (by omega) fun w => by rw [sem₁, semR₂]
-    · obtain ⟨gR₂', lR₂', uR₂', sem₂⟩ := fs (Jd + Js + n + 1) (by omega) pl₂.pk sp mono fT fN inF sub cg
+    · obtain ⟨gR₂', lR₂', uR₂', -, sem₂⟩ := fs (Jd + Js + n + 1) (by omega) pl₂.pk sp mono fT fN inF sub cg
         (fun j hj => ops j (by omega)) lift (fun h u => unf h u) m (by omega) R₂' r₂
       rw [hu] at sem₂
       have e0 : rmDyn [(Term.atom "dynamic", upper (.map R₁))] = [] := by simp [rmDyn]

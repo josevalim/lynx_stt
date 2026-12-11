@@ -1,7 +1,7 @@
 module
 
 public import Erlang.program
-public import RecGroupPutU
+public import RecGroupMapPut
 public import RecGroupDeleteFetch
 
 @[expose] public section
@@ -10,7 +10,7 @@ namespace Elixir.STTDescrProofsTest.Nest
 open Lynx Lynx.Term BddProofs
 
 /-! Laws reading the results of `map_put_key/3` for any recursive node. The put is fixed at every call depth from a
-bound on (`g_put_mapU`), so a second deep invariant covers its result; there the result is a hashed map over the
+bound on (`g_put_map`), so a second deep invariant covers its result; there the result is a hashed map over the
 class one up of the levels, so a type of the group of a larger depth (`tdFA_tda`), where `map_fetch_key/2` and
 `map_put_key/3` run again. The values of map fields over different classes are compared in a class above both
 (`denMF_bridge`). -/
@@ -141,7 +141,7 @@ theorem g_put_setup {node : Term} (cn : Canonical node) (rn : «recursive_node?/
     obT₀⟩ := lev₀ (n + 1 + 1) M₀
   have tyV₀ : Ty' value := sub₀ (inF₀ (tda_mono (Nat.le_succ _) tV₀))
   obtain ⟨res₀, rr, ⟨rfl, -⟩ | ⟨Y', b₀, rfl, -, -, -, pY₀⟩⟩ :=
-    g_put_mapU pl₀ sp₀ sp₀' up₀ tr₀ mapC₀ mono₀ inF₀ sub₀ ops₀ lift₀ obT₀ tT₀ sD a tyV₀ sV hM₀
+    g_put_map pl₀ sp₀ sp₀' up₀ tr₀ mapC₀ mono₀ inF₀ sub₀ ops₀ lift₀ obT₀ tT₀ sD a tyV₀ sV hM₀
   · exact ⟨_, Or.inl rr⟩
   obtain ⟨Y₀, rfl⟩ : ∃ Y₀, Y' = .map Y₀ := by
     obtain ⟨r, -, e, -⟩ := pY₀
@@ -157,8 +157,9 @@ theorem g_put_setup {node : Term} (cn : Canonical node) (rn : «recursive_node?/
   obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, -, -, inF, sub, ops, lift, obT, Bz, top⟩ :=
     lev (n + 1 + 1) M
   have tyV : Ty value := sub (inF (tda_mono (Nat.le_succ _) tV))
-  obtain ⟨res, run, ⟨rfl, -⟩ | ⟨Y, b, rfl, onlyX, hb, fb, pY⟩⟩ := g_put_map pl sp sp' up tr mapC mono inF sub ops lift obT
-    tX sD a tyV sV hM (m := K₀' + K₀' + 3 + Kp' + Kl' + K' + Kb' + 8 + (K₁ + K₁ + 3 + Kp + Kl + K + Kb + 8)) (by omega)
+  obtain ⟨res, run, ⟨rfl, -⟩ | ⟨Y, b, rfl, onlyX, hb, fb, pY⟩⟩ :=
+      exU_at (g_put_map pl sp sp' up tr mapC mono inF sub ops lift obT
+        tX sD a tyV sV hM) (m := K₀' + K₀' + 3 + Kp' + Kl' + K' + Kb' + 8 + (K₁ + K₁ + 3 + Kp + Kl + K + Kb + 8)) (by omega)
   · rw [rr _ (by omega)] at run; cases run
   have eY := Except.ok.inj ((rr _ (by omega)).symm.trans run)
   cases eY
@@ -424,8 +425,9 @@ theorem g_put_idempotent {node : Term} (cn : Canonical node) (rn : «recursive_n
   obtain ⟨y₀, hy₀⟩ := po.value_ne pl.pk (m := m) (by have := pl.pk.gc.hK; omega) hne
   obtain ⟨w₀, hw₀⟩ := maps_of_monly pl sp' up tr subB lift po.tX po.onlyX
   have onlyY := monly_of_maps pl sp' up tr subB lift po.tY po.kY ⟨_, po.inY hw₀ hy₀⟩
-  obtain ⟨res, run, ⟨rfl, nonly⟩ | ⟨Y₂, b, rfl, -, hb, fb, pY⟩⟩ := g_put_map pl sp sp' up tr mapC mono inF sub ops lift
-    obT po.tY po.sDY a (subB tV) po.sV hM (m := m) (by omega)
+  obtain ⟨res, run, ⟨rfl, nonly⟩ | ⟨Y₂, b, rfl, -, hb, fb, pY⟩⟩ :=
+      exU_at (g_put_map pl sp sp' up tr mapC mono inF sub ops lift
+        obT po.tY po.sDY a (subB tV) po.sV hM) (m := m) (by omega)
   · exact absurd onlyY nonly
   have fbT : MField Ty b := mfield_up (fun h => subB (tda_mono (Nat.le_succ J) h)) fb
   have mY : ∀ w, MapsG Nd L N J Y w ↔ denMF Ty (TDen Nd Ty) b w = Bool.true := fun w => by
@@ -511,11 +513,13 @@ theorem g_put_delete {node : Term} (cn : Canonical node) (rn : «recursive_node?
   obtain ⟨w₀, hw₀⟩ := maps_of_monly pl sp' up tr subB lift po.tX po.onlyX
   have onlyY := monly_of_maps pl sp' up tr subB lift po.tY po.kY ⟨_, po.inY hw₀ hy₀⟩
   have onlyX := monly_of_maps pl sp' up tr subB lift po.tX po.onlyX.1 ⟨_, hw₀⟩
-  obtain ⟨r₁, run₁, ⟨rfl, n₁⟩ | ⟨Y₁, bY, rfl, -, hbY, fbY, p₁⟩⟩ := g_update_map pl sp sp' up tr mapC mono inF sub ops
-    lift obT po.tY po.sDY a (leafPut_del obT a) (fun b hb => Nat.le_trans (hM₂ b hb) (by omega)) (m := m) (by omega)
+  obtain ⟨r₁, run₁, ⟨rfl, n₁⟩ | ⟨Y₁, bY, rfl, -, hbY, fbY, p₁⟩⟩ :=
+      exU_at (g_update_map pl sp sp' up tr mapC mono inF sub ops
+        lift obT po.tY po.sDY a (leafPut_del obT a) (fun b hb => Nat.le_trans (hM₂ b hb) (by omega))) (m := m) (by omega)
   · exact absurd onlyY n₁
-  obtain ⟨r₂, run₂, ⟨rfl, n₂⟩ | ⟨Y₂, bX, rfl, -, hbX, fbX, p₂⟩⟩ := g_update_map pl sp sp' up tr mapC mono inF sub ops
-    lift obT po.tX po.sDX a (leafPut_del obT a) (fun b hb => Nat.le_trans (hM₁ b hb) (by omega)) (m := m) (by omega)
+  obtain ⟨r₂, run₂, ⟨rfl, n₂⟩ | ⟨Y₂, bX, rfl, -, hbX, fbX, p₂⟩⟩ :=
+      exU_at (g_update_map pl sp sp' up tr mapC mono inF sub ops
+        lift obT po.tX po.sDX a (leafPut_del obT a) (fun b hb => Nat.le_trans (hM₁ b hb) (by omega))) (m := m) (by omega)
   · exact absurd onlyX n₂
   have mG : ∀ {Z : List (Term × Term)} {b : Term}, mapLookup Z (.atom "map") = some b → MField (TDA Nd L N J) b →
       ∀ w, MapsG Nd L N J Z w ↔ denMF Ty (TDen Nd Ty) b w = Bool.true := fun hb fb w => by

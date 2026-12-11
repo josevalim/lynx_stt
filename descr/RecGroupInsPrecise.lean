@@ -343,10 +343,7 @@ theorem g_ins_static_iff {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL
       obtain ⟨u'', e, l⟩ := hl _ hu'
       rw [gwTup_inj e]; exact l
 
-/-- `g_ins_any`, with the lower bound of the result and when it is a map: from a bound on, at the levels of a fold of
-any large enough depth, a map result is
-a gradual type whose bounds are in the first level, and whose upper bound holds the tuples of the upper bound of the
-input with a value inserted. -/
+/-- `g_ins_any`, with when the result is a map. -/
 theorem g_ins_anyL {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL Nd L N d K)
     (unf₀ : ∀ {j a} {A : List (Term × Term)}, TDA Nd L N j a → (∀ m, 3 ≤ m → Unf (D m) a A) →
       TDA Nd L N j (.map A))
@@ -386,65 +383,17 @@ theorem g_ins_anyL {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL Nd L 
           Ins (fun v => GDen Nd L N (n + 1) (lower (.map X)) (gwTup v)) i (GDen Nd L N (n + 1) x) u) ∧
         ∀ w, TDen Nd Ty (upper (.map R)) w ↔ ∃ u, w = gwTup u ∧
           Ins (fun v => GDen Nd L N (n + 1) (upper (.map X)) (gwTup v)) i (GDen Nd L N (n + 1) x) u := by
-  obtain ⟨K₀, pl₀⟩ := pkL n
-  obtain ⟨tS, tD⟩ := gg_parts pl₀ gX
-  cases hD : mapLookup X (.atom "dynamic") with
-  | none =>
-    -- A static map gives a static map, the insertion into it.
-    have tX : TDA Nd L N (n + 1) (.map X) := by rw [← rmDyn_static hD]; exact tS
-    obtain ⟨s, rs, -, ts⟩ := g_ins_static pl₀ tX hD hx i
-    obtain ⟨tsX, semX⟩ := ts (h₀ _ ⟨_, rs⟩)
-    obtain ⟨Bi, iffS⟩ := g_ins_static_iff pkL lev tX hD hx i
-    refine ⟨K₀ + K₀ + 6 + Bi, n + 1, fun m hm r run => ?_, fun m hm => ?_,
-      fun J hJ {K₁ Kf Kl Fn Ty F} pk sp mono fT fN inF sub cg ops lift unf m hm R run => ?_⟩
-    · rcases ins_checked_static_out hD run with h | h | h
-      · exact Or.inl h
-      · exact Or.inr (Or.inl h)
-      · exact Or.inr (Or.inr (ins_static_out h))
-    · exact iffS m (by omega)
-    obtain ⟨-, onlyX, srun, b', e, -, -⟩ := g_insert_tuple pl₀ tX hD hx i (by omega) run
-    have eR : s = .map R := Except.ok.inj ((rs m (by omega)).symm.trans srun)
-    subst eR
-    have sR : mapLookup R (.atom "dynamic") = none := by rw [e, lookup_put]; simpa using hD
-    have tR : TDA Nd L N (J + 1) (.map R) := tda_mono (by omega) tsX
-    rw [upper_static sR, lower_static sR]
-    refine ⟨Or.inl ⟨sub (inF tR), Or.inr ⟨R, rfl, sR⟩⟩, mono (inF tR), mono (inF tR), fun w => ?_, fun w => ?_⟩
-    · rw [← lift tR, ← gden_up pkL (show n + 1 ≤ J + 1 by omega) tsX, semX onlyX, lower_static hD]
-    · rw [← lift tR, ← gden_up pkL (show n + 1 ≤ J + 1 by omega) tsX, semX onlyX, upper_static hD]
-  | some Dy =>
-    obtain ⟨Bp, Jn, C₂, SR, sC₂, sSR, facts, runEq⟩ := g_ins_grad_pre pkL lev gX hD hx i rk key hT (h₁ Dy hD)
-      (h₂ Dy hD) h₃
-    obtain ⟨Bi, iffG⟩ := g_ins_grad_iff pkL unf₀ lev gX hD hx i rk key hT (h₁ Dy hD) (h₂ Dy hD) h₃
-    obtain ⟨inc, -⟩ : GSub Nd L N (n + 1) (.map (rmDyn X)) Dy ∧ True := by
-      rcases gX with ⟨-, h | ⟨A, e, sA⟩⟩ | ⟨X', Dy', e, hD', -, -, inc, -, -⟩
-      · cases h
-      · cases e; rw [sA] at hD; cases hD
-      · cases e; rw [hD] at hD'; cases hD'; exact ⟨inc, trivial⟩
-    refine ⟨Bp + Bi, Jn, fun m hm r run => ?_, fun m hm => iffG m (by omega),
-      fun J hJ {K₁ Kf Kl Fn Ty F} pk sp mono fT fN inF sub cg ops lift unf m hm R run => ?_⟩
-    · rcases runEq m (by omega) r run with h | h | ⟨-, h⟩
-      · exact Or.inl h
-      · exact Or.inr (Or.inl h)
-      · exact Or.inr (Or.inr (opt_union_wrap_out h))
-    obtain ⟨tC₂, tSR, semC₂, semSR⟩ := facts (J + 1) (by omega)
-    obtain ⟨onlyS, ru⟩ : _ ∧ _ := by
-      rcases runEq m (by omega) _ run with h | h | h
-      · cases h
-      · cases h
-      · exact h
-    obtain ⟨R', rR', gR', lR', uR', slR', suR'⟩ := g_dyn_unionGT pk sp mono fT fN inF sub cg ops lift unf (M := 0)
-      (inF tC₂) (Or.inr ⟨C₂, rfl, sC₂⟩) (inF tSR) (m := m) (by omega)
-    have eR := Except.ok.inj (rR'.symm.trans ru)
-    subst eR
-    refine ⟨gR', lR', uR', fun w => ?_, fun w => ?_⟩
-    · rw [slR', ← lift tSR, semSR onlyS]; rfl
-    rw [suR', ← lift tC₂, ← lift tSR, semC₂, semSR onlyS, upper_dyn hD]
-    constructor
-    · rintro (⟨u, rfl, h⟩ | ⟨u, rfl, h⟩)
-      · exact ⟨u, rfl, h⟩
-      · exact ⟨u, rfl, ins_mono (fun v h => inc _ h) h⟩
-    · rintro ⟨u, rfl, h⟩
-      exact Or.inl ⟨u, rfl, h⟩
+  obtain ⟨B, Jn, out, lev'⟩ := g_ins_any pkL lev gX hx i rk key hT h₀ h₁ h₂ h₃
+  obtain ⟨Bi, iff⟩ : ∃ Bi, ∀ m, Bi ≤ m → ((∃ R, Elixir.Module.Types.Descr.«tuple_insert_at_checked/3» (D m) (.map X)
+      (.integer i) x = .ok (.map R)) ↔ InsOk Nd L N (n + 1) X i) := by
+    cases hD : mapLookup X (.atom "dynamic") with
+    | none =>
+      obtain ⟨K₀, pl₀⟩ := pkL n
+      exact g_ins_static_iff pkL lev (by rw [← rmDyn_static hD]; exact (gg_parts pl₀ gX).1) hD hx i
+    | some Dy => exact g_ins_grad_iff pkL unf₀ lev gX hD hx i rk key hT (h₁ Dy hD) (h₂ Dy hD) h₃
+  exact ⟨B + Bi, Jn, fun m hm => out m (by omega), fun m hm => iff m (by omega),
+    fun J hJ {_ _ _ _ _ _} pk sp mono fT fN inF sub cg ops lift unf m hm =>
+      lev' J hJ pk sp mono fT fN inF sub cg ops lift unf m (by omega)⟩
 
 /-- `tuple_insert_at/3` of a gradual map value into a map gives a map when the insertion of the dynamic part gives a map
 and, unless the static part is empty, so does the insertion of the static part and the union. -/

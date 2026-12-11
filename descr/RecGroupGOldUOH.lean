@@ -581,13 +581,6 @@ def PartBoundUO (Z : Term) (rk Os : List String) (ng : Term) (Ds Do : List Strin
       2 * (sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2) + Ds₂.length + ([] : List String).length + rk₂.length +
         R.length + ([] : List String).length ≤ J)
 
-theorem map_atom_injUO : ∀ {l l' : List String}, l.map Term.atom = l'.map Term.atom → l = l'
-  | [], [], _ => rfl
-  | [], _ :: _, h => by simp at h
-  | _ :: _, [], h => by simp at h
-  | a :: l, b :: l', h => by
-    simp only [List.map_cons, List.cons.injEq, Term.atom.injEq] at h
-    rw [h.1, map_atom_injUO h.2]
 
 section
 variable {Nd L : List Term} {N n K₀ : Nat} (pl : GPkgL Nd L N n K₀)
@@ -637,8 +630,8 @@ theorem g_part_delUO {Z : Term} (hZ : TDA Nd L N (n + 1) Z)
     fun S i hi => ops S i (by omega)
   obtain ⟨rk', Ds', e₂, gs₂, -, -, erk, eDs⟩ := splitT_strs ok₂ (fun N' e => by rw [nr₂ N' e]; rfl) na₂
     (fun κ => Iff.rfl)
-  obtain rfl : rk' = rk₂ := (map_atom_injUO erk).symm
-  obtain rfl : Ds' = Ds₂ := (map_atom_injUO eDs).symm
+  obtain rfl : rk' = rk₂ := (map_atom_inj erk).symm
+  obtain rfl : Ds' = Ds₂ := (map_atom_inj eDs).symm
   refine ⟨g_type_old_delUO pl sp sp' up tr mapC mono inF sub opsJ lift obT hZ shZ gs hmd st
       (fun b R hb hR => (hB b R hb).2.2.1 hR) hm h₁,
     fun T Y er f e => ?_, ?_⟩
@@ -776,8 +769,8 @@ theorem g_del_static_coreUO {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (
   have fnd := fF rfl
   obtain ⟨rk', Ds', -, gs₂, hk₂, -, erk, eDs⟩ := splitT_strs ok₂ (fun N' e => by rw [nr₂ N' e]; rfl) na₂
     (fun κ => Iff.rfl)
-  obtain rfl : rk₂ = rk' := map_atom_injUO erk
-  obtain rfl : Ds₂ = Ds' := map_atom_injUO eDs
+  obtain rfl : rk₂ = rk' := map_atom_inj erk
+  obtain rfl : Ds₂ = Ds' := map_atom_inj eDs
   have fnd₂ := foundG_key gs gs₂ (fun κ h => (hk₂ κ).mpr ((hkey κ).mp h)) rfl nr₂ fnd
   have ex := fM rfl
   rcases old_viewUO sp (fN J) o₂ with ⟨rfl, nm⟩ | ⟨T₂, Y₂, el₂, f₂, rfl, hT₂, sT₂, -, fF₂, -⟩
@@ -1050,8 +1043,8 @@ theorem g_del_grad_coreUO {X : List (Term × Term)} {Dy : Term} (hD : mapLookup 
   -- The flag of the dynamic part carries to the upper bound's split.
   obtain ⟨rk', Ds', -, gs₂, hk₂, -, erk, eDs⟩ := splitT_strs ok₂ (fun N' e => by rw [nr₂ N' e]; rfl) na₂
     (fun κ => Iff.rfl)
-  obtain rfl : rk₂ = rk' := map_atom_injUO erk
-  obtain rfl : Ds₂ = Ds' := map_atom_injUO eDs
+  obtain rfl : rk₂ = rk' := map_atom_inj erk
+  obtain rfl : Ds₂ = Ds' := map_atom_inj eDs
   have fnd₂ := foundG_key gs gs₂ (fun κ h => (hk₂ κ).mpr ((hkey κ).mp h)) rfl nr₂ (fF rfl)
   have exD := fM rfl
   rcases old_viewUO sp (fN J) od₂ with ⟨rfl, nm⟩ | ⟨Td₂, Yd₂, el₂, fd₂, rfl, hTd₂, sTd₂, -, fF₂, -⟩

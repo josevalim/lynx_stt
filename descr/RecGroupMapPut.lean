@@ -95,14 +95,14 @@ include ob mz obT mono inB subB sub ops cv
 /-- `map_update_static/5` puts a constant into a map field over `B`: `:badmap` when it is empty, otherwise a map over
 `Ty` of the maps of the field with the key set as the put says. -/
 theorem put_update_staticL (esem : ElemSemS B K V den (fun S => S = [])) (jops : ElemDisj B K)
-    (jsem : ElemDisjSem B K V den (fun S => S = [])) {n : Nat} (hn : K + 4 ≤ n) (a : String) {v ov : Term}
+    (jsem : ElemDisjSem B K V den (fun S => S = [])) (a : String) {v ov : Term}
     {P : MW V → Prop} (lp : LeafPut Ty den a v ov P)
     {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.atom "map") = some b) (fb : MField B b)
     (hM : sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2 ≤ M) :
-    ∃ res, Elixir.Module.Types.Descr.«map_update_static/5» (D (n + 4)) (.map X)
+    ∃ res, (∀ m, K + 8 ≤ m → Elixir.Module.Types.Descr.«map_update_static/5» (D m) (.map X)
         (.tuple #[Term.list [.atom a], .nil, .atom "nil", .nil, .nil])
         (.tuple #[.tuple #[.atom "constant", .tuple #[v, ov]], .atom "force"]) (.atom "false") (.atom "true") =
-        .ok res ∧
+        .ok res) ∧
       ((res = .atom "badmap" ∧ ∀ w, denMF B den b w = Bool.false) ∨
         ∃ Y, res = .tuple #[.map [], Y, .nil, .atom "true"] ∧ (∃ w, denMF B den b w = Bool.true) ∧
           PutField Ty den a P b Y) := by
@@ -115,12 +115,12 @@ theorem put_update_staticL (esem : ElemSemS B K V den (fun S => S = [])) (jops :
     have sem : ∀ w, denMF B den (.tuple #[.integer k, tag, fieldsTerm l]) w = Bool.true ↔ MSem den tag l w :=
       fun w => denMF_leaf ob sl g w
     obtain ⟨e, run⟩ := init_total ob.mopsE ob.mdopsE jops [] g.plain (fun e me => (sl.1 e me).2) (negs := []) (by simp)
-    have run : Elixir.Module.Types.Descr.«map_line_empty?/4» (D (n + 4)) tag (fieldsTerm l) .nil (.map []) =
-        .ok (boolAtom e) := run (n + 4) (by omega)
+    have run : ∀ m, K + 8 ≤ m → Elixir.Module.Types.Descr.«map_line_empty?/4» (D m) tag (fieldsTerm l) .nil
+        (.map []) = .ok (boolAtom e) := fun m hm => run m (by omega)
     cases e
     · have ne : ∃ w, MSem den tag l w := Classical.byContradiction fun none => by
-        have := run.symm.trans (init_val ob.mopsE ob.mdopsE esem jops jsem (m := n + 4) (by omega) rfl g sl (negs := [])
-          (by simp) fun w hw => absurd ⟨w, hw⟩ none)
+        have := (run (K + 8) (Nat.le_refl _)).symm.trans (init_val ob.mopsE ob.mdopsE esem jops jsem (m := K + 8)
+          (by omega) rfl g sl (negs := []) (by simp) fun w hw => absurd ⟨w, hw⟩ none)
         simp [boolAtom] at this
       obtain ⟨w₀, h₀⟩ := ne
       have hl : ∀ L ∈ [Term.tuple #[tag, fieldsTerm l, Term.list []]], MLine B L ∧ ∃ w, InMLine den L w := by
@@ -131,36 +131,35 @@ theorem put_update_staticL (esem : ElemSemS B K V den (fun S => S = [])) (jops :
         rw [fcost_cons, lineCost_eq]; simp [fcost]; omega
       obtain ⟨Y, rY, pY⟩ := put_static_dnfL ob mz obT mono inB subB sub ops cv a lp
         (.tuple #[.integer k, tag, fieldsTerm l]) _ hl hc
-      have rY := rY (n + 4) (by omega)
-      refine ⟨_, ?_, Or.inr ⟨Y, rfl, ⟨w₀, (sem w₀).mpr h₀⟩, pf (fun w => ?_) pY⟩⟩
+      refine ⟨_, fun m hm => ?_, Or.inr ⟨Y, rfl, ⟨w₀, (sem w₀).mpr h₀⟩, pf (fun w => ?_) pY⟩⟩
       · unfold Elixir.Module.Types.Descr.«map_update_static/5»
         simp [getMapKeys_single, hb, Elixir.Module.Types.Descr.«map_leaf_empty?/1»,
-          Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
-        simpa [Term.list] using rY
+          Elixir.Module.Types.Descr.«map_line_empty?/3», run m hm, Lynx.Term.isMember, boolAtom]
+        simpa [Term.list] using rY m hm
       · rw [sem]
         simp only [List.mem_singleton, exists_eq_left]
         exact ⟨fun h => inMLine_iff.mpr ⟨h, fun N mN => by simp at mN⟩, fun h => (inMLine_iff.mp h).1⟩
-    · refine ⟨.atom "badmap", ?_, Or.inl ⟨rfl, fun w => ?_⟩⟩
+    · refine ⟨.atom "badmap", fun m hm => ?_, Or.inl ⟨rfl, fun w => ?_⟩⟩
       · unfold Elixir.Module.Types.Descr.«map_update_static/5»
         simp [getMapKeys_single, hb, Elixir.Module.Types.Descr.«map_leaf_empty?/1»,
-          Elixir.Module.Types.Descr.«map_line_empty?/3», run, Lynx.Term.isMember, boolAtom]
+          Elixir.Module.Types.Descr.«map_line_empty?/3», run m hm, Lynx.Term.isMember, boolAtom]
       · cases h : denMF B den (.tuple #[.integer k, tag, fieldsTerm l]) w
         · rfl
-        · obtain ⟨N, mN, -⟩ := init_sound ob.mopsE ob.mdopsE esem.soundS jops (m := n + 4) (by omega) rfl g sl
-            (negs := []) (by simp) run w ((sem w).mp h)
+        · obtain ⟨N, mN, -⟩ := init_sound ob.mopsE ob.mdopsE esem.soundS jops (m := K + 8) (by omega) rfl g sl
+            (negs := []) (by simp) (run (K + 8) (Nat.le_refl _)) w ((sem w).mp h)
           simp at mN
   · have wb : Bdd (MLit B) b := by
       rcases fb with ⟨k, rfl⟩ | wb
       · exact absurd ⟨_, _, _, rfl⟩ three
       · exact wb
     obtain ⟨lines, rl, hl, sl⟩ := dnf_neg_map (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl wb
-    have rl := rl (n + 4) (by omega)
     have inBd : ∀ w, denMF B den b w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w := fun w => by
       rw [denMF_bdd wb]; exact sl w
     cases lines with
     | nil =>
-      refine ⟨.atom "badmap", ?_, Or.inl ⟨rfl, fun w => ?_⟩⟩
-      · unfold Elixir.Module.Types.Descr.«map_update_static/5»
+      refine ⟨.atom "badmap", fun m hm => ?_, Or.inl ⟨rfl, fun w => ?_⟩⟩
+      · have rl := rl m (by omega)
+        unfold Elixir.Module.Types.Descr.«map_update_static/5»
         rcases wb.shape with rfl | rfl | ⟨k, x, y, rfl⟩ | ⟨h', lit, c, u, d, rfl⟩
         · simp [getMapKeys_single, hb, rl, Term.list]
         · simp [getMapKeys_single, hb, rl, Term.list]
@@ -170,12 +169,13 @@ theorem put_update_staticL (esem : ElemSemS B K V den (fun S => S = [])) (jops :
         · rfl
         · simpa using (inBd w).mp h
     | cons L rest =>
-      have cost := (dnf_neg_map_fcost (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl (m := n + 4) (by omega) wb
-        rl).1
+      have cost := (dnf_neg_map_fcost (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl (m := K + 4)
+        (Nat.le_refl _) wb (rl (K + 4) (Nat.le_refl _))).1
       obtain ⟨Y, rY, pY⟩ := put_static_dnfL ob mz obT mono inB subB sub ops cv a lp b (L :: rest) hl (by omega)
-      have rY := rY (n + 4) (by omega)
       obtain ⟨w₀, h₀⟩ := (hl L List.mem_cons_self).2
-      refine ⟨_, ?_, Or.inr ⟨Y, rfl, ⟨w₀, (inBd w₀).mpr ⟨L, List.mem_cons_self, h₀⟩⟩, pf inBd pY⟩⟩
+      refine ⟨_, fun m hm => ?_, Or.inr ⟨Y, rfl, ⟨w₀, (inBd w₀).mpr ⟨L, List.mem_cons_self, h₀⟩⟩, pf inBd pY⟩⟩
+      have rl := rl m (by omega)
+      have rY := rY m hm
       unfold Elixir.Module.Types.Descr.«map_update_static/5»
       rcases wb.shape with rfl | rfl | ⟨k, x, y, rfl⟩ | ⟨h', lit, c, u, d, rfl⟩
       · simpa [getMapKeys_single, hb, rl, Term.list] using rY
@@ -237,15 +237,14 @@ says, once the levels cover the size of the map field. -/
 theorem g_update_map {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
     (sD : mapLookup X (.atom "dynamic") = none) (a : String) {v ov : Term} {P : MW GW → Prop}
     (lp : LeafPut Ty (TDen Nd Ty) a v ov P)
-    (hM : ∀ b, mapLookup X (.atom "map") = some b → sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2 ≤ M)
-    {m : Nat} (hm : K₀ + K₀ + 3 + Kp + Kl + K + Kb + 8 ≤ m) :
-    ∃ res, Elixir.Module.Types.Descr.«map_update_unchecked/4» (D m) (.map X)
+    (hM : ∀ b, mapLookup X (.atom "map") = some b → sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2 ≤ M) :
+    ∃ res, (∀ m, K₀ + K₀ + 3 + Kp + Kl + K + Kb + 8 ≤ m →
+      Elixir.Module.Types.Descr.«map_update_unchecked/4» (D m) (.map X)
         (.tuple #[Term.list [.atom a], .nil, .atom "nil", .nil, .nil])
-        (.tuple #[.tuple #[.atom "constant", .tuple #[v, ov]], .atom "force"]) (.atom "false") = .ok res ∧
+        (.tuple #[.tuple #[.atom "constant", .tuple #[v, ov]], .atom "force"]) (.atom "false") = .ok res) ∧
       ((res = .atom "badmap" ∧ ¬MOnlyT Nd Tp X) ∨
         ∃ Y b, res = .tuple #[.map [], Y, .nil] ∧ MOnlyT Nd Tp X ∧ mapLookup X (.atom "map") = some b ∧
           MField (TDA Nd L N n) b ∧ PutField Ty (TDen Nd Ty) a P b Y) := by
-  obtain ⟨k, rfl⟩ : ∃ k, m = k + 8 := ⟨m - 8, by omega⟩
   obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
@@ -279,16 +278,17 @@ theorem g_update_map {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X)
     fun fx w => denMF_subC sp.gc subB (show K + 3 ≤ K + K₀ + 3 by omega) (pl.gc.ops.mono (by omega))
       ((⟨pl.gc.diff⟩ : ElemDiff (TDA Nd L N n) K₀).mono (by omega)) fx w
   have sX : DescrT Nd L N n X := tda_succ_fields pl.pk.gc.shape hX
-  rw [Elixir.Module.Types.Descr.«map_update_unchecked/4».eq_def]
-  simp only [Erlang.maps.«take/2», sD]
-  have bad : ∀ r, Lynx.Dispatcher.pure (D (k + 8))
+  have bad : ∀ k r, Lynx.Dispatcher.pure (D (k + 8))
       (.function false "Elixir.Module.Types.Descr" "-map_update_unchecked/4-fun-0-" 1 #[]) #[r] =
-        Elixir.Module.Types.Descr.«-map_update_unchecked/4-fun-0-/1» r := fun r => by
+        Elixir.Module.Types.Descr.«-map_update_unchecked/4-fun-0-/1» r := fun k r => by
     rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_unchecked/4-fun-0-/1».pure]
   cases hb : mapLookup X (.atom "map") with
   | none =>
-    refine ⟨.atom "badmap", ?_, Or.inl ⟨rfl, fun ⟨h₁, w, hw⟩ => ?_⟩⟩
-    · simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Lynx.Except.andAlso,
+    refine ⟨.atom "badmap", fun m hm => ?_, Or.inl ⟨rfl, fun ⟨h₁, w, hw⟩ => ?_⟩⟩
+    · obtain ⟨k, rfl⟩ : ∃ k, m = k + 8 := ⟨m - 8, by omega⟩
+      rw [Elixir.Module.Types.Descr.«map_update_unchecked/4».eq_def]
+      simp only [Erlang.maps.«take/2», sD]
+      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Lynx.Except.andAlso,
         bad, Elixir.Module.Types.Descr.«-map_update_unchecked/4-fun-0-/1»]
     · have hn := h₁ w hw
       rw [TDen, gdw_map_iff sp'.gc, hn, hb, dn_none] at hw
@@ -296,7 +296,6 @@ theorem g_update_map {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X)
   | some b =>
     have fb : MField (TDA Nd L N n) b := fieldC_map (sX.fields "map" b hb)
     have hR : TDA Nd L N (n + 1) (.map (rmM X)) := tda_map (descrC_rmM sX) (hashD_rmM (tda_hashD hX))
-    have rE := g_empty1T sp' (up (sub (inF hR))) (m := k + 8) (by omega)
     have sR : ∀ w, TDen Nd Tp (.map (rmM X)) w ↔
         TDen Nd Tp (.map X) w ∧ (gptW Tp Nd nodeExp w).1.1 ≠ "map" := fun w => by
       rw [TDen, TDen, gdw_map_iff sp'.gc, gdw_map_iff sp'.gc, lookup_rmM]
@@ -321,37 +320,48 @@ theorem g_update_map {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X)
         exact hw
     have key : Elixir.Module.Types.Descr.«descr_key?/2» (.map X) (.atom "map") = .ok (.atom "true") := by
       simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Term.true]
-    have mo : Elixir.Module.Types.Descr.«map_only?/1» (D (k + 8)) (.map X) =
-        .ok (boolAtom (bp (∀ w, ¬TDen Nd Tp (.map (rmM X)) w))) := by
+    have mo : ∀ k, K₀ + K₀ + 3 + Kp + Kl + K + Kb ≤ k → Elixir.Module.Types.Descr.«map_only?/1» (D (k + 8)) (.map X) =
+        .ok (boolAtom (bp (∀ w, ¬TDen Nd Tp (.map (rmM X)) w))) := fun k hk => by
       simp only [Elixir.Module.Types.Descr.«map_only?/1», Erlang.maps.«remove/2», Lynx.Except.ok_bind,
         equalExact_eq_decide]
-      exact rE
+      exact g_empty1T sp' (up (sub (inF hR))) (m := k + 8) (by omega)
     by_cases restE : ∀ w, ¬TDen Nd Tp (.map (rmM X)) w
     · rw [bp_true.mpr restE] at mo
-      obtain ⟨res, run, ⟨rfl, emp⟩ | ⟨Y, rfl, ⟨w₀, hw₀⟩, pY⟩⟩ := put_update_staticL ob' mz obT' mono inB subB sub ops' cv
-        esem jops jsem (n := k + 4) (by omega) a lp hb fb (hM b hb)
-      · refine ⟨.atom "badmap", ?_, Or.inl ⟨rfl, fun h => ?_⟩⟩
-        · simp [key, mo, run, Lynx.Except.andAlso, bad, Elixir.Module.Types.Descr.«-map_update_unchecked/4-fun-0-/1»]
+      obtain ⟨res, run, ⟨rfl, emp⟩ | ⟨Y, rfl, ⟨w₀, hw₀⟩, pY⟩⟩ := put_update_staticL ob' mz obT' mono inB subB sub ops'
+        cv esem jops jsem a lp hb fb (hM b hb)
+      · refine ⟨.atom "badmap", fun m hm => ?_, Or.inl ⟨rfl, fun h => ?_⟩⟩
+        · obtain ⟨k, rfl⟩ : ∃ k, m = k + 8 := ⟨m - 8, by omega⟩
+          rw [Elixir.Module.Types.Descr.«map_update_unchecked/4».eq_def]
+          simp only [Erlang.maps.«take/2», sD]
+          simp [key, mo k (by omega), run (k + 8) (by omega), Lynx.Except.andAlso, bad,
+            Elixir.Module.Types.Descr.«-map_update_unchecked/4-fun-0-/1»]
         · obtain ⟨-, w, hw⟩ := only.mp h
           rw [emp w] at hw; cases hw
-      · refine ⟨_, ?_, Or.inr ⟨Y, b, rfl, only.mpr ⟨restE, w₀, hw₀⟩, rfl, fb, pY⟩⟩
-        simp [key, mo, run, Lynx.Except.andAlso, Lynx.Term.isMember]
+      · refine ⟨_, fun m hm => ?_, Or.inr ⟨Y, b, rfl, only.mpr ⟨restE, w₀, hw₀⟩, rfl, fb, pY⟩⟩
+        obtain ⟨k, rfl⟩ : ∃ k, m = k + 8 := ⟨m - 8, by omega⟩
+        rw [Elixir.Module.Types.Descr.«map_update_unchecked/4».eq_def]
+        simp only [Erlang.maps.«take/2», sD]
+        simp [key, mo k (by omega), run (k + 8) (by omega), Lynx.Except.andAlso, Lynx.Term.isMember]
     · rw [bp_false.mpr restE] at mo
-      refine ⟨.atom "badmap", ?_, Or.inl ⟨rfl, fun h => restE (only.mp h).1⟩⟩
-      simp [key, mo, Lynx.Except.andAlso, bad, Elixir.Module.Types.Descr.«-map_update_unchecked/4-fun-0-/1», boolAtom]
+      refine ⟨.atom "badmap", fun m hm => ?_, Or.inl ⟨rfl, fun h => restE (only.mp h).1⟩⟩
+      obtain ⟨k, rfl⟩ : ∃ k, m = k + 8 := ⟨m - 8, by omega⟩
+      rw [Elixir.Module.Types.Descr.«map_update_unchecked/4».eq_def]
+      simp only [Erlang.maps.«take/2», sD]
+      simp [key, mo k (by omega), Lynx.Except.andAlso, bad, Elixir.Module.Types.Descr.«-map_update_unchecked/4-fun-0-/1»,
+        boolAtom]
 
 /-- `map_put_key/3` on a static map type of a group and a static value: `:badmap` on types not only of maps,
 otherwise a map type over `Ty` of the maps of its map field with the key set to a value of the type. -/
 theorem g_put_map {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
     (sD : mapLookup X (.atom "dynamic") = none) (a : String) {v : Term} (hv : Ty v)
     (sv : v = .atom "term" ∨ ∃ Z, v = .map Z ∧ mapLookup Z (.atom "dynamic") = none)
-    (hM : ∀ b, mapLookup X (.atom "map") = some b → sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2 ≤ M)
-    {m : Nat} (hm : K₀ + K₀ + 3 + Kp + Kl + K + Kb + 8 ≤ m) :
-    ∃ res, Elixir.Module.Types.Descr.«map_put_key/3» (D m) (.map X) (.atom a) v = .ok res ∧
+    (hM : ∀ b, mapLookup X (.atom "map") = some b → sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2 ≤ M) :
+    ∃ res, (∀ m, K₀ + K₀ + 3 + Kp + Kl + K + Kb + 8 ≤ m →
+      Elixir.Module.Types.Descr.«map_put_key/3» (D m) (.map X) (.atom a) v = .ok res) ∧
       ((res = .atom "badmap" ∧ ¬MOnlyT Nd Tp X) ∨
         ∃ Y b, res = .tuple #[.atom "ok", Y] ∧ MOnlyT Nd Tp X ∧ mapLookup X (.atom "map") = some b ∧
           MField (TDA Nd L N n) b ∧ PutField Ty (TDen Nd Ty) a (PutAt (TDen Nd Ty) v a) b Y) := by
-  have shared : Elixir.Module.Types.Descr.«map_put_key/3» (D m) (.map X) (.atom a) v =
+  have shared : ∀ m, Elixir.Module.Types.Descr.«map_put_key/3» (D m) (.map X) (.atom a) v =
       (do
         let r ← Elixir.Module.Types.Descr.«map_update_unchecked/4» (D m) (.map X)
           (.tuple #[Term.list [.atom a], .nil, .atom "nil", .nil, .nil])
@@ -361,6 +371,7 @@ theorem g_put_map {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
         | .tuple ⟨[.atom "error", _]⟩ => pure (.tuple #[.atom "ok", .map []])
         | .atom "badmap" => pure (.atom "badmap")
         | x => .error (.error (.tuple #[.atom "case_clause", x]))) := by
+    intro m
     unfold Elixir.Module.Types.Descr.«map_put_key/3» Elixir.Module.Types.Descr.«map_put_shared/3»
     rcases sv with rfl | ⟨Z, rfl, sZ⟩
     · simp [Term.list]
@@ -368,9 +379,9 @@ theorem g_put_map {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
     · simp [getMapKeys_single, sZ, Term.list]
       rfl
   obtain ⟨res, run, ⟨rfl, h⟩ | ⟨Y, b, rfl, h⟩⟩ :=
-    g_update_map pl sp sp' up tr mapC mono inF sub ops lift obT hX sD a (leafPut_put obT a hv) hM hm
-  · exact ⟨_, by rw [shared, run]; rfl, Or.inl ⟨rfl, h⟩⟩
-  · exact ⟨_, by rw [shared, run]; rfl, Or.inr ⟨Y, b, rfl, h⟩⟩
+    g_update_map pl sp sp' up tr mapC mono inF sub ops lift obT hX sD a (leafPut_put obT a hv) hM
+  · exact ⟨_, fun m hm => by rw [shared, run m hm]; rfl, Or.inl ⟨rfl, h⟩⟩
+  · exact ⟨_, fun m hm => by rw [shared, run m hm]; rfl, Or.inr ⟨Y, b, rfl, h⟩⟩
 
 end
 
@@ -424,8 +435,8 @@ theorem g_put_badmap {node : Term} (cn : Canonical node) (rn : «recursive_node?
         bp_false.mpr fun h => h ⟨.atm .nil, wf_atm _⟩ ((tyBase sp.gc).den_term _)]
   have tyX : Ty (.map X) := sub (inF tT)
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kb + 8, fun m hm => ?_⟩
-  obtain ⟨res, run, hres⟩ := g_put_map pl sp sp' up tr mapC mono inF sub ops lift obT tT sD a tyV sv
-    (by simpa using hM) hm
+  obtain ⟨res, run, hres⟩ := exU_at (g_put_map pl sp sp' up tr mapC mono inF sub ops lift obT tT sD a tyV sv
+    (by simpa using hM)) hm
   refine ⟨res, bp (TSub Nd Tp (.map X) gMapTop), bp (∀ w, ¬TDen Nd Ty (.map X) w), run, ?_, ?_, ?_⟩
   · rw [sub2_eq, g_sub3T sp' (up tyX) tTop (by omega)]
   · exact g_empty1T sp tyX (by omega)
@@ -553,9 +564,9 @@ theorem g_put_subtype {node : Term} (cn : Canonical node) (rn : «recursive_node
     intro mp v Mx tm st tv sv hM le m hm
     rcases st with rfl | ⟨X, rfl, sD⟩
     · exact ⟨_, by simp [Elixir.Module.Types.Descr.«map_put_key/3»], Or.inl rfl⟩
-    obtain ⟨res, run, ⟨rfl, -⟩ | ⟨Y, b, rfl, -, hb, fb, pY⟩⟩ := g_put_map pl sp sp' up tr mapC mono inF sub
+    obtain ⟨res, run, ⟨rfl, -⟩ | ⟨Y, b, rfl, -, hb, fb, pY⟩⟩ := exU_at (g_put_map pl sp sp' up tr mapC mono inF sub
       (M := ML + MR) (fun S i hi => ops S i hi) lift obT tm sD a tv sv
-      (fun b hb => by have := hM b (by simpa [gMapsOf] using hb); omega) hm
+      (fun b hb => by have := hM b (by simpa [gMapsOf] using hb); omega)) hm
     · exact ⟨_, run, Or.inl rfl⟩
     · exact ⟨_, run, Or.inr ⟨X, Y, b, rfl, rfl, hb, fb, pY⟩⟩
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kb + 8, fun m hm hLR hSG => ?_⟩
@@ -626,9 +637,9 @@ theorem g_put_hold {node : Term} (cn : Canonical node) (rn : «recursive_node?/1
   have tyO := sub (inF tO)
   obtain ⟨c, hc, rc, sc⟩ := (ops [] 0 (by omega)).opt_interU (inF tT) (inF tO)
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kb + 8, fun m hm => ?_⟩
-  obtain ⟨res, run, ⟨rfl, -⟩ | ⟨Y, b, rfl, -, hb, fb, pY⟩⟩ := g_put_map pl sp sp' up tr mapC mono inF sub
+  obtain ⟨res, run, ⟨rfl, -⟩ | ⟨Y, b, rfl, -, hb, fb, pY⟩⟩ := exU_at (g_put_map pl sp sp' up tr mapC mono inF sub
     (M := M + 1) (fun S i hi => ops S i hi) lift obT tT sD a tyV sv
-    (fun b hb => by have := hM b (by simpa [gMapsOf] using hb); omega) hm
+    (fun b hb => by have := hM b (by simpa [gMapsOf] using hb); omega)) hm
   · exact ⟨_, run, Or.inl rfl⟩
   obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
   have rI : Elixir.Module.Types.Descr.«opt_intersection/2» (D (m' + 1)) (.map X)

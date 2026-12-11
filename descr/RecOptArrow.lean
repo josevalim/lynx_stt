@@ -502,22 +502,6 @@ theorem acov_env {k : Int} {S : List (Term × Term)} {A : List Term} (env : EnvO
   exact ⟨L₀ ++ domLits L₀, N, g, nodesOk_of env hn dis g, dc,
     fun t mt => closed_mono (fun x m => List.mem_append_left _ m) (Nat.le_refl _) (hx t mt)⟩
 
-/-! Semantic classes with exact checks at the empty seen set, for gradual types over them. -/
-
-/-- A semantic class of a group whose checks with no seen set are exact, from call depth `K`. -/
-structure SPkg (Fn : Term → Prop) (Nd : List Term) (Ty : Term → Prop) (exp : Term → Term) (K : Nat) : Prop where
-  gc : GClass Fn Nd Ty exp K
-  tyT : ∀ T, Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map T) → Ty (.map T)
-  empty : ∀ {a : Term} {m : Nat} {b : Bool}, Ty a → K ≤ m →
-    Elixir.Module.Types.Descr.«empty_seen?/2» (D m) a (.map []) = .ok (boolAtom b) →
-    (b = Bool.true ↔ ∀ w, ¬gdw Ty Nd exp a w)
-  esub : ∀ {a b : Term} {m : Nat} {s : Bool}, Ty a → Ty b → K ≤ m →
-    Elixir.Module.Types.Descr.«empty_difference_subtype?/3» (D m) a b (.map []) = .ok (boolAtom s) →
-    (s = Bool.true ↔ ∀ w, gdw Ty Nd exp a w → gdw Ty Nd exp b w)
-  sub3 : ∀ {a b : Term} {m : Nat} {s : Bool}, Ty a → Ty b → K ≤ m →
-    Elixir.Module.Types.Descr.«subtype?/3» (D m) a b (.map []) = .ok (boolAtom s) →
-    (s = Bool.true ↔ ∀ w, gdw Ty Nd exp a w → gdw Ty Nd exp b w)
-
 section
 variable {Nd L : List Term} {N : Nat} {exp : Term → Term} (acov : ACov Nd exp) {dA C : Nat} {Ty : Term → Prop}
   {K : Nat} (gc : GClass (FA Nd L N dA) Nd Ty exp K) (hT : ∀ {x}, Ty x → TD (FA Nd L N dA) Nd L N C x)

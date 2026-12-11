@@ -2,7 +2,6 @@ module
 
 public import Erlang.program
 public import RecGroupKeyGrad
-public import RecGroupPutU
 public import RecGroupMapPut
 public import RecGroupDPutG
 

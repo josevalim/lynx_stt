@@ -249,7 +249,7 @@ theorem g_del_static {Y : List (Term × Term)} (hY : TDA Nd L N (n + 1) (.map Y)
       rcases fb with ⟨k', rfl⟩ | wb
       · have := long' [] (denTF_top _ _); simp at this
       · exact wb
-    obtain ⟨r, rr, tr', sr⟩ := delete_staticLU (K := K₀ + K₀ + 3 + Kp + Kl + K + Kg) (U := U) (M := M)
+    obtain ⟨r, rr, tr', sr⟩ := delete_staticL (K := K₀ + K₀ + 3 + Kp + Kl + K + Kg) (U := U) (M := M)
       (den' := TDen Nd (G U)) (ob.mono (by omega)) (tz.mono (by omega)) mono inB
       (fun j hj => ⟨fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops' j hj).opt_unionU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩),
         fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops' j hj).opt_interU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩), fun ha hb => (let ⟨c, hc, run, sem⟩ := (ops' j hj).opt_diffU ha hb; ⟨c, hc, fun m hm => run m (by omega), sem⟩)⟩)
@@ -656,13 +656,13 @@ theorem g_del_stat {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL Nd L 
   obtain ⟨M, U, hM⟩ := del_bound pl Y
   obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, -, -, inF, sub, -, ops, lift,
     gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ, Bz, hBz⟩ := lev (n + 1) M U
-  obtain ⟨dres, rd, -⟩ := g_deleteU pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG hY sY i
+  obtain ⟨dres, rd, -⟩ := g_delete pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG hY sY i
     (fun b hb wb lines r => hM b hb wb _ lines r)
   have hd := hh _ ⟨_, rd⟩
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kg + 5, Bz, fun m hm R run j hj => ?_⟩
   obtain ⟨res, run', ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨-, -, r, rfl, tr', sr⟩⟩ :=
-    g_delete pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG hY sY i
-      (fun b hb wb lines r => hM b hb wb _ lines r) (m := m) hm
+    exU_at (g_delete pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG hY sY i
+      (fun b hb wb lines r => hM b hb wb _ lines r)) (m := m) hm
   · rw [run] at run'; cases run'
   · rw [run] at run'; cases run'
   rw [run] at run'
@@ -737,8 +737,8 @@ theorem g_del_chain {node : Term} (cn : Canonical node) (rn : «recursive_node?/
       gmono, gTy, gob, gfu, tG, -⟩ := lev (n + 1) M U
     refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kg + 5, Or.inr (Or.inl ⟨X, rfl, hD, fun m hm R run => ?_⟩)⟩
     obtain ⟨res, run', ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨-, -, r, rfl, -⟩⟩ :=
-      g_delete pl₀ sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG tX hD i
-        (fun b hb wb lines r => hM b hb wb _ lines r) (m := m) hm
+      exU_at (g_delete pl₀ sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG tX hD i
+        (fun b hb wb lines r => hM b hb wb _ lines r)) (m := m) hm
     · rw [run] at run'; cases run'
     · rw [run] at run'; cases run'
     rw [run] at run'

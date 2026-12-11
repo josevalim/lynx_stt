@@ -10,23 +10,90 @@ public import RecGroupMapGetGradLaws
 namespace Elixir.STTDescrProofsTest.Nest
 open Lynx Lynx.Term BddProofs
 
+/-- The runs of `map_update_static_dnf/6` over the leveled classes of a group at a split `s` update with `P`, within
+`r` atoms of levels, the same at every call depth from a bound on (the group form of the phase-1 `DnfPuts`). -/
+structure GDnf (s neg : Term) (r : Nat)
+    (P : ∀ {V : Type}, (Term → V → Prop) → (MW V → Prop) → Term → MW V → Prop) : Prop where
+  run : ∀ {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Nat} {F : Nat → Term → Prop},
+    OptBase B V den K → MapEx B V den (K + 4) → OptBase Ty V den K → (∀ {i a}, F i a → F (i + 1) a) →
+    (∀ {i a}, F i a → Ty a) → (∀ i, F i (.atom "term")) → (∀ i, F i (.map [])) →
+    (∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) V den K S) → (∀ {a}, B a → F 0 a) →
+    (∀ {a b}, B a → B b → (∀ v, den a v → den b v) → ∀ m, K ≤ m →
+      Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (.atom "true")) →
+    (∀ {x}, MField B x → ∀ w, denMF B den x w = denMF Ty den x w) →
+    ∀ (bdd : Term) (lines : List Term), (∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) → lines ≠ [] →
+    ∀ {v : Term}, B v → (v = .atom "term" ∨ ∃ Z, v = .map Z) →
+    (∀ N, neg = .map N → (∀ e ∈ mapEntries N, ∃ s, e.1 = .atom s) ∧ ∃ ks : List String,
+      (∀ n, K + 4 ≤ n → Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (n + 6)) (.map N) bdd =
+        .ok (Term.list (ks.map Term.atom))) ∧ (∀ s ∈ ks, mapLookup N (.atom s) = none) ∧
+      ∀ L ∈ lines, ∀ s, LineNames L s → mapLookup N (.atom s) ≠ none ∨ s ∈ ks) →
+    negLvl lines + fcost lines + r + 1 ≤ M →
+    ∃ Y f, (∀ n, K + 4 ≤ n → Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (n + 6)) bdd (Term.list lines)
+        s (forceOp v) (.atom "false") (.atom "true") = .ok (.tuple #[.map [], Y, .nil, f])) ∧
+      (f = .atom "true" ∨ ∀ w, ¬P den (fun u => ∃ L ∈ lines, InMLine den L u) v w) ∧
+      ((Y = .map [] ∧ ∀ w, ¬P den (fun u => ∃ L ∈ lines, InMLine den L u) v w) ∨
+        ∃ r, Y = .map [(.atom "map", r)] ∧ MField Ty r ∧ ∀ w, denMF Ty den r w = Bool.true ↔
+          P den (fun u => ∃ L ∈ lines, InMLine den L u) v w)
+
+theorem gdnf_mono {s neg : Term} {r r' : Nat}
+    {P : ∀ {V : Type}, (Term → V → Prop) → (MW V → Prop) → Term → MW V → Prop}
+    (h : GDnf s neg r P) (le : r ≤ r') : GDnf s neg r' P :=
+  ⟨fun ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hne _ hv sv hneg hM =>
+    h.run ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hne hv sv hneg (by omega)⟩
+
+/-- Splits running alike update alike. -/
+theorem gdnf_eq {s₁ s₂ neg : Term} {r : Nat}
+    {P : ∀ {V : Type}, (Term → V → Prop) → (MW V → Prop) → Term → MW V → Prop}
+    (h : ∀ m bdd dnf v, Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (m + 1)) bdd dnf s₁ (forceOp v)
+      (.atom "false") (.atom "true") = Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (m + 1)) bdd dnf s₂
+        (forceOp v) (.atom "false") (.atom "true")) (hP : GDnf s₂ neg r P) : GDnf s₁ neg r P := by
+  refine ⟨?_⟩
+  intro B Ty V den K M F ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hne v hv sv hneg hM
+  obtain ⟨Y, f, run, h₁, h₂⟩ := hP.run ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hne hv sv hneg hM
+  exact ⟨Y, f, fun n hn => by rw [h (n + 5)]; exact run n hn, h₁, h₂⟩
+
+theorem gdnf_iff {s neg : Term} {r : Nat}
+    {P Q : ∀ {V : Type}, (Term → V → Prop) → (MW V → Prop) → Term → MW V → Prop}
+    (hP : GDnf s neg r P) (h : ∀ {V : Type} (den : Term → V → Prop) M v w, P den M v w ↔ Q den M v w) :
+    GDnf s neg r Q := by
+  refine ⟨?_⟩
+  intro B Ty V den K M F ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hne v hv sv hneg hM
+  obtain ⟨Y, f, run, h₁, h₂⟩ := hP.run ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hne hv sv hneg hM
+  refine ⟨Y, f, run, h₁.imp id fun e w hw => e w ((h den _ v w).mpr hw), ?_⟩
+  rcases h₂ with ⟨e, emp⟩ | ⟨r, e, fr, sr⟩
+  · exact Or.inl ⟨e, fun w hw => emp w ((h den _ v w).mpr hw)⟩
+  · exact Or.inr ⟨r, e, fr, fun w => (sr w).trans (h den _ v w)⟩
+
+/-- Static splits update with their puts. -/
+theorem gdnf_split {rs : List Term} {neg : Term} {ds : List Term} (ok : SplitOk rs neg ds)
+    (nr : ∀ N, neg = .map N → rs = []) :
+    GDnf (splitT rs neg ds) neg rs.length (fun den M v w => PutSem den M rs neg ds v w) :=
+  ⟨fun ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hne _ hv sv hneg hM =>
+    dnf_put ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hne hv sv ok nr hneg
+      (by unfold dputLvl; exact hM)⟩
+
 /-! `map_update_static/5` forcing a static value at a static split of keys, on any map type whose map field is a field
 of the types of a group (a static map type of the group, the static part or the dynamic part of a gradual one, or the
-top map type), with a result fixed at every call depth from a bound on and for either flag (`g_dupdGP`). The gradual
+top map type), with a result fixed at every call depth from a bound on and for either flag (`g_dupdGK`). The gradual
 puts of `map_put/3` run it on both parts of a gradual map type. -/
 
 /-- The puts of a static value at a split of keys on the maps of a map field over a class. -/
-abbrev PutGP (Nd : List Term) (Ty : Term → Prop) (b : Term) (rs : List Term) (neg : Term) (ds : List Term) (v : Term)
-    (w : MW GW) : Prop :=
-  PutSem (TDen Nd Ty) (fun u => denMF Ty (TDen Nd Ty) b u = Bool.true) rs neg ds v w
+abbrev PutGK (Nd : List Term) (Ty : Term → Prop) (b : Term)
+    (P : ∀ {V : Type}, (Term → V → Prop) → (MW V → Prop) → Term → MW V → Prop) (v : Term) (w : MW GW) : Prop :=
+  P (TDen Nd Ty) (fun u => denMF Ty (TDen Nd Ty) b u = Bool.true) v w
 
 /-- What `map_update_static/5` gives forcing a value: `:badmap` when the field holds no map, otherwise the puts on
 the maps of the field, and a flag set when some put holds. -/
-def UpdGP (Nd : List Term) (Ty : Term → Prop) (b : Term) (rs : List Term) (neg : Term) (ds : List Term) (v res : Term) :
-    Prop :=
+def UpdGK (Nd : List Term) (Ty : Term → Prop) (b : Term)
+    (P : ∀ {V : Type}, (Term → V → Prop) → (MW V → Prop) → Term → MW V → Prop) (v res : Term) : Prop :=
   (res = .atom "badmap" ∧ ∀ w, denMF Ty (TDen Nd Ty) b w = Bool.false) ∨
     ∃ Y f, res = .tuple #[.map [], Y, .nil, f] ∧ (∃ w, denMF Ty (TDen Nd Ty) b w = Bool.true) ∧
-      (f = .atom "true" ∨ ∀ w, ¬PutGP Nd Ty b rs neg ds v w) ∧ DPut Ty (TDen Nd Ty) (PutGP Nd Ty b rs neg ds v) Y
+      (f = .atom "true" ∨ ∀ w, ¬PutGK Nd Ty b P v w) ∧ DPut Ty (TDen Nd Ty) (PutGK Nd Ty b P v) Y
+
+/-- The puts of a static value at a static split of keys on the maps of a map field over a class. -/
+abbrev PutGP (Nd : List Term) (Ty : Term → Prop) (b : Term) (rs : List Term) (neg : Term) (ds : List Term) (v : Term)
+    (w : MW GW) : Prop :=
+  PutGK Nd Ty b (fun den M v w => PutSem den M rs neg ds v w) v w
 
 section
 variable {Nd L : List Term} {N n K₀ : Nat} (pl : GPkgL Nd L N n K₀)
@@ -43,15 +110,15 @@ include pl sp sp' up tr mapC mono inF sub ops lift obT fT fN
 /-- `map_update_static/5` forcing a static value of the group at a static split of keys, on a map type whose map field
 is a field of the group one depth down, for either flag: the puts over `Ty`, the same at every call depth from a bound
 on, once the levels cover the size of the field and the atoms of the split. -/
-theorem g_dupdGP {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.atom "map") = some b)
+theorem g_dupdGK {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.atom "map") = some b)
     (fb : MField (TDA Nd L N n) b) {v : Term} (hv : TDA Nd L N n v)
     (sv : v = .atom "term" ∨ ∃ Z, v = .map Z ∧ mapLookup Z (.atom "dynamic") = none)
-    {rs : List Term} {neg : Term} {ds : List Term} (ok : SplitOk rs neg ds) (nr : ∀ N', neg = .map N' → rs = [])
-    (hNa : ∀ N', neg = .map N' → ∀ e ∈ mapEntries N', ∃ s, e.1 = .atom s)
-    (hMb : dputBound (sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2) rs.length ≤ M) :
+    {s neg : Term} {r : Nat} {P : ∀ {V : Type}, (Term → V → Prop) → (MW V → Prop) → Term → MW V → Prop}
+    (hP : GDnf s neg r P) (hNa : ∀ N', neg = .map N' → ∀ e ∈ mapEntries N', ∃ s, e.1 = .atom s)
+    (hMb : dputBound (sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2) r ≤ M) :
     ∃ res, (∀ m, K₀ + K₀ + 3 + Kp + Kl + K + Kb + 11 ≤ m → ∀ st, Elixir.Module.Types.Descr.«map_update_static/5» (D m)
-        (.map X) (splitT rs neg ds) (forceOp v) (.atom "false") (boolAtom st) = .ok res) ∧
-      UpdGP Nd Ty b rs neg ds v res := by
+        (.map X) s (forceOp v) (.atom "false") (boolAtom st) = .ok res) ∧
+      UpdGK Nd Ty b P v res := by
   obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
   have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
@@ -90,10 +157,12 @@ theorem g_dupdGP {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.atom "
     rw [sub2_eq, g_sub3T sp (subB ha) (subB hb) (by omega), bp_true.mpr (show TSub Nd Ty a b from incl)]
     rfl
   have sv' : v = .atom "term" ∨ ∃ Z, v = .map Z := sv.imp id fun ⟨Z, e, _⟩ => ⟨Z, e⟩
-  obtain ⟨res, run, h⟩ := dput_update_staticL ob' esem jops jsem (Ty := Ty)
-    (P := fun Ms w => PutSem (TDen Nd Ty) Ms rs neg ds v w) hNa (v := v) hb fb
-    (fun lines hl hne hc hneg => dnf_put ob' mz obT' mono sub fT fN opsA inB subcB cv b lines hl
-      hne hv sv' ok nr hneg (Nat.le_trans (dputLvl_le (fun Ln mL => (hl Ln mL).1) hc rs) hMb))
+  obtain ⟨res, run, h⟩ := dput_update_staticL ob' esem jops jsem (Ty := Ty) (s := s)
+    (P := fun Ms w => P (TDen Nd Ty) Ms v w) hNa (v := v) hb fb
+    (fun lines hl hne hc hneg => hP.run ob' mz obT' mono sub fT fN opsA inB subcB cv b lines hl
+      hne hv sv' hneg (by
+        have := Nat.le_trans (dputLvl_le (fun Ln mL => (hl Ln mL).1) hc (List.replicate r Term.nil)) (by simpa using hMb)
+        simpa [dputLvl] using this))
   have cvb : (fun u => denMF (TDA Nd L N n) (TDen Nd Ty) b u = Bool.true) =
       (fun u => denMF Ty (TDen Nd Ty) b u = Bool.true) := funext fun u => by rw [cv fb u]
   refine ⟨res, fun m hm st => ?_, ?_⟩
@@ -108,22 +177,22 @@ theorem g_dupdGP {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.atom "
     · rw [cvb] at hf hY
       exact Or.inr ⟨Y, f, rfl, ⟨w₀, by rw [← cv fb w₀]; exact hw₀⟩, hf, hY⟩
 
-/-- `g_dupdGP` on the top type or a static map type of the group: a type without map field gives no map. -/
-theorem g_dupd_partGP {Z : Term} (hZ : TDA Nd L N (n + 1) Z)
+/-- `g_dupdGK` on the top type or a static map type of the group: a type without map field gives no map. -/
+theorem g_dupd_partGK {Z : Term} (hZ : TDA Nd L N (n + 1) Z)
     (sZ : Z = .atom "term" ∨ ∃ B, Z = .map B ∧ mapLookup B (.atom "dynamic") = none) {v : Term}
     (hv : TDA Nd L N n v) (sv : v = .atom "term" ∨ ∃ Z, v = .map Z ∧ mapLookup Z (.atom "dynamic") = none)
-    {rs : List Term} {neg : Term} {ds : List Term} (ok : SplitOk rs neg ds) (nr : ∀ N', neg = .map N' → rs = [])
-    (hNa : ∀ N', neg = .map N' → ∀ e ∈ mapEntries N', ∃ s, e.1 = .atom s)
-    (hMb : ∀ b, MFieldOfKG Z b → dputBound (sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2) rs.length ≤ M) :
+    {s neg : Term} {r : Nat} {P : ∀ {V : Type}, (Term → V → Prop) → (MW V → Prop) → Term → MW V → Prop}
+    (hP : GDnf s neg r P) (hNa : ∀ N', neg = .map N' → ∀ e ∈ mapEntries N', ∃ s, e.1 = .atom s)
+    (hMb : ∀ b, MFieldOfKG Z b → dputBound (sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2) r ≤ M) :
     ∃ res, (∀ m, K₀ + K₀ + 3 + Kp + Kl + K + Kb + 11 ≤ m → ∀ st, Elixir.Module.Types.Descr.«map_update_static/5» (D m)
-        Z (splitT rs neg ds) (forceOp v) (.atom "false") (boolAtom st) = .ok res) ∧
+        Z s (forceOp v) (.atom "false") (boolAtom st) = .ok res) ∧
       ((res = .tuple #[.map [], .map [], .nil, .atom "false"] ∧ ∀ b, ¬MFieldOfKG Z b) ∨
-        ∃ b, MFieldOfKG Z b ∧ MField (TDA Nd L N n) b ∧ UpdGP Nd Ty b rs neg ds v res) := by
+        ∃ b, MFieldOfKG Z b ∧ MField (TDA Nd L N n) b ∧ UpdGK Nd Ty b P v res) := by
   rcases sZ with rfl | ⟨B, rfl, sB⟩
   · have hb : mapLookup topM (.atom "map") = some (.tuple #[.integer 61102469, .atom "open", .nil]) := rfl
     have fb : MField (TDA Nd L N n) (.tuple #[.integer 61102469, .atom "open", .nil]) := Or.inl ⟨_, rfl⟩
     have mb : MFieldOfKG (.atom "term") (.tuple #[.integer 61102469, .atom "open", .nil]) := Or.inl ⟨rfl, rfl⟩
-    obtain ⟨res, run, h⟩ := g_dupdGP pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hb fb hv sv ok nr hNa
+    obtain ⟨res, run, h⟩ := g_dupdGK pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hb fb hv sv hP hNa
       (hMb _ mb)
     refine ⟨res, fun m hm st => ?_, Or.inr ⟨_, mb, fb, h⟩⟩
     rw [← run m hm st]
@@ -140,7 +209,7 @@ theorem g_dupd_partGP {Z : Term} (hZ : TDA Nd L N (n + 1) Z)
     | some b =>
       have fb : MField (TDA Nd L N n) b := fieldC_map ((tda_succ_fields pl.pk.gc.shape hZ).fields "map" b hb)
       have mb : MFieldOfKG (.map B) b := Or.inr ⟨B, rfl, hb⟩
-      obtain ⟨res, run, h⟩ := g_dupdGP pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hb fb hv sv ok nr hNa
+      obtain ⟨res, run, h⟩ := g_dupdGK pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hb fb hv sv hP hNa
         (hMb _ mb)
       exact ⟨res, run, Or.inr ⟨b, mb, fb, h⟩⟩
 
@@ -309,7 +378,7 @@ namespace Elixir.STTDescrProofsTest.Nest
 open Lynx Lynx.Term BddProofs
 
 /-! The setup of the gradual put laws: putting a static value at a static key type of a gradual map type of a group
-runs `map_update_static/5` on both parts with results fixed at every call depth from a bound on (`g_dupd_partGP` under
+runs `map_update_static/5` on both parts with results fixed at every call depth from a bound on (`g_dupd_partGK` under
 a first deep invariant), so a second deep invariant covers them; there they are types of the group of a larger depth,
 the static put holds values of the dynamic put, and a put flagged as holding nothing holds no value
 (`g_gput_setupGP`). -/
@@ -461,10 +530,10 @@ theorem g_gput_setupGP {node : Term} (cn : Canonical node) (rn : «recursive_nod
   obtain ⟨MD, hMD⟩ := dput_boundGP Dy rs.length
   obtain ⟨K', Kp', Kl', Kb', Fn', Ty', Tp', F', sp₀, sp₀', up₀, tr₀, mapC₀, mono₀, fT₀, fN₀, inF₀, sub₀, ops₀, lift₀,
     obT₀⟩ := lev₀ (n + 1 + 1) (MS + MD)
-  obtain ⟨rS, runS₀, -⟩ := g_dupd_partGP pl₀ sp₀ sp₀' up₀ tr₀ mapC₀ mono₀ inF₀ sub₀ ops₀ lift₀ obT₀ fT₀ fN₀ tS₀.1 tS₀.2
-    tV₀ sV ok nr na (fun b hb => Nat.le_trans (hMS b hb) (Nat.le_add_right _ _))
-  obtain ⟨rd, runD₀, -⟩ := g_dupd_partGP pl₀ sp₀ sp₀' up₀ tr₀ mapC₀ mono₀ inF₀ sub₀ ops₀ lift₀ obT₀ fT₀ fN₀ tD₀.1 tD₀.2
-    tV₀ sV ok nr na (fun b hb => Nat.le_trans (hMD b hb) (Nat.le_add_left _ _))
+  obtain ⟨rS, runS₀, -⟩ := g_dupd_partGK pl₀ sp₀ sp₀' up₀ tr₀ mapC₀ mono₀ inF₀ sub₀ ops₀ lift₀ obT₀ fT₀ fN₀ tS₀.1 tS₀.2
+    tV₀ sV (gdnf_split ok nr) na (fun b hb => Nat.le_trans (hMS b hb) (Nat.le_add_right _ _))
+  obtain ⟨rd, runD₀, -⟩ := g_dupd_partGK pl₀ sp₀ sp₀' up₀ tr₀ mapC₀ mono₀ inF₀ sub₀ ops₀ lift₀ obT₀ fT₀ fN₀ tD₀.1 tD₀.2
+    tV₀ sV (gdnf_split ok nr) na (fun b hb => Nat.le_trans (hMD b hb) (Nat.le_add_left _ _))
   -- A second deep invariant covering the updates.
   obtain ⟨Nd, L, N, mt, hx, pkL, lev⟩ := group_put_setupXGP cn rn ([.map (rmDyn X), Dy, key, value, r2GP rS, r2GP rd] ++ extra)
   have tS := (tSany mt (hx _ (by simp))).1
@@ -486,12 +555,12 @@ theorem g_gput_setupGP {node : Term} (cn : Canonical node) (rn : «recursive_nod
     exact fun w hw => Classical.byContradiction fun hn => none w ((sem w).mpr ⟨hw, hn⟩)
   obtain ⟨K, Kp, Kl, Kb, Fn, Ty, Tp, F, sp, sp', up, tr, mapC, mono, fT, fN, inF, sub, -, ops, lift, obT, Bz, top⟩ :=
     lev (n + 1 + 1) (MS + MD)
-  obtain ⟨rS', runS, infoS⟩ := g_dupd_partGP pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tS
+  obtain ⟨rS', runS, infoS⟩ := g_dupd_partGK pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tS
     (tSany mt (hx _ (by simp))).2
-    tV sV ok nr na (fun b hb => Nat.le_trans (hMS b hb) (Nat.le_add_right _ _))
-  obtain ⟨rd', runD, infoD⟩ := g_dupd_partGP pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tD
+    tV sV (gdnf_split ok nr) na (fun b hb => Nat.le_trans (hMS b hb) (Nat.le_add_right _ _))
+  obtain ⟨rd', runD, infoD⟩ := g_dupd_partGK pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tD
     (arrows_static_tda cn mt (n + 1) hDy cDy (hx _ (by simp))).2
-    tV sV ok nr na (fun b hb => Nat.le_trans (hMD b hb) (Nat.le_add_left _ _))
+    tV sV (gdnf_split ok nr) na (fun b hb => Nat.le_trans (hMD b hb) (Nat.le_add_left _ _))
   have eS : rS' = rS := Except.ok.inj ((runS _ (Nat.le_add_left _ (K₀' + K₀' + 3 + Kp' + Kl' + K' + Kb' + 11))
     Bool.true).symm.trans (runS₀ _ (Nat.le_add_right _ _) Bool.true))
   have eD : rd' = rd := Except.ok.inj ((runD _ (Nat.le_add_left _ (K₀' + K₀' + 3 + Kp' + Kl' + K' + Kb' + 11))
@@ -787,7 +856,7 @@ theorem g_put_lower_staticGP {node : Term} (cn : Canonical node) (rn : «recursi
     obtain ⟨-, st⟩ := arrows_static_tda (N := N₀) cn mt₀ (d + 1) hs cm (hx₀ _ (by simp))
     rcases st with rfl | ⟨X, rfl, sX⟩
     · exact ⟨0, fun m _ => ⟨_, by simp [Elixir.Module.Types.Descr.«map_put/3»], Or.inl rfl⟩⟩
-    obtain ⟨B₀, rs, neg, ds, -, -, -, none | ⟨Nd, L, N, J, X', Y, e, rr, po⟩⟩ := g_dput_setupPK cn rn d cm ck cv hs hk hv
+    obtain ⟨B₀, rs, neg, ds, -, -, -, none | ⟨Nd, L, N, J, X', Y, e, rr, po, -⟩⟩ := g_dput_setupPK cn rn d cm ck cv hs hk hv
     · exact ⟨B₀, fun m hm => ⟨_, none m hm, Or.inl rfl⟩⟩
     cases e
     refine ⟨B₀, fun m hm => ⟨_, rr m hm, Or.inr ⟨_, rfl, ?_⟩⟩⟩
@@ -1131,7 +1200,7 @@ theorem g_put_upper_static_keyGP {node : Term} (cn : Canonical node) (rn : «rec
     · -- A static map type and a static value: the put is static.
       rcases sm with rfl | ⟨X, rfl, sX⟩
       · exact ⟨0, fun m _ => ⟨_, by simp [Elixir.Module.Types.Descr.«map_put/3»], Or.inl rfl⟩⟩
-      obtain ⟨B₀, rs, neg, ds, -, -, -, none | ⟨Nd, L, N, J, X', Y, e, rr, po⟩⟩ :=
+      obtain ⟨B₀, rs, neg, ds, -, -, -, none | ⟨Nd, L, N, J, X', Y, e, rr, po, -⟩⟩ :=
         g_dput_setupPK cn rn d cm ck cv hs hk hvs
       · exact ⟨B₀, fun m hm => ⟨_, none m hm, Or.inl rfl⟩⟩
       cases e
@@ -1744,71 +1813,8 @@ end Elixir.STTDescrProofsTest.Nest
 namespace Elixir.STTDescrProofsTest.Nest
 open Lynx Lynx.Term BddProofs
 
-/-! Splits of keys whose runs of `map_update_static_dnf/6` over the leveled classes of a group update with a
-predicate `P`, the same at every call depth from a bound on (`GDnf`, the group form of the phase-1 `DnfPuts`): the
-static splits, and the three forms of splits of gradual key types (optional atoms without a negated set, atoms
-outside a negated set, required atoms inside one). -/
-
-/-- The runs of `map_update_static_dnf/6` at a split `s` update with `P`, within `r` atoms of levels. -/
-structure GDnf (s neg : Term) (r : Nat)
-    (P : ∀ {V : Type}, (Term → V → Prop) → (MW V → Prop) → Term → MW V → Prop) : Prop where
-  run : ∀ {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Nat} {F : Nat → Term → Prop},
-    OptBase B V den K → MapEx B V den (K + 4) → OptBase Ty V den K → (∀ {i a}, F i a → F (i + 1) a) →
-    (∀ {i a}, F i a → Ty a) → (∀ i, F i (.atom "term")) → (∀ i, F i (.map [])) →
-    (∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) V den K S) → (∀ {a}, B a → F 0 a) →
-    (∀ {a b}, B a → B b → (∀ v, den a v → den b v) → ∀ m, K ≤ m →
-      Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (.atom "true")) →
-    (∀ {x}, MField B x → ∀ w, denMF B den x w = denMF Ty den x w) →
-    ∀ (bdd : Term) (lines : List Term), (∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) → lines ≠ [] →
-    ∀ {v : Term}, B v → (v = .atom "term" ∨ ∃ Z, v = .map Z) →
-    (∀ N, neg = .map N → (∀ e ∈ mapEntries N, ∃ s, e.1 = .atom s) ∧ ∃ ks : List String,
-      (∀ n, K + 4 ≤ n → Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (n + 6)) (.map N) bdd =
-        .ok (Term.list (ks.map Term.atom))) ∧ (∀ s ∈ ks, mapLookup N (.atom s) = none) ∧
-      ∀ L ∈ lines, ∀ s, LineNames L s → mapLookup N (.atom s) ≠ none ∨ s ∈ ks) →
-    negLvl lines + fcost lines + r + 1 ≤ M →
-    ∃ Y f, (∀ n, K + 4 ≤ n → Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (n + 6)) bdd (Term.list lines)
-        s (forceOp v) (.atom "false") (.atom "true") = .ok (.tuple #[.map [], Y, .nil, f])) ∧
-      (f = .atom "true" ∨ ∀ w, ¬P den (fun u => ∃ L ∈ lines, InMLine den L u) v w) ∧
-      ((Y = .map [] ∧ ∀ w, ¬P den (fun u => ∃ L ∈ lines, InMLine den L u) v w) ∨
-        ∃ r, Y = .map [(.atom "map", r)] ∧ MField Ty r ∧ ∀ w, denMF Ty den r w = Bool.true ↔
-          P den (fun u => ∃ L ∈ lines, InMLine den L u) v w)
-
-theorem gdnf_mono {s neg : Term} {r r' : Nat}
-    {P : ∀ {V : Type}, (Term → V → Prop) → (MW V → Prop) → Term → MW V → Prop}
-    (h : GDnf s neg r P) (le : r ≤ r') : GDnf s neg r' P :=
-  ⟨fun ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hne _ hv sv hneg hM =>
-    h.run ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hne hv sv hneg (by omega)⟩
-
-/-- Splits running alike update alike. -/
-theorem gdnf_eq {s₁ s₂ neg : Term} {r : Nat}
-    {P : ∀ {V : Type}, (Term → V → Prop) → (MW V → Prop) → Term → MW V → Prop}
-    (h : ∀ m bdd dnf v, Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (m + 1)) bdd dnf s₁ (forceOp v)
-      (.atom "false") (.atom "true") = Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (m + 1)) bdd dnf s₂
-        (forceOp v) (.atom "false") (.atom "true")) (hP : GDnf s₂ neg r P) : GDnf s₁ neg r P := by
-  refine ⟨?_⟩
-  intro B Ty V den K M F ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hne v hv sv hneg hM
-  obtain ⟨Y, f, run, h₁, h₂⟩ := hP.run ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hne hv sv hneg hM
-  exact ⟨Y, f, fun n hn => by rw [h (n + 5)]; exact run n hn, h₁, h₂⟩
-
-theorem gdnf_iff {s neg : Term} {r : Nat}
-    {P Q : ∀ {V : Type}, (Term → V → Prop) → (MW V → Prop) → Term → MW V → Prop}
-    (hP : GDnf s neg r P) (h : ∀ {V : Type} (den : Term → V → Prop) M v w, P den M v w ↔ Q den M v w) :
-    GDnf s neg r Q := by
-  refine ⟨?_⟩
-  intro B Ty V den K M F ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hne v hv sv hneg hM
-  obtain ⟨Y, f, run, h₁, h₂⟩ := hP.run ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hne hv sv hneg hM
-  refine ⟨Y, f, run, h₁.imp id fun e w hw => e w ((h den _ v w).mpr hw), ?_⟩
-  rcases h₂ with ⟨e, emp⟩ | ⟨r, e, fr, sr⟩
-  · exact Or.inl ⟨e, fun w hw => emp w ((h den _ v w).mpr hw)⟩
-  · exact Or.inr ⟨r, e, fr, fun w => (sr w).trans (h den _ v w)⟩
-
-/-- Static splits update with their puts. -/
-theorem gdnf_split {rs : List Term} {neg : Term} {ds : List Term} (ok : SplitOk rs neg ds)
-    (nr : ∀ N, neg = .map N → rs = []) :
-    GDnf (splitT rs neg ds) neg rs.length (fun den M v w => PutSem den M rs neg ds v w) :=
-  ⟨fun ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hne _ hv sv hneg hM =>
-    dnf_put ob mz obT mono sub fT fN ops inB subcB cv bdd lines hl hne hv sv ok nr hneg
-      (by unfold dputLvl; exact hM)⟩
+/-! The three forms of splits of gradual key types whose runs of `map_update_static_dnf/6` update with a predicate
+(`GDnf`): optional atoms without a negated set, atoms outside a negated set, required atoms inside one. -/
 
 /-- Splits without a negated set put their optional atoms as required ones. -/
 theorem gdnf_nil {rs os ds ods : List Term} (ok : SplitOk (rs ++ os) (.atom "nil") (ds ++ ods)) :
@@ -1901,255 +1907,6 @@ section
 variable {Nd L : List Term} {N d K : Nat} (pk : GPkg Nd L N (d + 1) K)
 include pk
 
-/-- `map_split_keys_and_domains/1` on a gradual key type of a group, the same at every call depth: required and
-optional atoms, a negated set, and required and optional domains, which read as a static split of all of them, and
-select the keys of the dynamic part. -/
-theorem gsplitXGK {X : List (Term × Term)} {Dy : Term} (hD : mapLookup X (.atom "dynamic") = some Dy)
-    (tS : TDA Nd L N (d + 1) (.map (rmDyn X))) (tD : TDA Nd L N (d + 1) Dy)
-    (shD : Dy = .atom "term" ∨ ∃ B, Dy = .map B) (incl : GSub Nd L N (d + 1) (.map (rmDyn X)) Dy)
-    (aS : ∀ tag S, mapLookup X (.atom "atom") = some (.tuple #[.atom tag, .map S]) →
-      (tag = "union" ∨ tag = "negation") → ASet S)
-    (aD : ∀ Y, Dy = .map Y → ∀ tag S, mapLookup Y (.atom "atom") = some (.tuple #[.atom tag, .map S]) →
-      (tag = "union" ∨ tag = "negation") → ASet S) :
-    ∃ Yd Rs Os neg Ds Ds', (Dy = .atom "term" ∧ Elixir.Module.Types.Descr.«unfolded_term/0» = .ok (.map Yd) ∨
-        Dy = .map Yd) ∧ TDA Nd L N (d + 1) (.map Yd) ∧ mapLookup Yd (.atom "dynamic") = none ∧
-      (∀ m, K ≤ m → Elixir.Module.Types.Descr.«map_split_keys_and_domains/1» (D (m + 1)) (.map X) =
-        .ok (.tuple #[Term.list Rs, Term.list Os, neg, Term.list Ds, Term.list Ds'])) ∧
-      (neg = .atom "nil" ∨ ∃ Nn, neg = .map Nn ∧ Os = [] ∧ ASet Nn ∧
-        ∀ r ∈ Rs, ∃ a, r = .atom a ∧ mapLookup Nn (.atom a) ≠ none) ∧
-      SplitOk (Rs ++ Os) neg (Ds ++ Ds') ∧ ∀ κ, SplitKey (Rs ++ Os) neg (Ds ++ Ds') κ ↔ KPuKG Nd L N (d + 1) Yd κ := by
-  obtain ⟨Yd, dds, unf, tYd, sYd, semY, rdd, hdds, hdat, hdk, aY⟩ := dyn_infoKG pk tD shD aD
-  have sS := (g_descr pk tS).static
-  obtain ⟨rds, rrd, hrds, hrat, hrk⟩ := dom_kindsKG pk tS sS
-  have lX : mapLookup (rmDyn X) (.atom "atom") = mapLookup X (.atom "atom") := lookup_rmDyn_name X (by decide)
-  obtain ⟨odds, rod, sod, ind⟩ := diff_atoms dds rds fun x mx => let ⟨s, _, e⟩ := hdds x mx; ⟨s, e⟩
-  have rem : Erlang.maps.«remove/2» (.atom "dynamic") (.map X) = .ok (.map (rmDyn X)) := by
-    simp [Erlang.maps.«remove/2», rmDyn]
-  -- Atoms and kinds of the static part are those of the dynamic part.
-  have inclA : ∀ s, amemV (mapLookup X (.atom "atom")) (.atom s) = Bool.true →
-      amemV (mapLookup Yd (.atom "atom")) (.atom s) = Bool.true := fun s h =>
-    (gden_atmKG pk (Z := Yd) _).mp ((semY _).mp (incl _ ((gden_atmKG pk (Z := rmDyn X) _).mpr (by rw [lX]; exact h))))
-  have inclK : ∀ k, Term.atom (domKind k) ∈ rds → Term.atom (domKind k) ∈ dds := fun k h => by
-    obtain ⟨w, hw, pw⟩ := (hrk _ (domKind_ne_atom k)).mp h
-    exact (hdk _ (domKind_ne_atom k)).mpr ⟨w, (semY w).mp (incl w hw), pw⟩
-  have dsK : ∀ k i, Term.atom (domKind k) ∈ rds ++ odds ↔ KPuKG Nd L N (d + 1) Yd (.dom k i) := fun k i => by
-    have : KPuKG Nd L N (d + 1) Yd (.dom k i) ↔ Term.atom (domKind k) ∈ dds := (hdk _ (domKind_ne_atom k)).symm
-    rw [this, List.mem_append]
-    constructor
-    · rintro (h | h)
-      · exact inclK k h
-      · exact sod _ h
-    · intro h
-      by_cases r : Term.atom (domKind k) ∈ rds
-      · exact Or.inl r
-      · exact Or.inr (ind _ h r)
-  have hds : ∀ d ∈ rds ++ odds, ∃ s ∈ domainKinds, d = .atom s := fun d md =>
-    (List.mem_append.mp md).elim (hrds d) fun h => hdds d (sod d h)
-  have datom : Term.atom "atom" ∈ rds ++ odds ↔ Term.atom "atom" ∈ rds ∨ Term.atom "atom" ∈ dds := by
-    rw [List.mem_append]
-    constructor
-    · rintro (h | h)
-      · exact Or.inl h
-      · exact Or.inr (sod _ h)
-    · rintro (h | h)
-      · exact Or.inl h
-      · by_cases r : Term.atom "atom" ∈ rds
-        · exact Or.inl r
-        · exact Or.inr (ind _ h r)
-  -- Splits with the domains of the dynamic part.
-  have single : ∀ rs neg, (∀ s, SplitKey rs neg (rds ++ odds) (.atom s) ↔
-      amemV (mapLookup Yd (.atom "atom")) (.atom s) = Bool.true) →
-      ∀ κ, SplitKey rs neg (rds ++ odds) κ ↔ KPuKG Nd L N (d + 1) Yd κ := by
-    intro rs neg h κ
-    cases κ with
-    | atom s => exact h s
-    | dom k i => exact dsK k i
-  -- The shapes of the atoms.
-  have shapeX : mapLookup X (.atom "atom") = none ∨ ∃ (pos : Bool) (S : List (Term × Term)), ASet S ∧
-      mapLookup X (.atom "atom") = some (.tuple #[.atom (if pos then "union" else "negation"), .map S]) := by
-    cases h : mapLookup X (.atom "atom") with
-    | none => exact Or.inl rfl
-    | some x =>
-      obtain ⟨⟨pos, S, rfl, -⟩, -⟩ := fieldC_atom ((tda_succ_fields pk.gc.shape tS).fields _ _ (lX.trans h))
-      exact Or.inr ⟨pos, S, aS _ S h (by cases pos <;> simp), rfl⟩
-  have shapeY : mapLookup Yd (.atom "atom") = none ∨ ∃ (pos : Bool) (S : List (Term × Term)), ASet S ∧
-      mapLookup Yd (.atom "atom") = some (.tuple #[.atom (if pos then "union" else "negation"), .map S]) := by
-    cases h : mapLookup Yd (.atom "atom") with
-    | none => exact Or.inl rfl
-    | some x =>
-      obtain ⟨⟨pos, S, rfl, -⟩, -⟩ := fieldC_atom ((tda_succ_fields pk.gc.shape tYd).fields _ _ h)
-      exact Or.inr ⟨pos, S, aY _ S h (by cases pos <;> simp), rfl⟩
-  have noRat : mapLookup X (.atom "atom") = none ∨ (∃ S, mapLookup X (.atom "atom") =
-      some (.tuple #[.atom "union", .map S])) → Term.atom "atom" ∉ rds := by
-    rintro (h | ⟨S, h⟩) m
-    · obtain ⟨S', h'⟩ := hrat.mp m; rw [lX, h] at h'; simp at h'
-    · obtain ⟨S', h'⟩ := hrat.mp m; rw [lX, h] at h'; simp at h'
-  have noDat : mapLookup Yd (.atom "atom") = none ∨ (∃ S, mapLookup Yd (.atom "atom") =
-      some (.tuple #[.atom "union", .map S])) → Term.atom "atom" ∉ dds := by
-    rintro (h | ⟨S, h⟩) m
-    · obtain ⟨S', h'⟩ := hdat.mp m; rw [h] at h'; simp at h'
-    · obtain ⟨S', h'⟩ := hdat.mp m; rw [h] at h'; simp at h'
-  -- Splits without a negated set, or with one, and their domains.
-  have okNil : ∀ rs : List Term, (∀ r ∈ rs, ∃ s, r = .atom s) → Term.atom "atom" ∉ rds ++ odds →
-      SplitOk rs (.atom "nil") (rds ++ odds) := fun rs hrs na =>
-    ⟨hrs, Or.inl rfl, hds, ⟨fun h => absurd h na, fun ⟨N, e⟩ => nomatch e⟩⟩
-  have okNeg : ∀ rs : List Term, (∀ r ∈ rs, ∃ s, r = .atom s) → ∀ N, Term.atom "atom" ∈ rds ++ odds →
-      SplitOk rs (.map N) (rds ++ odds) := fun rs hrs N ha =>
-    ⟨hrs, Or.inr ⟨N, rfl⟩, hds, ⟨fun _ => ⟨N, rfl⟩, fun _ => ha⟩⟩
-  have atomsOf : ∀ A : List String, ∀ r ∈ A.map Term.atom, ∃ s, r = .atom s := fun A r mr => by
-    obtain ⟨s, -, rfl⟩ := List.mem_map.mp mr; exact ⟨s, rfl⟩
-  have memA : ∀ (A : List String) (s : String), Term.atom s ∈ A.map Term.atom ↔ s ∈ A := fun A s => by simp
-  refine ⟨Yd, ?_⟩
-  rcases shapeX with hx | ⟨px, S, aSS, hx⟩ <;> rcases shapeY with hy | ⟨py, Dn, aDD, hy⟩
-  · -- No atoms.
-    have na : Term.atom "atom" ∉ rds ++ odds := fun m => (datom.mp m).elim (noRat (Or.inl hx)) (noDat (Or.inl hy))
-    refine ⟨[], [], .atom "nil", rds, odds, unf, tYd, sYd, fun m hm => ?_, Or.inl rfl, okNil _ (by simp) na,
-      single _ _ fun s => by simp [SplitKey, hy, amemV]⟩
-    rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
-    rcases unf with ⟨rfl, ut⟩ | rfl
-    · simp [getMapKeys_single, hD, ut, hx, hy, rem, rrd m hm, rdd m hm, rod]
-    · simp [getMapKeys_single, hD, hx, hy, rem, rrd m hm, rdd m hm, rod]
-  · cases py <;> simp only [Bool.false_eq_true, ↓reduceIte] at hy
-    · -- Atoms outside a dynamic negated set.
-      have ha : Term.atom "atom" ∈ rds ++ odds := datom.mpr (Or.inr (hdat.mpr ⟨Dn, hy⟩))
-      refine ⟨[], [], .map Dn, rds, odds, unf, tYd, sYd, fun m hm => ?_, Or.inr ⟨Dn, rfl, rfl, aDD, by simp⟩, okNeg _ (by simp) Dn ha,
-        single _ _ fun s => by simp [SplitKey, hy, amemV]⟩
-      rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
-      rcases unf with ⟨rfl, ut⟩ | rfl
-      · simp [getMapKeys_single, hD, ut, hx, hy, rem, rrd m hm, rdd m hm, rod]
-      · simp [getMapKeys_single, hD, hx, hy, rem, rrd m hm, rdd m hm, rod]
-    · -- Dynamic atoms, optional.
-      obtain ⟨Dl, rDl, mDl⟩ := aset_listKG aDD
-      have na : Term.atom "atom" ∉ rds ++ odds := fun m =>
-        (datom.mp m).elim (noRat (Or.inl hx)) (noDat (Or.inr ⟨Dn, hy⟩))
-      refine ⟨[], Dl.map Term.atom, .atom "nil", rds, odds, unf, tYd, sYd, fun m hm => ?_,
-        Or.inl rfl, okNil _ (by simp) na, single _ _ fun s => by simp [SplitKey, hy, amemV, mDl]⟩
-      rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
-      rcases unf with ⟨rfl, ut⟩ | rfl
-      · simp [getMapKeys_single, hD, ut, hx, hy, rem, rrd m hm, rdd m hm, rod, rDl]
-      · simp [getMapKeys_single, hD, hx, hy, rem, rrd m hm, rdd m hm, rod, rDl]
-  · cases px <;> simp only [Bool.false_eq_true, ↓reduceIte] at hx
-    · -- A static negated set without dynamic atoms: impossible, as some atom outside it would be dynamic.
-      exfalso
-      obtain ⟨c, hc⟩ := fresh_str (keyStrs S)
-      have := inclA c (by simp [hx, amemV, lookup_fresh' hc])
-      simp [hy, amemV] at this
-    · -- Static atoms without dynamic atoms: none, as they would be dynamic.
-      obtain ⟨Sl, rSl, mSl⟩ := aset_listKG aSS
-      have na : Term.atom "atom" ∉ rds ++ odds := fun m =>
-        (datom.mp m).elim (noRat (Or.inr ⟨S, hx⟩)) (noDat (Or.inl hy))
-      refine ⟨Sl.map Term.atom, [], .atom "nil", rds, odds, unf, tYd, sYd, fun m hm => ?_,
-        Or.inl rfl, okNil _ (by simp) na, single _ _ fun s => ?_⟩
-      · rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
-        rcases unf with ⟨rfl, ut⟩ | rfl
-        · simp [getMapKeys_single, hD, ut, hx, hy, rem, rrd m hm, rdd m hm, rod, rSl]
-        · simp [getMapKeys_single, hD, hx, hy, rem, rrd m hm, rdd m hm, rod, rSl]
-      · simp only [SplitKey, List.append_nil, memA, mSl, hy, amemV]
-        constructor
-        · rintro (h | ⟨N, e, -⟩)
-          · have := inclA s (by simpa [hx, amemV] using h)
-            simp [hy, amemV] at this
-          · cases e
-        · intro h; cases h
-  · cases px <;> cases py <;> simp only [Bool.false_eq_true, ↓reduceIte] at hx hy
-    · -- Both negated: the atoms outside both sets.
-      obtain ⟨R, rR, aR, mR⟩ := aset_inter aDD aSS
-      have ha : Term.atom "atom" ∈ rds ++ odds := datom.mpr (Or.inr (hdat.mpr ⟨Dn, hy⟩))
-      refine ⟨[], [], .map R, rds, odds, unf, tYd, sYd, fun m hm => ?_, Or.inr ⟨R, rfl, rfl, aR, by simp⟩, okNeg _ (by simp) R ha,
-        single _ _ fun s => ?_⟩
-      · rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
-        rcases unf with ⟨rfl, ut⟩ | rfl
-        · simp [getMapKeys_single, hD, ut, hx, hy, rem, rrd m hm, rdd m hm, rod, rR]
-        · simp [getMapKeys_single, hD, hx, hy, rem, rrd m hm, rdd m hm, rod, rR]
-      · have i := inclA s
-        simp only [hx, hy, amemV, Bool.not_eq_true'] at i
-        simp only [SplitKey, List.append_nil, List.not_mem_nil, false_or, hy, amemV, Bool.not_eq_true']
-        constructor
-        · rintro ⟨N, e, h⟩
-          cases e
-          have := mR (.atom s)
-          rw [h] at this
-          cases hd : (mapLookup Dn (.atom s)).isSome
-          · rfl
-          · cases hs : (mapLookup S (.atom s)).isSome
-            · have := i (by simpa using hs); simp [hd] at this
-            · simp [hd, hs] at this
-        · intro h
-          refine ⟨R, rfl, ?_⟩
-          have := mR (.atom s)
-          cases hR : mapLookup R (.atom s)
-          · rfl
-          · rw [hR] at this; simp [h] at this
-    · -- A static negated set with dynamic atoms: impossible, as some atom outside both would be dynamic.
-      exfalso
-      obtain ⟨c, hc⟩ := fresh_str (keyStrs S ++ keyStrs Dn)
-      have := inclA c (by simp [hx, amemV, lookup_fresh' (fun m => hc (List.mem_append_left _ m))])
-      simp [hy, amemV, lookup_fresh' (fun m => hc (List.mem_append_right _ m))] at this
-    · -- Static atoms and a dynamic negated set: the static atoms, and the atoms outside both.
-      obtain ⟨Sl, rSl, mSl⟩ := aset_listKG aSS
-      obtain ⟨R, rR, aR, mR⟩ := aset_union aDD aSS
-      have ha : Term.atom "atom" ∈ rds ++ odds := datom.mpr (Or.inr (hdat.mpr ⟨Dn, hy⟩))
-      refine ⟨Sl.map Term.atom, [], .map R, rds, odds, unf, tYd, sYd, fun m hm => ?_,
-        Or.inr ⟨R, rfl, rfl, aR, fun r mr => by
-          obtain ⟨a, ma, rfl⟩ := List.mem_map.mp mr
-          refine ⟨a, rfl, ?_⟩
-          have := mR (.atom a)
-          rw [(mSl a).mp ma, Bool.or_true] at this
-          exact Option.isSome_iff_ne_none.mp this⟩,
-        okNeg _ (by simp) R ha, single _ _ fun s => ?_⟩
-      · rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
-        rcases unf with ⟨rfl, ut⟩ | rfl
-        · simp [getMapKeys_single, hD, ut, hx, hy, rem, rrd m hm, rdd m hm, rod, rSl, rR]
-        · simp [getMapKeys_single, hD, hx, hy, rem, rrd m hm, rdd m hm, rod, rSl, rR]
-      · have i := inclA s
-        simp only [hx, hy, amemV, Bool.not_eq_true'] at i
-        simp only [SplitKey, List.append_nil, memA, mSl, hy, amemV, Bool.not_eq_true']
-        constructor
-        · rintro (h | ⟨N, e, h⟩)
-          · exact i h
-          · cases e
-            have := mR (.atom s)
-            rw [h] at this
-            cases hd : (mapLookup Dn (.atom s)).isSome
-            · rfl
-            · simp [hd] at this
-        · intro h
-          by_cases hs : (mapLookup S (.atom s)).isSome = Bool.true
-          · exact Or.inl hs
-          · refine Or.inr ⟨R, rfl, ?_⟩
-            have := mR (.atom s)
-            simp only [h, Bool.false_or] at this
-            simp only [Bool.not_eq_true] at hs
-            rw [hs] at this
-            cases hR : mapLookup R (.atom s)
-            · rfl
-            · rw [hR] at this; cases this
-    · -- Static and dynamic atoms: the static ones, and the dynamic ones they miss.
-      obtain ⟨Sl, rSl, mSl⟩ := aset_listKG aSS
-      obtain ⟨R, rR, aR, mR⟩ := aset_sub aDD aSS
-      obtain ⟨Rl, rRl, mRl⟩ := aset_listKG aR
-      have na : Term.atom "atom" ∉ rds ++ odds := fun m =>
-        (datom.mp m).elim (noRat (Or.inr ⟨S, hx⟩)) (noDat (Or.inr ⟨Dn, hy⟩))
-      have hrs : ∀ r ∈ Sl.map Term.atom ++ Rl.map Term.atom, ∃ s, r = .atom s := fun r mr =>
-        (List.mem_append.mp mr).elim (atomsOf Sl r) (atomsOf Rl r)
-      refine ⟨Sl.map Term.atom, Rl.map Term.atom, .atom "nil", rds, odds, unf, tYd, sYd, fun m hm => ?_,
-        Or.inl rfl, okNil _ hrs na, single _ _ fun s => ?_⟩
-      · rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
-        rcases unf with ⟨rfl, ut⟩ | rfl
-        · simp [getMapKeys_single, hD, ut, hx, hy, rem, rrd m hm, rdd m hm, rod, rSl, rR, rRl]
-        · simp [getMapKeys_single, hD, hx, hy, rem, rrd m hm, rdd m hm, rod, rSl, rR, rRl]
-      · have i := inclA s
-        simp only [hx, hy, amemV] at i
-        simp only [SplitKey, List.mem_append, memA, mSl, mRl, mR, hy, amemV]
-        constructor
-        · rintro ((h | h) | ⟨N, e, -⟩)
-          · exact i h
-          · exact (Bool.and_eq_true_iff.mp h).1
-          · cases e
-        · intro h
-          by_cases hs : (mapLookup S (.atom s)).isSome = Bool.true
-          · exact Or.inl (Or.inl hs)
-          · exact Or.inl (Or.inr (by simp [h, hs]))
 
 
 omit pk in
@@ -2251,7 +2008,7 @@ theorem key_splitGK {key : Term} (gk : GG Nd L N (d + 1) key)
   · obtain ⟨rs, neg, ds, run, ok, nr, nn, -⟩ := split_mapKG pk tk sA
       (fun S h q hq => aset_atom (hA A (Or.inl rfl) "union" S h (Or.inl rfl)) hq)
     exact stat (upper_static sA) run ok nr (naOf (hA A (Or.inl rfl)) nn)
-  · obtain ⟨Yd, Rs, Os, neg, Ds, Ds', unf, tYd, sYd, run, ex, ok, sk⟩ := gsplitXGK pk hD tS tD shD incl
+  · obtain ⟨Yd, Rs, Os, neg, Ds, Ds', unf, tYd, sYd, run, ex, ok, sk⟩ := gsplitKG pk hD tS tD shD incl
       (fun tag S h ht => hA X (Or.inl rfl) tag S h ht)
       (fun Y e tag S h ht => hA Y (Or.inr ⟨X, rfl, by rw [hD, e]⟩) tag S h ht)
     obtain ⟨Ss, r, g, na, oks, skS⟩ := five_ssGK ex ok
@@ -2277,148 +2034,6 @@ theorem key_splitGK {key : Term} (gk : GG Nd L N (d + 1) key)
 
 end
 
-end Elixir.STTDescrProofsTest.Nest
-
-namespace Elixir.STTDescrProofsTest.Nest
-open Lynx Lynx.Term BddProofs
-
-/-! `map_update_static/5` forcing a static value at a static split of keys, on any map type whose map field is a field
-of the types of a group (a static map type of the group, the static part or the dynamic part of a gradual one, or the
-top map type), with a result fixed at every call depth from a bound on and for either flag (`g_dupdGK`). The gradual
-puts of `map_put/3` run it on both parts of a gradual map type. -/
-
-/-- The puts of a static value at a split of keys on the maps of a map field over a class. -/
-abbrev PutGK (Nd : List Term) (Ty : Term → Prop) (b : Term)
-    (P : ∀ {V : Type}, (Term → V → Prop) → (MW V → Prop) → Term → MW V → Prop) (v : Term) (w : MW GW) : Prop :=
-  P (TDen Nd Ty) (fun u => denMF Ty (TDen Nd Ty) b u = Bool.true) v w
-
-/-- What `map_update_static/5` gives forcing a value: `:badmap` when the field holds no map, otherwise the puts on
-the maps of the field, and a flag set when some put holds. -/
-def UpdGK (Nd : List Term) (Ty : Term → Prop) (b : Term)
-    (P : ∀ {V : Type}, (Term → V → Prop) → (MW V → Prop) → Term → MW V → Prop) (v res : Term) : Prop :=
-  (res = .atom "badmap" ∧ ∀ w, denMF Ty (TDen Nd Ty) b w = Bool.false) ∨
-    ∃ Y f, res = .tuple #[.map [], Y, .nil, f] ∧ (∃ w, denMF Ty (TDen Nd Ty) b w = Bool.true) ∧
-      (f = .atom "true" ∨ ∀ w, ¬PutGK Nd Ty b P v w) ∧ DPut Ty (TDen Nd Ty) (PutGK Nd Ty b P v) Y
-
-section
-variable {Nd L : List Term} {N n K₀ : Nat} (pl : GPkgL Nd L N n K₀)
-  {Fn Ty Tp : Term → Prop} {K Kp Kl Kb M : Nat} (sp : SPkg Fn Nd Ty nodeExp K) (sp' : SPkg Fn Nd Tp nodeExp Kp)
-  (up : ∀ {x}, Ty x → Tp x) (tr : ∀ {x}, Ty x → ∀ w, TDen Nd Ty x w ↔ TDen Nd Tp x w)
-  (mapC : ∀ {x}, MapC Fn Ty x → Tp x) {F : Nat → Term → Prop}
-  (mono : ∀ {i a}, F i a → F (i + 1) a) (inF : ∀ {a}, TDA Nd L N (n + 1) a → F 0 a) (sub : ∀ {i a}, F i a → Ty a)
-  (ops : ∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) GW (gdw Ty Nd nodeExp) Kl S)
-  (lift : ∀ {x}, TDA Nd L N (n + 1) x → ∀ w, GDen Nd L N (n + 1) x w ↔ TDen Nd Ty x w)
-  (obT : OptBase Ty GW (gdw Ty Nd nodeExp) Kb)
-  (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
-include pl sp sp' up tr mapC mono inF sub ops lift obT fT fN
-
-/-- `map_update_static/5` forcing a static value of the group at a static split of keys, on a map type whose map field
-is a field of the group one depth down, for either flag: the puts over `Ty`, the same at every call depth from a bound
-on, once the levels cover the size of the field and the atoms of the split. -/
-theorem g_dupdGK {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.atom "map") = some b)
-    (fb : MField (TDA Nd L N n) b) {v : Term} (hv : TDA Nd L N n v)
-    (sv : v = .atom "term" ∨ ∃ Z, v = .map Z ∧ mapLookup Z (.atom "dynamic") = none)
-    {s neg : Term} {r : Nat} {P : ∀ {V : Type}, (Term → V → Prop) → (MW V → Prop) → Term → MW V → Prop}
-    (hP : GDnf s neg r P) (hNa : ∀ N', neg = .map N' → ∀ e ∈ mapEntries N', ∃ s, e.1 = .atom s)
-    (hMb : dputBound (sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2) r ≤ M) :
-    ∃ res, (∀ m, K₀ + K₀ + 3 + Kp + Kl + K + Kb + 11 ≤ m → ∀ st, Elixir.Module.Types.Descr.«map_update_static/5» (D m)
-        (.map X) s (forceOp v) (.atom "false") (boolAtom st) = .ok res) ∧
-      UpdGK Nd Ty b P v res := by
-  obtain ⟨ob, -, -, -, -⟩ := fetch_base pl sp sp' up tr mapC inF sub (fun i hi => ops [] i hi) lift
-  have subB : ∀ {a}, TDA Nd L N n a → Ty a := fun h => sub (inF (tda_mono (Nat.le_succ n) h))
-  have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
-  have hKB : Kp + 3 ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 := by omega
-  have opsB := ob.mopsE.mono (show _ ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 by omega)
-  have dopsB := ob.mdopsE.mono (show _ ≤ K₀ + K₀ + 3 + Kp + Kl + K + 3 by omega)
-  have mz : MapEx (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb + 4) := fun fx =>
-    let ⟨b, r, e⟩ := mapEx_up sp' up tr subB ob.none hKB opsB dopsB mapC fx
-    ⟨b, fun m hm => r m (by omega), e⟩
-  have cI : ∀ {a b c : Term} {m : Nat}, TDA Nd L N n a → TDA Nd L N n b → K₀ ≤ m →
-      Elixir.Module.Types.Descr.«bare_intersection/2» (D m) a b = .ok c → TDA Nd L N n c := fun ha hb hm run => by
-    obtain ⟨c', hc', run'⟩ := pl.gc.inter ha hb
-    rw [run' _ hm] at run; cases run; exact hc'
-  have cD : ∀ {a b c : Term} {m : Nat}, TDA Nd L N n a → TDA Nd L N n b → K₀ ≤ m →
-      Elixir.Module.Types.Descr.«bare_difference/2» (D m) a b = .ok c → TDA Nd L N n c := fun ha hb hm run => by
-    obtain ⟨c', hc', run'⟩ := pl.gc.diff ha hb
-    rw [run' _ hm] at run; cases run; exact hc'
-  have esem : ElemSemS (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
-    (((pl.pk.ex.1.restrict fun h => tda_mono (Nat.le_succ n) h).congrDen
-      fun he v => lift_down lift he v) (tda_term n) cI cD).mono (by omega)
-  have jsem : ElemDisjSem (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) GW (TDen Nd Ty) (· = []) :=
-    ElemDisjSem.mono (ElemDisjSem.congrDen (ElemDisjSem.restrict pl.pk.ex.2.1 fun h => tda_mono (Nat.le_succ n) h)
-      fun he v => lift_down lift he v) (by omega)
-  have jops : ElemDisj (TDA Nd L N n) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := pl.gc.jops.mono (by omega)
-  have ob' : OptBase (TDA Nd L N n) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := ob.mono (by omega)
-  have obT' : OptBase Ty GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) := obT.mono (by omega)
-  have cv : ∀ {x}, MField (TDA Nd L N n) x → ∀ w, denMF (TDA Nd L N n) (TDen Nd Ty) x w = denMF Ty (TDen Nd Ty) x w :=
-    fun fx w => denMF_subC sp.gc subB (show K + 3 ≤ K + K₀ + 3 by omega) (pl.gc.ops.mono (by omega))
-      ((⟨pl.gc.diff⟩ : ElemDiff (TDA Nd L N n) K₀).mono (by omega)) fx w
-  have opsA : ∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) GW (TDen Nd Ty) (K₀ + K₀ + 3 + Kp + Kl + K + Kb) S :=
-    fun S i hi => (ops S i hi).restrict id id id (by omega)
-  have subcB : ∀ {a b}, TDA Nd L N n a → TDA Nd L N n b → (∀ v, TDen Nd Ty a v → TDen Nd Ty b v) →
-      ∀ m, K₀ + K₀ + 3 + Kp + Kl + K + Kb ≤ m →
-      Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (.atom "true") := by
-    intro a b ha hb incl m hm
-    rw [sub2_eq, g_sub3T sp (subB ha) (subB hb) (by omega), bp_true.mpr (show TSub Nd Ty a b from incl)]
-    rfl
-  have sv' : v = .atom "term" ∨ ∃ Z, v = .map Z := sv.imp id fun ⟨Z, e, _⟩ => ⟨Z, e⟩
-  obtain ⟨res, run, h⟩ := dput_update_staticL ob' esem jops jsem (Ty := Ty) (s := s)
-    (P := fun Ms w => P (TDen Nd Ty) Ms v w) hNa (v := v) hb fb
-    (fun lines hl hne hc hneg => hP.run ob' mz obT' mono sub fT fN opsA inB subcB cv b lines hl
-      hne hv sv' hneg (by
-        have := Nat.le_trans (dputLvl_le (fun Ln mL => (hl Ln mL).1) hc (List.replicate r Term.nil)) (by simpa using hMb)
-        simpa [dputLvl] using this))
-  have cvb : (fun u => denMF (TDA Nd L N n) (TDen Nd Ty) b u = Bool.true) =
-      (fun u => denMF Ty (TDen Nd Ty) b u = Bool.true) := funext fun u => by rw [cv fb u]
-  refine ⟨res, fun m hm st => ?_, ?_⟩
-  · obtain ⟨k, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
-    have r := run (k + 1 - 6) (by omega)
-    rw [show k + 1 - 6 + 6 = k + 1 by omega] at r
-    cases st
-    · rw [show boolAtom Bool.false = .atom "false" from rfl, update_static_flag k]; exact r
-    · exact r
-  · rcases h with ⟨rfl, emp⟩ | ⟨Y, f, rfl, ⟨w₀, hw₀⟩, hf, hY⟩
-    · exact Or.inl ⟨rfl, fun w => by rw [← cv fb w]; exact emp w⟩
-    · rw [cvb] at hf hY
-      exact Or.inr ⟨Y, f, rfl, ⟨w₀, by rw [← cv fb w₀]; exact hw₀⟩, hf, hY⟩
-
-/-- `g_dupdGK` on the top type or a static map type of the group: a type without map field gives no map. -/
-theorem g_dupd_partGK {Z : Term} (hZ : TDA Nd L N (n + 1) Z)
-    (sZ : Z = .atom "term" ∨ ∃ B, Z = .map B ∧ mapLookup B (.atom "dynamic") = none) {v : Term}
-    (hv : TDA Nd L N n v) (sv : v = .atom "term" ∨ ∃ Z, v = .map Z ∧ mapLookup Z (.atom "dynamic") = none)
-    {s neg : Term} {r : Nat} {P : ∀ {V : Type}, (Term → V → Prop) → (MW V → Prop) → Term → MW V → Prop}
-    (hP : GDnf s neg r P) (hNa : ∀ N', neg = .map N' → ∀ e ∈ mapEntries N', ∃ s, e.1 = .atom s)
-    (hMb : ∀ b, MFieldOfKG Z b → dputBound (sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2) r ≤ M) :
-    ∃ res, (∀ m, K₀ + K₀ + 3 + Kp + Kl + K + Kb + 11 ≤ m → ∀ st, Elixir.Module.Types.Descr.«map_update_static/5» (D m)
-        Z s (forceOp v) (.atom "false") (boolAtom st) = .ok res) ∧
-      ((res = .tuple #[.map [], .map [], .nil, .atom "false"] ∧ ∀ b, ¬MFieldOfKG Z b) ∨
-        ∃ b, MFieldOfKG Z b ∧ MField (TDA Nd L N n) b ∧ UpdGK Nd Ty b P v res) := by
-  rcases sZ with rfl | ⟨B, rfl, sB⟩
-  · have hb : mapLookup topM (.atom "map") = some (.tuple #[.integer 61102469, .atom "open", .nil]) := rfl
-    have fb : MField (TDA Nd L N n) (.tuple #[.integer 61102469, .atom "open", .nil]) := Or.inl ⟨_, rfl⟩
-    have mb : MFieldOfKG (.atom "term") (.tuple #[.integer 61102469, .atom "open", .nil]) := Or.inl ⟨rfl, rfl⟩
-    obtain ⟨res, run, h⟩ := g_dupdGK pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hb fb hv sv hP hNa
-      (hMb _ mb)
-    refine ⟨res, fun m hm st => ?_, Or.inr ⟨_, mb, fb, h⟩⟩
-    rw [← run m hm st]
-    conv => lhs; rw [Elixir.Module.Types.Descr.«map_update_static/5».eq_def]
-    simp [Lynx.Term.getMapKeys, topM]
-  · cases hb : mapLookup B (.atom "map") with
-    | none =>
-      refine ⟨_, fun m hm st => ?_, Or.inl ⟨rfl, fun b h => ?_⟩⟩
-      · rw [Elixir.Module.Types.Descr.«map_update_static/5».eq_def]
-        simp [getMapKeys_single, hb, pure, Except.pure]
-      · rcases h with ⟨e, -⟩ | ⟨B', e, hb'⟩
-        · cases e
-        · cases e; rw [hb] at hb'; cases hb'
-    | some b =>
-      have fb : MField (TDA Nd L N n) b := fieldC_map ((tda_succ_fields pl.pk.gc.shape hZ).fields "map" b hb)
-      have mb : MFieldOfKG (.map B) b := Or.inr ⟨B, rfl, hb⟩
-      obtain ⟨res, run, h⟩ := g_dupdGK pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hb fb hv sv hP hNa
-        (hMb _ mb)
-      exact ⟨res, run, Or.inr ⟨b, mb, fb, h⟩⟩
-
-end
 
 end Elixir.STTDescrProofsTest.Nest
 

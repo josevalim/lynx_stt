@@ -573,6 +573,8 @@ theorem gsplitKG {X : List (Term × Term)} {Dy : Term} (hD : mapLookup X (.atom 
         Dy = .map Yd) ∧ TDA Nd L N (d + 1) (.map Yd) ∧ mapLookup Yd (.atom "dynamic") = none ∧
       (∀ m, K ≤ m → Elixir.Module.Types.Descr.«map_split_keys_and_domains/1» (D (m + 1)) (.map X) =
         .ok (.tuple #[Term.list Rs, Term.list Os, neg, Term.list Ds, Term.list Ds'])) ∧
+      (neg = .atom "nil" ∨ ∃ Nn, neg = .map Nn ∧ Os = [] ∧ ASet Nn ∧
+        ∀ r ∈ Rs, ∃ a, r = .atom a ∧ mapLookup Nn (.atom a) ≠ none) ∧
       SplitOk (Rs ++ Os) neg (Ds ++ Ds') ∧ ∀ κ, SplitKey (Rs ++ Os) neg (Ds ++ Ds') κ ↔ KPuKG Nd L N (d + 1) Yd κ := by
   obtain ⟨Yd, dds, unf, tYd, sYd, semY, rdd, hdds, hdat, hdk, aY⟩ := dyn_infoKG pk tD shD aD
   have sS := (g_descr pk tS).static
@@ -659,7 +661,7 @@ theorem gsplitKG {X : List (Term × Term)} {Dy : Term} (hD : mapLookup X (.atom 
   rcases shapeX with hx | ⟨px, S, aSS, hx⟩ <;> rcases shapeY with hy | ⟨py, Dn, aDD, hy⟩
   · -- No atoms.
     have na : Term.atom "atom" ∉ rds ++ odds := fun m => (datom.mp m).elim (noRat (Or.inl hx)) (noDat (Or.inl hy))
-    refine ⟨[], [], .atom "nil", rds, odds, unf, tYd, sYd, fun m hm => ?_, okNil _ (by simp) na,
+    refine ⟨[], [], .atom "nil", rds, odds, unf, tYd, sYd, fun m hm => ?_, Or.inl rfl, okNil _ (by simp) na,
       single _ _ fun s => by simp [SplitKey, hy, amemV]⟩
     rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
     rcases unf with ⟨rfl, ut⟩ | rfl
@@ -668,7 +670,7 @@ theorem gsplitKG {X : List (Term × Term)} {Dy : Term} (hD : mapLookup X (.atom 
   · cases py <;> simp only [Bool.false_eq_true, ↓reduceIte] at hy
     · -- Atoms outside a dynamic negated set.
       have ha : Term.atom "atom" ∈ rds ++ odds := datom.mpr (Or.inr (hdat.mpr ⟨Dn, hy⟩))
-      refine ⟨[], [], .map Dn, rds, odds, unf, tYd, sYd, fun m hm => ?_, okNeg _ (by simp) Dn ha,
+      refine ⟨[], [], .map Dn, rds, odds, unf, tYd, sYd, fun m hm => ?_, Or.inr ⟨Dn, rfl, rfl, aDD, by simp⟩, okNeg _ (by simp) Dn ha,
         single _ _ fun s => by simp [SplitKey, hy, amemV]⟩
       rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
       rcases unf with ⟨rfl, ut⟩ | rfl
@@ -679,7 +681,7 @@ theorem gsplitKG {X : List (Term × Term)} {Dy : Term} (hD : mapLookup X (.atom 
       have na : Term.atom "atom" ∉ rds ++ odds := fun m =>
         (datom.mp m).elim (noRat (Or.inl hx)) (noDat (Or.inr ⟨Dn, hy⟩))
       refine ⟨[], Dl.map Term.atom, .atom "nil", rds, odds, unf, tYd, sYd, fun m hm => ?_,
-        okNil _ (by simp) na, single _ _ fun s => by simp [SplitKey, hy, amemV, mDl]⟩
+        Or.inl rfl, okNil _ (by simp) na, single _ _ fun s => by simp [SplitKey, hy, amemV, mDl]⟩
       rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
       rcases unf with ⟨rfl, ut⟩ | rfl
       · simp [getMapKeys_single, hD, ut, hx, hy, rem, rrd m hm, rdd m hm, rod, rDl]
@@ -695,7 +697,7 @@ theorem gsplitKG {X : List (Term × Term)} {Dy : Term} (hD : mapLookup X (.atom 
       have na : Term.atom "atom" ∉ rds ++ odds := fun m =>
         (datom.mp m).elim (noRat (Or.inr ⟨S, hx⟩)) (noDat (Or.inl hy))
       refine ⟨Sl.map Term.atom, [], .atom "nil", rds, odds, unf, tYd, sYd, fun m hm => ?_,
-        okNil _ (by simp) na, single _ _ fun s => ?_⟩
+        Or.inl rfl, okNil _ (by simp) na, single _ _ fun s => ?_⟩
       · rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
         rcases unf with ⟨rfl, ut⟩ | rfl
         · simp [getMapKeys_single, hD, ut, hx, hy, rem, rrd m hm, rdd m hm, rod, rSl]
@@ -711,7 +713,7 @@ theorem gsplitKG {X : List (Term × Term)} {Dy : Term} (hD : mapLookup X (.atom 
     · -- Both negated: the atoms outside both sets.
       obtain ⟨R, rR, aR, mR⟩ := aset_inter aDD aSS
       have ha : Term.atom "atom" ∈ rds ++ odds := datom.mpr (Or.inr (hdat.mpr ⟨Dn, hy⟩))
-      refine ⟨[], [], .map R, rds, odds, unf, tYd, sYd, fun m hm => ?_, okNeg _ (by simp) R ha,
+      refine ⟨[], [], .map R, rds, odds, unf, tYd, sYd, fun m hm => ?_, Or.inr ⟨R, rfl, rfl, aR, by simp⟩, okNeg _ (by simp) R ha,
         single _ _ fun s => ?_⟩
       · rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
         rcases unf with ⟨rfl, ut⟩ | rfl
@@ -746,6 +748,12 @@ theorem gsplitKG {X : List (Term × Term)} {Dy : Term} (hD : mapLookup X (.atom 
       obtain ⟨R, rR, aR, mR⟩ := aset_union aDD aSS
       have ha : Term.atom "atom" ∈ rds ++ odds := datom.mpr (Or.inr (hdat.mpr ⟨Dn, hy⟩))
       refine ⟨Sl.map Term.atom, [], .map R, rds, odds, unf, tYd, sYd, fun m hm => ?_,
+        Or.inr ⟨R, rfl, rfl, aR, fun r mr => by
+          obtain ⟨a, ma, rfl⟩ := List.mem_map.mp mr
+          refine ⟨a, rfl, ?_⟩
+          have := mR (.atom a)
+          rw [(mSl a).mp ma, Bool.or_true] at this
+          exact Option.isSome_iff_ne_none.mp this⟩,
         okNeg _ (by simp) R ha, single _ _ fun s => ?_⟩
       · rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
         rcases unf with ⟨rfl, ut⟩ | rfl
@@ -783,7 +791,7 @@ theorem gsplitKG {X : List (Term × Term)} {Dy : Term} (hD : mapLookup X (.atom 
       have hrs : ∀ r ∈ Sl.map Term.atom ++ Rl.map Term.atom, ∃ s, r = .atom s := fun r mr =>
         (List.mem_append.mp mr).elim (atomsOf Sl r) (atomsOf Rl r)
       refine ⟨Sl.map Term.atom, Rl.map Term.atom, .atom "nil", rds, odds, unf, tYd, sYd, fun m hm => ?_,
-        okNil _ hrs na, single _ _ fun s => ?_⟩
+        Or.inl rfl, okNil _ hrs na, single _ _ fun s => ?_⟩
       · rw [Elixir.Module.Types.Descr.«map_split_keys_and_domains/1».eq_def]
         rcases unf with ⟨rfl, ut⟩ | rfl
         · simp [getMapKeys_single, hD, ut, hx, hy, rem, rrd m hm, rdd m hm, rod, rSl, rR, rRl]
@@ -919,7 +927,7 @@ theorem key_splitKG {key : Term} (gk : GG Nd L N (d + 1) key)
   · obtain ⟨rs, neg, ds, run, ok, -, -, -⟩ := split_mapKG pk tk sA
       (fun S h q hq => aset_atom (hA A (Or.inl rfl) "union" S h (Or.inl rfl)) hq)
     exact stat (upper_static sA) run ok
-  · obtain ⟨Yd, Rs, Os, neg, Ds, Ds', unf, tYd, sYd, run, ok, sk⟩ := gsplitKG pk hD tS tD shD incl
+  · obtain ⟨Yd, Rs, Os, neg, Ds, Ds', unf, tYd, sYd, run, -, ok, sk⟩ := gsplitKG pk hD tS tD shD incl
       (fun tag S h ht => hA X (Or.inl rfl) tag S h ht)
       (fun Y e tag S h ht => hA Y (Or.inr ⟨X, rfl, by rw [hD, e]⟩) tag S h ht)
     rw [upper_dyn hD]

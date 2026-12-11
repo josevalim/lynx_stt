@@ -2228,85 +2228,11 @@ theorem below_fresh {U : List Term} {S₀ S' : List (Term × Term)} {k : Term} (
     (put : Erlang.maps.«put/3» k (.atom "true") (.map S₀) = .ok (.map S')) : SeenP (Below U S₀) S' :=
   ⟨put_left mk fresh put⟩
 
-/-- Seen-set predicates that every put keeps. -/
-def Down (P : List (Term × Term) → Prop) : Prop :=
-  ∀ (S S' : List (Term × Term)) (k : Term), SeenP P S →
-    Erlang.maps.«put/3» k (.atom "true") (.map S) = .ok (.map S') → SeenP P S'
-
 theorem below_down (U : List Term) (S₀ : List (Term × Term)) : Down (Below U S₀) :=
   fun _ _ _ h put => below_put h put
 
 section
 variable {E Dm : Term → Prop} {K : Nat} {P : List (Term × Term) → Prop}
-
-/-- Domains of function types, as `domOk` builds them, at the seen sets `P` allows when puts keep `P`. -/
-theorem domOkP (ops : ElemOk E K P) (dops : ElemDiff E K) (fops : ElemFun E K P) (hnone : E (.map []))
-    (tail : TailOk E) (hD : Down P) : DomOk (TupC E) E (K + 3) P := by
-  have hterm := ops.term
-  refine ⟨fun l hl => ?_, ⟨[], rfl, ⟨fun q h => by simp [mapLookup] at h, fun name w h => by simp [mapLookup] at h⟩,
-    fun q h => by simp [mapLookup] at h⟩, fun ⟨X, e, _⟩ => ⟨X, e⟩, fun {a b} ha hb => ?_, fun {a b} ha hb => ?_,
-    fun {a b} ha hb => ?_, fun {a} ha S hS => ?_, fun {a b} ha hb S hS => ?_⟩
-  · obtain ⟨k, run⟩ := args_domainG l fun e me => fops.static (hl e me)
-    have look : ∀ q, mapLookup [(Term.atom "tuple", Term.tuple #[.integer k, .atom "closed", Term.list l])] q =
-        if compareExact (fuel q (.atom "tuple")) q (.atom "tuple") = .eq then some (.tuple #[.integer k, .atom "closed", Term.list l])
-        else Option.none := by
-      intro q; by_cases e : compareExact (fuel q (.atom "tuple")) q (.atom "tuple") = .eq <;> simp [mapLookup, e]
-    refine ⟨_, ⟨_, rfl, ⟨fun q h => ?_, fun name w h => ?_⟩, fun q h => ?_⟩, run⟩
-    · rw [look] at h; split at h
-      · rename_i e; exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ((compareExact_eq_atom _ _).mp e)))))
-      · simp at h
-    · rw [look] at h; split at h
-      · rename_i e
-        simp only [atom_compareExact_eq, Term.atom.injEq] at e
-        subst e
-        simp at h; subst h
-        exact Or.inr (Or.inr (Or.inl ⟨rfl, Or.inr (Bdd.leaf_iff.mpr
-          ⟨⟨k, "closed", l, rfl, Or.inr rfl, hl⟩, fun ⟨_, e⟩ => by simp at e⟩)⟩))
-      · simp at h
-    · rw [look] at h; split at h
-      · rename_i e; exact (compareExact_eq_atom _ _).mp e
-      · simp at h
-  · obtain ⟨A, rfl, nA, tA⟩ := ha
-    obtain ⟨B, rfl, nB, tB⟩ := hb
-    obtain ⟨U, run, nU, keys⟩ := nest_union A B nA nB
-    exact ⟨_, ⟨U, rfl, nU, fun q h => (keys q h).elim (tA q) (tB q)⟩, fun m hm => run m (by omega)⟩
-  · obtain ⟨A, rfl, nA, tA⟩ := ha
-    obtain ⟨B, rfl, nB, -⟩ := hb
-    obtain ⟨C, run, nC, keys⟩ := nest_inter A B nA nB
-    exact ⟨_, ⟨C, rfl, nC, fun q h => tA q (keys q h)⟩, fun m hm => run m (by omega)⟩
-  · obtain ⟨A, rfl, nA, tA⟩ := ha
-    obtain ⟨B, rfl, nB, -⟩ := hb
-    obtain ⟨C, run, nC, keys⟩ := nest_diff_fold hterm (.map A) A B nA nB (Or.inl rfl)
-    exact ⟨_, ⟨C, rfl, nC, fun q h => tA q (keys q h)⟩, fun m hm => run m (by omega)⟩
-  · obtain ⟨A, rfl, nA, tA⟩ := ha
-    obtain ⟨b, hb⟩ := nest_empty ops dops hnone tail nA S ⟨Bool.false, fun w h => by
-      have := tA _ (by rw [h]; rfl); simp at this⟩ ⟨Bool.false, fun w h => by
-      have := tA _ (by rw [h]; rfl); simp at this⟩ (fun _ _ _ _ _ S' put => hD S S' _ hS put)
-    exact ⟨b, fun m hm => hb m (by omega)⟩
-  · obtain ⟨A, rfl, nA, tA⟩ := ha
-    obtain ⟨B, rfl, nB, -⟩ := hb
-    have tupleEmpty : ∀ x, NField E "tuple" x →
-        BoolAt (K + 1) (fun m => Elixir.Module.Types.Descr.«empty_key?/3» (D m) (.atom "tuple") x (.map S)) := by
-      intro x hx
-      have fx : OField (TupleOk E) x := by
-        rcases hx with ⟨n, -⟩ | ⟨e, -⟩ | ⟨-, fx⟩ | ⟨e, -⟩ | ⟨e, -⟩
-        · exact absurd rfl n
-        all_goals first | exact fx | simp at e
-      obtain ⟨b, hb⟩ := tuple_total ops dops S fx (fun _ S' put => hD S S' _ hS put)
-      exact ⟨b, fun m hm => by dsimp only; unfold Elixir.Module.Types.Descr.«empty_key?/3»; exact hb m hm⟩
-    obtain ⟨b, hb⟩ := static_sub_maps (K + 1) A B (.map S) nA.static (fun e me y hy => by
-        have hx := mapLookup_of_mem_mapEntries me
-        have key := tA e.1 (by rw [hx]; rfl)
-        rw [key] at hx hy ⊢
-        obtain ⟨r, run, k⟩ := nfield_diff hterm (nA.fields _ _ hx) (nB.fields _ _ hy)
-        exact ⟨r, fun m hm => by obtain ⟨n, rfl, -⟩ := succ_of_le (show 1 ≤ m by omega); exact run n,
-          fun kk => tupleEmpty r (k kk)⟩)
-      (fun e me _ => by
-        have hx := mapLookup_of_mem_mapEntries me
-        have key := tA e.1 (by rw [hx]; rfl)
-        rw [key] at hx ⊢
-        exact tupleEmpty e.2 (nA.fields _ _ hx))
-    exact ⟨b, fun m hm => hb m (by omega)⟩
 
 /-- The keys the emptiness walk of the field `name` puts, when not seen yet, give seen sets `P` allows. -/
 def KeysP (P : List (Term × Term) → Prop) (S : List (Term × Term)) (name : String) (x : Term) : Prop :=
@@ -2636,7 +2562,7 @@ theorem good_step {E : Term → Prop} {U : List Term} {G : String → Term → P
   have fops : ElemFun E Kd (Below U S₀) :=
     ⟨T.static, fun ha hb => let ⟨c, hc, run⟩ := T.union ha hb; ⟨c, hc, fun m hm => run m (by omega)⟩,
       fun _ _ h => absurd h noNil, fun _ _ h => absurd h noNil⟩
-  have dm := domOkP ops dops fops T.none T.tail (below_down U S₀)
+  have dm := domOk ops dops fops T.none T.tail (below_down U S₀)
   have ops3 := ops.mono (Nat.le_add_right Kd 3)
   have dops3 := dops.mono (Nat.le_add_right Kd 3)
   have jops3 := jops.mono (Nat.le_add_right Kd 3)

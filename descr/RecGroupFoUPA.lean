@@ -446,8 +446,8 @@ theorem g_upd_grad_coreUP {X : List (Term × Term)} {Dy : Term} (hD : mapLookup 
   -- The flag of the dynamic part carries to the upper bound's split.
   obtain ⟨rk', Ds', -, gs₂, hk₂, -, erk, eDs⟩ := splitT_strs ok₂ (fun N' e => by rw [nr₂ N' e]; rfl) na₂
     (fun κ => Iff.rfl)
-  obtain rfl : rk₂ = rk' := map_atom_injUO erk
-  obtain rfl : Ds₂ = Ds' := map_atom_injUO eDs
+  obtain rfl : rk₂ = rk' := map_atom_inj erk
+  obtain rfl : Ds₂ = Ds' := map_atom_inj eDs
   have fnd₂ := foundG_key gs gs₂ (fun κ h => (hk₂ κ).mpr ((hkey κ).mp h)) rfl nr₂ (fF rfl)
   have exD := fM rfl
   rcases old_viewUO sp (fN J) od₂ with ⟨rfl, nm⟩ | ⟨Td₂, Yd₂, el₂, fd₂, rfl, hTd₂, sTd₂, -, fF₂, -⟩
@@ -522,8 +522,8 @@ theorem g_upd_static_coreUP {X : List (Term × Term)} (sX : mapLookup X (.atom "
   have fnd := fF rfl
   obtain ⟨rk', Ds', -, gs₂, hk₂, -, erk, eDs⟩ := splitT_strs ok₂ (fun N' e => by rw [nr₂ N' e]; rfl) na₂
     (fun κ => Iff.rfl)
-  obtain rfl : rk₂ = rk' := map_atom_injUO erk
-  obtain rfl : Ds₂ = Ds' := map_atom_injUO eDs
+  obtain rfl : rk₂ = rk' := map_atom_inj erk
+  obtain rfl : Ds₂ = Ds' := map_atom_inj eDs
   have fnd₂ := foundG_key gs gs₂ (fun κ h => (hk₂ κ).mpr ((hkey κ).mp h)) rfl nr₂ fnd
   have ex := fM rfl
   rcases old_viewUO sp (fN J) o₂ with ⟨rfl, nm⟩ | ⟨T₂, Y₂, el₂, f₂, rfl, hT₂, sT₂, -, fF₂, -⟩
@@ -605,8 +605,8 @@ theorem g_part_krUP {Z : Term} (hZ : TDA Nd L N (n + 1) Z)
     cases keep <;> exact this
   obtain ⟨rk', Ds', e₂, gs₂, -, -, erk, eDs⟩ := splitT_strs ok₂ (fun N' e => by rw [nr₂ N' e]; rfl) na₂
     (fun κ => Iff.rfl)
-  obtain rfl : rk' = rk₂ := (map_atom_injUO erk).symm
-  obtain rfl : Ds' = Ds₂ := (map_atom_injUO eDs).symm
+  obtain rfl : rk' = rk₂ := (map_atom_inj erk).symm
+  obtain rfl : Ds' = Ds₂ := (map_atom_inj eDs).symm
   refine ⟨g_type_old_updUP pl sp sp' up tr mapC mono inF sub opsJ lift obT hZ shZ gs (.tuple #[v, .atom "false"])
       (mode_modeS keep) st (fun b R hb hR => (hB b R hb).2.2.1 hR) hm (hkL J opsJ) (by cases keep <;> exact h₁),
     fun T Y er f e => ?_, ?_⟩
@@ -1122,8 +1122,8 @@ theorem g_part_forceUP {Z : Term} (hZ : TDA Nd L N (n + 1) Z)
     g_hkL_forcePB pl sp sp' up tr mapC mono inF sub opsJ lift obT hv k (by omega)
   obtain ⟨rk', Ds', e₂, gs₂, -, -, erk, eDs⟩ := splitT_strs ok₂ (fun N' e => by rw [nr₂ N' e]; rfl) na₂
     (fun κ => Iff.rfl)
-  obtain rfl : rk' = rk₂ := (map_atom_injUO erk).symm
-  obtain rfl : Ds' = Ds₂ := (map_atom_injUO eDs).symm
+  obtain rfl : rk' = rk₂ := (map_atom_inj erk).symm
+  obtain rfl : Ds' = Ds₂ := (map_atom_inj eDs).symm
   obtain ⟨res₀, run₀, info⟩ := g_dupd_partGK pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hZ shZ hv sv g₂ na₂
     hMb
   obtain ⟨r₂', rr⟩ := g_type_force_exUP pl sp sp' up tr mapC mono inF sub ops lift obT fT fN hZ shZ hv ok₂ nr₂

@@ -401,7 +401,7 @@ theorem g_ins_upper_core {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL
       lev (Jv + n + jR + 1 + 1) 2 0
     refine ⟨Bv + Kl + 3 + K, fun m hm R run => ?_⟩
     rw [insert_at_static _ _ _ sv] at run
-    obtain ⟨gR, -, uR, sem⟩ := fv (Jv + n + jR + 1) (by omega) pl₂.pk sp mono fT fN inF sub cg
+    obtain ⟨gR, -, uR, -, sem⟩ := fv (Jv + n + jR + 1) (by omega) pl₂.pk sp mono fT fN inF sub cg
       (fun j hj => ops j (by omega)) lift (fun h u => unf h u) m (by omega) R run
     have tR₂J : TDA Nd L N (Jv + n + jR + 1 + 1) (.map R₂) := tda_mono (by omega) tR₂
     refine ⟨_, upper_bound_run (GGT.ubGN gR), gT_eq_true sp (sub uR) (sub (inF tR₂J)) (by omega) fun w => ?_⟩
@@ -424,7 +424,7 @@ theorem g_ins_upper_core {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL
         rw [← lift tR₂J, ← gden_up pkL (show jR ≤ Jd + Js + n + jR + 1 + 1 by omega) tR₂, sR₂, upper_dyn hV]
     obtain ⟨R₁, r₁, cs⟩ := ins_at_grad_run hV (shd m (by omega)) (shs m (by omega))
       (g_empty1 pl₁.pk tVs (show K₁ ≤ m by omega)) run
-    obtain ⟨gR₁, -, uR₁, sem₁⟩ := fd (Jd + Js + n + jR + 1) (by omega) pl₂.pk sp mono fT fN inF sub cg
+    obtain ⟨gR₁, -, uR₁, -, sem₁⟩ := fd (Jd + Js + n + jR + 1) (by omega) pl₂.pk sp mono fT fN inF sub cg
       (fun j hj => ops j (by omega)) lift (fun h u => unf h u) m (by omega) R₁ r₁
     have shU₁ : upper (.map R₁) = .atom "term" ∨ ∃ Z, upper (.map R₁) = .map Z := by
       cases hR : mapLookup R₁ (.atom "dynamic") with
@@ -443,7 +443,7 @@ theorem g_ins_upper_core {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL
       refine ⟨_, upper_bound_run ub, ?_⟩
       rw [upper_dyn lw]
       exact gT_eq_true sp (sub uR₁) (sub (inF tR₂J)) (by omega) fun w => by rw [sem₁, semR₂]
-    · obtain ⟨gR₂', lR₂', uR₂', sem₂⟩ := fs (Jd + Js + n + jR + 1) (by omega) pl₂.pk sp mono fT fN inF sub cg
+    · obtain ⟨gR₂', lR₂', uR₂', -, sem₂⟩ := fs (Jd + Js + n + jR + 1) (by omega) pl₂.pk sp mono fT fN inF sub cg
         (fun j hj => ops j (by omega)) lift (fun h u => unf h u) m (by omega) R₂' r₂
       have e0 : rmDyn [(Term.atom "dynamic", upper (.map R₁))] = [] := by simp [rmDyn]
       have ga : GGT Nd Ty (.map [(.atom "dynamic", upper (.map R₁))]) := by
@@ -621,20 +621,20 @@ theorem g_del_statU {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL Nd L
   obtain ⟨M, U, hM⟩ := del_bound pl Y
   obtain ⟨K, Kp, Kl, Kg, Kz, Fn, Ty, Tp, Tz, F, G, sp, sp', up, tr, mapC, mono, -, -, inF, sub, -, ops, lift,
     gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ, Bz, hBz⟩ := lev (n + 1) M U
-  obtain ⟨dres, rd, -⟩ := g_deleteU pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG hY sY i
+  obtain ⟨dres, rd, -⟩ := g_delete pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG hY sY i
     (fun b hb wb lines r => hM b hb wb _ lines r)
   have hd := hh _ ⟨_, rd⟩
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kg + 5, Bz, fun m hm => ?_, fun m hm R run => ?_⟩
-  · obtain ⟨res, run', c⟩ := g_delete pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG hY sY i
-      (fun b hb wb lines r => hM b hb wb _ lines r) (m := m) hm
+  · obtain ⟨res, run', c⟩ := exU_at (g_delete pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG hY sY i
+      (fun b hb wb lines r => hM b hb wb _ lines r)) (m := m) hm
     rw [run']
     rcases c with ⟨rfl, h⟩ | ⟨rfl, -, h⟩ | ⟨h₁, h₂, r, rfl, -⟩
     · exact ⟨(fun ⟨R, e⟩ => by cases e), fun h' => absurd h'.1 h⟩
     · exact ⟨(fun ⟨R, e⟩ => by cases e), fun h' => absurd h h'.2⟩
     · exact ⟨fun _ => ⟨h₁, h₂⟩, fun _ => ⟨_, rfl⟩⟩
   obtain ⟨res, run', ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨-, -, r, rfl, tr', sr⟩⟩ :=
-    g_delete pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG hY sY i
-      (fun b hb wb lines r => hM b hb wb _ lines r) (m := m) hm
+    exU_at (g_delete pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG hY sY i
+      (fun b hb wb lines r => hM b hb wb _ lines r)) (m := m) hm
   · rw [run] at run'; cases run'
   · rw [run] at run'; cases run'
   rw [run] at run'

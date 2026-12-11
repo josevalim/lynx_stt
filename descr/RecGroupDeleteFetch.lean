@@ -1,7 +1,7 @@
 module
 
 public import Erlang.program
-public import RecGroupDeleteU
+public import RecGroupDeleteLaws
 
 @[expose] public section
 
@@ -9,7 +9,7 @@ namespace Elixir.STTDescrProofsTest.Nest
 open Lynx Lynx.Term BddProofs
 
 /-! Laws reading the results of `tuple_delete_at/2` and `tuple_replace_at/3` for any recursive node. The results are
-fixed at every call depth from a bound on (`g_deleteU`, `g_replaceU`), so a second deep invariant covers them; there
+fixed at every call depth from a bound on (`g_delete`, `g_replace`), so a second deep invariant covers them; there
 they are hashed maps over the top union level of the deletion, so types of the group of a larger depth
 (`tdFA_tda`), with the same values (`group_del_setupX`), where `tuple_fetch/2` and the operations run. -/
 
@@ -151,7 +151,7 @@ theorem g_delete_fetch {node : Term} (cn : Canonical node) (rn : «recursive_nod
   obtain ⟨M₀, U₀, hM₀⟩ := del_bound pl₀ X
   obtain ⟨K', Kp', Kl', Kg', Kz', Fn', Ty', Tp', Tz', F', G', sp₀, sp₀', up₀, tr₀, mapC₀, mono₀, -, -, inF₀, sub₀,
     ops₀, lift₀, gmono₀, gTy₀, gob₀, gfu₀, tG₀, -, -, -, -⟩ := lev₀ (n + 1) M₀ U₀
-  obtain ⟨dres, rd, -⟩ := g_deleteU pl₀ sp₀ sp₀' up₀ tr₀ mapC₀ mono₀ inF₀ sub₀ ops₀ lift₀ gmono₀ gTy₀ gob₀ gfu₀ tG₀
+  obtain ⟨dres, rd, -⟩ := g_delete pl₀ sp₀ sp₀' up₀ tr₀ mapC₀ mono₀ inF₀ sub₀ ops₀ lift₀ gmono₀ gTy₀ gob₀ gfu₀ tG₀
     tT₀ sD i (fun b hb wb lines r => hM₀ b hb wb _ lines r)
   by_cases hres : ∃ Z₀, dres = .map Z₀
   rotate_left
@@ -167,8 +167,8 @@ theorem g_delete_fetch {node : Term} (cn : Canonical node) (rn : «recursive_nod
     gmono, gTy, gob, gfu, tG, spZ, zU, mapZ, trZ, Bz, hBz⟩ := lev (n + 1) M U
   -- The deletion at one call depth gives the deleted map's tuples.
   obtain ⟨res, run, ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨onlyX, short, r, rfl, tr', sr⟩⟩ :=
-    g_delete pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG tX sD i
-      (fun b hb wb lines r => hM b hb wb _ lines r)
+    exU_at (g_delete pl sp sp' up tr mapC mono inF sub ops lift gmono gTy gob gfu tG tX sD i
+      (fun b hb wb lines r => hM b hb wb _ lines r))
       (m := K₀' + K₀' + 3 + Kp' + Kl' + K' + Kg' + 5 + (K₁ + K₁ + 3 + Kp + Kl + K + Kg + 5)) (by omega)
   · rw [rd _ (by omega)] at run; cases run
   · rw [rd _ (by omega)] at run; cases run

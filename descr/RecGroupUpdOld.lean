@@ -142,7 +142,7 @@ theorem dnf_oldUG {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v) (bdd : Term
     (lines : List Term) (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) (rk : List String) (neg : Term)
     (Ds : List String) (hDs : ∀ s ∈ Ds, s ∈ domainKinds) (st : Term) (R : List String)
     (hR : Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (n + 6)) neg bdd = .ok (Term.list (R.map Term.atom)))
-    (hRk : R = [] ∨ rk = []) (hM : fcost lines + Ds.length + rk.length + R.length ≤ M) (Y f : Term)
+    (hRk : ∀ s ∈ R, s ∉ rk) (hM : fcost lines + Ds.length + rk.length + R.length ≤ M) (Y f : Term)
     (h : Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (n + 6)) bdd (Term.list lines)
       (splitT (rk.map Term.atom) neg (Ds.map Term.atom)) (forceOp v) (.atom "false") st =
         .ok (.tuple #[.map [], Y, .nil, f])) :
@@ -157,11 +157,7 @@ theorem dnf_oldUG {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v) (bdd : Term
     simp [Erlang.erlang.«--/2», Term.properList?]
   have m₁ : Erlang.erlang.«--/2» (Term.list (R.map Term.atom)) (Term.list (rk.map Term.atom)) =
       .ok (Term.list (R.map Term.atom)) := by
-    rcases hRk with rfl | rfl
-    · have e0 : ∀ L : List Term, List.foldl (fun acc y => List.eraseP (fun x => decide (compareExact (x.fuel y) x y = .eq)) acc)
-          ([] : List Term) L = [] := fun L => by induction L <;> simp_all
-      simp [Erlang.erlang.«--/2», e0, Term.properList?, Term.list]
-    · simp [Erlang.erlang.«--/2», Term.properList?, Term.list]
+    exact minus_disj R rk hRk
   have m₂ : Erlang.erlang.«++/2» (Term.list (R.map Term.atom)) .nil = .ok (Term.list (R.map Term.atom)) := by
     simpa using append_list (R.map Term.atom) []
   have m₃ : Erlang.erlang.«++/2» (Term.list (Ds.map Term.atom)) .nil = .ok (Term.list (Ds.map Term.atom)) := by
@@ -377,7 +373,7 @@ theorem dnf_old_semUG {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v) {b : Te
       exact Or.inr (nr N eN)
   obtain ⟨T, er, run, hT, sT, hE, hF⟩ := dnf_oldUG ob mz obT mono sub fT fN ops inB cv hn hv b lines hl rk neg Ds
     (fun s ms => by obtain ⟨s', ms', e⟩ := ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms') st R' (rR (n + 5))
-    hRk (by simpa using hMR) Y f h
+    (fun s ms mk => by rcases hRk with rfl | rfl <;> simp at ms mk) (by simpa using hMR) Y f h
   refine ⟨T, er, run, hT, fun x => ?_, hE, hF⟩
   rw [sT, ← pieces_sem ob lines hl sl ok hR swR x]
   simp only [List.mem_map, Term.atom.injEq, exists_eq_right]

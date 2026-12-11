@@ -42,8 +42,9 @@ theorem g_putsUG {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
     simp [mapLookup, dn_none] at hw
   | cons a A ih =>
     obtain ⟨Z', rZ', tZ', sZ'⟩ := ih
-    obtain ⟨res, run, ⟨-, no⟩ | ⟨Ya, b, rfl, -, hb, -, pa⟩⟩ := g_put_map pl sp sp' up tr mapC mono inF sub ops lift obT
-      hX sD a hv sv hM hm
+    obtain ⟨res, run, ⟨-, no⟩ | ⟨Ya, b, rfl, -, hb, -, pa⟩⟩ :=
+        exU_at (g_put_map pl sp sp' up tr mapC mono inF sub ops lift obT
+          hX sD a hv sv hM) hm
     · exact absurd only no
     obtain ⟨c, tc, rc, sc⟩ := eld_union sp'.gc (putField_tp sp up mapC pa) tZ'
     refine ⟨c, ?_, tc, fun w => ?_⟩
@@ -175,8 +176,9 @@ theorem g_update_force_atomsUG {node : Term} (cn : Canonical node) (rn : «recur
       · have maA : a ∈ A := (mem a).mp (by simpa using ma)
         obtain ⟨Ya, b', hb', pa', hY⟩ : ∃ Ya b', mapLookup X (.atom "map") = some b' ∧
             PutField Ty (TDen Nd Ty) a (PutAt (TDen Nd Ty) value a) b' Ya ∧ TDen Nd Tp Ya w := by
-          obtain ⟨res, run, ⟨-, no⟩ | ⟨Ya, b', rfl, -, hb', -, pa'⟩⟩ := g_put_map pl sp sp' up tr mapC mono inF sub
-            ops lift obT tM sD a tyV svV (fun b hb => by have := hM₄ b hb; omega) (m := m) (by omega)
+          obtain ⟨res, run, ⟨-, no⟩ | ⟨Ya, b', rfl, -, hb', -, pa'⟩⟩ :=
+              exU_at (g_put_map pl sp sp' up tr mapC mono inF sub
+                ops lift obT tM sD a tyV svV (fun b hb => by have := hM₄ b hb; omega)) (m := m) (by omega)
           · exact absurd onlyX no
           rw [hb] at hb'
           cases hb'

@@ -383,8 +383,9 @@ theorem g_update_force {node : Term} (cn : Canonical node) (rn : «recursive_nod
     lev (n + 1 + 1) (M₁ + M₂ + 1)
   have tyV : Ty value := sub (inF (tda_mono (Nat.le_succ _) tV))
   refine ⟨K₀ + K₀ + 3 + Kp + Kl + K + Kb + 8, fun m hm => ?_⟩
-  obtain ⟨resP, runP, ⟨rfl, -⟩ | ⟨Y, b, rfl, onlyP, hb, fb, pY⟩⟩ := g_put_map pl sp sp' up tr mapC mono inF sub ops
-    lift obT tT sD a tyV sV (fun b hb => by have := hM₁ b hb; omega) hm
+  obtain ⟨resP, runP, ⟨rfl, -⟩ | ⟨Y, b, rfl, onlyP, hb, fb, pY⟩⟩ :=
+      exU_at (g_put_map pl sp sp' up tr mapC mono inF sub ops
+        lift obT tT sD a tyV sV (fun b hb => by have := hM₁ b hb; omega)) hm
   · exact ⟨_, runP, Or.inl rfl⟩
   obtain ⟨resU, runU, ⟨rfl, nU⟩ | ⟨T, Y', b', rfl, -, hb', -, hT, sT, pY'⟩⟩ := g_update_force_map pl sp sp' up tr
     mapC mono inF sub ops lift obT tT sD a tyV sV (fun b hb => by have := hM₁ b hb; omega) hm
@@ -1466,8 +1467,9 @@ theorem g_update_missing {node : Term} (cn : Canonical node) (rn : «recursive_n
   have vne : ∃ x, TDen Nd Ty value x := by
     rw [g_empty1T sp tyV (m := m) (by omega)] at hne
     exact Classical.not_forall_not.mp (bp_false.mp (boolAtom_inj (q := Bool.false) (Except.ok.inj hne)))
-  obtain ⟨resP, runP, ⟨rfl, -⟩ | ⟨Y, b, rfl, onlyP, hb, fb, pY⟩⟩ := g_put_map pl sp sp' up tr mapC mono inF sub ops
-    lift obT tT sD a tyV sV (fun b hb => by have := hM₁ b hb; omega) hm
+  obtain ⟨resP, runP, ⟨rfl, -⟩ | ⟨Y, b, rfl, onlyP, hb, fb, pY⟩⟩ :=
+      exU_at (g_put_map pl sp sp' up tr mapC mono inF sub ops
+        lift obT tT sD a tyV sV (fun b hb => by have := hM₁ b hb; omega)) hm
   · exact ⟨_, runP, Or.inl rfl⟩
   obtain ⟨resU, runU, ⟨rfl, nU⟩ | ⟨-, b', hb', -, hbad, hgood⟩⟩ := g_update_keep_map pl sp sp' up tr mapC mono inF sub
     ops lift obT tT sD a tV vne sV keep (fun b hb => by have := hM₁ b hb; omega) hm
