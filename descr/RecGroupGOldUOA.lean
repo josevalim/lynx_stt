@@ -82,13 +82,13 @@ theorem dnf_val_gUO {n : Nat} (hn : K + 4 ≤ n) (fld : Term) (md : String)
   have m₃ : Erlang.erlang.«++/2» (Term.list (Ds.map Term.atom)) (Term.list (Do.map Term.atom)) =
       .ok (Term.list (Ds.map Term.atom ++ Do.map Term.atom)) := by
     exact append_list (Ds.map Term.atom) (Do.map Term.atom)
-  obtain ⟨c, hc'⟩ := dg_any_named_ok ob mz obT mono inB sub ops resp (n := n) (by omega) lines hl (by omega)
+  obtain ⟨c, hc'⟩ := any_named_ok ob mz obT mono inB sub ops resp (n := n) (by omega) lines hl (by omega)
     (rk ++ (R2 ++ Os))
   have hcb : (D (n + 5)).pure (.function false "Elixir.Module.Types.Descr" "-map_update_static_dnf/6-fun-0-" 0
       #[Term.list lines, Term.list (R2.map Term.atom ++ Os.map Term.atom), Term.list (rk.map Term.atom)]) #[] = .ok (boolAtom c) := by
     rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_static_dnf/6-fun-0-/0».pure]
     simpa [Elixir.Module.Types.Descr.«-map_update_static_dnf/6-fun-0-/3», append_list] using hc'
-  obtain ⟨f₁, val₁, mis₁, T₁, r₁, hT₁, sT₁, -, mD₁⟩ := dg_upd_domains ob obT mono inB sub ops (n := n + 2) (by omega)
+  obtain ⟨f₁, val₁, mis₁, T₁, r₁, hT₁, sT₁, -, mD₁⟩ := upd_domainsU ob obT mono inB sub ops (n := n + 2) (by omega)
     lines (fun L mL => (hl L mL).1) _ ⟨c, hcb⟩ Ds (lvl_le mono (Nat.zero_le cl) (inB ob.none)) hlc (by omega)
   obtain ⟨errs, rE⟩ := domain_errors_ok (n + 5) mis₁ fun d md => by
     obtain ⟨s, ms, rfl⟩ := mD₁ d md; exact ⟨s, hDs s ms, rfl⟩
@@ -97,7 +97,7 @@ theorem dnf_val_gUO {n : Nat} (hn : K + 4 ≤ n) (fld : Term) (md : String)
         "-map_update_static_dnf/6-fun-0-" 0 #[Term.list lines, Term.list (R2.map Term.atom ++ Os.map Term.atom),
           Term.list (rk.map Term.atom)]) =
       .ok (.tuple #[boolAtom f₁, Term.list val₁, Term.list mis₁, T₁]) := r₁
-  obtain ⟨f₂, val₂, mis₂, T₂, r₂, hT₂, sT₂, -, -⟩ := dg_upd_domains ob obT mono inB sub ops (n := n + 2) (by omega)
+  obtain ⟨f₂, val₂, mis₂, T₂, r₂, hT₂, sT₂, -, -⟩ := upd_domainsU ob obT mono inB sub ops (n := n + 2) (by omega)
     lines (fun L mL => (hl L mL).1) _ ⟨c, hcb⟩ Do hT₁ (by omega) (by omega)
   have r₂' : Elixir.Module.Types.Descr.«map_update_get_domains/5» (D (n + 6)) (Term.list lines)
       (Term.list (Do.map Term.atom)) T₁ (.atom "true") (.function false "Elixir.Module.Types.Descr"
@@ -148,7 +148,7 @@ theorem dnf_val_gUO {n : Nat} (hn : K + 4 ≤ n) (fld : Term) (md : String)
       all_goals done
     obtain ⟨B96, -, h⟩ := bind_ok h
     obtain ⟨r97, h97, h⟩ := bind_ok h
-    obtain ⟨T', B', Er', F', rfl, hT', sT'⟩ := dg_named_val obT mono sub ops (n := n + 2) (by omega) lines fld _
+    obtain ⟨T', B', Er', F', rfl, hT', sT'⟩ := named_val obT mono sub ops (n := n + 2) (by omega) lines fld _
       (by simp) _ _ _ (hk Bool.true) rk _ _ _ _ _ _ hT₂ (by omega) (by omega) h97
     obtain ⟨bd, ebd⟩ : ∃ bd : Bool, X.2 = boolAtom bd := by
       rcases hb with hb | hb
@@ -156,7 +156,7 @@ theorem dnf_val_gUO {n : Nat} (hn : K + 4 ≤ n) (fld : Term) (md : String)
       · exact ⟨Bool.true, hb⟩
     rw [ebd] at h
     obtain ⟨r5, h5, h⟩ := bind_ok h
-    obtain ⟨T'', B'', Er'', F'', rfl, hT'', sT''⟩ := dg_named_val obT mono sub ops (n := n + 2) (by omega) lines
+    obtain ⟨T'', B'', Er'', F'', rfl, hT'', sT''⟩ := named_val obT mono sub ops (n := n + 2) (by omega) lines
       fld _ (by simp) _ _ _ (hk bd) (R2 ++ Os) _ _ _ _ _ _ hT' (by omega) (by simp; omega) (by simpa using h5)
     have hTM : F M T'' := lvl_le mono (by simp at hT'' ⊢; omega) hT''
     obtain ⟨u, -, h⟩ := bind_ok h
@@ -193,16 +193,16 @@ theorem dnf_flag_gUO {n : Nat} (hn : K + 4 ≤ n) (fld : Term) {md : String} (hm
       .ok (Term.list (R2.map Term.atom ++ Os.map Term.atom)) := append_list _ _
   have m₃ : Erlang.erlang.«++/2» (Term.list (Ds.map Term.atom)) (Term.list (Do.map Term.atom)) =
       .ok (Term.list (Ds.map Term.atom ++ Do.map Term.atom)) := append_list _ _
-  obtain ⟨c, hc', sc⟩ := dg_any_named_sem ob mz obT mono inB sub ops resp (n := n) (by omega) lines hl (by omega)
+  obtain ⟨c, hc', sc⟩ := any_named_sem ob mz obT mono inB sub ops resp (n := n) (by omega) lines hl (by omega)
     (rk ++ (R2 ++ Os))
   have hcb : (D (n + 5)).pure (.function false "Elixir.Module.Types.Descr" "-map_update_static_dnf/6-fun-0-" 0
       #[Term.list lines, Term.list (R2.map Term.atom ++ Os.map Term.atom), Term.list (rk.map Term.atom)]) #[] =
         .ok (boolAtom c) := by
     rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_static_dnf/6-fun-0-/0».pure]
     simpa [Elixir.Module.Types.Descr.«-map_update_static_dnf/6-fun-0-/3», append_list] using hc'
-  obtain ⟨f₁, val₁, mis₁, T₁, r₁, hT₁, fD₁, mD₁⟩ := dg_upd_found ob obT mono inB sub ops (n := n + 2) (by omega) lines
+  obtain ⟨f₁, val₁, mis₁, T₁, r₁, hT₁, fD₁, mD₁⟩ := upd_found ob obT mono inB sub ops (n := n + 2) (by omega) lines
     (fun L mL => (hl L mL).1) _ c hcb Ds (lvl_le mono (Nat.zero_le cl) (inB ob.none)) hlc (by omega)
-  obtain ⟨f₂, val₂, mis₂, T₂, r₂, hT₂, fD₂, -⟩ := dg_upd_found ob obT mono inB sub ops (n := n + 2) (by omega) lines
+  obtain ⟨f₂, val₂, mis₂, T₂, r₂, hT₂, fD₂, -⟩ := upd_found ob obT mono inB sub ops (n := n + 2) (by omega) lines
     (fun L mL => (hl L mL).1) _ c hcb Do hT₁ (by omega) (by omega)
   -- The atoms the named keys hold: required, optional and those outside a negated set.
   have memK : ∀ a, a ∈ rk ++ (R2 ++ Os) ↔ a ∈ rk ∨ a ∈ Os ∨ a ∈ R := fun a => by
@@ -275,7 +275,7 @@ theorem dnf_flag_gUO {n : Nat} (hn : K + 4 ≤ n) (fld : Term) {md : String} (hm
       all_goals done
     obtain ⟨B96, -, h⟩ := bind_ok h
     obtain ⟨r97, h97, h⟩ := bind_ok h
-    obtain ⟨T', B', extra, f₃, e97, hT', hx₁, hf₃⟩ := dg_named_flag obT mono sub ops (n := n + 2) (by omega) lines fld hmd₀
+    obtain ⟨T', B', extra, f₃, e97, hT', hx₁, hf₃⟩ := named_flag obT mono sub ops (n := n + 2) (by omega) lines fld hmd₀
       Bool.true st (.atom "true") (fun a => hk Bool.true a) rk T₂ B96 (mis₁.map bdErr) f₀ _ hT₂ (by omega) (by omega)
     have e₁ := h97.symm.trans e97
     cases e₁
@@ -285,7 +285,7 @@ theorem dnf_flag_gUO {n : Nat} (hn : K + 4 ≤ n) (fld : Term) {md : String} (hm
       · exact ⟨Bool.true, hb⟩
     rw [ebd] at h
     obtain ⟨r5, h5, h⟩ := bind_ok h
-    obtain ⟨T'', B'', extra', f₄, e5, -, -, hf₄⟩ := dg_named_flag obT mono sub ops (n := n + 2) (by omega) lines fld hmd₀
+    obtain ⟨T'', B'', extra', f₄, e5, -, -, hf₄⟩ := named_flag obT mono sub ops (n := n + 2) (by omega) lines fld hmd₀
       Bool.false st (boolAtom bd) (fun a => hk bd a) (R2 ++ Os) T' B' (extra ++ mis₁.map bdErr) f₃ _ hT' (by omega)
       (by simp; omega)
     have e₂ := h5.symm.trans (by simpa using e5)

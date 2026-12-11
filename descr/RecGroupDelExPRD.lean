@@ -577,7 +577,7 @@ theorem g_static_gs_exPR {X : List (Term × Term)} {b : Term} (hb : mapLookup X 
         .ok r → ∃ (ba : List Term) (t : Term) (o : Bool), r = .tuple #[Term.list ba, .tuple #[t, boolAtom o]] := by
     intro lines hl hc bo a r h
     obtain ⟨bd, rfl⟩ := nk_bo_boolPR h
-    obtain ⟨ba, Fo, rb, hF, -⟩ := dg_hk_del ob' mz obT' mono inB subB sub opsU cv resp (n := k + 4 + 2) (by omega)
+    obtain ⟨ba, Fo, rb, hF, -⟩ := hk_del ob' mz obT' mono inB subB sub opsU cv resp (n := k + 4 + 2) (by omega)
       hmd lines hl hc bd a
     rw [show k + 8 + 1 = k + 4 + 2 + 3 by omega, rb] at h
     obtain ⟨t, o, rfl, -⟩ := hF
@@ -593,7 +593,7 @@ theorem g_static_gs_exPR {X : List (Term × Term)} {b : Term} (hb : mapLookup X 
         rcases gs.ok.hneg with rfl | ⟨N', rfl⟩
         · have hna : "atom" ∉ Ds ++ Do := fun mm => by
             obtain ⟨N', e⟩ := gs.ok.hatom.mp (List.mem_map_of_mem mm); cases e
-          obtain ⟨T, Y, er, f, run, -⟩ := upd_dnf_nil_delBW ob' mz obT' mono sub fT fN opsA inB cv subcB
+          obtain ⟨T, Y, er, f, run, -⟩ := upd_dnf_nil_del ob' mz obT' mono sub fT fN opsA inB cv subcB
             (n := k + 4) (by omega) hmd st b lines hl hne (rk ++ Os) (Ds ++ Do) hDs hna (by
               refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
               rw [kkR 0 (fun _ => rfl) (fun N' e => by cases e)]; unfold updBoundBW; omega)
@@ -734,7 +734,7 @@ theorem g_static_drsPR {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
             obtain ⟨s', ms', e⟩ := ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
           have hna : "atom" ∉ Ds := fun mm => by
             obtain ⟨N', e⟩ := ok.hatom.mp (List.mem_map_of_mem mm); cases e
-          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_nil_delBW ob' mz obT' mono sub fT fN opsA inB cv subcB
+          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_nil_del ob' mz obT' mono sub fT fN opsA inB cv subcB
             (n := k + 4) (by omega) hmd Bool.true b lines hl hne A Ds hDs hna (by
               refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
               rw [kkR 0 (fun _ => rfl) (fun N' e => by cases e)]; unfold updBoundBW; omega)

@@ -335,7 +335,7 @@ theorem g_static_delUK {X : List (Term × Term)} {b : Term} (hb : mapLookup X (.
             obtain ⟨s', ms', e⟩ := ok.hds _ (List.mem_map_of_mem ms); cases e; exact ms'
           have hna : "atom" ∉ Ds := fun mm => by
             obtain ⟨N', e⟩ := ok.hatom.mp (List.mem_map_of_mem mm); cases e
-          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_nil_delBW ob' mz obT' mono sub fT fN opsA inB cv subcB
+          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_nil_del ob' mz obT' mono sub fT fN opsA inB cv subcB
             (n := k + 4) (by omega) hmd Bool.true b lines hl hne A Ds hDs hna (by
               refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
               rw [kkR 0 (fun _ => rfl) (fun N' e => by cases e)]; unfold updBoundBW; omega)

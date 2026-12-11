@@ -504,7 +504,7 @@ theorem g_update_baddomainPB {node : Term} (cn : Canonical node) (rn : «recursi
     · exact g_hkL_forcePB pl sp sp' up tr mapC mono inF sub ops lift obT tV k (by omega)
     · exact g_hkL_valUG pl sp sp' up tr mapC mono inF sub ops lift obT tV vne true k (by omega)
     · exact g_hkL_valUG pl sp sp' up tr mapC mono inF sub ops lift obT tV vne false k (by omega)
-  rcases g_flag_updateUG pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tM sD ok nr' _ hmd
+  rcases g_flag_updateUG pl sp sp' up tr mapC mono inF sub ops lift obT tM sD ok nr' _ hmd
       (fun b R hb hR => by have := hM₂ b R hb hR; omega) (m := m' + 1) (by omega) upd hkL run with
     e₀ | ⟨er, extra, mis, f, b, only, hb, rfl, hres, hx', hmisD, hmk, -⟩
   · cases e₀

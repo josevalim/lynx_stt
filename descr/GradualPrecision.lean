@@ -105,9 +105,13 @@ theorem sdel {Z : List (Term × Term)} (hZ : DE (level t n).E (.map Z)) {rk Ds :
     rcases h1 with ⟨rfl, emp⟩ | ⟨T, Y, er, f, rfl, ⟨w₀, hw₀⟩, Dm, mDm, hY⟩
     · exact ⟨_, run1, Or.inl ⟨Or.inl rfl, fun w h => by rw [mt, emp w] at h; cases h⟩⟩
     -- The old values, from the static run.
-    rcases val_old_static (level t n).lef (level t n).mz (n := k) (by omega) _ md hmd
-        (fun lines hl bd a r h => del_key (level t n).lef (level t n).mz (n := k + 2) (by omega) lines hl md hmd bd a r h) ok nr hb fb
-        r0 run0' with rfl | ⟨T0, Y0, er0, f0, rfl, -, hT0, sT0⟩
+    obtain ⟨R0, rR0, -, -⟩ := neg_keys_split (den := (level t n).den) (level t n).lef.optBase fb ok
+    rcases val_old_static (level t n).lef.optBase (level t n).mz (level t n).lef.optBase (F := fun _ => (level t n).E) (fun h => h) (fun h => h)
+        (fun h => h) (fun h => h) (fun S _ _ => ((level t n).lef.opt S).toU) (fun _ _ => rfl)
+        (fun he he' c d => (level t n).lef.resp he he' c d)
+        (M := sizeOf b * (sizeOf b + 2 ^ sizeOf b + 1) + 2 + Ds.length + rk.length + R0.length)
+        (level t n).lef.msemZS (level t n).lef.jopsU (level t n).lef.jsemZ (n := k) (by omega) md hmd ok nr hb fb
+        (fun R hR => by obtain rfl := list_inj (Except.ok.inj ((hR 0).symm.trans (rR0 0))); exact Nat.le_refl _) r0 run0' with rfl | ⟨T0, Y0, er0, f0, rfl, -, hT0, sT0⟩
     · rcases h0 with ⟨-, emp0⟩ | ⟨_, _, _, _, e, -⟩
       · rw [emp0 w₀] at hw₀; cases hw₀
       · cases e
@@ -118,7 +122,10 @@ theorem sdel {Z : List (Term × Term)} (hZ : DE (level t n).E (.map Z)) {rk Ds :
     subst eT
     -- The found flag.
     rcases static_found (level t n).lef (level t n).mz (n := k) (by omega) (.tuple #[.map [], .atom "true"]) hmd st
-        (fun lines hl bd a => hk_del (level t n).lef (level t n).mz (n := k + 2) (by omega) hmd lines hl bd a) ok nr hb fb _ run1 with
+        (fun lines hl bd a => hk_del (level t n).lef.optBase (level t n).mz (level t n).lef.optBase (F := fun _ => (level t n).E) (fun h => h) (fun h => h)
+        (fun h => h) (fun h => h) (fun S _ _ => ((level t n).lef.opt S).toU) (fun _ _ => rfl)
+        (fun he he' c d => (level t n).lef.resp he he' c d)
+          (M := 2 * fcost lines) (n := k + 2) (by omega) hmd lines hl (Nat.le_refl _) bd a) ok nr hb fb _ run1 with
       e | ⟨T', Y', er', f', e, -, hf⟩
     · cases e
     simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at e

@@ -1168,7 +1168,7 @@ theorem dnf_oldPU {n : Nat} (hn : K + 4 ≤ n) {v : Term} (hv : B v) (bdd : Term
     simpa using append_list (Ds.map Term.atom) []
   let OK := R
   have mOK : ∀ a, a ∈ OK ↔ a ∈ R := fun a => Iff.rfl
-  obtain ⟨c, hc⟩ := any_named_ok ob mz obT mono sub fT fN ops inB (n := n) (by omega) lines hl (by omega) (rk ++ OK)
+  obtain ⟨c, hc⟩ := any_named_ok ob mz obT mono inB sub (fun S i hi => (ops S i hi).toU) (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) (n := n) (by omega) lines hl (by omega) (rk ++ OK)
   have hcb : (D (n + 5)).pure (.function false "Elixir.Module.Types.Descr" "-map_update_static_dnf/6-fun-0-" 0
       #[Term.list lines, Term.list (OK.map Term.atom), Term.list (rk.map Term.atom)]) #[] = .ok (boolAtom c) := by
     rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_static_dnf/6-fun-0-/0».pure]

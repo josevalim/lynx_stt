@@ -7,12 +7,6 @@ public import MapPutGradualKeys
 
 @[expose] public section
 
-namespace Elixir.STTDescrProofsTest.Nest
-open Lynx Lynx.Term BddProofs
-
-
-
-end Elixir.STTDescrProofsTest.Nest
 
 namespace Elixir.STTDescrProofsTest.Nest
 open Lynx Lynx.Term BddProofs
@@ -397,11 +391,6 @@ end
 
 end Elixir.STTDescrProofsTest.Nest
 
-namespace Elixir.STTDescrProofsTest.Nest
-open Lynx Lynx.Term BddProofs
-
-
-end Elixir.STTDescrProofsTest.Nest
 
 namespace Elixir.STTDescrProofsTest.Nest
 open Lynx Lynx.Term BddProofs
@@ -413,36 +402,39 @@ variable {nd : Term} {E : Term → Prop} {V : Type} {den : Term → V → Prop} 
 
 /-- The final fold of `map_update_project_pair/5` for a deletion: pairs whose old type has values and optional ones
 both give the absent field. -/
-theorem del_fold (ef : LEF E V den tl K) {n : Nat} (hn : K ≤ n) (a : String)
+theorem del_fold (ob : OptBase E V den K) {n : Nat} (hn : K ≤ n) (a : String)
     (Q' : List Term) (hQ : MQOk E den Q') (kQ : KeepsQ (LitA E a) Q')
     (acc : List Term) (ha : UpdQ E a absF Bool.true acc) :
     ∃ Qf, Erlang.lists.«foldl/3» (D (n + 1))
         (.function false "Elixir.Module.Types.Descr" "-map_update_project_pair/5-fun-0-" 2 #[absF])
         (Term.list acc) (Term.list Q') = .ok (Term.list Qf) ∧ UpdQ E a absF Bool.true Qf ∧
-      ∀ u, WithF E den absF Qf u ↔
-        WithF E den absF acc u ∨ (∃ x, MInPairs E den Q' (some x) u) ∨ MInPairs E den Q' none u := by
-  obtain ⟨r, ⟨Qf, rfl, uQ, sA⟩, run⟩ := foldl_rel_at (m := n + 1) "Elixir.Module.Types.Descr"
+      (∀ u, WithF E den absF Qf u ↔
+        WithF E den absF acc u ∨ (∃ x, MInPairs E den Q' (some x) u) ∨ MInPairs E den Q' none u) ∧
+      Qf.length ≤ acc.length + 2 * Q'.length := by
+  obtain ⟨r, ⟨Qf, rfl, uQ, sA, lQ⟩, run⟩ := foldl_rel_at (m := n + 1) "Elixir.Module.Types.Descr"
     "-map_update_project_pair/5-fun-0-" #[absF]
     (fun pre r => ∃ Qf, r = Term.list Qf ∧ UpdQ E a absF Bool.true Qf ∧
-      ∀ u, WithF E den absF Qf u ↔
-        WithF E den absF acc u ∨ (∃ x, MInPairs E den pre (some x) u) ∨ MInPairs E den pre none u) Q'
-    (fun pre q r mq ⟨Qf, er, uQ, sA⟩ => by
+      (∀ u, WithF E den absF Qf u ↔
+        WithF E den absF acc u ∨ (∃ x, MInPairs E den pre (some x) u) ∨ MInPairs E den pre none u) ∧
+      Qf.length ≤ acc.length + 2 * pre.length) Q'
+    (fun pre q r mq ⟨Qf, er, uQ, sA, lQ⟩ => by
       subst er
       obtain ⟨f, b, rfl, ⟨t, o, rfl, ht⟩, fb, nb⟩ := hQ q mq
-      obtain ⟨f', b', e', ob⟩ := kQ _ mq
+      obtain ⟨f', b', e', ob'⟩ := kQ _ mq
       simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at e'
       obtain ⟨-, rfl⟩ := e'
-      obtain ⟨eb, re, se⟩ := ef.empty1 (m := n) hn ht
+      obtain ⟨eb, re, se⟩ := ob.empty1 (m := n) hn ht
       let Q₁ := (if o then [Term.tuple #[absF, b]] else []) ++
         ((if eb then [] else [Term.tuple #[absF, b]]) ++ Qf)
-      refine ⟨Term.list Q₁, ⟨Q₁, rfl, fun q' mq' => ?_, fun u => ?_⟩, ?_⟩
+      refine ⟨Term.list Q₁, ⟨Q₁, rfl, fun q' mq' => ?_, fun u => ?_, by
+        simp only [Q₁, List.length_append, List.length_singleton]; cases o <;> cases eb <;> simp <;> omega⟩, ?_⟩
       · simp only [Q₁, List.mem_append] at mq'
         rcases mq' with mq' | mq' | mq'
         · cases o
           · simp at mq'
-          · simp at mq'; subst mq'; exact ⟨absF, b, rfl, Or.inl rfl, fb, ob⟩
+          · simp at mq'; subst mq'; exact ⟨absF, b, rfl, Or.inl rfl, fb, ob'⟩
         · cases eb
-          · simp at mq'; subst mq'; exact ⟨_, b, rfl, Or.inl rfl, fb, ob⟩
+          · simp at mq'; subst mq'; exact ⟨_, b, rfl, Or.inl rfl, fb, ob'⟩
           · simp at mq'
         · exact uQ q' mq'
       · have pinS : ∀ x, MInPairs E den [.tuple #[.tuple #[t, boolAtom o], b]] (some x) u ↔
@@ -484,19 +476,20 @@ theorem del_fold (ef : LEF E V den tl K) {n : Nat} (hn : K ≤ n) (a : String)
         cases o <;> cases eb <;>
           simp [Elixir.Module.Types.Descr.«-map_update_project_pair/5-fun-0-/3», re, Lynx.Term.isMember, boolAtom, Q₁, absF,
             Term.list])
-    (Term.list acc) ⟨acc, rfl, ha, fun u => by simp [MInPairs]⟩
-  exact ⟨Qf, run, uQ, sA⟩
+    (Term.list acc) ⟨acc, rfl, ha, fun u => by simp [MInPairs], by simp⟩
+  exact ⟨Qf, run, uQ, sA, lQ⟩
 
 /-- `map_update_project_pair/5` for a deletion removes the key from the maps of a pair minus negated pairs whose key
 holds a value, and with `keep_absent?`, from those without the key. -/
-theorem project_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) (a : String) (P : List Term)
-    (hP : ∀ p ∈ P, MPairOk E p ∧ RestOk E den a p) {t : Term} {o : Bool} {rest : Term} (ht : E t)
+theorem project_del (ob : OptBase E V den K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) (a : String)
+    (P : List Term) (hP : ∀ p ∈ P, MPairOk E p ∧ RestOk E den a p) {t : Term} {o : Bool} {rest : Term} (ht : E t)
     (hr : MField E rest) (orest : OField (LitA E a) rest) (nr : ∃ w, denMF E den rest w = Bool.true) (keep : Bool) :
     ∃ Q, Elixir.Module.Types.Descr.«map_update_project_pair/5» (D (n + 2)) (Term.list P) (.tuple #[t, boolAtom o]) rest
         absF (boolAtom keep) = .ok (Term.list Q) ∧ UpdQ E a absF Bool.true Q ∧
-      ∀ u, WithF E den absF Q u ↔
+      (∀ u, WithF E den absF Q u ↔
         (∃ x, den t x ∧ denMF E den rest u = Bool.true ∧ ∀ p ∈ P, ¬MPairIn E den p (some x) u) ∨
-        (keep = Bool.true ∧ o = Bool.true ∧ denMF E den rest u = Bool.true ∧ ∀ p ∈ P, ¬MPairIn E den p none u) := by
+        (keep = Bool.true ∧ o = Bool.true ∧ denMF E den rest u = Bool.true ∧ ∀ p ∈ P, ¬MPairIn E den p none u)) ∧
+      Q.length ≤ 2 + 2 * 2 ^ P.length := by
   have hP' : ∀ p ∈ P, MPairOk E p := fun p mp => (hP p mp).1
   have kP : KeepsQ (LitA E a) P := fun p mp => by
     obtain ⟨⟨f, b, e, -, fb⟩, f', k', ntag, nl, e', -, -, na, -⟩ := hP p mp
@@ -504,17 +497,17 @@ theorem project_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
     simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at e
     obtain ⟨rfl, rfl⟩ := e
     exact ⟨_, _, rfl, oField_litA fb na⟩
-  have hA : FieldValue E absF := ⟨.map [], Bool.true, rfl, ef.none⟩
-  obtain ⟨b₀, rb₀, sb₀⟩ := field_empty_val (den := den) ef.optBase (m := n + 2) (by omega) hA
+  have hA : FieldValue E absF := ⟨.map [], Bool.true, rfl, ob.none⟩
+  obtain ⟨b₀, rb₀, sb₀⟩ := field_empty_val (den := den) ob (m := n + 2) (by omega) hA
   have b₀f : b₀ = Bool.false := by
     cases b₀
     · rfl
-    · exact absurd ((delField_sem ef.optBase none).mpr rfl) (sb₀.mp rfl none)
+    · exact absurd ((delField_sem ob none).mpr rfl) (sb₀.mp rfl none)
   subst b₀f
-  obtain ⟨e, re, se⟩ := ef.empty1 (m := n + 2) (by omega) ht
-  obtain ⟨s₁, rs₁, ss₁⟩ := mkeeps_snd (den := den) ef.optBase (m := n + 1) (by omega) P hP' (field := .tuple #[t, .atom "false"])
+  obtain ⟨e, re, se⟩ := ob.empty1 (m := n + 2) (by omega) ht
+  obtain ⟨s₁, rs₁, ss₁⟩ := mkeeps_snd (den := den) ob (m := n + 1) (by omega) P hP' (field := .tuple #[t, .atom "false"])
     ⟨t, Bool.false, rfl, ht⟩
-  obtain ⟨s₂, rs₂, ss₂⟩ := mkeeps_snd (den := den) ef.optBase (m := n + 1) (by omega) P hP' hA
+  obtain ⟨s₂, rs₂, ss₂⟩ := mkeeps_snd (den := den) ob (m := n + 1) (by omega) P hP' hA
   -- The shortcuts: the full rest from a present key, and from an absent one.
   let s₁₇ := !e && s₁
   let s₂₇ := keep && o && s₂
@@ -522,9 +515,9 @@ theorem project_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
   let o₂ := if s₂₇ then Bool.false else (keep && o)
   let pairs₁ := (if s₂₇ then [Term.tuple #[absF, rest]] else []) ++
     (if s₁₇ then [Term.tuple #[absF, rest]] else [])
-  have ht₂ : E t₂ := by simp only [t₂]; split; exact ef.none; exact ht
-  obtain ⟨fe, rfe, sfe⟩ := field_empty_val (den := den) ef.optBase (m := n + 2) (by omega) (⟨t₂, o₂, rfl, ht₂⟩ : FieldValue E _)
-  obtain ⟨Q', rQ', qQ', kQ', fQ', -, sQ'⟩ := mproject_pairs ef.optBase mz hn P hP' ⟨t₂, o₂, rfl, ht₂⟩ hr nr
+  have ht₂ : E t₂ := by simp only [t₂]; split; exact ob.none; exact ht
+  obtain ⟨fe, rfe, sfe⟩ := field_empty_val (den := den) ob (m := n + 2) (by omega) (⟨t₂, o₂, rfl, ht₂⟩ : FieldValue E _)
+  obtain ⟨Q', rQ', qQ', kQ', fQ', lQ', sQ'⟩ := mproject_pairs ob mz hn P hP' ⟨t₂, o₂, rfl, ht₂⟩ hr nr
   have up₁ : UpdQ E a absF Bool.true pairs₁ := by
     intro q mq
     simp only [pairs₁, List.mem_append] at mq
@@ -537,8 +530,8 @@ theorem project_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
       · rw [ite_eq_left h] at mq; rw [List.mem_singleton] at mq; subst mq
         exact ⟨_, rest, rfl, Or.inl rfl, hr, orest⟩
       · rw [ite_eq_right h] at mq; simp at mq
-  obtain ⟨Qf, rQf, uQf, sAf⟩ := del_fold ef (n := n + 1) (by omega) a Q' qQ' (kQ' _ orest kP) pairs₁ up₁
-  have nonx : ∀ x, ¬den (.map []) x := fun x h => (none_field (den := den) ef.optBase).2 (some x)
+  obtain ⟨Qf, rQf, uQf, sAf, lQf⟩ := del_fold ob (n := n + 1) (by omega) a Q' qQ' (kQ' _ orest kP) pairs₁ up₁
+  have nonx : ∀ x, ¬den (.map []) x := fun x h => (none_field (den := den) ob).2 (some x)
     (by rw [show (Term.atom "false") = boolAtom Bool.false from rfl, fieldSem_mk]; exact Or.inr ⟨x, rfl, h⟩)
   have sem₁ : ∀ u, WithF E den absF pairs₁ u ↔ (s₂₇ = Bool.true ∨ s₁₇ = Bool.true) ∧
       denMF E den rest u = Bool.true := fun u => by
@@ -573,7 +566,7 @@ theorem project_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
     intro h
     simp only [s₂₇, Bool.and_eq_true] at h
     obtain ⟨o₀, h₀, out⟩ := ss₂.mp h.2
-    rw [absF, delField_sem ef.optBase] at h₀
+    rw [absF, delField_sem ob] at h₀
     subst h₀
     exact ⟨h.1.1, h.1.2, fun u p mp ⟨f, nb, e, hf, _⟩ => out p mp f nb e hf⟩
   have o₂e : o₂ = Bool.true ↔ s₂₇ = Bool.false ∧ keep = Bool.true ∧ o = Bool.true := by
@@ -620,14 +613,16 @@ theorem project_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
         cases fe
         · rfl
         · exact absurd hf (sfe.mp rfl none)
-  refine ⟨if fe then pairs₁ else Qf, ?_, ?_, fun u => ?_⟩
+  have lp₁ : pairs₁.length ≤ 2 := by
+    simp only [pairs₁, List.length_append]; split <;> split <;> simp
+  refine ⟨if fe then pairs₁ else Qf, ?_, ?_, fun u => ?_, ?_⟩
   · unfold Elixir.Module.Types.Descr.«map_update_project_pair/5»
     have rs₁ : Elixir.Module.Types.Descr.«map_pair_projection_keeps_full_snd?/2» (D (n + 2)) (Term.list P)
         (.tuple #[t, .atom "false"]) = .ok (boolAtom s₁) := rs₁
     have rs₂ : Elixir.Module.Types.Descr.«map_pair_projection_keeps_full_snd?/2» (D (n + 2)) (Term.list P)
         absF = .ok (boolAtom s₂) := rs₂
     simp only [s₁₇, s₂₇, t₂, o₂, pairs₁, absF] at rfe rQ' rQf rs₂ rb₀
-    clear ss₁ ss₂ sQ' sAf se sfe sb₀ uQf up₁ qQ' kQ' fQ' hP hP' kP sem₁ f₂ short₁ short₂ o₂e toR ofR
+    clear ss₁ ss₂ sQ' sAf se sfe sb₀ uQf up₁ qQ' kQ' fQ' lQ' lQf hP hP' kP sem₁ f₂ short₁ short₂ o₂e toR ofR lp₁
     cases fe <;> cases e <;> cases s₁ <;> cases keep <;> cases o <;> cases s₂ <;>
       simp only [Bool.not_false, Bool.not_true, Bool.and_true, Bool.and_false,
         Bool.false_eq_true, ↓reduceIte, List.nil_append, List.append_nil, boolAtom, s₁₇, s₂₇, pairs₁,
@@ -650,46 +645,76 @@ theorem project_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
       rcases ofR u h with h | ⟨e, -⟩
       · exact h
       · cases e
+  · cases fe
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      have := Nat.mul_le_mul_left 2 lQ'
+      omega
+    · simp only [↓reduceIte]; omega
 
 /-- The operation deleting a key with `:keep` or `:reject`. -/
 abbrev delOpK (keep : Bool) : Term := .tuple #[.tuple #[.atom "constant", absF], modeT keep]
 
+/-- The maps of a deletion at a key, from the maps of a type: those whose key held a value, without the key, and
+unless rejecting, those without the key. -/
+def DelAt (M : MW V → Prop) (md : String) (a : String) (w : MW V) : Prop :=
+  w (.atom a) = none ∧ ((∃ x, M (setK a (some x) w)) ∨ (md ≠ "reject" ∧ M w))
+
+theorem setK_none_self {a : String} {w : MW V} (hn : w (.atom a) = none) : setK a none w = w := by
+  funext κ; by_cases h' : κ = .atom a <;> simp [setK, h', hn]
+
+end
+
+section
+variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Nat} {F : Nat → Term → Prop}
+  (ob : OptBase B V den K) (mz : MapEx B V den (K + 4)) (obT : OptBase Ty V den K)
+  (mono : ∀ {i a}, F i a → F (i + 1) a) (inB : ∀ {a}, B a → F 0 a) (subB : ∀ {a}, B a → Ty a)
+  (sub : ∀ {i a}, F i a → Ty a) (ops : ∀ S i, i < M → OptUAt (F i) (F i) (F (i + 1)) V den K S)
+  (cv : ∀ {x}, MField B x → ∀ w, denMF B den x w = denMF Ty den x w)
+  (resp : ∀ {i j e e' v}, F i e → F j e' → compare (fuel e e') e e' = .eq → den e' v → den e v)
+include ob mz obT mono inB subB sub ops cv resp
+
+
+omit obT subB sub cv in
 /-- One line of the general clause of `map_update_named_key/5` deleting a key: the pairs of the line's maps whose key
-holds a value, as maps with the key removed, and with `:keep`, of those without the key. -/
-theorem line_pairs_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool) {tag : Term}
-    {l : List (Term × Term)} {negs : List Term} (g : TagV E tag) (sl : FieldsV E l) (lits : ∀ N ∈ negs, MapLitV E N)
-    (ne : ∃ w, InMLine den (.tuple #[tag, fieldsTerm l, Term.list negs]) w) {acc : Term} (ha : FieldValue E acc) :
+holds a value, as maps with the key removed, and with `:keep`, of those without the key; the old field climbs the cost
+of the line. -/
+theorem line_pairs_del {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool) {tag : Term}
+    {l : List (Term × Term)} {negs : List Term} (g : TagV B tag) (sl : FieldsV B l) (lits : ∀ N ∈ negs, MapLitV B N)
+    (ne : ∃ w, InMLine den (.tuple #[tag, fieldsTerm l, Term.list negs]) w) {acc : Term} {j : Nat}
+    (ha : FieldValue (F j) acc) (hj : j + lineCost (.tuple #[tag, fieldsTerm l, Term.list negs]) ≤ M) :
     ∃ (k : Int) (P : List Term) (acc' : Term) (Q : List Term),
       Elixir.Module.Types.Descr.«map_split_key_line/5» (D (n + 2)) tag (fieldsTerm l) (Term.list negs) (.atom a) acc =
         .ok (.tuple #[acc', fieldAt tag l a, .tuple #[.integer k, tag, fieldsTerm (eraseKey a l)], Term.list P]) ∧
       Elixir.Module.Types.Descr.«map_update_prepare_pairs/4» (D (n + 2)) (Term.list P) (fieldAt tag l a)
         (.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]) (delOpK keep) = .ok (Term.list Q) ∧
-      FieldValue E acc' ∧
+      FieldValue (F (j + lineCost (.tuple #[tag, fieldsTerm l, Term.list negs]))) acc' ∧
       (∀ o, FieldSem den acc' o ↔ FieldSem den acc o ∨ LongM den (.tuple #[tag, fieldsTerm l, Term.list negs]) a o) ∧
-      UpdQ E a absF Bool.true Q ∧
-      ∀ w, WithF E den absF Q (eraseK a w) ↔
+      UpdQ B a absF Bool.true Q ∧
+      (∀ w, WithF B den absF Q (eraseK a w) ↔
         (∃ x, InMLine den (.tuple #[tag, fieldsTerm l, Term.list negs]) (setK a (some x) w)) ∨
-        (keep = Bool.true ∧ InMLine den (.tuple #[tag, fieldsTerm l, Term.list negs]) (setK a none w)) := by
-  obtain ⟨k, P, acc', run, hacc, sacc, hf, hb, rest, hP, sP⟩ := split_line ef mz hn a g sl lits ne ha
+        (keep = Bool.true ∧ InMLine den (.tuple #[tag, fieldsTerm l, Term.list negs]) (setK a none w))) ∧
+      Q.length ≤ 2 * lineCost (.tuple #[tag, fieldsTerm l, Term.list negs]) := by
+  obtain ⟨k, P, acc', run, hacc, lP, sacc, hf, hb, rest, hP, sP⟩ := split_line ob mz mono inB ops
+    resp hn a g sl lits ne ha hj
   obtain ⟨w₀, hw₀⟩ := ne
-  have nr : ∃ w, denMF E den (.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]) w = Bool.true :=
-    ⟨_, (rest _).mpr ((msem_at ef.optBase g l a w₀).mp (inMLine_iff.mp hw₀).1).2⟩
+  have nr : ∃ w, denMF B den (.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]) w = Bool.true :=
+    ⟨_, (rest _).mpr ((msem_at ob g l a w₀).mp (inMLine_iff.mp hw₀).1).2⟩
   have orest := oField_litA hb (a := a) (by simp [lookup_eraseKey])
   obtain ⟨t, o, ef', ht⟩ := hf
-  obtain ⟨Q, rQ, uQ, sA⟩ := project_del ef mz hn a P hP ht hb orest nr keep
+  obtain ⟨Q, rQ, uQ, sA, lQ⟩ := project_del ob mz hn a P hP ht hb orest nr keep
   have line : ∀ w o', InMLine den (.tuple #[tag, fieldsTerm l, Term.list negs]) (setK a o' w) ↔
       FieldSem den (.tuple #[t, boolAtom o]) o' ∧
-        denMF E den (.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]) (eraseK a w) = Bool.true ∧
-        ∀ p ∈ P, ¬MPairIn E den p o' (eraseK a w) := by
+        denMF B den (.tuple #[.integer k, tag, fieldsTerm (eraseKey a l)]) (eraseK a w) = Bool.true ∧
+        ∀ p ∈ P, ¬MPairIn B den p o' (eraseK a w) := by
     intro w o'
-    rw [inMLine_iff, msem_at ef.optBase g l a, ← ef', rest, eraseK_setK, and_assoc]
+    rw [inMLine_iff, msem_at ob g l a, ← ef', rest, eraseK_setK, and_assoc]
     simp only [setK, ite_true]
     refine and_congr Iff.rfl (and_congr Iff.rfl ⟨fun h p mp hp => ?_, fun h N mN hN => ?_⟩)
     · obtain ⟨N, mN, hN⟩ := (sP (setK a o' w)).mpr ⟨p, mp, by simpa [setK, eraseK_setK] using hp⟩
       exact h N mN (by simpa [setK] using hN)
     · obtain ⟨p, mp, hp⟩ := (sP (setK a o' w)).mp (by simpa [setK] using ⟨N, mN, hN⟩)
       exact h p mp (by simpa [setK, eraseK_setK] using hp)
-  refine ⟨k, P, acc', Q, run, ?_, hacc, sacc, uQ, fun w => ?_⟩
+  refine ⟨k, P, acc', Q, run, ?_, hacc, sacc, uQ, fun w => ?_, ?_⟩
   · rw [ef']
     cases keep
     · simpa [Elixir.Module.Types.Descr.«map_update_prepare_pairs/4», modeT, boolAtom, absF] using rQ
@@ -708,31 +733,43 @@ theorem line_pairs_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n :
       · rintro ⟨hk, ⟨-, ho⟩ | ⟨x, e, -⟩, hr, out⟩
         · exact ⟨hk, ho, hr, out⟩
         · cases e
+  · rw [lineCost_eq, ← lP]; omega
 
-/-- The line fold of the general clause of `map_update_named_key/5` deleting a key. -/
-theorem del_fold_lines (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool)
-    (lines : List Term) (hl : ∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w) :
-    ∃ (pr : List Term) (F : Term), Erlang.lists.«foldl/3» (D (n + 3))
+omit obT subB sub cv in
+/-- The line fold of the general clause of `map_update_named_key/5` deleting a key: the old field climbs `fcost`
+levels, and the pairs are at most twice as many. -/
+theorem del_fold_lines {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool)
+    (lines : List Term) (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) (hc : fcost lines ≤ M) :
+    ∃ (pr : List Term) (Fo : Term), Erlang.lists.«foldl/3» (D (n + 3))
         (.function false "Elixir.Module.Types.Descr" "-map_update_named_key/5-fun-0-" 2 #[.atom a, delOpK keep])
-        (.tuple #[.nil, .tuple #[.map [], .atom "false"]]) (Term.list lines) = .ok (.tuple #[Term.list pr, F]) ∧
-      FieldValue E F ∧ (∀ o, FieldSem den F o ↔ ∃ L ∈ lines, LongM den L a o) ∧
-      UpdQ E a absF Bool.true pr ∧
-      ∀ w, WithF E den absF pr (eraseK a w) ↔
+        (.tuple #[.nil, .tuple #[.map [], .atom "false"]]) (Term.list lines) = .ok (.tuple #[Term.list pr, Fo]) ∧
+      FieldValue (F (fcost lines)) Fo ∧ (∀ o, FieldSem den Fo o ↔ ∃ L ∈ lines, LongM den L a o) ∧
+      UpdQ B a absF Bool.true pr ∧
+      (∀ w, WithF B den absF pr (eraseK a w) ↔
         (∃ L ∈ lines, ∃ x, InMLine den L (setK a (some x) w)) ∨
-        (keep = Bool.true ∧ ∃ L ∈ lines, InMLine den L (setK a none w)) := by
-  obtain ⟨r, ⟨pr, F, rfl, hF, sF, uQ, sA⟩, run⟩ := foldl_rel_at (m := n + 3) "Elixir.Module.Types.Descr"
+        (keep = Bool.true ∧ ∃ L ∈ lines, InMLine den L (setK a none w))) ∧
+      pr.length ≤ 2 * fcost lines := by
+  obtain ⟨r, ⟨pr, Fo, rfl, hF, sF, uQ, sA, lpr⟩, run⟩ := foldl_rel_atB (m := n + 3) "Elixir.Module.Types.Descr"
     "-map_update_named_key/5-fun-0-" #[.atom a, delOpK keep]
-    (fun pre r => ∃ (pr : List Term) (F : Term), r = .tuple #[Term.list pr, F] ∧
-      FieldValue E F ∧ (∀ o, FieldSem den F o ↔ ∃ L ∈ pre, LongM den L a o) ∧
-      UpdQ E a absF Bool.true pr ∧
-      ∀ w, WithF E den absF pr (eraseK a w) ↔
+    (fun pre r => ∃ (pr : List Term) (Fo : Term), r = .tuple #[Term.list pr, Fo] ∧
+      FieldValue (F (fcost pre)) Fo ∧ (∀ o, FieldSem den Fo o ↔ ∃ L ∈ pre, LongM den L a o) ∧
+      UpdQ B a absF Bool.true pr ∧
+      (∀ w, WithF B den absF pr (eraseK a w) ↔
         (∃ L ∈ pre, ∃ x, InMLine den L (setK a (some x) w)) ∨
-        (keep = Bool.true ∧ ∃ L ∈ pre, InMLine den L (setK a none w))) lines
-    (fun pre L r mL ⟨pr, F, er, hF, sF, uQ, sA⟩ => by
+        (keep = Bool.true ∧ ∃ L ∈ pre, InMLine den L (setK a none w))) ∧
+      pr.length ≤ 2 * fcost pre) lines
+    (fun pre L r ⟨rst, ex⟩ ⟨pr, Fo, er, hF, sF, uQ, sA, lpr⟩ => by
       subst er
-      obtain ⟨⟨tag, l, negs, rfl, g, sl, lits⟩, ne⟩ := hl L mL
-      obtain ⟨k, P, acc', Q, rs, rp, hacc, sacc, uQ', sA'⟩ := line_pairs_del ef mz hn a keep g sl lits ne hF
-      refine ⟨_, ⟨Q.reverse ++ pr, acc', rfl, hacc, fun o => ?_, fun q mq => ?_, fun w => ?_⟩, ?_⟩
+      have mL : L ∈ lines := by rw [← ex]; simp
+      have cost : fcost pre + lineCost L + fcost rst = fcost lines := by
+        rw [← ex, fcost_append, fcost_cons]; omega
+      have cpre : fcost (pre ++ [L]) = fcost pre + lineCost L := by
+        rw [fcost_append, fcost_cons, show fcost [] = 0 from rfl, Nat.add_zero]
+      obtain ⟨⟨tag, l, negs, rfl, g, sl, lits⟩, ne⟩ := hl _ mL
+      obtain ⟨k, P, acc', Q, rs, rp, hacc, sacc, uQ', sA', lQ⟩ := line_pairs_del ob mz mono inB ops
+        resp hn a keep g sl lits ne hF (by omega)
+      refine ⟨_, ⟨Q.reverse ++ pr, acc', rfl, by rw [cpre]; exact hacc, fun o => ?_, fun q mq => ?_, fun w => ?_,
+        by simp only [List.length_append, List.length_reverse, cpre]; omega⟩, ?_⟩
       · rw [sacc, sF]
         simp only [List.mem_append, List.mem_singleton]
         constructor
@@ -745,8 +782,8 @@ theorem del_fold_lines (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n :
       · rcases List.mem_append.mp mq with mq | mq
         · exact uQ' q (List.mem_reverse.mp mq)
         · exact uQ q mq
-      · have : WithF E den absF (Q.reverse ++ pr) (eraseK a w) ↔
-            WithF E den absF Q (eraseK a w) ∨ WithF E den absF pr (eraseK a w) := by
+      · have : WithF B den absF (Q.reverse ++ pr) (eraseK a w) ↔
+            WithF B den absF Q (eraseK a w) ∨ WithF B den absF pr (eraseK a w) := by
           rw [withF_append]; simp [WithF]
         rw [this, sA', sA]
         simp only [List.mem_append, List.mem_singleton]
@@ -764,17 +801,16 @@ theorem del_fold_lines (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n :
       · rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_named_key/5-fun-0-/2».pure]
         simp [Elixir.Module.Types.Descr.«-map_update_named_key/5-fun-0-/4», rs, rp, USort.rev2])
     (.tuple #[.nil, .tuple #[.map [], .atom "false"]])
-    ⟨[], _, rfl, (none_field ef.optBase).1, fun o => by simp [(none_field (den := den) ef.optBase).2 o], by simp [UpdQ],
-      fun w => by simp [withF_nil]⟩
-  exact ⟨pr, F, run, hF, sF, uQ, sA⟩
+    ⟨[], _, rfl, (let ⟨t, o, e, ht⟩ := (none_field (den := den) ob).1; ⟨t, o, e, inB ht⟩ : FieldValue (F 0) _),
+      fun o => by simp [(none_field (den := den) ob).2 o], by simp [UpdQ],
+      fun w => by simp [withF_nil], by simp⟩
+  exact ⟨pr, Fo, run, hF, sF, uQ, sA, lpr⟩
 
-theorem putAt_none (ef : LEF E V den tl K) {a : String} {w : MW V} : ¬PutAt den (.map []) a w :=
-  fun ⟨x, _, hx⟩ => ef.den_none x hx
-
+omit mz resp in
 /-- The end of the general clause of `map_update_named_key/5` deleting a key: the single group of rests gets the
 absent field. -/
-theorem del_tail (ef : LEF E V den tl K) {m : Nat} (hm : K + 2 ≤ m) (a : String) (keep : Bool)
-    (pairs : List Term) (hp : UpdQ E a absF Bool.true pairs) :
+theorem del_tail {m : Nat} (hm : K + 2 ≤ m) (a : String) (keep : Bool)
+    (pairs : List Term) (hp : UpdQ B a absF Bool.true pairs) {J : Nat} (hJ : pairs.length ≤ J) (hJM : J ≤ M) :
     ∃ bdds, (∀ κ : Term → Except Exception Term, (do
         let p ← Elixir.Module.Types.Descr.«map_update_maybe_apply_callback/2» (D (m + 1)) (Term.list pairs)
           (delOpK keep)
@@ -783,32 +819,37 @@ theorem del_tail (ef : LEF E V den tl K) {m : Nat} (hm : K + 2 ≤ m) (a : Strin
         let l ← Erlang.maps.«to_list/1» groups
         let b ← Erlang.lists.«map/2» (D (m + 1)) (.function false "Elixir.Module.Types.Descr" "-map_update_named_key/5-fun-2-" 1
           #[.atom a]) l
-        κ b) = κ (Term.list bdds)) ∧
-      (∀ b ∈ bdds, MField E b) ∧
-      ∀ w, (∃ b ∈ bdds, denMF E den b w = Bool.true) ↔
-        w (.atom a) = none ∧ WithF E den absF pairs (eraseK a w) := by
-  have hp' : UpdQ E a (.tuple #[.map [], .atom "false"]) Bool.true pairs := fun q mq => by
-    obtain ⟨f, b, rfl, hf, fb, ob⟩ := hp q mq
-    exact ⟨f, b, rfl, Or.inr ⟨rfl, hf.elim id (·.2)⟩, fb, ob⟩
+        κ b) = κ (Term.list bdds)) ∧ bdds.length ≤ 2 ∧
+      (∀ b ∈ bdds, MField (F J) b ∧ MField Ty b) ∧
+      ∀ w, (∃ b ∈ bdds, denMF Ty den b w = Bool.true) ↔
+        w (.atom a) = none ∧ WithF B den absF pairs (eraseK a w) := by
+  have hp' : UpdQ B a (.tuple #[.map [], .atom "false"]) Bool.true pairs := fun q mq => by
+    obtain ⟨f, b, rfl, hf, fb, ob'⟩ := hp q mq
+    exact ⟨f, b, rfl, Or.inr ⟨rfl, hf.elim id (·.2)⟩, fb, ob'⟩
   have hk : ∀ q ∈ pairs, ∃ f b, q = .tuple #[f, b] ∧ UKey (.map []) f := fun q mq => by
     obtain ⟨f, b, rfl, hf, -⟩ := hp' q mq
     exact ⟨f, b, rfl, hf.elim Or.inl fun h => Or.inr h.2⟩
-  obtain ⟨entries, rg, inv⟩ := group_fold (m + 1) pairs hk
-  obtain ⟨bdds, rb, fb, sb⟩ := group_bdds ef hm a ef.none pairs hp' entries inv
-  refine ⟨bdds, fun κ => ?_, fb, fun w => (sb w).trans ⟨fun h => h.elim (fun h' => absurd h'.1 (putAt_none ef)) id,
-    Or.inr⟩⟩
+  obtain ⟨entries, rg, inv, len⟩ := group_fold (m + 1) pairs hk
+  obtain ⟨bdds, rb, lb, fb, sb⟩ := group_bdds ob obT mono inB subB sub ops cv hm a ob.none pairs hp'
+    entries inv len hJ hJM
+  refine ⟨bdds, fun κ => ?_, by rw [lb]; exact ukeys_le_two fun e me => (inv.1 e me).1, fb, fun w => (sb w).trans ⟨fun h => h.elim (fun h' => absurd h'.1
+    (fun ⟨x, _, hx⟩ => ob.den_none x hx)) id, Or.inr⟩⟩
   simp [Elixir.Module.Types.Descr.«map_update_maybe_apply_callback/2», rg, Erlang.maps.«to_list/1», rb]
 
 /-- The general clause of `map_update_named_key/5` deleting a key, for `:keep` and `:reject`: the maps of the lines
-whose key holds a value, without the key, and with `:keep`, those without the key. -/
-theorem del_lines (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool)
-    (lines : List Term) (hl : ∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w) (ow : Term) :
-    ∃ (bdds : List Term) (F : Term), Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 3)) (Term.list lines)
-        (.atom a) (delOpK keep) (.atom "true") ow = .ok (.tuple #[Term.list bdds, F]) ∧ (∀ b ∈ bdds, MField E b) ∧
-      FieldValue E F ∧ (∀ o, FieldSem den F o ↔ ∃ L ∈ lines, LongM den L a o) ∧
-      ∀ w, (∃ b ∈ bdds, denMF E den b w = Bool.true) ↔
+whose key holds a value, without the key, and with `:keep`, those without the key; map fields of the level twice the
+cost of the lines, and the old field `fcost` levels up. -/
+theorem del_lines {n : Nat} (hn : K + 4 ≤ n) (a : String) (keep : Bool)
+    (lines : List Term) (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) (ow : Term) (hc : 2 * fcost lines ≤ M) :
+    ∃ (bdds : List Term) (Fo : Term), Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 3)) (Term.list lines)
+        (.atom a) (delOpK keep) (.atom "true") ow = .ok (.tuple #[Term.list bdds, Fo]) ∧ bdds.length ≤ 2 ∧
+      (∀ b ∈ bdds, MField (F (2 * fcost lines)) b ∧ MField Ty b) ∧
+      FieldValue (F (fcost lines)) Fo ∧ (∀ o, FieldSem den Fo o ↔ ∃ L ∈ lines, LongM den L a o) ∧
+      ∀ w, (∃ b ∈ bdds, denMF Ty den b w = Bool.true) ↔
         w (.atom a) = none ∧ ((∃ L ∈ lines, ∃ x, InMLine den L (setK a (some x) w)) ∨
           (keep = Bool.true ∧ ∃ L ∈ lines, InMLine den L w)) := by
+  have fvB : ∀ {f} (j : Nat), FieldValue B f → FieldValue (F j) f := fun j h =>
+    let ⟨t, o, e, ht⟩ := h; ⟨t, o, e, lvl_le mono (Nat.zero_le _) (inB ht)⟩
   unfold Elixir.Module.Types.Descr.«map_update_named_key/5»
   split
   · rename_i h; simp at h
@@ -816,9 +857,8 @@ theorem del_lines (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat}
   rotate_left
   · rename_i h₁ h₂ _; exact absurd rfl h₂
   -- Both paths give the pairs of the lines and their old field.
-  have tail : ∀ (pairs : List Term) (F : Term), UpdQ E a absF Bool.true pairs →
-      FieldValue E F → (∀ o, FieldSem den F o ↔ ∃ L ∈ lines, LongM den L a o) →
-      (∀ w, WithF E den absF pairs (eraseK a w) ↔ (∃ L ∈ lines, ∃ x, InMLine den L (setK a (some x) w)) ∨
+  have tail : ∀ (pairs : List Term), UpdQ B a absF Bool.true pairs → pairs.length ≤ 2 * fcost lines →
+      (∀ w, WithF B den absF pairs (eraseK a w) ↔ (∃ L ∈ lines, ∃ x, InMLine den L (setK a (some x) w)) ∨
         (keep = Bool.true ∧ ∃ L ∈ lines, InMLine den L (setK a none w))) →
       ∃ bdds, (∀ κ : Term → Except Exception Term, (do
         let p ← Elixir.Module.Types.Descr.«map_update_maybe_apply_callback/2» (D (n + 3)) (Term.list pairs)
@@ -828,13 +868,14 @@ theorem del_lines (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat}
         let l ← Erlang.maps.«to_list/1» groups
         let b ← Erlang.lists.«map/2» (D (n + 3)) (.function false "Elixir.Module.Types.Descr" "-map_update_named_key/5-fun-2-" 1
           #[.atom a]) l
-        κ b) = κ (Term.list bdds)) ∧ (∀ b ∈ bdds, MField E b) ∧
-      ∀ w, (∃ b ∈ bdds, denMF E den b w = Bool.true) ↔
+        κ b) = κ (Term.list bdds)) ∧ bdds.length ≤ 2 ∧ (∀ b ∈ bdds, MField (F (2 * fcost lines)) b ∧ MField Ty b) ∧
+      ∀ w, (∃ b ∈ bdds, denMF Ty den b w = Bool.true) ↔
         w (.atom a) = none ∧ ((∃ L ∈ lines, ∃ x, InMLine den L (setK a (some x) w)) ∨
           (keep = Bool.true ∧ ∃ L ∈ lines, InMLine den L w)) := by
-    intro pairs F hp hF sF sA
-    obtain ⟨bdds, rb, fb, sb⟩ := del_tail ef (m := n + 2) (by omega) a keep pairs hp
-    refine ⟨bdds, rb, fb, fun w => (sb w).trans ?_⟩
+    intro pairs hp lp sA
+    obtain ⟨bdds, rb, lb, fb, sb⟩ := del_tail ob obT mono inB subB sub ops cv (m := n + 2) (by omega) a
+      keep pairs hp lp hc
+    refine ⟨bdds, rb, lb, fb, fun w => (sb w).trans ?_⟩
     rw [sA]
     refine ⟨fun ⟨hn, h⟩ => ⟨hn, ?_⟩, fun ⟨hn, h⟩ => ⟨hn, ?_⟩⟩
     all_goals
@@ -857,9 +898,10 @@ theorem del_lines (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat}
       | nil => rfl
       | cons x xs => simp [Term.list] at en
     have ne : ∃ w, InMLine den (.tuple #[.atom "open", fieldsTerm l, Term.list []]) w := ne
-    obtain ⟨k, rpop, -, rest', -⟩ := pop_pair (den := den) ef.optBase g sl a
-    obtain ⟨k', P, acc', Q, rs, rp, -, -, uQ, sA⟩ := line_pairs_del ef mz (n := n + 1) (by omega) a keep g sl
-      (by simp) ne (none_field ef.optBase).1
+    obtain ⟨k, rpop, -, rest', -⟩ := pop_pair (den := den) ob g sl a
+    obtain ⟨k', P, acc', Q, rs, rp, -, -, uQ, sA, lQ⟩ := line_pairs_del ob mz mono inB ops resp
+      (n := n + 1) (by omega) a keep g sl (by simp) ne (j := 0) (fvB 0 (none_field (den := den) ob).1)
+      (by rw [lineCost_eq]; simp [fcost, lineCost, tlen] at hc ⊢; omega)
     have hP : k' = k ∧ P = [] := by
       simp only [Elixir.Module.Types.Descr.«map_split_key_line/5», rpop, Lynx.Except.ok_bind] at rs
       cases hfo : Elixir.Module.Types.Descr.«field_opt_union/3» (D (n + 1 + 2)) (fieldAt (.atom "open") l a)
@@ -877,54 +919,46 @@ theorem del_lines (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat}
     obtain ⟨rfl, rfl⟩ := hP
     obtain ⟨w₀, hw₀⟩ := ne
     have h₀ := (inMLine_iff (negs := []) .. |>.mp hw₀).1
-    obtain ⟨bdds, rb, fb, sb⟩ := tail Q (fieldAt (.atom "open") l a) uQ (fieldAt_ok ef.optBase g sl a)
-      (fun o => by
-        rw [lit_values ef.optBase g a h₀ o]
-        simp only [List.mem_singleton, exists_eq_left, LongM]
-        exact ⟨fun ⟨w, hw, wa⟩ => ⟨w, (inMLine_iff (negs := [])).mpr ⟨hw, by simp⟩, wa⟩,
-          fun ⟨w, hw, wa⟩ => ⟨w, ((inMLine_iff (negs := [])).mp hw).1, wa⟩⟩)
+    obtain ⟨bdds, rb, lb, fb, sb⟩ := tail Q uQ (by rw [lineCost_eq] at lQ; simp [fcost, lineCost, tlen] at lQ ⊢; omega)
       (fun w => by simpa using sA w)
-    refine ⟨bdds, _, ?_, fb, fieldAt_ok ef.optBase g sl a, fun o => ?_, sb⟩
+    refine ⟨bdds, _, ?_, lb, fb, fvB _ (fieldAt_ok ob g sl a), fun o => ?_, sb⟩
     · simp only [rpop, rp, Lynx.Except.ok_bind]
       exact rb fun b => pure (.tuple #[b, fieldAt (.atom "open") l a])
-    · rw [lit_values ef.optBase g a h₀ o]
+    · rw [lit_values ob g a h₀ o]
       simp only [List.mem_singleton, exists_eq_left, LongM]
       exact ⟨fun ⟨w, hw, wa⟩ => ⟨w, (inMLine_iff (negs := [])).mpr ⟨hw, by simp⟩, wa⟩,
         fun ⟨w, hw, wa⟩ => ⟨w, ((inMLine_iff (negs := [])).mp hw).1, wa⟩⟩
   · -- Otherwise, the fold over the lines.
-    obtain ⟨pr, F, runF, hF, sF, uQ, sA⟩ := del_fold_lines ef mz hn a keep lines hl
-    have revW : ∀ f u, WithF E den f pr.reverse u ↔ WithF E den f pr u := fun f u => by
+    obtain ⟨pr, Fo, runF, hF, sF, uQ, sA, lpr⟩ := del_fold_lines ob mz mono inB ops resp hn a keep
+      lines hl (by omega)
+    have revW : ∀ f u, WithF B den f pr.reverse u ↔ WithF B den f pr u := fun f u => by
       simp [WithF]
-    obtain ⟨bdds, rb, fb, sb⟩ := tail pr.reverse F (fun q mq => uQ q (List.mem_reverse.mp mq)) hF sF
+    obtain ⟨bdds, rb, lb, fb, sb⟩ := tail pr.reverse (fun q mq => uQ q (List.mem_reverse.mp mq)) (by simpa using lpr)
       (fun w => (revW _ _).trans (sA w))
-    refine ⟨bdds, F, ?_, fb, hF, sF, sb⟩
+    refine ⟨bdds, Fo, ?_, lb, fb, hF, sF, sb⟩
     simp only [pure_bind, runF, reverse1_list, Lynx.Except.ok_bind]
-    exact rb fun b => pure (.tuple #[b, F])
+    exact rb fun b => pure (.tuple #[b, Fo])
 
-/-- The maps of a deletion at a key, from the maps of a type: those whose key held a value, without the key, and
-unless rejecting, those without the key. -/
-def DelAt (M : MW V → Prop) (md : String) (a : String) (w : MW V) : Prop :=
-  w (.atom a) = none ∧ ((∃ x, M (setK a (some x) w)) ∨ (md ≠ "reject" ∧ M w))
-
-theorem setK_none_self {a : String} {w : MW V} (hn : w (.atom a) = none) : setK a none w = w := by
-  funext κ; by_cases h' : κ = .atom a <;> simp [setK, h', hn]
-
-/-- `map_update_named_key/5` deleting a key, asking for the old field: the maps `DelAt` gives, when building. -/
-theorem del_key_sem (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
-    (hl : ∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w) {md : String} (hmd : Mode md) (a : String) (bd : Bool) :
-    ∃ (ba : List Term) (F : Term), Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 3)) (Term.list lines)
-        (.atom a) (cOp (.map []) Bool.true md) (boolAtom bd) (.atom "true") = .ok (.tuple #[Term.list ba, F]) ∧
-      FieldValue E F ∧ (bd = Bool.false → ba = []) ∧
-      (bd = Bool.true → (∀ b ∈ ba, MField E b) ∧
-        ∀ w, (∃ b ∈ ba, denMF E den b w = Bool.true) ↔ DelAt (fun u => ∃ L ∈ lines, InMLine den L u) md a w) := by
-  obtain ⟨F, rF, hF, -⟩ := mdnf_fetch ef.optBase mz (F := fun _ => E) (fun h => h) (fun h => h) (fun _ _ => (ef.opt []).toU) (fun he he' c d => ef.resp he he' c d) (M := fcost lines) hn a lines hl (Nat.le_refl _)
+/-- `map_update_named_key/5` deleting a key, asking for the old field: the maps `DelAt` gives, when building, over the
+semantic class. -/
+theorem del_key_sem {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
+    (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) (hc : 2 * fcost lines ≤ M) {md : String} (hmd : Mode md)
+    (a : String) (bd : Bool) :
+    ∃ (ba : List Term) (Fo : Term), Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 3)) (Term.list lines)
+        (.atom a) (cOp (.map []) Bool.true md) (boolAtom bd) (.atom "true") = .ok (.tuple #[Term.list ba, Fo]) ∧
+      FieldValue (F (fcost lines)) Fo ∧ (bd = Bool.false → ba = []) ∧
+      (bd = Bool.true → (∀ b ∈ ba, MField (F (2 * fcost lines)) b ∧ MField Ty b) ∧ ba.length ≤ 2 ∧
+        ∀ w, (∃ b ∈ ba, denMF Ty den b w = Bool.true) ↔ DelAt (fun u => ∃ L ∈ lines, InMLine den L u) md a w) := by
+  obtain ⟨Fo, rF, hF, -⟩ := mdnf_fetch ob mz mono inB (fun i hi => ops [] i hi) resp hn a lines hl (by omega)
   cases bd
-  · exact ⟨[], F, by simp [Elixir.Module.Types.Descr.«map_update_named_key/5», boolAtom, Lynx.Term.isMember,
+  · exact ⟨[], Fo, by simp [Elixir.Module.Types.Descr.«map_update_named_key/5», boolAtom, Lynx.Term.isMember,
       Term.list, rF], hF, fun _ => rfl, fun h => (by cases h)⟩
   rcases hmd with rfl | rfl | rfl
-  · obtain ⟨ba, rba, fba, sba⟩ := put_lines ef mz hn a (leafPut_del ef.optBase a) lines hl
-    refine ⟨ba, F, by simpa [boolAtom, cOp] using rba Bool.true F fun _ => rF, hF, fun h => (by cases h), fun _ =>
-      ⟨fba, fun w => (sba w).trans ⟨fun ⟨hn, L, mL, o, hL⟩ => ⟨hn, ?_⟩, fun ⟨hn, h⟩ => ⟨hn, ?_⟩⟩⟩⟩
+  · obtain ⟨ba, rba, lba, fba, sba⟩ := put_linesLm ob mz obT mono inB subB sub ops cv hn a ob.none
+      (Or.inr ⟨rfl, rfl⟩) (leafPut_del obT a) lines hl (by omega)
+    refine ⟨ba, Fo, by simpa [boolAtom, cOp] using rba Bool.true Fo fun _ => rF, hF, fun h => (by cases h), fun _ =>
+      ⟨fun b mb => ⟨mfield_lvl mono (by omega) (fba b mb), OField.mono (fun _ h => MLit.mono (fun _ h => sub h) h)
+        (fba b mb)⟩, by omega, fun w => (sba w).trans ⟨fun ⟨hn, L, mL, o, hL⟩ => ⟨hn, ?_⟩, fun ⟨hn, h⟩ => ⟨hn, ?_⟩⟩⟩⟩
     · cases o with
       | none => rw [setK_none_self hn] at hL; exact Or.inr ⟨by simp, L, mL, hL⟩
       | some x => exact Or.inl ⟨x, L, mL, hL⟩
@@ -932,8 +966,10 @@ theorem del_key_sem (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
       · exact ⟨L, mL, some x, hL⟩
       · exact ⟨L, mL, none, by rw [setK_none_self hn]; exact hL⟩
   · rw [show cOp (.map []) Bool.true "keep" = delOpK Bool.true from rfl]
-    obtain ⟨ba, F', rb, fba, hF', -, sba⟩ := del_lines ef mz hn a Bool.true lines hl (.atom "true")
-    refine ⟨ba, F', by simpa [boolAtom] using rb, hF', fun h => (by cases h), fun _ => ⟨fba, fun w => (sba w).trans ?_⟩⟩
+    obtain ⟨ba, F', rb, lba, fba, hF', -, sba⟩ := del_lines ob mz obT mono inB subB sub ops cv resp hn a Bool.true
+      lines hl (.atom "true") hc
+    refine ⟨ba, F', by simpa [boolAtom] using rb, hF', fun h => (by cases h), fun _ =>
+      ⟨fba, lba, fun w => (sba w).trans ?_⟩⟩
     unfold DelAt
     constructor
     · rintro ⟨hn, ⟨L, mL, x, h⟩ | ⟨hk, L, mL, h⟩⟩
@@ -943,8 +979,10 @@ theorem del_key_sem (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
       · exact ⟨hn, Or.inl ⟨L, mL, x, h⟩⟩
       · exact ⟨hn, Or.inr ⟨(by first | rfl | exact absurd rfl hk), L, mL, h⟩⟩
   · rw [show cOp (.map []) Bool.true "reject" = delOpK Bool.false from rfl]
-    obtain ⟨ba, F', rb, fba, hF', -, sba⟩ := del_lines ef mz hn a Bool.false lines hl (.atom "true")
-    refine ⟨ba, F', by simpa [boolAtom] using rb, hF', fun h => (by cases h), fun _ => ⟨fba, fun w => (sba w).trans ?_⟩⟩
+    obtain ⟨ba, F', rb, lba, fba, hF', -, sba⟩ := del_lines ob mz obT mono inB subB sub ops cv resp hn a Bool.false
+      lines hl (.atom "true") hc
+    refine ⟨ba, F', by simpa [boolAtom] using rb, hF', fun h => (by cases h), fun _ =>
+      ⟨fba, lba, fun w => (sba w).trans ?_⟩⟩
     unfold DelAt
     constructor
     · rintro ⟨hn, ⟨L, mL, x, h⟩ | ⟨hk, L, mL, h⟩⟩
@@ -954,49 +992,73 @@ theorem del_key_sem (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
       · exact ⟨hn, Or.inl ⟨L, mL, x, h⟩⟩
       · exact ⟨hn, Or.inr ⟨(by first | rfl | exact absurd rfl hk), L, mL, h⟩⟩
 
+/-- `map_update_named_key/5` deleting a key gives the maps and the old field. -/
+theorem hk_del {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode md)
+    (lines : List Term) (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) (hc : 2 * fcost lines ≤ M) (bd : Bool)
+    (a : String) :
+    ∃ (ba : List Term) (Fo : Term), Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 3))
+      (Term.list lines) (.atom a) (.tuple #[.tuple #[.atom "constant", .tuple #[.map [], .atom "true"]], .atom md])
+        (boolAtom bd) (.atom "true") = .ok (.tuple #[Term.list ba, Fo]) ∧ FieldValue (F (fcost lines)) Fo ∧
+      ∀ o, FieldSem den Fo o ↔ ∃ L ∈ lines, LongM den L a o := by
+  obtain ⟨ba, Fo, rb, -, -, -⟩ := del_key_sem ob mz obT mono inB subB sub ops cv resp hn lines hl hc hmd a bd
+  obtain ⟨bdds, F', e, hF, sF⟩ := del_key ob mz obT mono inB subB sub ops cv resp hn lines hl (by omega) md hmd bd a _
+    rb
+  simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at e
+  obtain ⟨-, rfl⟩ := e
+  exact ⟨ba, Fo, rb, hF, sF⟩
+
 /-- `map_update_named_keys/8` deleting the keys, asking for the old values, on a static type: the maps `DelAt` gives at
-the keys, when building. -/
-theorem named_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode md)
-    (lines : List Term) (hl : ∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w) (req bd : Bool) (st : Bool) :
-    ∀ (ks : List String) (B : List Term) (f : Bool) (T Er : Term), E T →
+the keys, when building, and the old values one level per key above the fields fetched. -/
+theorem named_del {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode md)
+    (lines : List Term) (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) (hc : 2 * fcost lines ≤ M)
+    (req bd : Bool) (st : Bool) (jB : Nat) (hjB : 2 * fcost lines ≤ jB) :
+    ∀ (ks : List String) (Bs : List Term) (f : Bool) (T Er : Term) (j : Nat), F j T → fcost lines ≤ j →
+      j + ks.length ≤ M →
       ∃ (B' : List Term) (f' : Bool) (T' Er' : Term),
-        Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (n + 4)) (.tuple #[T, Term.list B, Er, boolAtom f])
+        Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (n + 4)) (.tuple #[T, Term.list Bs, Er, boolAtom f])
           (Term.list lines) (Term.list (ks.map Term.atom)) (cOp (.map []) Bool.true md) (boolAtom req) (boolAtom st)
-          (.atom "true") (boolAtom bd) = .ok (.tuple #[T', Term.list B', Er', boolAtom f']) ∧ E T' ∧
-        (bd = Bool.false → B' = B) ∧
-        (bd = Bool.true → (∀ b ∈ B, MField E b) → (∀ b ∈ B', MField E b) ∧
-          ∀ w, (∃ b ∈ B', denMF E den b w = Bool.true) ↔ (∃ b ∈ B, denMF E den b w = Bool.true) ∨
+          (.atom "true") (boolAtom bd) = .ok (.tuple #[T', Term.list B', Er', boolAtom f']) ∧ F (j + ks.length) T' ∧
+        (bd = Bool.false → B' = Bs) ∧
+        (bd = Bool.true → (∀ b ∈ Bs, MField (F jB) b) → (∀ b ∈ B', MField (F jB) b) ∧
+          B'.length ≤ Bs.length + 2 * ks.length ∧
+          ∀ w, (∃ b ∈ B', denMF Ty den b w = Bool.true) ↔ (∃ b ∈ Bs, denMF Ty den b w = Bool.true) ∨
             ∃ a ∈ ks, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) md a w) := by
-  have loop : ∀ (ks : List String) (B : List Term) (f : Bool) (T Er : Term), E T →
+  have loop : ∀ (ks : List String) (Bs : List Term) (f : Bool) (T Er : Term) (j : Nat), F j T → fcost lines ≤ j →
+      j + ks.length ≤ M →
       ∃ (B' : List Term) (f' : Bool) (T' Er' : Term),
         Erlang.lists.«foldl_1/3» (D (n + 4))
           (.function false "Elixir.Module.Types.Descr" "-map_update_named_keys/8-fun-0-" 2
             #[Term.list lines, cOp (.map []) Bool.true md, boolAtom req, boolAtom st, boolAtom bd, .atom "true",
               boolAtom (decide (md = "force"))])
-          (.tuple #[T, Term.list B, Er, boolAtom f]) (Term.list (ks.map Term.atom)) =
-          .ok (.tuple #[T', Term.list B', Er', boolAtom f']) ∧ E T' ∧
-        (bd = Bool.false → B' = B) ∧
-        (bd = Bool.true → (∀ b ∈ B, MField E b) → (∀ b ∈ B', MField E b) ∧
-          ∀ w, (∃ b ∈ B', denMF E den b w = Bool.true) ↔ (∃ b ∈ B, denMF E den b w = Bool.true) ∨
+          (.tuple #[T, Term.list Bs, Er, boolAtom f]) (Term.list (ks.map Term.atom)) =
+          .ok (.tuple #[T', Term.list B', Er', boolAtom f']) ∧ F (j + ks.length) T' ∧
+        (bd = Bool.false → B' = Bs) ∧
+        (bd = Bool.true → (∀ b ∈ Bs, MField (F jB) b) → (∀ b ∈ B', MField (F jB) b) ∧
+          B'.length ≤ Bs.length + 2 * ks.length ∧
+          ∀ w, (∃ b ∈ B', denMF Ty den b w = Bool.true) ↔ (∃ b ∈ Bs, denMF Ty den b w = Bool.true) ∨
             ∃ a ∈ ks, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) md a w) := by
     intro ks
     induction ks with
     | nil =>
-      intro B f T Er hT
-      exact ⟨B, f, T, Er, by simp [Erlang.lists.«foldl_1/3», Term.list], hT, fun _ => rfl,
-        fun _ fB => ⟨fB, fun w => by simp⟩⟩
+      intro Bs f T Er j hT _ _
+      exact ⟨Bs, f, T, Er, by simp [Erlang.lists.«foldl_1/3», Term.list], by simpa using hT, fun _ => rfl,
+        fun _ fB => ⟨fB, by simp, fun w => by simp⟩⟩
     | cons a rest ih =>
-      intro B f T Er hT
-      obtain ⟨ba, F, rb, hF, bF, bT⟩ := del_key_sem ef mz (n := n) hn lines hl hmd a bd
+      intro Bs f T Er j hT hcj hj
+      simp only [List.length_cons] at hj
+      obtain ⟨ba, Fo, rb, hF, bF, bT⟩ := del_key_sem ob mz obT mono inB subB sub ops cv resp (n := n) hn lines hl hc
+        hmd a bd
       obtain ⟨t, o, rfl, ht⟩ := hF
-      obtain ⟨e, re, se⟩ := ef.empty1 (m := n + 3) (by omega) ht
-      obtain ⟨u, hu, ru, su⟩ := ef.opt_union [] ht hT (m := n + 3) (by omega)
+      obtain ⟨e, re, se⟩ := obT.empty1 (m := n + 3) (by omega) (sub ht)
+      obtain ⟨u, hu, ru, su⟩ := (ops [] j (by omega)).opt_unionU (lvl_le mono hcj ht) hT
+      have ru := ru (n + 3) (by omega)
+      have hT1 : F (j + 1) T := mono hT
       -- One step of the fold: the maps of the key are added, and the old values stay a type.
       obtain ⟨f₁, T₁, Er₁, step, hT₁⟩ : ∃ (f₁ : Bool) (T₁ Er₁ : Term),
           (D (n + 4)).pure (.function false "Elixir.Module.Types.Descr" "-map_update_named_keys/8-fun-0-" 2
             #[Term.list lines, cOp (.map []) Bool.true md, boolAtom req, boolAtom st, boolAtom bd, .atom "true",
-              boolAtom (decide (md = "force"))]) #[.atom a, .tuple #[T, Term.list B, Er, boolAtom f]] =
-            .ok (.tuple #[T₁, Term.list (ba ++ B), Er₁, boolAtom f₁]) ∧ E T₁ := by
+              boolAtom (decide (md = "force"))]) #[.atom a, .tuple #[T, Term.list Bs, Er, boolAtom f]] =
+            .ok (.tuple #[T₁, Term.list (ba ++ Bs), Er₁, boolAtom f₁]) ∧ F (j + 1) T₁ := by
         have rb' : Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 3)) (Term.list lines) (.atom a)
             (cOp (.map []) Bool.true md) (boolAtom bd) (.atom "true") = .ok (.tuple #[Term.list ba, .tuple #[t, boolAtom o]]) := rb
         simp only [Erlang.program.«Elixir.Module.Types.Descr:-map_update_named_keys/8-fun-0-/2».pure,
@@ -1007,24 +1069,24 @@ theorem named_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat}
             Lynx.Except.orElse, Erlang.erlang.«not/1», append_list] <;>
           first
           | exact ⟨_, _, _, ⟨rfl, rfl, rfl, rfl⟩, hu⟩
-          | exact ⟨_, _, _, ⟨rfl, rfl, rfl, rfl⟩, hT⟩
+          | exact ⟨_, _, _, ⟨rfl, rfl, rfl, rfl⟩, hT1⟩
           | exact ⟨_, _, _, rfl, hu⟩
-          | exact ⟨_, _, _, rfl, hT⟩
+          | exact ⟨_, _, _, rfl, hT1⟩
           | exact hu
-          | exact hT
-      obtain ⟨B', f', T', Er', r₁, hT', bF', bT'⟩ := ih (ba ++ B) f₁ T₁ Er₁ hT₁
-      refine ⟨B', f', T', Er', ?_, hT', fun hb => ?_, fun hb fB => ?_⟩
+          | exact hT1
+      obtain ⟨B', f', T', Er', r₁, hT', bF', bT'⟩ := ih (ba ++ Bs) f₁ T₁ Er₁ (j + 1) hT₁ (by omega) (by omega)
+      refine ⟨B', f', T', Er', ?_, by simpa [Nat.add_assoc, Nat.add_comm 1] using hT', fun hb => ?_, fun hb fB => ?_⟩
       · rw [Erlang.lists.«foldl_1/3».eq_def]
         simp only [Term.list, List.map] at r₁ ⊢
         simp at step
         simp [step, r₁]
       · rw [bF' hb, bF hb]; rfl
-      · obtain ⟨fba, sba⟩ := bT hb
-        obtain ⟨fB', sB'⟩ := bT' hb fun b mb => by
+      · obtain ⟨fba, lba, sba⟩ := bT hb
+        obtain ⟨fB', lB', sB'⟩ := bT' hb fun b mb => by
           rcases List.mem_append.mp mb with mb | mb
-          · exact fba b mb
+          · exact mfield_lvl mono hjB (fba b mb).1
           · exact fB b mb
-        refine ⟨fB', fun w => ?_⟩
+        refine ⟨fB', by simp at lB' ⊢; omega, fun w => ?_⟩
         rw [sB']
         simp only [List.mem_append, List.mem_cons]
         constructor
@@ -1036,8 +1098,8 @@ theorem named_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat}
           · exact Or.inl ⟨b, Or.inr mb, hb'⟩
           · obtain ⟨b, mb, hb'⟩ := (sba w).mpr h; exact Or.inl ⟨b, Or.inl mb, hb'⟩
           · exact Or.inr ⟨a', ma, h⟩
-  intro ks B f T Er hT
-  obtain ⟨B', f', T', Er', r₁, hT', bF', bT'⟩ := loop ks B f T Er hT
+  intro ks Bs f T Er j hT hcj hj
+  obtain ⟨B', f', T', Er', r₁, hT', bF', bT'⟩ := loop ks Bs f T Er j hT hcj hj
   refine ⟨B', f', T', Er', ?_, hT', bF', bT'⟩
   rcases hmd with rfl | rfl | rfl
   all_goals
@@ -1049,6 +1111,7 @@ theorem named_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat}
     · simp only [Term.list, List.map] at r₁ ⊢; rw [Erlang.lists.«foldl_1/3».eq_def] at r₁; simpa [boolAtom] using r₁
 
 end
+
 
 end Elixir.STTDescrProofsTest.Nest
 
@@ -1069,11 +1132,53 @@ def UpdSemD (den : Term → V → Prop) (M : MW V → Prop) (rs : List String) (
        (BoxSem den M (setStrs N) (.map []) Bool.true md (Dm.filter (· = "atom")) w ∨
         (Dm.filter (· ≠ "atom") ≠ [] ∧ WRes den M (.map []) md (Dm.filter (· ≠ "atom")) w))))
 
-/-- The named keys of `map_update_static_dnf/6` deleting a key, asking for the old values: the required atoms are
-deleted, and no optional ones. -/
-theorem named_tail_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode md) (st : Bool)
-    (lines : List Term) (hl : ∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w)
-    (A : List String) (Bl : List Term) (fBl : ∀ b ∈ Bl, MField E b) (fl : Bool) {T₁ : Term} (hT₁ : E T₁)
+end
+
+/-- The level of the map fields `map_update_static_dnf/6` unites: the box, the widened kinds, their union and the maps
+of the named keys. -/
+noncomputable def updMapsLvlBW (lines : List Term) : Nat := boxGLvl lines + wlev lines + 1 + 2 * fcost lines
+
+/-- The levels of `map_update_static_dnf/6` for a constant update, with `a` named keys, `d` kinds and `k` keys outside
+a negated set. -/
+noncomputable def updLvlBW (lines : List Term) (a d k : Nat) : Nat := updMapsLvlBW lines + 2 * a + 2 + d + k
+
+section
+variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Nat} {F : Nat → Term → Prop}
+  (ob : OptBase B V den K) (mz : MapEx B V den (K + 4))
+  (obT : OptBase Ty V den K) (mono : ∀ {i a}, F i a → F (i + 1) a) (sub : ∀ {i a}, F i a → Ty a)
+  (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
+  (ops : ∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) V den K S) (inB : ∀ {a}, B a → F 0 a)
+  (cv : ∀ {x}, MField B x → ∀ w, denMF B den x w = denMF Ty den x w)
+  (subcB : ∀ {a b}, B a → B b → (∀ v, den a v → den b v) → ∀ m, K ≤ m →
+    Elixir.Module.Types.Descr.«subtype?/2» (D m) a b = .ok (.atom "true"))
+include ob mz obT mono sub fT fN ops inB cv subcB
+
+
+omit ob mz inB cv subcB fT fN in
+/-- The union of the maps of `map_update_static_dnf/6`, over the levels, at the top level. -/
+theorem union_Y2BW {j : Nat} {m : Nat} (hm : K + 2 ≤ m) (Bs : List Term)
+    (fB : (∀ b ∈ Bs, MField (F j) b) ∧ j + Bs.length ≤ M) {S : MW V → Prop}
+    (sB : ∀ w, (∃ b ∈ Bs, denMF Ty den b w = Bool.true) ↔ S w) :
+    ∃ r, Elixir.Module.Types.Descr.«map_union_all/1» (D m) (Term.list Bs) = .ok r ∧
+      ((r = .atom "bdd_bot" ∧ ∀ w, ¬S w) ∨
+        (r ≠ .atom "bdd_bot" ∧ MField (F M) r ∧ ∀ w, denMF Ty den r w = Bool.true ↔ S w)) := by
+  obtain ⟨r, rr, fr, -, sr⟩ := munion_all obT mono sub (fun S i hi => (ops S i hi).toU) (ok := fun _ => True)
+    mergeOk_true Bs.length j Bs (Nat.le_refl _) fB.2
+    (fun b mb => ⟨fB.1 b mb, OField.mono (fun _ _ => trivial) (fB.1 b mb)⟩)
+  refine ⟨r, rr m hm, ?_⟩
+  by_cases bot : r = .atom "bdd_bot"
+  · subst bot
+    exact Or.inl ⟨rfl, fun w h => by have := (sr w).mpr ((sB w).mpr h); simp [denMF_bot] at this⟩
+  · exact Or.inr ⟨bot, mfield_lvl mono fB.2 fr, fun w => (sr w).trans (sB w)⟩
+
+omit subcB fT fN in
+/-- The named keys of `map_update_static_dnf/6` deleting a key, asking for the old values, over the levels: the required
+atoms are deleted, and no optional ones. -/
+theorem named_tail_del {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode md) (st : Bool)
+    (lines : List Term) (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w)
+    (A : List String) (Bl : List Term) (fBl : ∀ b ∈ Bl, MField (F (updMapsLvlBW lines)) b) (fl : Bool) {T₁ : Term}
+    {c : Nat} (hT₁ : F c T₁)
+    (hlv : fcost lines ≤ c ∧ c + A.length ≤ M ∧ updMapsLvlBW lines + Bl.length + 2 * A.length ≤ M)
     (errs : Term) (bd : Term) (hbd : bd = .atom "true" ∨ bd = .atom "false") :
     ∃ (T' Er' : Term) (f' : Bool) (B' : List Term),
       Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (n + 6)) (.tuple #[T₁, Term.list Bl, errs, boolAtom fl])
@@ -1081,50 +1186,87 @@ theorem named_tail_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n :
         (.atom "true") (.atom "true") = .ok (.tuple #[T', Term.list B', Er', boolAtom f']) ∧
       Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (n + 6)) (.tuple #[T', Term.list B', Er', boolAtom f'])
         (Term.list lines) .nil (cOp (.map []) Bool.true md) (.atom "false") (boolAtom st) (.atom "true") bd =
-        .ok (.tuple #[T', Term.list B', Er', boolAtom f']) ∧ (∀ b ∈ B', MField E b) ∧
-      ∀ w, (∃ b ∈ B', denMF E den b w = Bool.true) ↔ (∃ b ∈ Bl, denMF E den b w = Bool.true) ∨
+        .ok (.tuple #[T', Term.list B', Er', boolAtom f']) ∧
+      ((∀ b ∈ B', MField (F (updMapsLvlBW lines)) b) ∧ updMapsLvlBW lines + B'.length ≤ M) ∧
+      ∀ w, (∃ b ∈ B', denMF Ty den b w = Bool.true) ↔ (∃ b ∈ Bl, denMF Ty den b w = Bool.true) ∨
         ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) md a w := by
-  obtain ⟨B', f', T', Er', e0, -, -, bT'⟩ := named_del (st := st) ef mz (n := n + 2) (by omega) hmd lines hl Bool.true Bool.true
-    A Bl fl T₁ errs hT₁
-  obtain ⟨fB', sB'⟩ := bT' rfl fBl
-  refine ⟨T', Er', f', B', by simpa using e0, ?_, fB', sB'⟩
+  obtain ⟨hcl, hcM, hBM⟩ := hlv
+  have hc : 2 * fcost lines ≤ M := by unfold updMapsLvlBW at hBM; omega
+  obtain ⟨B', f', T', Er', e0, -, -, bT'⟩ := named_del ob mz obT mono inB (fun h => sub (inB h)) sub
+    (fun S i hi => (ops S i hi).toU) cv (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) (n := n + 2) (by omega) hmd
+    lines hl hc Bool.true Bool.true st (updMapsLvlBW lines) (by unfold updMapsLvlBW; omega) A Bl fl T₁ errs c hT₁ hcl hcM
+  obtain ⟨fB', lB', sB'⟩ := bT' rfl fBl
+  refine ⟨T', Er', f', B', by simpa using e0, ?_, ⟨fB', by omega⟩, sB'⟩
   rcases hbd with rfl | rfl <;> rcases hmd with rfl | rfl | rfl <;> cases st <;>
     simp [Elixir.Module.Types.Descr.«map_update_named_keys/8», Erlang.erlang.«element/2», Erlang.erlang.«==/2»,
       Erlang.lists.«foldl/3», Erlang.erlang.«is_function/2», Lynx.Except.orElse]
 
+omit subcB fT fN in
+/-- The named keys of `map_update_static_dnf/6` deleting a key at required atoms inside a negated set, over the
+levels: the required atoms deleted, and the keys outside the set read. -/
+theorem named_tail_negA_del {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode md) (st : Bool)
+    (lines : List Term) (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w)
+    (A ks : List String) (Bl : List Term) (fBl : ∀ b ∈ Bl, MField (F (updMapsLvlBW lines)) b) (fl : Bool) {T₁ : Term}
+    {c : Nat} (hT₁ : F c T₁)
+    (hlv : fcost lines ≤ c ∧ c + A.length + ks.length ≤ M ∧ updMapsLvlBW lines + Bl.length + 2 * A.length ≤ M)
+    (errs : Term) :
+    ∃ (T₂ Er₂ T' Er' : Term) (f₂ f' : Bool) (B₂ : List Term),
+      Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (n + 6)) (.tuple #[T₁, Term.list Bl, errs, boolAtom fl])
+        (Term.list lines) (Term.list (A.map Term.atom)) (cOp (.map []) Bool.true md) (.atom "true") (boolAtom st)
+        (.atom "true") (.atom "true") = .ok (.tuple #[T₂, Term.list B₂, Er₂, boolAtom f₂]) ∧
+      Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (n + 6)) (.tuple #[T₂, Term.list B₂, Er₂, boolAtom f₂])
+        (Term.list lines) (Term.list (ks.map Term.atom)) (cOp (.map []) Bool.true md) (.atom "false") (boolAtom st)
+        (.atom "true") (.atom "false") = .ok (.tuple #[T', Term.list B₂, Er', boolAtom f']) ∧
+      ((∀ b ∈ B₂, MField (F (updMapsLvlBW lines)) b) ∧ updMapsLvlBW lines + B₂.length ≤ M) ∧
+      ∀ w, (∃ b ∈ B₂, denMF Ty den b w = Bool.true) ↔ (∃ b ∈ Bl, denMF Ty den b w = Bool.true) ∨
+        ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) md a w := by
+  obtain ⟨hcl, hcM, hBM⟩ := hlv
+  have hc : 2 * fcost lines ≤ M := by unfold updMapsLvlBW at hBM; omega
+  obtain ⟨B₂, f₂, T₂, Er₂, e0, hT₂, -, bT₂⟩ := named_del ob mz obT mono inB (fun h => sub (inB h)) sub
+    (fun S i hi => (ops S i hi).toU) cv (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) (n := n + 2) (by omega) hmd
+    lines hl hc Bool.true Bool.true st (updMapsLvlBW lines) (by unfold updMapsLvlBW; omega) A Bl fl T₁ errs c hT₁ hcl
+    (by omega)
+  obtain ⟨fB₂, lB₂, sB₂⟩ := bT₂ rfl fBl
+  obtain ⟨B', f', T', Er', e1, -, bF', -⟩ := named_del ob mz obT mono inB (fun h => sub (inB h)) sub
+    (fun S i hi => (ops S i hi).toU) cv (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) (n := n + 2) (by omega) hmd
+    lines hl hc Bool.false Bool.false st (updMapsLvlBW lines) (by unfold updMapsLvlBW; omega) ks B₂ f₂ T₂ Er₂
+    (c + A.length) hT₂ (by omega) (by omega)
+  obtain rfl := bF' rfl
+  exact ⟨T₂, Er₂, T', Er', f₂, f', B', by simpa using e0, by simpa using e1, ⟨fB₂, by omega⟩, sB₂⟩
+
+omit subcB fT fN in
 /-- The named keys of `map_update_static_dnf/6` deleting a key at the atoms outside a negated set, asking for the old
-values: nothing is built. -/
-theorem named_tail_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode md) (st : Bool)
-    (lines : List Term) (hl : ∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w)
-    (ks : List String) (Bl : List Term) (fBl : ∀ b ∈ Bl, MField E b) (fl : Bool) {T₁ : Term}
-    (hT₁ : E T₁) (errs : Term) :
+values, over the levels: nothing is built. -/
+theorem named_tail_neg_del {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode md) (st : Bool)
+    (lines : List Term) (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w)
+    (ks : List String) (Bl : List Term) (fBl : ∀ b ∈ Bl, MField (F (updMapsLvlBW lines)) b) (fl : Bool) {T₁ : Term}
+    {c : Nat} (hT₁ : F c T₁) (hlv : fcost lines ≤ c ∧ c + ks.length ≤ M ∧ updMapsLvlBW lines + Bl.length ≤ M)
+    (errs : Term) :
     ∃ (T₂ Er₂ T' Er' : Term) (f₂ f' : Bool) (B₂ : List Term),
       Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (n + 6)) (.tuple #[T₁, Term.list Bl, errs, boolAtom fl])
         (Term.list lines) (Term.list []) (cOp (.map []) Bool.true md) (.atom "true") (boolAtom st) (.atom "true")
         (.atom "true") = .ok (.tuple #[T₂, Term.list B₂, Er₂, boolAtom f₂]) ∧
       Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (n + 6)) (.tuple #[T₂, Term.list B₂, Er₂, boolAtom f₂])
         (Term.list lines) (Term.list (ks.map Term.atom)) (cOp (.map []) Bool.true md) (.atom "false") (boolAtom st)
-        (.atom "true") (.atom "false") = .ok (.tuple #[T', Term.list B₂, Er', boolAtom f']) ∧ (∀ b ∈ B₂, MField E b) ∧
-      ∀ w, (∃ b ∈ B₂, denMF E den b w = Bool.true) ↔ ∃ b ∈ Bl, denMF E den b w = Bool.true := by
-  obtain ⟨B₂, f₂, T₂, Er₂, e0, hT₂, -, bT₂⟩ := named_del (st := st) ef mz (n := n + 2) (by omega) hmd lines hl Bool.true Bool.true
-    [] Bl fl T₁ errs hT₁
-  obtain ⟨fB₂, sB₂⟩ := bT₂ rfl fBl
-  obtain ⟨B', f', T', Er', e1, -, bF', -⟩ := named_del (st := st) ef mz (n := n + 2) (by omega) hmd lines hl Bool.false Bool.false
-    ks B₂ f₂ T₂ Er₂ hT₂
-  obtain rfl := bF' rfl
-  exact ⟨T₂, Er₂, T', Er', f₂, f', B', by simpa using e0, by simpa using e1, fB₂, fun w => by rw [sB₂]; simp⟩
+        (.atom "true") (.atom "false") = .ok (.tuple #[T', Term.list B₂, Er', boolAtom f']) ∧
+      ((∀ b ∈ B₂, MField (F (updMapsLvlBW lines)) b) ∧ updMapsLvlBW lines + B₂.length ≤ M) ∧
+      ∀ w, (∃ b ∈ B₂, denMF Ty den b w = Bool.true) ↔ ∃ b ∈ Bl, denMF Ty den b w = Bool.true := by
+  obtain ⟨T₂, Er₂, T', Er', f₂, f', B₂, e0, e1, fB, sB⟩ := named_tail_negA_del ob mz obT mono sub ops inB cv hn
+    hmd st lines hl [] ks Bl fBl fl hT₁ (by simpa using hlv) errs
+  exact ⟨T₂, Er₂, T', Er', f₂, f', B₂, e0, e1, fB, fun w => by rw [sB]; simp⟩
 
 /-- `map_update_static_dnf/6` deleting a key at a finite set of atoms and some kinds, asking for the old values. -/
-theorem upd_dnf_nil_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode md) (st : Bool)
+theorem upd_dnf_nil_del {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode md) (st : Bool)
     (bdd : Term) (lines : List Term)
-    (hl : ∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w) (_hne : lines ≠ []) (A : List String)
-    (Ds : List String) (hDs : ∀ s ∈ Ds, s ∈ domainKinds) (hna : "atom" ∉ Ds) :
+    (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) (_hne : lines ≠ []) (A : List String)
+    (Ds : List String) (hDs : ∀ s ∈ Ds, s ∈ domainKinds) (hna : "atom" ∉ Ds)
+    (hM : updLvlBW lines A.length Ds.length 0 ≤ M) :
     ∃ T Y er f, Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (n + 6)) bdd (Term.list lines)
         (splitT (A.map Term.atom) (.atom "nil") (Ds.map Term.atom)) (cOp (.map []) Bool.true md) (.atom "true")
         (boolAtom st) = .ok (.tuple #[T, Y, er, f]) ∧
       ∃ Dm : List String, (∀ d, d ∈ Dm ↔ d ∈ Ds ∧ (md ≠ "reject" ∨
           KindHeld (fun u => ∃ L ∈ lines, InMLine den L u) d)) ∧
-        MapsY E den Y (UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) A (.atom "nil") Dm md) := by
+        MapsYL (F M) Ty den Y (UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) A (.atom "nil") Dm md) := by
   classical
   have hmd₀ := hmd
   have m₂ : Erlang.erlang.«++/2» (Term.list (A.map Term.atom)) .nil = .ok (Term.list (A.map Term.atom)) := by
@@ -1135,16 +1277,14 @@ theorem upd_dnf_nil_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
       ([] : List Term) L = [] := fun L => by induction L <;> simp_all
   have mm : Erlang.erlang.«--/2» .nil (Term.list (A.map Term.atom)) = .ok .nil := by
     simp [Erlang.erlang.«--/2», Term.properList?, e00, Term.list]
-  obtain ⟨c, hc⟩ := any_named_ok ef.optBase mz ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun _ => ef.term) (fun _ => ef.none) (fun S _ _ => ef.opt S) (fun h => h)
-    (M := fcost lines) (n := n) (by omega) lines hl (Nat.le_refl _) (A ++ [])
+  obtain ⟨c, hc⟩ := any_named_ok ob mz obT mono inB sub (fun S i hi => (ops S i hi).toU) (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) (n := n) (by omega) lines hl (by unfold updLvlBW updMapsLvlBW at hM; omega) (A ++ [])
   have hcb : (D (n + 5)).pure (.function false "Elixir.Module.Types.Descr" "-map_update_static_dnf/6-fun-0-" 0
       #[Term.list lines, .nil, Term.list (A.map Term.atom)]) #[] = .ok (boolAtom c) := by
     rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_static_dnf/6-fun-0-/0».pure]
     simp only [Elixir.Module.Types.Descr.«-map_update_static_dnf/6-fun-0-/3», m₂, Lynx.Except.ok_bind]
     simpa using hc
-  obtain ⟨f₁, val₁, mis₁, T₁, r₁, hT₁, sT₁, -, mD₁, vD₁, vf₁⟩ := upd_domains2 ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun _ => ef.term) (fun _ => ef.none) (fun S _ _ => ef.opt S) (fun h => h)
-    (M := lines.length + Ds.length) (c := lines.length) (n := n + 2) (by omega) lines
-    (fun L mL => (hl L mL).1) _ ⟨c, hcb⟩ Ds ef.none (Nat.le_refl _) (Nat.le_refl _)
+  obtain ⟨f₁, val₁, mis₁, T₁, r₁, hT₁, sT₁, -, mD₁, vD₁, vf₁⟩ := upd_domains2 obT mono sub fT fN ops inB (n := n + 2) (by omega) lines
+    (fun L mL => (hl L mL).1) _ ⟨c, hcb⟩ Ds (fN (fcost lines)) (len_le_fcost (fun L mL => (hl L mL).1)) (by unfold updLvlBW updMapsLvlBW at hM; omega)
   obtain ⟨errs, rE⟩ := domain_errors_ok (n + 5) mis₁ fun d md => by
     obtain ⟨s, ms, rfl⟩ := mD₁ d md; exact ⟨s, hDs s ms, rfl⟩
   have r₁' : Elixir.Module.Types.Descr.«map_update_get_domains/5» (D (n + 6)) (Term.list lines)
@@ -1163,7 +1303,7 @@ theorem upd_dnf_nil_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
     simpa using append_list val₁ []
   have a0 : Erlang.erlang.«++/2» (Term.list ([] : List Term)) .nil = .ok .nil := by
     simp [Erlang.erlang.«++/2»]
-  have hl' : ∀ L ∈ lines, MLine E L := fun L mL => (hl L mL).1
+  have hl' : ∀ L ∈ lines, MLine B L := fun L mL => (hl L mL).1
   unfold Elixir.Module.Types.Descr.«map_update_static_dnf/6»
   by_cases hrej : md = "reject"
   · subst hrej
@@ -1179,10 +1319,10 @@ theorem upd_dnf_nil_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
       constructor
       · rintro ⟨s, ms, e, h⟩
         cases e
-        exact ⟨ms, Or.inr ((kind_held_ne ef.optBase hl (hDs d ms) (fun e => hna (e ▸ ms))).mpr h)⟩
+        exact ⟨ms, Or.inr ((kind_held_ne ob hl (hDs d ms) (fun e => hna (e ▸ ms))).mpr h)⟩
       · rintro ⟨ms, (h | h)⟩
         · exact absurd rfl h
-        · exact ⟨d, ms, rfl, (kind_held_ne ef.optBase hl (hDs d ms) (fun e => hna (e ▸ ms))).mp h⟩
+        · exact ⟨d, ms, rfl, (kind_held_ne ob hl (hDs d ms) (fun e => hna (e ▸ ms))).mp h⟩
     by_cases v0 : val₁ = []
     · subst v0
       have Ks0 : Ks = [] := by
@@ -1191,13 +1331,13 @@ theorem upd_dnf_nil_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
         | cons k _ => exact absurd ((mKs k).mp List.mem_cons_self) (by simp)
       subst Ks0
       simp [Term.list, boolAtom, Lynx.Except.orElse, Lynx.Term.compare_self]
-      obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_del (st := st) ef mz hn hmd lines hl A [] (by simp) f₁
-        hT₁ (Term.list errs) (.atom "true") (Or.inl rfl)
-      have sem : ∀ w, ((∃ b ∈ ([] : List Term), denMF E den b w = Bool.true) ∨
+      obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_del (st := st) ob mz obT mono sub ops inB cv hn hmd lines hl A [] (by simp) f₁
+        hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs) (.atom "true") (Or.inl rfl)
+      have sem : ∀ w, ((∃ b ∈ ([] : List Term), denMF Ty den b w = Bool.true) ∨
           ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) ↔
           UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) A (.atom "nil") [] "reject" w := by
         intro w; simp [UpdSemD]
-      obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
+      obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
       simp only [Term.list] at rN1
       rcases hr with ⟨rfl, emp⟩ | ⟨bot, fr, sr⟩
       · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, [], fun d => by simpa using memKs d, Or.inl ⟨rfl, emp⟩⟩
@@ -1210,9 +1350,8 @@ theorem upd_dnf_nil_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
       obtain ⟨s0, -, rfl⟩ := hA1 d0 md0
       have KsNe : Ks ≠ [] := fun e => by have := (mKs s0).mpr md0; rw [e] at this; cases this
       have hA' : "atom" ∉ Ks := fun m => hna ((memKs _).mp m).1
-      obtain ⟨R, rW, mR⟩ := widen_run_gen ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun _ => ef.term) (fun _ => ef.none) (fun S _ _ => ef.opt S) (fun h => h) ef.optBase ef.subc
-          (n := n + 1) (by omega) ef.none Bool.true hmd Ks hA' subKs lines hl' (M := wlev lines) (Nat.le_refl _)
-      have sW := wlg_sem ef.optBase hl' (nt := .map []) Bool.true (Or.inl rfl) hmd hA' subKs KsNe
+      obtain ⟨R, rW, mR⟩ := widen_run_gen obT mono sub fT fN ops inB ob subcB (n := n + 1) (by omega) ob.none Bool.true hmd Ks hA' subKs lines hl' (by unfold updLvlBW updMapsLvlBW at hM; omega)
+      have sW := wlg_sem ob hl' (nt := .map []) Bool.true (Or.inl rfl) hmd hA' subKs KsNe
       have vne' : Term.list val₁ ≠ .nil := by
         cases val₁ with
         | nil => exact absurd rfl v0
@@ -1222,16 +1361,16 @@ theorem upd_dnf_nil_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
         simpa using memKs d
       rcases mapsD_cases mR with ⟨rfl, emp⟩ | ⟨c, neR, lc, fc, sc⟩
       · simp only [↓reduceIte]
-        obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_del (st := st) ef mz hn hmd lines hl A [] (by simp)
-          Bool.true hT₁ (Term.list errs) (.atom "true") (Or.inl rfl)
-        have sem : ∀ w, ((∃ b ∈ ([] : List Term), denMF E den b w = Bool.true) ∨
+        obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_del (st := st) ob mz obT mono sub ops inB cv hn hmd lines hl A [] (by simp)
+          Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs) (.atom "true") (Or.inl rfl)
+        have sem : ∀ w, ((∃ b ∈ ([] : List Term), denMF Ty den b w = Bool.true) ∨
             ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) ↔
             UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) A (.atom "nil") Ks "reject" w := by
           intro w
           simp only [UpdSemD, List.not_mem_nil, false_and, exists_false, false_or, true_and, reduceCtorEq,
             or_false, ← sW]
           exact ⟨Or.inl, fun h => h.elim id fun ⟨_, h'⟩ => absurd h' (emp w)⟩
-        obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
         simp only [Term.list] at rN1
         rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
         · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memKs', Or.inl ⟨rfl, emp'⟩⟩
@@ -1239,16 +1378,16 @@ theorem upd_dnf_nil_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
         · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memKs', Or.inr ⟨r, rfl, fr, sr⟩⟩
           simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
       · simp only [neR, ↓reduceIte, getMapKeys_single, lc, Option.toList]
-        obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_del (st := st) ef mz hn hmd lines hl A [c]
-          (by simpa using fc) Bool.true hT₁ (Term.list errs) (.atom "true") (Or.inl rfl)
-        have sem : ∀ w, ((∃ b ∈ [c], denMF E den b w = Bool.true) ∨
+        obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_del (st := st) ob mz obT mono sub ops inB cv hn hmd lines hl A [c]
+          (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs) (.atom "true") (Or.inl rfl)
+        have sem : ∀ w, ((∃ b ∈ [c], denMF Ty den b w = Bool.true) ∨
             ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "reject" a w) ↔
             UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) A (.atom "nil") Ks "reject" w := by
           intro w
           simp only [UpdSemD, List.mem_singleton, exists_eq_left, sc, sW, reduceCtorEq, false_and, exists_false,
             or_false, true_and, KsNe, ne_eq, not_false_eq_true]
           exact or_comm
-        obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
         rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
         · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memKs', Or.inl ⟨rfl, emp'⟩⟩
           simp [boolAtom] at rN1 rN2 ⊢; simp [Term.list] at rN1; simp [rN1, rN2, rr]
@@ -1271,13 +1410,13 @@ theorem upd_dnf_nil_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
           | nil => rfl
           | cons k _ => exact absurd ((memKs k).mp List.mem_cons_self) (by simp)
         subst Ks0
-        obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_del (st := st) ef mz hn hmd lines hl A [] (by simp) f₁
-          hT₁ (Term.list errs) (.atom "true") (Or.inl rfl)
-        have sem : ∀ w, ((∃ b ∈ ([] : List Term), denMF E den b w = Bool.true) ∨
+        obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_del (st := st) ob mz obT mono sub ops inB cv hn hmd lines hl A [] (by simp) f₁
+          hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs) (.atom "true") (Or.inl rfl)
+        have sem : ∀ w, ((∃ b ∈ ([] : List Term), denMF Ty den b w = Bool.true) ∨
             ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "force" a w) ↔
             UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) A (.atom "nil") [] "force" w := by
           intro w; simp [UpdSemD]
-        obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
         simp only [Term.list] at rN1
         rcases hr with ⟨rfl, emp⟩ | ⟨bot, fr, sr⟩
         · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, [], fun d => by simp, Or.inl ⟨rfl, emp⟩⟩
@@ -1291,24 +1430,23 @@ theorem upd_dnf_nil_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
           obtain ⟨d, md⟩ := List.exists_mem_of_ne_nil Ds d0
           have := (memKs d).mpr md; rw [e] at this; cases this
         have hA' : "atom" ∉ Ks := fun m => hna ((memKs _).mp m)
-        obtain ⟨R, rW, mR⟩ := widen_run_gen ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun _ => ef.term) (fun _ => ef.none) (fun S _ _ => ef.opt S) (fun h => h) ef.optBase ef.subc
-          (n := n + 1) (by omega) ef.none Bool.true hmd Ks hA' subKs lines hl' (M := wlev lines) (Nat.le_refl _)
-        have sW := wlg_sem ef.optBase hl' (nt := .map []) Bool.true (Or.inl rfl) hmd hA' subKs KsNe
+        obtain ⟨R, rW, mR⟩ := widen_run_gen obT mono sub fT fN ops inB ob subcB (n := n + 1) (by omega) ob.none Bool.true hmd Ks hA' subKs lines hl' (by unfold updLvlBW updMapsLvlBW at hM; omega)
+        have sW := wlg_sem ob hl' (nt := .map []) Bool.true (Or.inl rfl) hmd hA' subKs KsNe
         have dne' : Term.list (Ds.map Term.atom) ≠ .nil := by
           cases Ds with
           | nil => exact absurd rfl d0
           | cons _ _ => simp [Term.list]
         rcases mapsD_cases mR with ⟨rfl, emp⟩ | ⟨c, neR, lc, fc, sc⟩
-        · obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_del (st := st) ef mz hn hmd lines hl A [] (by simp)
-            Bool.true hT₁ (Term.list errs) (.atom "true") (Or.inl rfl)
-          have sem : ∀ w, ((∃ b ∈ ([] : List Term), denMF E den b w = Bool.true) ∨
+        · obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_del (st := st) ob mz obT mono sub ops inB cv hn hmd lines hl A [] (by simp)
+            Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs) (.atom "true") (Or.inl rfl)
+          have sem : ∀ w, ((∃ b ∈ ([] : List Term), denMF Ty den b w = Bool.true) ∨
               ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "force" a w) ↔
               UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) A (.atom "nil") Ks "force" w := by
             intro w
             simp only [UpdSemD, List.not_mem_nil, false_and, exists_false, false_or, true_and, reduceCtorEq,
               or_false, ← sW]
             exact ⟨Or.inl, fun h => h.elim id fun ⟨_, h'⟩ => absurd h' (emp w)⟩
-          obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
           simp only [Term.list] at rN1
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
           · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inl ⟨rfl, emp'⟩⟩
@@ -1317,16 +1455,16 @@ theorem upd_dnf_nil_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
           · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inr ⟨r, rfl, fr, sr⟩⟩
             cases f₁ <;> simp [dne', boolAtom, Lynx.Except.orElse, rKs, rW] at rN1 rN2 ⊢ <;>
               simp [rN1, rN2, rr]
-        · obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_del (st := st) ef mz hn hmd lines hl A [c]
-            (by simpa using fc) Bool.true hT₁ (Term.list errs) (.atom "true") (Or.inl rfl)
-          have sem : ∀ w, ((∃ b ∈ [c], denMF E den b w = Bool.true) ∨
+        · obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_del (st := st) ob mz obT mono sub ops inB cv hn hmd lines hl A [c]
+            (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs) (.atom "true") (Or.inl rfl)
+          have sem : ∀ w, ((∃ b ∈ [c], denMF Ty den b w = Bool.true) ∨
               ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "force" a w) ↔
               UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) A (.atom "nil") Ks "force" w := by
             intro w
             simp only [UpdSemD, List.mem_singleton, exists_eq_left, sc, sW, reduceCtorEq, false_and, exists_false,
               or_false, true_and, KsNe, ne_eq, not_false_eq_true]
             exact or_comm
-          obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
           · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inl ⟨rfl, emp'⟩⟩
             cases f₁ <;> simp [dne', boolAtom, Lynx.Except.orElse, rKs, rW, neR,
@@ -1345,13 +1483,13 @@ theorem upd_dnf_nil_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
           | nil => rfl
           | cons k _ => exact absurd ((memKs k).mp List.mem_cons_self) (by simp)
         subst Ks0
-        obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_del (st := st) ef mz hn hmd lines hl A [] (by simp) f₁
-          hT₁ (Term.list errs) (.atom "true") (Or.inl rfl)
-        have sem : ∀ w, ((∃ b ∈ ([] : List Term), denMF E den b w = Bool.true) ∨
+        obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_del (st := st) ob mz obT mono sub ops inB cv hn hmd lines hl A [] (by simp) f₁
+          hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs) (.atom "true") (Or.inl rfl)
+        have sem : ∀ w, ((∃ b ∈ ([] : List Term), denMF Ty den b w = Bool.true) ∨
             ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "keep" a w) ↔
             UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) A (.atom "nil") [] "keep" w := by
           intro w; simp [UpdSemD]
-        obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
         simp only [Term.list] at rN1
         rcases hr with ⟨rfl, emp⟩ | ⟨bot, fr, sr⟩
         · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, [], fun d => by simp, Or.inl ⟨rfl, emp⟩⟩
@@ -1365,24 +1503,23 @@ theorem upd_dnf_nil_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
           obtain ⟨d, md⟩ := List.exists_mem_of_ne_nil Ds d0
           have := (memKs d).mpr md; rw [e] at this; cases this
         have hA' : "atom" ∉ Ks := fun m => hna ((memKs _).mp m)
-        obtain ⟨R, rW, mR⟩ := widen_run_gen ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun _ => ef.term) (fun _ => ef.none) (fun S _ _ => ef.opt S) (fun h => h) ef.optBase ef.subc
-          (n := n + 1) (by omega) ef.none Bool.true hmd Ks hA' subKs lines hl' (M := wlev lines) (Nat.le_refl _)
-        have sW := wlg_sem ef.optBase hl' (nt := .map []) Bool.true (Or.inl rfl) hmd hA' subKs KsNe
+        obtain ⟨R, rW, mR⟩ := widen_run_gen obT mono sub fT fN ops inB ob subcB (n := n + 1) (by omega) ob.none Bool.true hmd Ks hA' subKs lines hl' (by unfold updLvlBW updMapsLvlBW at hM; omega)
+        have sW := wlg_sem ob hl' (nt := .map []) Bool.true (Or.inl rfl) hmd hA' subKs KsNe
         have dne' : Term.list (Ds.map Term.atom) ≠ .nil := by
           cases Ds with
           | nil => exact absurd rfl d0
           | cons _ _ => simp [Term.list]
         rcases mapsD_cases mR with ⟨rfl, emp⟩ | ⟨c, neR, lc, fc, sc⟩
-        · obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_del (st := st) ef mz hn hmd lines hl A [] (by simp)
-            f₁ hT₁ (Term.list errs) (.atom "true") (Or.inl rfl)
-          have sem : ∀ w, ((∃ b ∈ ([] : List Term), denMF E den b w = Bool.true) ∨
+        · obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_del (st := st) ob mz obT mono sub ops inB cv hn hmd lines hl A [] (by simp)
+            f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs) (.atom "true") (Or.inl rfl)
+          have sem : ∀ w, ((∃ b ∈ ([] : List Term), denMF Ty den b w = Bool.true) ∨
               ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "keep" a w) ↔
               UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) A (.atom "nil") Ks "keep" w := by
             intro w
             simp only [UpdSemD, List.not_mem_nil, false_and, exists_false, false_or, true_and, reduceCtorEq,
               or_false, ← sW]
             exact ⟨Or.inl, fun h => h.elim id fun ⟨_, h'⟩ => absurd h' (emp w)⟩
-          obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
           simp only [Term.list] at rN1
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
           · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inl ⟨rfl, emp'⟩⟩
@@ -1391,16 +1528,16 @@ theorem upd_dnf_nil_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
           · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inr ⟨r, rfl, fr, sr⟩⟩
             cases f₁ <;> simp [dne', boolAtom, Lynx.Except.orElse, rKs, rW] at rN1 rN2 ⊢ <;>
               simp [rN1, rN2, rr]
-        · obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_del (st := st) ef mz hn hmd lines hl A [c]
-            (by simpa using fc) f₁ hT₁ (Term.list errs) (.atom "true") (Or.inl rfl)
-          have sem : ∀ w, ((∃ b ∈ [c], denMF E den b w = Bool.true) ∨
+        · obtain ⟨T', Er', f', B', rN1, rN2, fB', sB'⟩ := named_tail_del (st := st) ob mz obT mono sub ops inB cv hn hmd lines hl A [c]
+            (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs) (.atom "true") (Or.inl rfl)
+          have sem : ∀ w, ((∃ b ∈ [c], denMF Ty den b w = Bool.true) ∨
               ∃ a ∈ A, DelAt (fun u => ∃ L ∈ lines, InMLine den L u) "keep" a w) ↔
               UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) A (.atom "nil") Ks "keep" w := by
             intro w
             simp only [UpdSemD, List.mem_singleton, exists_eq_left, sc, sW, reduceCtorEq, false_and, exists_false,
               or_false, true_and, KsNe, ne_eq, not_false_eq_true]
             exact or_comm
-          obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (fun w => (sB' w).trans (sem w))
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
           · refine ⟨T', .map [], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inl ⟨rfl, emp'⟩⟩
             cases f₁ <;> simp [dne', boolAtom, Lynx.Except.orElse, rKs, rW, neR,
@@ -1409,25 +1546,25 @@ theorem upd_dnf_nil_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
             cases f₁ <;> simp [dne', boolAtom, Lynx.Except.orElse, rKs, rW, neR,
               getMapKeys_single, lc, Option.toList] at rN1 rN2 ⊢ <;> simp [Term.list] at rN1 <;> simp [rN1, rN2, rr]
 
-
 /-- `map_update_static_dnf/6` deleting a key at the atoms outside a negated set and some kinds, asking for the old
 values. -/
-theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode md) (st : Bool)
-    (bdd : Term) (fbd : MField E bdd)
-    (lines : List Term) (hl : ∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w) (hne : lines ≠ [])
-    (sbd : ∀ w, denMF E den bdd w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w) (N : List (Term × Term))
+theorem upd_dnf_neg_del {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode md) (st : Bool)
+    (bdd : Term) (fbd : MField B bdd)
+    (lines : List Term) (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) (hne : lines ≠ [])
+    (sbd : ∀ w, denMF Ty den bdd w = Bool.true ↔ ∃ L ∈ lines, InMLine den L w) (N : List (Term × Term))
     (hNa : ∀ e ∈ mapEntries N, ∃ s, e.1 = .atom s) (ks : List String)
     (hR : Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (n + 6)) (.map N) bdd =
       .ok (Term.list (ks.map Term.atom)))
     (hks : ∀ s ∈ ks, mapLookup N (.atom s) = none)
     (lnKS : ∀ L ∈ lines, ∀ s, LineNames L s → mapLookup N (.atom s) ≠ none ∨ s ∈ ks)
-    (Ds : List String) (hDs : ∀ s ∈ Ds, s ∈ domainKinds) (hat : "atom" ∈ Ds) :
+    (Ds : List String) (hDs : ∀ s ∈ Ds, s ∈ domainKinds) (hat : "atom" ∈ Ds)
+    (hM : updLvlBW lines 0 Ds.length ks.length ≤ M) :
     ∃ T Y er f, Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (n + 6)) bdd (Term.list lines)
         (splitT [] (.map N) (Ds.map Term.atom)) (cOp (.map []) Bool.true md) (.atom "true") (boolAtom st) =
         .ok (.tuple #[T, Y, er, f]) ∧
       ∃ Dm : List String, (∀ d, d ∈ Dm ↔ d ∈ Ds ∧ (md ≠ "reject" ∨
           KindHeld (fun u => ∃ L ∈ lines, InMLine den L u) d)) ∧
-        MapsY E den Y (UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Dm md) := by
+        MapsYL (F M) Ty den Y (UpdSemD den (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Dm md) := by
   classical
   have keysN := setStrs_keys hNa
   obtain ⟨R', rR', -, mR'⟩ := usort_atoms (ks.map Term.atom ++ (setStrs N).map Term.atom) (fun k mk => by
@@ -1453,16 +1590,14 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
       ([] : List Term) L = [] := fun L => by induction L <;> simp_all
   have a0 : Erlang.erlang.«++/2» (Term.list ([] : List Term)) .nil = .ok .nil := by
     simp [Erlang.erlang.«++/2»]
-  obtain ⟨c, hc⟩ := any_named_ok ef.optBase mz ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun _ => ef.term) (fun _ => ef.none) (fun S _ _ => ef.opt S) (fun h => h)
-    (M := fcost lines) (n := n) (by omega) lines hl (Nat.le_refl _) ([] ++ ks)
+  obtain ⟨c, hc⟩ := any_named_ok ob mz obT mono inB sub (fun S i hi => (ops S i hi).toU) (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) (n := n) (by omega) lines hl (by unfold updLvlBW updMapsLvlBW at hM; omega) ([] ++ ks)
   have hcb : (D (n + 5)).pure (.function false "Elixir.Module.Types.Descr" "-map_update_static_dnf/6-fun-0-" 0
       #[Term.list lines, Term.list (ks.map Term.atom), .nil]) #[] = .ok (boolAtom c) := by
     rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_static_dnf/6-fun-0-/0».pure]
     simp only [Elixir.Module.Types.Descr.«-map_update_static_dnf/6-fun-0-/3»]
     simpa [Erlang.erlang.«++/2»] using hc
-  obtain ⟨f₁, val₁, mis₁, T₁, r₁, hT₁, sT₁, -, mD₁, vD₁, vf₁⟩ := upd_domains2 ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun _ => ef.term) (fun _ => ef.none) (fun S _ _ => ef.opt S) (fun h => h)
-    (M := lines.length + Ds.length) (c := lines.length) (n := n + 2) (by omega) lines
-    (fun L mL => (hl L mL).1) _ ⟨c, hcb⟩ Ds ef.none (Nat.le_refl _) (Nat.le_refl _)
+  obtain ⟨f₁, val₁, mis₁, T₁, r₁, hT₁, sT₁, -, mD₁, vD₁, vf₁⟩ := upd_domains2 obT mono sub fT fN ops inB (n := n + 2) (by omega) lines
+    (fun L mL => (hl L mL).1) _ ⟨c, hcb⟩ Ds (fN (fcost lines)) (len_le_fcost (fun L mL => (hl L mL).1)) (by unfold updLvlBW updMapsLvlBW at hM; omega)
   obtain ⟨errs, rE⟩ := domain_errors_ok (n + 5) mis₁ fun d md => by
     obtain ⟨s, ms, rfl⟩ := mD₁ d md; exact ⟨s, hDs s ms, rfl⟩
   have r₁' : Elixir.Module.Types.Descr.«map_update_get_domains/5» (D (n + 6)) (Term.list lines)
@@ -1487,7 +1622,7 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
     have hks' : ∀ s ∈ ks, s ∉ setStrs N := fun s m h => setStrs_mem.mp h (hks s m)
     have lnKS' : ∀ L ∈ lines, ∀ s, LineNames L s → s ∈ setStrs N ∨ s ∈ ks := fun L mL s h =>
       (lnKS L mL s h).imp setStrs_mem.mpr id
-    have hl' : ∀ L ∈ lines, MLine E L := fun L mL => (hl L mL).1
+    have hl' : ∀ L ∈ lines, MLine B L := fun L mL => (hl L mL).1
     obtain ⟨Ks, rKs, mKs, ndKs, subKs, lenKs⟩ := kinds_usort (Ds.map Term.atom) fun d md => by
       obtain ⟨s, ms, rfl⟩ := List.mem_map.mp md; exact ⟨s, hDs s ms, rfl⟩
     have memK0 : ∀ d, d ∈ Ks ↔ d ∈ Ds := fun d => by rw [mKs]; simp
@@ -1522,9 +1657,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
         ∃ X, Elixir.Module.Types.Descr.«map_update_box/6» (D (n + 6)) bdd (Term.list lines)
           (Term.list (ks.map Term.atom)) (Term.list (Bx.map Term.atom)) (cOp (.map []) Bool.true "force")
           (Term.list (AK.map Term.atom)) = .ok (.map X) ∧
-        MapsD E E den X (BoxSem den (fun u => ∃ L ∈ lines, InMLine den L u) (setStrs N) (.map []) Bool.true
+        MapsD (F (boxGLvl lines)) Ty den X (BoxSem den (fun u => ∃ L ∈ lines, InMLine den L u) (setStrs N) (.map []) Bool.true
           "force" Bx) := by
-      intro Bx sub hf hnf
+      intro Bx subX hf hnf
       have hAt : "atom" ∈ Bx ∨ ("force" = "reject" ∧ ∀ L ∈ lines, ∀ x, ¬LineTag den L "atom" x) := by
         by_cases ak : "atom" ∈ Ks
         · left
@@ -1555,10 +1690,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
           · intro h
             have := h "binary" (by simp [domainKinds])
             simp at this
-      obtain ⟨X, rX, mX⟩ := box_part ef.optBase mz ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun _ => ef.term) (fun _ => ef.none) (fun S _ _ => ef.opt S) (fun h => h) lines
-        (M := boxGLvl lines) (Nat.le_refl _) (n := n + 2) (by omega) bdd hl hne fbd sbd ef.none (Or.inr ⟨[], rfl⟩) Bool.true
+      obtain ⟨X, rX, mX⟩ := box_part ob mz obT mono sub fT fN ops inB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
         (Or.inl rfl) (setStrs N) ks AK hks' (fun s => hAK s) lnKS' Bx
-        (fun d md => subKs d (sub d md)) hAt hlen
+        (fun d md => subKs d (subX d md)) hAt hlen
       refine ⟨X, ?_, mX⟩
       exact rX
     simp [dne', o1, o2, rKs, Erlang.erlang.«element/2», lenK,
@@ -1572,9 +1706,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
         simpa using this
       simp [hL', rZ, Term.list]
       rcases mapsD_cases MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ef mz hn (Or.inl rfl) lines hl
-          ks [] (by simp) Bool.true hT₁ (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ob mz obT mono sub ops inB cv hn (Or.inl rfl) lines hl
+          ks [] (by simp) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
           (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force") fun w => by
             rw [sB', ← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
         simp only [Term.list] at rN1
@@ -1583,9 +1717,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
           simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
         · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inr ⟨r, rfl, fr, sr⟩⟩
           simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ef mz hn (Or.inl rfl) lines hl
-          ks [c] (by simpa using fc) Bool.true hT₁ (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ob mz obT mono sub ops inB cv hn (Or.inl rfl) lines hl
+          ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
           (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force") fun w => by
             rw [sB', ← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
         rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -1614,9 +1748,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
             (fun w => ⟨False.elim, fun h => absurd wn h.1⟩) (Or.inr ⟨full, rfl, rfl⟩) w
           simpa using this
         rcases mapsD_cases MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ef mz hn (Or.inl rfl) lines hl
-            ks [] (by simp) Bool.true hT₁ (Term.list errs)
-          obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ob mz obT mono sub ops inB cv hn (Or.inl rfl) lines hl
+            ks [] (by simp) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
             (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force") fun w => by
               rw [sB', ← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
           simp only [Term.list] at rN1
@@ -1625,9 +1759,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
             simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
           · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inr ⟨r, rfl, fr, sr⟩⟩
             simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
-        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ef mz hn (Or.inl rfl) lines hl
-            ks [c] (by simpa using fc) Bool.true hT₁ (Term.list errs)
-          obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ob mz obT mono sub ops inB cv hn (Or.inl rfl) lines hl
+            ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
             (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force") fun w => by
               rw [sB', ← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -1639,11 +1773,10 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
             simp [Term.list] at rN1; simp [rN1, rN2, rr]
 
 
-      · obtain ⟨R, rW, mR⟩ := widen_part ef.optBase ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun _ => ef.term) (fun _ => ef.none) (fun S _ _ => ef.opt S) (fun h => h) ef.subc lines (M := wlev lines) (Nat.le_refl _)
-          (n := n + 1) (by omega) ef.none Bool.true (Or.inl rfl) (Or.inl rfl)
+      · obtain ⟨R, rW, mR⟩ := widen_part ob obT mono sub fT fN ops inB subcB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 1) (by omega) ob.none Bool.true (Or.inl rfl) (Or.inl rfl)
           (Ks.filter (· ≠ "atom")) hA' hD' wn hl'
-        obtain ⟨Z, rZ, MZ⟩ := mapsD_union ef.optBase (F := fun _ => E) (M := 1) (fun h => h) (fun h => h) (fun S _ _ => ef.opt S)
-          (j := 0) (by omega) (m := n + 5) (by omega) mX mR
+        obtain ⟨Z, rZ, MZ⟩ := mapsD_union obT mono sub ops (j := boxGLvl lines + wlev lines) (by unfold updLvlBW updMapsLvlBW at hM; omega) (m := n + 5) (by omega)
+            (MapsD.mono (fun h => lvl_le mono (by omega) h) mX) (MapsD.mono (fun h => lvl_le mono (by omega) h) mR)
         have wsCmp : ¬(Term.list ((Ks.filter (· ≠ "atom")).map Term.atom) = .nil) := by
           cases h : Ks.filter (· ≠ "atom") with
           | nil => exact absurd h wn
@@ -1657,9 +1790,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
           semAll (Ks.filter (· = "atom")) (Ks.filter (· ≠ "atom")) _ _ (fun w => Iff.rfl)
             (fun w => ⟨fun h => ⟨wn, h⟩, fun h => h.2⟩) (Or.inr ⟨full, rfl, rfl⟩) w
         rcases mapsD_cases MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ef mz hn (Or.inl rfl) lines hl
-            ks [] (by simp) Bool.true hT₁ (Term.list errs)
-          obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ob mz obT mono sub ops inB cv hn (Or.inl rfl) lines hl
+            ks [] (by simp) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
             (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force") fun w => by
               rw [sB', ← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
           simp only [Term.list] at rN1
@@ -1668,9 +1801,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
             simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
           · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inr ⟨r, rfl, fr, sr⟩⟩
             simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
-        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ef mz hn (Or.inl rfl) lines hl
-            ks [c] (by simpa using fc) Bool.true hT₁ (Term.list errs)
-          obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ob mz obT mono sub ops inB cv hn (Or.inl rfl) lines hl
+            ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
             (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "force") fun w => by
               rw [sB', ← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -1686,7 +1819,7 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
     have hks' : ∀ s ∈ ks, s ∉ setStrs N := fun s m h => setStrs_mem.mp h (hks s m)
     have lnKS' : ∀ L ∈ lines, ∀ s, LineNames L s → s ∈ setStrs N ∨ s ∈ ks := fun L mL s h =>
       (lnKS L mL s h).imp setStrs_mem.mpr id
-    have hl' : ∀ L ∈ lines, MLine E L := fun L mL => (hl L mL).1
+    have hl' : ∀ L ∈ lines, MLine B L := fun L mL => (hl L mL).1
     obtain ⟨Ks, rKs, mKs, ndKs, subKs, -⟩ := kinds_usort (Ds.map Term.atom) fun d md => by
       obtain ⟨s, ms, rfl⟩ := List.mem_map.mp md; exact ⟨s, hDs s ms, rfl⟩
     have memK0 : ∀ d, d ∈ Ks ↔ d ∈ Ds := fun d => by rw [mKs]; simp
@@ -1712,7 +1845,7 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
     obtain ⟨X, rX, mX⟩ : ∃ X, Elixir.Module.Types.Descr.«map_update_box/6» (D (n + 6)) bdd (Term.list lines)
         (Term.list (ks.map Term.atom)) (Term.list ((Ks.filter (· = "atom")).map Term.atom)) (cOp (.map []) Bool.true "keep")
         (Term.list (AK.map Term.atom)) = .ok (.map X) ∧
-        MapsD E E den X (BoxSem den (fun u => ∃ L ∈ lines, InMLine den L u) (setStrs N) (.map []) Bool.true
+        MapsD (F (boxGLvl lines)) Ty den X (BoxSem den (fun u => ∃ L ∈ lines, InMLine den L u) (setStrs N) (.map []) Bool.true
           "keep" (Ks.filter (· = "atom"))) := by
       have hlen : (Ks.filter (· = "atom")).length = 12 ↔ ∀ d ∈ domainKinds, d ∈ Ks.filter (· = "atom") := by
         constructor
@@ -1734,8 +1867,7 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
         · intro h
           have := h "binary" (by simp [domainKinds])
           simp at this
-      obtain ⟨X, rX, mX⟩ := box_part ef.optBase mz ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun _ => ef.term) (fun _ => ef.none) (fun S _ _ => ef.opt S) (fun h => h) lines
-        (M := boxGLvl lines) (Nat.le_refl _) (n := n + 2) (by omega) bdd hl hne fbd sbd ef.none (Or.inr ⟨[], rfl⟩) Bool.true
+      obtain ⟨X, rX, mX⟩ := box_part ob mz obT mono sub fT fN ops inB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
         (Or.inr (Or.inl rfl)) (setStrs N) ks AK hks' (fun s => hAK s) lnKS' (Ks.filter (· = "atom"))
         (fun d m => subKs d (List.mem_filter.mp m).1) (Or.inl (by simp [aK])) hlen
       refine ⟨X, ?_, mX⟩
@@ -1758,9 +1890,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
           (fun w => ⟨False.elim, fun h => absurd wn h.1⟩) rfl rfl w
         simpa using this
       rcases mapsD_cases MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ef mz hn (Or.inr (Or.inl rfl)) lines hl
-          ks [] (by simp) f₁ hT₁ (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
+          ks [] (by simp) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
           (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "keep") fun w => by
             rw [sB', ← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
         simp only [Term.list] at rN1
@@ -1769,9 +1901,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
           cases f₁ <;> simp [boolAtom] at rN1 rN2 ⊢ <;> simp [rN1, rN2, rr]
         · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inr ⟨r, rfl, fr, sr⟩⟩
           cases f₁ <;> simp [boolAtom] at rN1 rN2 ⊢ <;> simp [rN1, rN2, rr]
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ef mz hn (Or.inr (Or.inl rfl)) lines hl
-          ks [c] (by simpa using fc) f₁ hT₁ (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
+          ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
           (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "keep") fun w => by
             rw [sB', ← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
         rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -1783,11 +1915,10 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
             simp [Term.list] at rN1 <;> simp [rN1, rN2, rr]
 
 
-    · obtain ⟨R, rW, mR⟩ := widen_part ef.optBase ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun _ => ef.term) (fun _ => ef.none) (fun S _ _ => ef.opt S) (fun h => h) ef.subc lines (M := wlev lines) (Nat.le_refl _)
-        (n := n + 1) (by omega) ef.none Bool.true (Or.inl rfl) (Or.inr (Or.inl rfl))
+    · obtain ⟨R, rW, mR⟩ := widen_part ob obT mono sub fT fN ops inB subcB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 1) (by omega) ob.none Bool.true (Or.inl rfl) (Or.inr (Or.inl rfl))
         (Ks.filter (· ≠ "atom")) hA' hD' wn hl'
-      obtain ⟨Z, rZ, MZ⟩ := mapsD_union ef.optBase (F := fun _ => E) (M := 1) (fun h => h) (fun h => h) (fun S _ _ => ef.opt S)
-        (j := 0) (by omega) (m := n + 5) (by omega) mX mR
+      obtain ⟨Z, rZ, MZ⟩ := mapsD_union obT mono sub ops (j := boxGLvl lines + wlev lines) (by unfold updLvlBW updMapsLvlBW at hM; omega) (m := n + 5) (by omega)
+            (MapsD.mono (fun h => lvl_le mono (by omega) h) mX) (MapsD.mono (fun h => lvl_le mono (by omega) h) mR)
       have wsCmp : ¬(Term.list ((Ks.filter (· ≠ "atom")).map Term.atom) = .nil) := by
         cases h : Ks.filter (· ≠ "atom") with
         | nil => exact absurd h wn
@@ -1801,9 +1932,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
         semAll (Ks.filter (· = "atom")) (Ks.filter (· ≠ "atom")) _ _ (fun w => Iff.rfl)
           (fun w => ⟨fun h => ⟨wn, h⟩, fun h => h.2⟩) rfl rfl w
       rcases mapsD_cases MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ef mz hn (Or.inr (Or.inl rfl)) lines hl
-          ks [] (by simp) f₁ hT₁ (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
+          ks [] (by simp) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
           (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "keep") fun w => by
             rw [sB', ← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
         simp only [Term.list] at rN1
@@ -1812,9 +1943,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
           cases f₁ <;> simp [boolAtom] at rN1 rN2 ⊢ <;> simp [rN1, rN2, rr]
         · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memK0, Or.inr ⟨r, rfl, fr, sr⟩⟩
           cases f₁ <;> simp [boolAtom] at rN1 rN2 ⊢ <;> simp [rN1, rN2, rr]
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ef mz hn (Or.inr (Or.inl rfl)) lines hl
-          ks [c] (by simpa using fc) f₁ hT₁ (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inl rfl)) lines hl
+          ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
           (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "keep") fun w => by
             rw [sB', ← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
         rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -1830,8 +1961,8 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
     have hks' : ∀ s ∈ ks, s ∉ setStrs N := fun s m h => setStrs_mem.mp h (hks s m)
     have lnKS' : ∀ L ∈ lines, ∀ s, LineNames L s → s ∈ setStrs N ∨ s ∈ ks := fun L mL s h =>
       (lnKS L mL s h).imp setStrs_mem.mpr id
-    have hl' : ∀ L ∈ lines, MLine E L := fun L mL => (hl L mL).1
-    obtain ⟨-, NK, -, -, -, -, -, lnNK, -⟩ := box_named (E := E) (n + 1) lines hl' AK
+    have hl' : ∀ L ∈ lines, MLine B L := fun L mL => (hl L mL).1
+    obtain ⟨-, NK, -, -, -, -, -, lnNK, -⟩ := box_named (E := B) (n + 1) lines hl' AK
     have hA1 : ∀ d ∈ val₁, ∃ s ∈ domainKinds, d = .atom s := fun d md => by
       obtain ⟨s, ms, rfl, -⟩ := (vD₁ d).mp md; exact ⟨s, hDs s ms, rfl⟩
     obtain ⟨Ks, rKs, mKs, ndKs, subKs, lenKs⟩ := kinds_usort val₁ hA1
@@ -1840,11 +1971,11 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
       constructor
       · rintro ⟨s, ms, e, h⟩
         cases e
-        exact ⟨ms, (kind_held ef.optBase hl hne lnNK (hDs d ms)).mpr h⟩
+        exact ⟨ms, (kind_held ob hl hne lnNK (hDs d ms)).mpr h⟩
       · rintro ⟨ms, h⟩
-        exact ⟨d, ms, rfl, (kind_held ef.optBase hl hne lnNK (hDs d ms)).mp h⟩
+        exact ⟨d, ms, rfl, (kind_held ob hl hne lnNK (hDs d ms)).mp h⟩
     have noAtom : "atom" ∉ Ks → ∀ L ∈ lines, ∀ x, ¬LineTag den L "atom" x := fun na L mL x hx =>
-      na ((memKs _).mpr ⟨hat, (kind_held ef.optBase hl hne lnNK (hDs _ hat)).mpr ⟨L, mL, x, hx⟩⟩)
+      na ((memKs _).mpr ⟨hat, (kind_held ob hl hne lnNK (hDs _ hat)).mpr ⟨L, mL, x, hx⟩⟩)
     by_cases v0 : val₁ = []
     · subst v0
       have Ks0 : Ks = [] := by
@@ -1854,8 +1985,7 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
       subst Ks0
       have part := partition_atom (n + 5) []
       simp only [List.map_nil, List.filter_nil] at part
-      obtain ⟨X, rX, mX⟩ := box_part ef.optBase mz ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun _ => ef.term) (fun _ => ef.none) (fun S _ _ => ef.opt S) (fun h => h) lines
-        (M := boxGLvl lines) (Nat.le_refl _) (n := n + 2) (by omega) bdd hl hne fbd sbd ef.none (Or.inr ⟨[], rfl⟩) Bool.true
+      obtain ⟨X, rX, mX⟩ := box_part ob mz obT mono sub fT fN ops inB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
         (Or.inr (Or.inr rfl)) (setStrs N) ks AK hks' (fun s => hAK s) lnKS' [] (by simp)
         (Or.inr ⟨rfl, noAtom (by simp)⟩)
         ⟨fun h => by simp at h, fun h => by simpa using h "atom" (by simp [domainKinds])⟩
@@ -1870,9 +2000,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
         have nf : ¬FullK ([] : List String) := fun h => by simpa using h "atom" (by simp [domainKinds])
         simp [UpdSemD, nf]
       rcases mapsD_cases mX with ⟨rfl, emp⟩ | ⟨c, neX, lc, fc, sc⟩
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ef mz hn (Or.inr (Or.inr rfl)) lines hl
-          ks [] (by simp) f₁ hT₁ (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+          ks [] (by simp) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
           (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) [] "reject") fun w => by
             rw [sB', ← semB]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
         simp only [Term.list] at rN1
@@ -1882,9 +2012,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
         · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, [], fun d => by simpa using memKs d,
             Or.inr ⟨r, rfl, fr, sr⟩⟩
           cases f₁ <;> simp [boolAtom] at rN1 rN2 ⊢ <;> simp [rN1, rN2, rr]
-      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ef mz hn (Or.inr (Or.inr rfl)) lines hl
-          ks [c] (by simpa using fc) f₁ hT₁ (Term.list errs)
-        obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+      · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+          ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) f₁ hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
+        obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
           (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) [] "reject") fun w => by
             rw [sB', ← semB]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
         have mapE : Term.map X ≠ Term.map [] := fun e => neX (by injection e)
@@ -1924,9 +2054,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
           ∃ X, Elixir.Module.Types.Descr.«map_update_box/6» (D (n + 6)) bdd (Term.list lines)
             (Term.list (ks.map Term.atom)) (Term.list (Bx.map Term.atom)) (cOp (.map []) Bool.true "reject")
             (Term.list (AK.map Term.atom)) = .ok (.map X) ∧
-          MapsD E E den X (BoxSem den (fun u => ∃ L ∈ lines, InMLine den L u) (setStrs N) (.map []) Bool.true
+          MapsD (F (boxGLvl lines)) Ty den X (BoxSem den (fun u => ∃ L ∈ lines, InMLine den L u) (setStrs N) (.map []) Bool.true
             "reject" Bx) := by
-        intro Bx sub hf hnf
+        intro Bx subX hf hnf
         have hAt : "atom" ∈ Bx ∨ ("reject" = "reject" ∧ ∀ L ∈ lines, ∀ x, ¬LineTag den L "atom" x) := by
           by_cases ak : "atom" ∈ Ks
           · left
@@ -1957,10 +2087,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
             · intro h
               have := h "binary" (by simp [domainKinds])
               simp at this
-        obtain ⟨X, rX, mX⟩ := box_part ef.optBase mz ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun _ => ef.term) (fun _ => ef.none) (fun S _ _ => ef.opt S) (fun h => h) lines
-          (M := boxGLvl lines) (Nat.le_refl _) (n := n + 2) (by omega) bdd hl hne fbd sbd ef.none (Or.inr ⟨[], rfl⟩) Bool.true
+        obtain ⟨X, rX, mX⟩ := box_part ob mz obT mono sub fT fN ops inB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 2) (by omega) bdd hl hne fbd sbd ob.none (Or.inr ⟨[], rfl⟩) Bool.true
           (Or.inr (Or.inr rfl)) (setStrs N) ks AK hks' (fun s => hAK s) lnKS' Bx
-          (fun d md => subKs d (sub d md)) hAt hlen
+          (fun d md => subKs d (subX d md)) hAt hlen
         refine ⟨X, ?_, mX⟩
         exact rX
       simp [vne', boolAtom, Lynx.Except.orElse, rKs, Erlang.erlang.«element/2», lenK,
@@ -1974,9 +2103,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
           simpa using this
         simp [hL', rZ, Term.list]
         rcases mapsD_cases MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ef mz hn (Or.inr (Or.inr rfl)) lines hl
-            ks [] (by simp) Bool.true hT₁ (Term.list errs)
-          obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+            ks [] (by simp) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
             (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject") fun w => by
               rw [sB', ← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
           simp only [Term.list] at rN1
@@ -1985,9 +2114,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
             simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
           · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inr ⟨r, rfl, fr, sr⟩⟩
             simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
-        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ef mz hn (Or.inr (Or.inr rfl)) lines hl
-            ks [c] (by simpa using fc) Bool.true hT₁ (Term.list errs)
-          obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+        · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+            ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
+          obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
             (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject") fun w => by
               rw [sB', ← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
           rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -2016,9 +2145,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
               (fun w => ⟨False.elim, fun h => absurd wn h.1⟩) (Or.inr ⟨full, rfl, rfl⟩) w
             simpa using this
           rcases mapsD_cases MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ef mz hn (Or.inr (Or.inr rfl)) lines hl
-              ks [] (by simp) Bool.true hT₁ (Term.list errs)
-            obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+              ks [] (by simp) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
+            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
               (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject") fun w => by
                 rw [sB', ← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
             simp only [Term.list] at rN1
@@ -2027,9 +2156,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
               simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
             · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inr ⟨r, rfl, fr, sr⟩⟩
               simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
-          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ef mz hn (Or.inr (Or.inr rfl)) lines hl
-              ks [c] (by simpa using fc) Bool.true hT₁ (Term.list errs)
-            obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+              ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
+            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
               (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject") fun w => by
                 rw [sB', ← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
             rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -2041,11 +2170,10 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
               simp [Term.list] at rN1; simp [rN1, rN2, rr]
 
 
-        · obtain ⟨R, rW, mR⟩ := widen_part ef.optBase ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun _ => ef.term) (fun _ => ef.none) (fun S _ _ => ef.opt S) (fun h => h) ef.subc lines (M := wlev lines) (Nat.le_refl _)
-            (n := n + 1) (by omega) ef.none Bool.true (Or.inl rfl) (Or.inr (Or.inr rfl))
+        · obtain ⟨R, rW, mR⟩ := widen_part ob obT mono sub fT fN ops inB subcB lines (by unfold updLvlBW updMapsLvlBW at hM; omega) (n := n + 1) (by omega) ob.none Bool.true (Or.inl rfl) (Or.inr (Or.inr rfl))
             (Ks.filter (· ≠ "atom")) hA' hD' wn hl'
-          obtain ⟨Z, rZ, MZ⟩ := mapsD_union ef.optBase (F := fun _ => E) (M := 1) (fun h => h) (fun h => h) (fun S _ _ => ef.opt S)
-            (j := 0) (by omega) (m := n + 5) (by omega) mX mR
+          obtain ⟨Z, rZ, MZ⟩ := mapsD_union obT mono sub ops (j := boxGLvl lines + wlev lines) (by unfold updLvlBW updMapsLvlBW at hM; omega) (m := n + 5) (by omega)
+            (MapsD.mono (fun h => lvl_le mono (by omega) h) mX) (MapsD.mono (fun h => lvl_le mono (by omega) h) mR)
           have wsCmp : ¬(Term.list ((Ks.filter (· ≠ "atom")).map Term.atom) = .nil) := by
             cases h : Ks.filter (· ≠ "atom") with
             | nil => exact absurd h wn
@@ -2059,9 +2187,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
             semAll (Ks.filter (· = "atom")) (Ks.filter (· ≠ "atom")) _ _ (fun w => Iff.rfl)
               (fun w => ⟨fun h => ⟨wn, h⟩, fun h => h.2⟩) (Or.inr ⟨full, rfl, rfl⟩) w
           rcases mapsD_cases MZ with ⟨rfl, emp⟩ | ⟨c, neZ, lc, fc, sc⟩
-          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ef mz hn (Or.inr (Or.inr rfl)) lines hl
-              ks [] (by simp) Bool.true hT₁ (Term.list errs)
-            obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+              ks [] (by simp) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
+            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
               (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject") fun w => by
                 rw [sB', ← semZ]; simp only [List.not_mem_nil, false_and, exists_false, false_iff]; exact emp w
             simp only [Term.list] at rN1
@@ -2070,9 +2198,9 @@ theorem upd_dnf_neg_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n 
               simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
             · refine ⟨T', .map [(.atom "map", r)], ⟨Er', boolAtom f', ?_⟩, Ks, memKs, Or.inr ⟨r, rfl, fr, sr⟩⟩
               simp [boolAtom] at rN1 rN2 ⊢; simp [rN1, rN2, rr]
-          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ef mz hn (Or.inr (Or.inr rfl)) lines hl
-              ks [c] (by simpa using fc) Bool.true hT₁ (Term.list errs)
-            obtain ⟨r, rr, hr⟩ := union_Y ef (m := n + 6) (by omega) B' fB' (S := UpdSemD den
+          · obtain ⟨T₂, Er₂, T', Er', f₂, f', B', rN1, rN2, fB', sB'⟩ := named_tail_neg_del (st := st) ob mz obT mono sub ops inB cv hn (Or.inr (Or.inr rfl)) lines hl
+              ks [c] (by simpa using mfield_lvl mono (by unfold updMapsLvlBW; omega) fc) Bool.true hT₁ (by unfold updLvlBW at hM; unfold updMapsLvlBW at hM ⊢; simp <;> omega) (Term.list errs)
+            obtain ⟨r, rr, hr⟩ := union_Y2BW obT mono sub ops (m := n + 6) (by omega) B' fB' (S := UpdSemD den
               (fun u => ∃ L ∈ lines, InMLine den L u) [] (.map N) Ks "reject") fun w => by
                 rw [sB', ← semZ]; simp only [List.mem_singleton, exists_eq_left]; exact sc w
             rcases hr with ⟨rfl, emp'⟩ | ⟨bot, fr, sr⟩
@@ -2109,13 +2237,20 @@ theorem upd_dnf_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Na
   rcases ok.hneg with rfl | ⟨N, rfl⟩
   · have hna : "atom" ∉ Ds := fun m => by
       obtain ⟨N, e⟩ := ok.hatom.mp (List.mem_map_of_mem m); cases e
-    exact upd_dnf_nil_del (st := st) ef mz hn hmd bdd lines hl hne rk Ds hDs hna
+    obtain ⟨T, Y, er, f, r, Dm, mDm, hY⟩ := upd_dnf_nil_del ef.optBase mz ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun _ => ef.term) (fun _ => ef.none)
+      (fun S _ _ => ef.opt S) (fun h => h) (fun _ _ => rfl) ef.subc
+      (M := updLvlBW lines rk.length Ds.length 0) hn hmd st bdd lines hl hne rk Ds hDs hna (Nat.le_refl _)
+    exact ⟨T, Y, er, f, r, Dm, mDm, hY.toMapsY id⟩
   · obtain rfl := nr N rfl
     obtain ⟨hNa, ks, hR, hks, lnKS⟩ := hneg N rfl
     have hat : "atom" ∈ Ds := by
       have := ok.hatom.mpr ⟨N, rfl⟩
       obtain ⟨s, ms, e⟩ := List.mem_map.mp this; cases e; exact ms
-    exact upd_dnf_neg_del (st := st) ef mz hn hmd bdd fbd lines hl hne sbd N hNa ks hR hks lnKS Ds hDs hat
+    obtain ⟨T, Y, er, f, r, Dm, mDm, hY⟩ := upd_dnf_neg_del ef.optBase mz ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun _ => ef.term) (fun _ => ef.none)
+      (fun S _ _ => ef.opt S) (fun h => h) (fun _ _ => rfl) ef.subc
+      (M := updLvlBW lines 0 Ds.length ks.length) hn hmd st bdd fbd lines hl hne sbd N hNa ks hR hks lnKS Ds hDs hat
+      (Nat.le_refl _)
+    exact ⟨T, Y, er, f, r, Dm, mDm, hY.toMapsY id⟩
 
 /-- `map_update_static/5` deleting a key at a split of keys, asking for the old values. -/
 theorem del_update_static (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode md) (st : Bool)
@@ -2594,11 +2729,6 @@ end
 
 end Elixir.STTDescrProofsTest.Nest
 
-namespace Elixir.STTDescrProofsTest.Nest
-open Lynx Lynx.Term BddProofs
-
-
-end Elixir.STTDescrProofsTest.Nest
 
 namespace Elixir.STTDescrProofsTest.Nest
 open Lynx Lynx.Term BddProofs
@@ -2628,22 +2758,26 @@ def bdErr : Term → Term
 
 section
 variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Nat} {F : Nat → Term → Prop}
-  (obT : OptBase Ty V den K) (mono : ∀ {i a}, F i a → F (i + 1) a) (sub : ∀ {i a}, F i a → Ty a)
-  (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
-  (ops : ∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) V den K S) (inB : ∀ {a}, B a → F 0 a)
-include obT mono sub fT fN ops inB
+  (ob : OptBase B V den K) (mz : MapEx B V den (K + 4)) (obT : OptBase Ty V den K)
+  (mono : ∀ {i a}, F i a → F (i + 1) a) (inB : ∀ {a}, B a → F 0 a) (subB : ∀ {a}, B a → Ty a)
+  (sub : ∀ {i a}, F i a → Ty a) (ops : ∀ S i, i < M → OptUAt (F i) (F i) (F (i + 1)) V den K S)
+  (cv : ∀ {x}, MField B x → ∀ w, denMF B den x w = denMF Ty den x w)
+  (resp : ∀ {i j e e' v}, F i e → F j e' → compare (fuel e e') e e' = .eq → den e' v → den e v)
+include ob mz obT mono inB subB sub ops cv resp
 
+
+omit mz subB cv resp in
 /-- `map_update_get_domains/5` finds a domain some line holds, or the atom domain when the callback finds a named atom
-key, and reports the domains no line holds missing. -/
+key, and reports the domains no line holds missing; the values climb one level per domain above the lines. -/
 theorem upd_found {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
     (hl : ∀ L ∈ lines, MLine B L) (cb : Term) (c : Bool) (hc : (D (n + 3)).pure cb #[] = .ok (boolAtom c))
-    (Ds : List String) {acc : Term} {j : Nat} (ha : F j acc) (hj : lines.length ≤ j) (hM : j + Ds.length ≤ M) :
+    (Ds : List String) {acc : Term} {j : Nat} (ha : F j acc) (hlj : lines.length ≤ j) (hj : j + Ds.length ≤ M) :
     ∃ (f : Bool) (val mis : List Term) (T : Term),
       Elixir.Module.Types.Descr.«map_update_get_domains/5» (D (n + 4)) (Term.list lines) (Term.list (Ds.map Term.atom))
-        acc (.atom "true") cb = .ok (.tuple #[boolAtom f, Term.list val, Term.list mis, T]) ∧
+        acc (.atom "true") cb = .ok (.tuple #[boolAtom f, Term.list val, Term.list mis, T]) ∧ F (j + Ds.length) T ∧
       (f = Bool.true ↔ (∃ s ∈ Ds, ∃ L ∈ lines, ∃ x, LineTag den L s x) ∨ ("atom" ∈ Ds ∧ c = Bool.true)) ∧
       ∀ d, d ∈ mis ↔ ∃ s ∈ Ds, d = .atom s ∧ ¬∃ L ∈ lines, ∃ x, LineTag den L s x := by
-  obtain ⟨r, ⟨f, val, mis, T, rfl, lT, fD, mD⟩, run⟩ := foldl_rel_atB (m := n + 4) "Elixir.Module.Types.Descr"
+  obtain ⟨r, ⟨f, val, mis, T, rfl, hT, fD, mD⟩, run⟩ := foldl_rel_atB (m := n + 4) "Elixir.Module.Types.Descr"
     "-map_update_get_domains/5-fun-0-" #[Term.list lines, .atom "true", cb]
     (fun pre a => ∃ (f : Bool) (val mis : List Term) (T : Term), a = .tuple #[boolAtom f, Term.list val, Term.list mis, T] ∧
       F (j + pre.length) T ∧ (f = Bool.true ↔ (∃ s, .atom s ∈ pre ∧ ∃ L ∈ lines, ∃ x, LineTag den L s x) ∨
@@ -2655,12 +2789,12 @@ theorem upd_found {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
       have len : pre.length + 1 + rst.length = Ds.length := by
         have := congrArg List.length ex; simp at this; omega
       obtain ⟨s, -, rfl⟩ := List.mem_map.mp mx
-      obtain ⟨g, rg, hg, sg⟩ := get_domain1 obT mono fT fN ops inB (n := n + 3) (by omega) lines hl (by omega) s
-      obtain ⟨b, rb, sb⟩ := (lbF obT sub fT fN lines.length).empty1 (m := n + 3) (by omega) hg
-      obtain ⟨u, hu, ru, su⟩ := (ops [] (j + pre.length) (by omega)).opt_union hT (lvl_le mono (by omega) hg)
-        (m := n + 3) (by omega)
-      have lu : F (j + (pre ++ [Term.atom s]).length) u := by simpa [Nat.add_assoc] using hu
-      have lT : F (j + (pre ++ [Term.atom s]).length) T := by simpa [Nat.add_assoc] using mono hT
+      obtain ⟨g, rg, hg, sg⟩ := get_domain1U ob mono inB ops (n := n + 3) (by omega) lines hl (by omega) s
+      obtain ⟨b, rb, sb⟩ := obT.empty1 (m := n + 3) (by omega) (sub hg)
+      obtain ⟨u, hu, ru, su⟩ := (ops [] (j + pre.length) (by omega)).opt_unionU hT (lvl_le mono (by omega) hg)
+      have ru := ru (n + 3) (by omega)
+      have hu' : F (j + (pre ++ [Term.atom s]).length) u := by simpa [Nat.add_assoc] using hu
+      have hT' : F (j + (pre ++ [Term.atom s]).length) T := by simpa [Nat.add_assoc] using mono hT
       rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_get_domains/5-fun-0-/2».pure]
       simp only [Elixir.Module.Types.Descr.«-map_update_get_domains/5-fun-0-/5», rg, rb, Lynx.Except.ok_bind,
         Elixir.Module.Types.Descr.«opt_union/2», ru, Erlang.erlang.«==/2», equal_eq_decide]
@@ -2676,7 +2810,6 @@ theorem upd_found {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
           cases b
           · rfl
           · exact absurd ((sg x).mpr ⟨L, mL, hx⟩) (sb.mp rfl x)
-      -- The facts on the extended prefix.
       have memA : ∀ s', .atom s' ∈ pre ++ [Term.atom s] ↔ .atom s' ∈ pre ∨ s' = s := fun s' => by simp
       have fTrue : (∃ L ∈ lines, ∃ x, LineTag den L s x) → ((∃ s', .atom s' ∈ pre ++ [Term.atom s] ∧
           ∃ L ∈ lines, ∃ x, LineTag den L s' x) ∨ (.atom "atom" ∈ pre ++ [Term.atom s] ∧ c = Bool.true)) :=
@@ -2724,57 +2857,56 @@ theorem upd_found {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
       by_cases sa : s = "atom"
       · subst sa
         cases b
-        · refine ⟨_, ⟨Bool.true, .atom "atom" :: val, mis, u, rfl, lu, ⟨fun _ => fTrue (heldI.mp rfl), fun _ => rfl⟩,
+        · refine ⟨_, ⟨Bool.true, .atom "atom" :: val, mis, u, rfl, hu', ⟨fun _ => fTrue (heldI.mp rfl), fun _ => rfl⟩,
             misKeep (heldI.mp rfl)⟩, ?_⟩
           simp [boolAtom, Lynx.Term.isMember, Term.list]
         · have nh : ¬∃ L ∈ lines, ∃ x, LineTag den L "atom" x := fun h => by have := heldI.mpr h; cases this
           cases c
-          · refine ⟨_, ⟨f, val, .atom "atom" :: mis, T, rfl, lT, fSame nh (Or.inr rfl), misAdd nh⟩, ?_⟩
+          · refine ⟨_, ⟨f, val, .atom "atom" :: mis, T, rfl, hT', fSame nh (Or.inr rfl), misAdd nh⟩, ?_⟩
             simp [boolAtom, Term.list, hc, Erlang.erlang.«/=/2»]
-          · refine ⟨_, ⟨Bool.true, val, .atom "atom" :: mis, T, rfl, lT,
+          · refine ⟨_, ⟨Bool.true, val, .atom "atom" :: mis, T, rfl, hT',
               ⟨fun _ => Or.inr ⟨by simp, rfl⟩, fun _ => rfl⟩, misAdd nh⟩, ?_⟩
             simp [boolAtom, Term.list, hc, Erlang.erlang.«/=/2»]
       · have ne : Term.compare (Term.fuel (.atom s) (.atom "atom")) (.atom s) (.atom "atom") ≠ .eq := by
           rw [atoms_cmp]; exact fun e => sa (Std.compare_eq_iff_eq.mp e)
         cases b
-        · refine ⟨_, ⟨Bool.true, .atom s :: val, mis, u, rfl, lu, ⟨fun _ => fTrue (heldI.mp rfl), fun _ => rfl⟩,
+        · refine ⟨_, ⟨Bool.true, .atom s :: val, mis, u, rfl, hu', ⟨fun _ => fTrue (heldI.mp rfl), fun _ => rfl⟩,
             misKeep (heldI.mp rfl)⟩, ?_⟩
           simp [boolAtom, Lynx.Term.isMember, Term.list, ne]
         · have nh : ¬∃ L ∈ lines, ∃ x, LineTag den L s x := fun h => by have := heldI.mpr h; cases this
-          refine ⟨_, ⟨f, val, .atom s :: mis, T, rfl, lT, fSame nh (Or.inl sa), misAdd nh⟩, ?_⟩
+          refine ⟨_, ⟨f, val, .atom s :: mis, T, rfl, hT', fSame nh (Or.inl sa), misAdd nh⟩, ?_⟩
           simp [boolAtom, Term.list, ne])
     (.tuple #[.atom "false", .nil, .nil, acc]) ⟨Bool.false, [], [], acc, rfl, by simpa using ha, by simp, by simp⟩
-  refine ⟨f, val, mis, T, ?_, ?_, fun d => ?_⟩
+  refine ⟨f, val, mis, T, ?_, by simpa using hT, ?_, fun d => ?_⟩
   · simpa [Elixir.Module.Types.Descr.«map_update_get_domains/5», boolAtom, Term.list] using run
   · rw [fD]; simp
   · rw [mD]; simp
 
-omit inB in
+omit ob inB mz subB cv resp in
 /-- `map_update_named_keys/8` for a constant, asking for the old values on a static type: the errors it adds are
 `badkey` errors, and it finds a key when forcing, or when some map holds a value there and no map lacks it. -/
 theorem named_flag {n : Nat} (hn : K + 4 ≤ n) (lines : List Term) (fld : Term) {md : String}
-    (hmd : Mode md) (req st : Bool) (bd : Term)
+    (hmd : Mode md) (req st : Bool) (bd : Term) {cl : Nat}
     (hk : ∀ a, ∃ (ba : List Term) (Fo : Term), Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 3))
       (Term.list lines) (.atom a) (.tuple #[.tuple #[.atom "constant", fld], .atom md]) bd (.atom "true") =
-        .ok (.tuple #[Term.list ba, Fo]) ∧ FieldValue (F (fcost lines)) Fo ∧ ∀ o, FieldSem den Fo o ↔ ∃ L ∈ lines, LongM den L a o) :
-    ∀ (ks : List String) (T B : Term) (Er : List Term) (f : Bool) (j : Nat), F j T → fcost lines ≤ j →
-      j + ks.length ≤ M →
+        .ok (.tuple #[Term.list ba, Fo]) ∧ FieldValue (F cl) Fo ∧ ∀ o, FieldSem den Fo o ↔ ∃ L ∈ lines, LongM den L a o) :
+    ∀ (ks : List String) (T Bs : Term) (Er : List Term) (f : Bool) (j : Nat), F j T → cl ≤ j → j + ks.length ≤ M →
       ∃ (T' B' : Term) (extra : List Term) (f' : Bool),
-        Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (n + 4)) (.tuple #[T, B, Term.list Er, boolAtom f])
+        Elixir.Module.Types.Descr.«map_update_named_keys/8» (D (n + 4)) (.tuple #[T, Bs, Term.list Er, boolAtom f])
           (Term.list lines) (Term.list (ks.map Term.atom)) (.tuple #[.tuple #[.atom "constant", fld], .atom md])
           (boolAtom req) (boolAtom st) (.atom "true") bd =
           .ok (.tuple #[T', B', Term.list (extra ++ Er), boolAtom f']) ∧ F (j + ks.length) T' ∧
         (∀ e ∈ extra, ∃ a, e = .tuple #[.atom "badkey", .atom a]) ∧
         (f' = Bool.true ↔ f = Bool.true ∨ (md = "force" ∧ ks ≠ []) ∨
           ∃ a ∈ ks, (∃ L ∈ lines, ∃ x, LongM den L a (some x)) ∧ (st = Bool.true → ¬∃ L ∈ lines, LongM den L a none)) := by
-  have loop : ∀ (ks : List String) (T B : Term) (Er : List Term) (f : Bool) (j : Nat), F j T → fcost lines ≤ j →
+  have loop : ∀ (ks : List String) (T Bs : Term) (Er : List Term) (f : Bool) (j : Nat), F j T → cl ≤ j →
       j + ks.length ≤ M →
       ∃ (T' B' : Term) (extra : List Term) (f' : Bool),
         Erlang.lists.«foldl_1/3» (D (n + 4))
           (.function false "Elixir.Module.Types.Descr" "-map_update_named_keys/8-fun-0-" 2
             #[Term.list lines, .tuple #[.tuple #[.atom "constant", fld], .atom md], boolAtom req, boolAtom st, bd,
               .atom "true", boolAtom (decide (md = "force"))])
-          (.tuple #[T, B, Term.list Er, boolAtom f]) (Term.list (ks.map Term.atom)) =
+          (.tuple #[T, Bs, Term.list Er, boolAtom f]) (Term.list (ks.map Term.atom)) =
           .ok (.tuple #[T', B', Term.list (extra ++ Er), boolAtom f']) ∧ F (j + ks.length) T' ∧
         (∀ e ∈ extra, ∃ a, e = .tuple #[.atom "badkey", .atom a]) ∧
         (f' = Bool.true ↔ f = Bool.true ∨ (md = "force" ∧ ks ≠ []) ∨
@@ -2782,15 +2914,16 @@ theorem named_flag {n : Nat} (hn : K + 4 ≤ n) (lines : List Term) (fld : Term)
     intro ks
     induction ks with
     | nil =>
-      intro T B Er f j hT _ _
-      exact ⟨T, B, [], f, by simp [Erlang.lists.«foldl_1/3», Term.list], by simpa using hT, by simp, by simp⟩
+      intro T Bs Er f j hT _ _
+      exact ⟨T, Bs, [], f, by simp [Erlang.lists.«foldl_1/3», Term.list], by simpa using hT, by simp, by simp⟩
     | cons a rest ih =>
-      intro T B Er f j hT hjl hjM
-      have hlen : j + (a :: rest).length = j + 1 + rest.length := by simp; omega
+      intro T Bs Er f j hT hcj hj
+      simp only [List.length_cons] at hj
       obtain ⟨ba, Fo, rb, hF, sF⟩ := hk a
       obtain ⟨t, o, rfl, ht⟩ := hF
-      obtain ⟨e, re, se⟩ := (lbF obT sub fT fN (fcost lines)).empty1 (m := n + 3) (by omega) ht
-      obtain ⟨u, hu, ru, su⟩ := (ops [] j (by simp at hjM; omega)).opt_union (lvl_le mono hjl ht) hT (m := n + 3) (by omega)
+      obtain ⟨e, re, se⟩ := obT.empty1 (m := n + 3) (by omega) (sub ht)
+      obtain ⟨u, hu, ru, su⟩ := (ops [] j (by omega)).opt_unionU (lvl_le mono hcj ht) hT
+      have ru := ru (n + 3) (by omega)
       have someE : (∃ L ∈ lines, ∃ x, LongM den L a (some x)) ↔ e = Bool.false := by
         constructor
         · rintro ⟨L, mL, x, hx⟩
@@ -2814,8 +2947,8 @@ theorem named_flag {n : Nat} (hn : K + 4 ≤ n) (lines : List Term) (fld : Term)
       have hT₁ : F (j + 1) T₁ := by simp only [T₁]; split; exact mono hT; exact hu
       have step : (D (n + 4)).pure (.function false "Elixir.Module.Types.Descr" "-map_update_named_keys/8-fun-0-" 2
             #[Term.list lines, .tuple #[.tuple #[.atom "constant", fld], .atom md], boolAtom req, boolAtom st, bd,
-              .atom "true", boolAtom (decide (md = "force"))]) #[.atom a, .tuple #[T, B, Term.list Er, boolAtom f]] =
-          .ok (.tuple #[T₁, ba.foldr Term.cons B, Term.list (e₁ ++ Er), boolAtom f₁]) := by
+              .atom "true", boolAtom (decide (md = "force"))]) #[.atom a, .tuple #[T, Bs, Term.list Er, boolAtom f]] =
+          .ok (.tuple #[T₁, ba.foldr Term.cons Bs, Term.list (e₁ ++ Er), boolAtom f₁]) := by
         have rb' : Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 3)) (Term.list lines) (.atom a)
             (.tuple #[.tuple #[.atom "constant", fld], .atom md]) bd (.atom "true") =
             .ok (.tuple #[Term.list ba, .tuple #[t, boolAtom o]]) := rb
@@ -2825,9 +2958,9 @@ theorem named_flag {n : Nat} (hn : K + 4 ≤ n) (lines : List Term) (fld : Term)
         rcases hmd with rfl | rfl | rfl <;> cases e <;> cases o <;> cases req <;> cases f <;> cases st <;>
           simp [T₁, e₁, f₁, re, Lynx.Term.isMember, Elixir.Module.Types.Descr.«opt_union/2», ru, boolAtom,
             Lynx.Except.andAlso, Lynx.Except.orElse, Erlang.erlang.«not/1», append_any, Term.list]
-      obtain ⟨T', B', extra, f', r₁, hT', hx, hf⟩ := ih T₁ (ba.foldr Term.cons B) (e₁ ++ Er) f₁ (j + 1) hT₁ (by omega)
-        (by simp at hjM; omega)
-      refine ⟨T', B', extra ++ e₁, f', ?_, by rw [hlen]; exact hT', fun x mx => ?_, ?_⟩
+      obtain ⟨T', B', extra, f', r₁, hT', hx, hf⟩ := ih T₁ (ba.foldr Term.cons Bs) (e₁ ++ Er) f₁ (j + 1) hT₁ (by omega)
+        (by omega)
+      refine ⟨T', B', extra ++ e₁, f', ?_, by simpa [Nat.add_assoc, Nat.add_comm 1] using hT', fun x mx => ?_, ?_⟩
       · rw [Erlang.lists.«foldl_1/3».eq_def]
         simp only [Term.list, List.map] at r₁ ⊢
         simp at step
@@ -2857,8 +2990,8 @@ theorem named_flag {n : Nat} (hn : K + 4 ≤ n) (lines : List Term) (fld : Term)
           · rcases List.mem_cons.mp ma with rfl | ma
             · exact Or.inl (Or.inr (Or.inr h))
             · exact Or.inr (Or.inr ⟨a', ma, h⟩)
-  intro ks T B Er f j hT hjl hjM
-  obtain ⟨T', B', extra, f', r₁, hT', hx, hf⟩ := loop ks T B Er f j hT hjl hjM
+  intro ks T Bs Er f j hT hcj hj
+  obtain ⟨T', B', extra, f', r₁, hT', hx, hf⟩ := loop ks T Bs Er f j hT hcj hj
   refine ⟨T', B', extra, f', ?_, hT', hx, hf⟩
   rcases hmd with rfl | rfl | rfl
   all_goals
@@ -2869,18 +3002,7 @@ theorem named_flag {n : Nat} (hn : K + 4 ≤ n) (lines : List Term) (fld : Term)
       simpa [boolAtom] using r₁
     · simp only [Term.list, List.map] at r₁ ⊢; rw [Erlang.lists.«foldl_1/3».eq_def] at r₁; simpa [boolAtom] using r₁
 
-end
-
-section
-variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Nat} {F : Nat → Term → Prop}
-  (ob : OptBase B V den K) (mz : MapEx B V den (K + 4))
-  (obT : OptBase Ty V den K) (mono : ∀ {i a}, F i a → F (i + 1) a) (sub : ∀ {i a}, F i a → Ty a)
-  (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
-  (ops : ∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) V den K S) (inB : ∀ {a}, B a → F 0 a)
-  (cv : ∀ {x}, MField B x → ∀ w, denMF B den x w = denMF Ty den x w)
-include ob mz obT mono sub fT fN ops inB cv
-
-omit cv in
+omit subB cv in
 /-- `map_update_any_named_key?/2` finds a named key some map holds a value at. -/
 theorem any_named_sem {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
     (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) (hc : fcost lines ≤ M) (ks : List String) :
@@ -2895,10 +3017,9 @@ theorem any_named_sem {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
   · simp only [Elixir.Module.Types.Descr.«map_update_any_named_key?/2»]
     refine any_list _ _ _ _ res _ fun x mx => ?_
     obtain ⟨a, -, rfl⟩ := List.mem_map.mp mx
-    obtain ⟨F, rF, hF, sF⟩ := mdnf_fetch ob mz mono inB (fun i hi => (ops [] i hi).toU)
-      (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) hn a lines hl hc
+    obtain ⟨Fo, rF, hF, sF⟩ := mdnf_fetch ob mz mono inB (fun i hi => ops [] i hi) resp hn a lines hl hc
     obtain ⟨ty, o, rfl, hty⟩ := hF
-    obtain ⟨b, rb, sb⟩ := (lbF obT sub fT fN (fcost lines)).empty1 (m := n + 3) (by omega) hty
+    obtain ⟨b, rb, sb⟩ := obT.empty1 (m := n + 3) (by omega) (sub hty)
     have e : res (.atom a) = !b := by
       simp only [res]
       cases b
@@ -2919,18 +3040,19 @@ theorem any_named_sem {n : Nat} (hn : K + 4 ≤ n) (lines : List Term)
       Erlang.erlang.«not/1», boolAtom]
   · simp [res]
 
-omit cv in
+omit subB cv in
 /-- `map_update_static_dnf/6` for a constant, asking for the old values: the errors are `badkey` errors and the
 missing domains, which are those no line holds, and except when forcing, it finds a domain some line holds, a named
 atom key some map holds a value at when updating atoms outside a set, or a named key every map holds a value at. -/
 theorem dnf_flag {n : Nat} (hn : K + 4 ≤ n) (fld : Term) {md : String} (hmd : Mode md) (st : Bool)
-    (bdd : Term) (lines : List Term) (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) (rk : List String)
+    (bdd : Term) (lines : List Term) (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) {cl : Nat}
+    (hc : fcost lines ≤ cl) (hlc : lines.length ≤ cl) (rk : List String)
     (neg : Term) (Ds : List String) (hDs : ∀ s ∈ Ds, s ∈ domainKinds) (R : List String)
     (hR : Elixir.Module.Types.Descr.«map_keys_from_negated_set/2» (D (n + 6)) neg bdd = .ok (Term.list (R.map Term.atom)))
-    (hRk : R = [] ∨ rk = []) (hM : fcost lines + Ds.length + rk.length + R.length ≤ M)
+    (hRk : R = [] ∨ rk = []) (hM : cl + Ds.length + rk.length + R.length ≤ M)
     (hk : ∀ (bd : Bool) a, ∃ (ba : List Term) (Fo : Term), Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 5))
       (Term.list lines) (.atom a) (.tuple #[.tuple #[.atom "constant", fld], .atom md]) (boolAtom bd) (.atom "true") =
-        .ok (.tuple #[Term.list ba, Fo]) ∧ FieldValue (F (fcost lines)) Fo ∧ ∀ o, FieldSem den Fo o ↔ ∃ L ∈ lines, LongM den L a o)
+        .ok (.tuple #[Term.list ba, Fo]) ∧ FieldValue (F cl) Fo ∧ ∀ o, FieldSem den Fo o ↔ ∃ L ∈ lines, LongM den L a o)
     (r : Term)
     (h : Elixir.Module.Types.Descr.«map_update_static_dnf/6» (D (n + 6)) bdd (Term.list lines)
       (splitT (rk.map Term.atom) neg (Ds.map Term.atom)) (.tuple #[.tuple #[.atom "constant", fld], .atom md])
@@ -2943,7 +3065,6 @@ theorem dnf_flag {n : Nat} (hn : K + 4 ≤ n) (fld : Term) {md : String} (hmd : 
         ∃ a ∈ rk ++ R, (∃ L ∈ lines, ∃ x, LongM den L a (some x)) ∧ (st = Bool.true → ¬∃ L ∈ lines, LongM den L a none))) ∧
       (md = "force" → (f = Bool.true ↔ Ds ≠ [] ∨ rk ≠ [] ∨ R ≠ [])) := by
   classical
-  have hlen : lines.length ≤ fcost lines := len_le_fcost fun L mL => (hl L mL).1
   have m₀ : Erlang.erlang.«--/2» (Term.list (R.map Term.atom)) .nil = .ok (Term.list (R.map Term.atom)) := by
     simp [Erlang.erlang.«--/2», Term.properList?]
   have m₁ : Erlang.erlang.«--/2» (Term.list (R.map Term.atom)) (Term.list (rk.map Term.atom)) =
@@ -2957,21 +3078,13 @@ theorem dnf_flag {n : Nat} (hn : K + 4 ≤ n) (fld : Term) {md : String} (hmd : 
     simpa using append_list (R.map Term.atom) []
   have m₃ : Erlang.erlang.«++/2» (Term.list (Ds.map Term.atom)) .nil = .ok (Term.list (Ds.map Term.atom)) := by
     simpa using append_list (Ds.map Term.atom) []
-  obtain ⟨c, hc, sc⟩ := any_named_sem ob mz obT mono sub fT fN ops inB (n := n) (by omega) lines hl (by omega) (rk ++ R)
+  obtain ⟨c, hc', sc⟩ := any_named_sem ob mz obT mono inB sub ops resp (n := n) (by omega) lines hl (by omega) (rk ++ R)
   have hcb : (D (n + 5)).pure (.function false "Elixir.Module.Types.Descr" "-map_update_static_dnf/6-fun-0-" 0
       #[Term.list lines, Term.list (R.map Term.atom), Term.list (rk.map Term.atom)]) #[] = .ok (boolAtom c) := by
     rw [Erlang.program.«Elixir.Module.Types.Descr:-map_update_static_dnf/6-fun-0-/0».pure]
-    simpa [Elixir.Module.Types.Descr.«-map_update_static_dnf/6-fun-0-/3», append_list] using hc
-  obtain ⟨f₁, val₁, mis₁, T₁, r₁, fD₁, mD₁⟩ := upd_found obT mono sub fT fN ops inB (n := n + 2) (by omega) lines
-    (fun L mL => (hl L mL).1) _ c hcb Ds (fN (fcost lines)) hlen (by omega)
-  obtain ⟨f₁', val₁', mis₁', T₁', r₁', hT₁, -, -, -⟩ := upd_domains obT mono sub fT fN ops inB (n := n + 2) (by omega) lines
-    (fun L mL => (hl L mL).1) _ ⟨c, hcb⟩ Ds (fN (fcost lines)) hlen (by omega)
-  have eT : T₁' = T₁ := by
-    have := r₁.symm.trans r₁'
-    simp only [Except.ok.injEq, Term.tuple.injEq, Array.mk.injEq, List.cons.injEq] at this
-    exact this.2.2.2.1.symm
-  rw [eT] at hT₁
-  clear r₁' eT
+    simpa [Elixir.Module.Types.Descr.«-map_update_static_dnf/6-fun-0-/3», append_list] using hc'
+  obtain ⟨f₁, val₁, mis₁, T₁, r₁, hT₁, fD₁, mD₁⟩ := upd_found ob obT mono inB sub ops (n := n + 2) (by omega) lines
+    (fun L mL => (hl L mL).1) _ c hcb Ds (lvl_le mono (Nat.zero_le cl) (inB ob.none)) hlc (by omega)
   have rE' : Erlang.lists.«map/2» (D (n + 6))
       (.function false "Elixir.Module.Types.Descr" "-map_update_static_dnf/6-fun-1-" 1 #[]) (Term.list mis₁) =
       .ok (Term.list (mis₁.map bdErr)) := by
@@ -3040,7 +3153,7 @@ theorem dnf_flag {n : Nat} (hn : K + 4 ≤ n) (fld : Term) {md : String} (hmd : 
       subst hmd'
       first
       | (simp at hf; done)
-      | (clear h hk hcb hc r₁'' r₂' rE'
+      | (clear h hk hcb hc' r₁'' r₂' rE'
          cases f₁ <;> simp [Lynx.Except.orElse, boolAtom] at hx <;> subst hx <;>
            rcases Ds with _ | ⟨d, Ds⟩ <;> simp [Term.list, Lynx.Except.orElse] at h44 <;> subst h44 <;>
            cases f₀ <;> simp [boolAtom, Lynx.Except.orElse] at h51 ⊢)
@@ -3053,8 +3166,9 @@ theorem dnf_flag {n : Nat} (hn : K + 4 ≤ n) (fld : Term) {md : String} (hmd : 
       all_goals done
     obtain ⟨B96, -, h⟩ := bind_ok h
     obtain ⟨r97, h97, h⟩ := bind_ok h
-    obtain ⟨T', B', extra, f₂, e97, hT', hx₁, hf₂⟩ := named_flag obT mono sub fT fN ops (n := n + 2) (by omega) lines fld hmd₀ Bool.true st
-      (.atom "true") (fun a => hk Bool.true a) rk T₁ B96 (mis₁.map bdErr) f₀ _ hT₁ (by first | omega | (simp <;> omega)) (by first | omega | (simp <;> omega))
+    obtain ⟨T', B', extra, f₂, e97, hT', hx₁, hf₂⟩ := named_flag obT mono sub ops (n := n + 2) (by omega) lines
+      fld hmd₀ Bool.true st (.atom "true") (fun a => hk Bool.true a) rk T₁ B96 (mis₁.map bdErr) f₀ _ hT₁ (by omega)
+      (by omega)
     have e₁ := h97.symm.trans e97
     cases e₁
     obtain ⟨bd, ebd⟩ : ∃ bd : Bool, X.2 = boolAtom bd := by
@@ -3063,8 +3177,9 @@ theorem dnf_flag {n : Nat} (hn : K + 4 ≤ n) (fld : Term) {md : String} (hmd : 
       · exact ⟨Bool.true, hb⟩
     rw [ebd] at h
     obtain ⟨r5, h5, h⟩ := bind_ok h
-    obtain ⟨T'', B'', extra', f₃, e5, -, hx₂, hf₃⟩ := named_flag obT mono sub fT fN ops (n := n + 2) (by omega) lines fld hmd₀ Bool.false st
-      (boolAtom bd) (fun a => hk bd a) R T' B' (extra ++ mis₁.map bdErr) f₂ _ hT' (by first | omega | (simp <;> omega)) (by first | omega | (simp <;> omega))
+    obtain ⟨T'', B'', extra', f₃, e5, -, hx₂, hf₃⟩ := named_flag obT mono sub ops (n := n + 2) (by omega) lines
+      fld hmd₀ Bool.false st (boolAtom bd) (fun a => hk bd a) R T' B' (extra ++ mis₁.map bdErr) f₂ _ hT' (by omega)
+      (by omega)
     have e₂ := h5.symm.trans e5
     cases e₂
     obtain ⟨u, -, h⟩ := bind_ok h
@@ -3138,8 +3253,10 @@ theorem dnf_found (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat}
     | cons r rs =>
       obtain ⟨s, -, N, eN, -⟩ := hR _ List.mem_cons_self
       exact Or.inr (nr N eN)
-  obtain ⟨T, Y, extra, mis, f, rfl, -, -, hf, hff⟩ := dnf_flag ef.optBase mz ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun _ => ef.term) (fun _ => ef.none) (fun S _ _ => ef.opt S) (fun h => h)
-    (M := fcost lines + Ds.length + rk.length + R'.length) hn fld hmd st b lines hl rk neg Ds hDs R' rR hRk (Nat.le_refl _)
+  obtain ⟨T, Y, extra, mis, f, rfl, -, -, hf, hff⟩ := dnf_flag ef.optBase mz ef.optBase (F := fun _ => E) (fun h => h) (fun h => h) (fun h => h)
+    (fun S _ _ => (ef.opt S).toU) (fun he he' c d => ef.resp he he' c d)
+    (M := fcost lines + lines.length + Ds.length + rk.length + R'.length) hn fld hmd st b lines hl
+    (cl := fcost lines + lines.length) (Nat.le_add_right _ _) (Nat.le_add_left _ _) rk neg Ds hDs R' rR hRk (Nat.le_refl _)
     (hkL lines hl) r h
   refine ⟨T, Y, extra ++ mis.map bdErr, f, rfl, ?_⟩
   have atomR : ∀ a ∈ R', "atom" ∈ Ds := fun a ma => by
@@ -3309,23 +3426,6 @@ end
 
 
 
-section
-variable {nd : Term} {E : Term → Prop} {V : Type} {den : Term → V → Prop} {tl : V → Prop} {K : Nat}
-
-/-- `map_update_named_key/5` deleting a key gives the maps and the old field. -/
-theorem hk_del (ef : LEF E V den tl K) (mz : MapEx E V den (K + 4)) {n : Nat} (hn : K + 4 ≤ n) {md : String} (hmd : Mode md)
-    (lines : List Term) (hl : ∀ L ∈ lines, MLine E L ∧ ∃ w, InMLine den L w) (bd : Bool) (a : String) :
-    ∃ (ba : List Term) (F : Term), Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 3))
-      (Term.list lines) (.atom a) (.tuple #[.tuple #[.atom "constant", .tuple #[.map [], .atom "true"]], .atom md])
-        (boolAtom bd) (.atom "true") = .ok (.tuple #[Term.list ba, F]) ∧ FieldValue E F ∧
-      ∀ o, FieldSem den F o ↔ ∃ L ∈ lines, LongM den L a o := by
-  obtain ⟨ba, F, rb, -, -, -⟩ := del_key_sem ef mz hn lines hl hmd a bd
-  obtain ⟨bdds, F', e, hF, sF⟩ := del_key ef mz hn lines hl md hmd bd a _ rb
-  simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, and_true] at e
-  obtain ⟨-, rfl⟩ := e
-  exact ⟨ba, F, rb, hF, sF⟩
-
-end
 
 
 

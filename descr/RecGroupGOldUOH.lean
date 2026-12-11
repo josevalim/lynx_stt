@@ -115,7 +115,7 @@ theorem g_static_del_exactUO {X : List (Term × Term)} {b : Term} (hb : mapLooku
         rcases ok.hneg with rfl | ⟨N', rfl⟩
         · have hna : "atom" ∉ Ds := fun mm => by
             obtain ⟨N', e⟩ := ok.hatom.mp (List.mem_map_of_mem mm); cases e
-          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_nil_delBW ob' mz obT' mono sub fT fN opsA inB cv subcB
+          obtain ⟨T, Y, er, f, run, Dm, mDm, hY⟩ := upd_dnf_nil_del ob' mz obT' mono sub fT fN opsA inB cv subcB
             (n := k + 4) (by omega) hmd st b lines hl hne rk Ds hDs hna (by
               refine Nat.le_trans (updLvlBW_le (fun Ln mL => (hl Ln mL).1) hc _ _ _) (Nat.le_trans ?_ (hMk R₀ rR₀))
               rw [kkR 0 (fun _ => rfl) (fun N' e => by cases e)]; unfold updBoundBW; omega)
@@ -204,9 +204,9 @@ theorem g_static_old_delUO {X : List (Term × Term)} {b : Term} (hb : mapLookup 
   rcases gvf_staticUO ob' mz obT' mono inB sub ops' resp esem jops jsem (n := k + 4) (by omega) hmd gs st hb fb
       (.tuple #[.map [], boolAtom Bool.true]) (fun R hR => by have := hM R hR; omega)
       (fun lines hl hc bd a => by
-        obtain ⟨ba, Fo, rb, hF, sF⟩ := dg_hk_del ob' mz obT' mono inB subB sub ops' cv resp (n := k + 4 + 2) (by omega)
+        obtain ⟨ba, Fo, rb, hF, sF⟩ := hk_del ob' mz obT' mono inB subB sub ops' cv resp (n := k + 4 + 2) (by omega)
           hmd lines hl (by omega) bd a
-        exact ⟨ba, Fo, rb, dg_fv_le mono hc hF, sF⟩) res run with
+        exact ⟨ba, Fo, rb, fv_lvl mono hc hF, sF⟩) res run with
     ⟨rfl, nm⟩ | ⟨T, Y, el, f, e, ⟨w₀, hw₀⟩, hT, sT, fT'⟩
   · exact Or.inl ⟨rfl, fun w => by rw [← cv fb]; exact nm w⟩
   · rw [cvF] at fT'

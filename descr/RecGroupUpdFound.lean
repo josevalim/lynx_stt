@@ -30,7 +30,7 @@ variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Na
   (cv : ∀ {x}, MField B x → ∀ w, denMF B den x w = denMF Ty den x w)
 include ob mz obT mono sub fT fN ops inB cv
 
-omit cv in
+omit cv fT fN in
 /-- `dnf_flag` on the lines of a map field: the missing domains other than atoms are the kinds no map holds, and with
 no named atoms, except when forcing, it finds a key exactly when some map holds a value at a key of the split. -/
 theorem dnf_flag_semUG {n : Nat} (hn : K + 4 ≤ n) (fld : Term) {md : String} (hmd : Mode md)
@@ -63,7 +63,9 @@ theorem dnf_flag_semUG {n : Nat} (hn : K + 4 ≤ n) (fld : Term) {md : String} (
     | cons r rs =>
       obtain ⟨s, -, N, eN, -⟩ := hR _ List.mem_cons_self
       exact Or.inr (nr N eN)
-  obtain ⟨T, Y, extra, mis, f, rfl, hx, hmis, hf, -⟩ := dnf_flag ob mz obT mono sub fT fN ops inB hn fld hmd Bool.true b lines hl rk neg Ds hDs R' (rR (n + 5)) hRk
+  obtain ⟨T, Y, extra, mis, f, rfl, hx, hmis, hf, -⟩ := dnf_flag ob mz obT mono inB sub (fun S i hi => (ops S i hi).toU)
+    (fun hi hj c d => obT.resp (sub hi) (sub hj) c d) hn fld hmd Bool.true b lines hl (cl := fcost lines) (Nat.le_refl _)
+    (len_le_fcost fun L mL => (hl L mL).1) rk neg Ds hDs R' (rR (n + 5)) hRk
     (by simp at hMR; omega) (hkL lines hl (by simp at hMR; omega)) r h
   have heldE : ∀ s ∈ Ds, s ≠ "atom" → ((∃ L ∈ lines, ∃ x, LineTag den L s x) ↔
       ∃ w, denMF B den b w = Bool.true ∧ HasKind w s) := fun s ms sa => by
@@ -98,7 +100,7 @@ theorem dnf_flag_semUG {n : Nat} (hn : K + 4 ≤ n) (fld : Term) {md : String} (
         injection e with e; subst e
         exact Or.inl ⟨s', ms', L, mL, x, hx'⟩
 
-omit cv in
+omit cv fT fN in
 /-- `map_update_static/5` for a constant at a split of static keys, asking for the old values: `:badmap`, or the
 errors and found flag `dnf_flag_sem` gives. -/
 theorem flag_staticUG (esem : ElemSemS B K V den (fun S => S = [])) (jops : ElemDisj B K)
@@ -159,7 +161,7 @@ theorem flag_staticUG (esem : ElemSemS B K V den (fun S => S = [])) (jops : Elem
             (sizeOf (Term.tuple #[.integer k, tag, fieldsTerm l]) +
               2 ^ sizeOf (Term.tuple #[.integer k, tag, fieldsTerm l]) + 1) + 2 := by
         rw [fcost_cons, lineCost_eq]; simp only [fcost, List.map_nil, List.sum_nil, List.length_nil, Nat.pow_zero]; omega
-      obtain ⟨T, Y, extra, mis, f, e, hx, hm, hmk, hf⟩ := dnf_flag_semUG ob mz obT mono sub fT fN ops inB hn fld hmd hkL fb _ hl inB' ok nr
+      obtain ⟨T, Y, extra, mis, f, e, hx, hm, hmk, hf⟩ := dnf_flag_semUG ob mz obT mono sub ops inB hn fld hmd hkL fb _ hl inB' ok nr
         (fun R hR => by have := hM R hR; omega) res run
       exact Or.inr ⟨T, Y, extra, mis, f, e, ⟨w₀, (sem w₀).mpr h₀⟩, hx, hm, hmk, hf⟩
     · left
@@ -199,7 +201,7 @@ theorem flag_staticUG (esem : ElemSemS B K V den (fun S => S = [])) (jops : Elem
       have cost := (dnf_neg_map_fcost (den := den) ob.mopsE ob.mdopsE esem jops jsem rfl (m := n + 6) (by omega) wb
         rl).1
       obtain ⟨w₀, h₀⟩ := (hl L List.mem_cons_self).2
-      obtain ⟨T, Y, extra, mis, f, e, hx, hm, hmk, hf⟩ := dnf_flag_semUG ob mz obT mono sub fT fN ops inB hn fld hmd hkL fb _ hl inB' ok nr
+      obtain ⟨T, Y, extra, mis, f, e, hx, hm, hmk, hf⟩ := dnf_flag_semUG ob mz obT mono sub ops inB hn fld hmd hkL fb _ hl inB' ok nr
         (fun R hR => by have := hM R hR; omega) res run
       exact Or.inr ⟨T, Y, extra, mis, f, e, ⟨w₀, (inB' w₀).mpr ⟨L, List.mem_cons_self, h₀⟩⟩, hx, hm, hmk, hf⟩
 
@@ -262,8 +264,7 @@ variable {Nd L : List Term} {N n K₀ : Nat} (pl : GPkgL Nd L N n K₀)
   (ops : ∀ S i, i < M → OptAt (F i) (F i) (F (i + 1)) GW (gdw Ty Nd nodeExp) Kl S)
   (lift : ∀ {x}, TDA Nd L N (n + 1) x → ∀ w, GDen Nd L N (n + 1) x w ↔ TDen Nd Ty x w)
   (obT : OptBase Ty GW (gdw Ty Nd nodeExp) Kb)
-  (fT : ∀ i, F i (.atom "term")) (fN : ∀ i, F i (.map []))
-include pl sp sp' up tr mapC mono inF sub ops lift obT fT fN
+include pl sp sp' up tr mapC mono inF sub ops lift obT
 
 /-- The classes of the named keys of an update on a static map type of a group. -/
 def HkLUG (Nd L : List Term) (N n : Nat) (Ty : Term → Prop) (F : Nat → Term → Prop) (M k : Nat) (fld : Term)
@@ -379,7 +380,7 @@ theorem g_flag_updateUG {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map
           (.atom "true") (.atom "true") with
       | error e => simp [key, mo, hs, Lynx.Except.andAlso] at run
       | ok res =>
-        rcases flag_staticUG ob' mz obT' mono sub fT fN opsA inB esem jops jsem (n := k + 4) (by omega) fld hmd
+        rcases flag_staticUG ob' mz obT' mono sub opsA inB esem jops jsem (n := k + 4) (by omega) fld hmd
             (hkL k rfl) ok nr hb fb (fun R hR => hMo b R hb hR) res hs with
           rfl | ⟨T, Y, extra, mis, f, rfl, ⟨w₀, hw₀⟩, hx, hm', hmk, hf⟩
         · left
@@ -659,7 +660,7 @@ theorem g_update_foundUG {node : Term} (cn : Canonical node) (rn : «recursive_n
         Lynx.Term.getMapKeys]
     · cases keep <;> simp [Lynx.Term.isMember, Erlang.erlang.«is_boolean/1», Erlang.erlang.«=:=/2», hk,
         getMapKeys_single, sZ]
-  rcases g_flag_updateUG pl sp sp' up tr mapC mono inF sub ops lift obT fT fN tM sD ok nr' _ hmd
+  rcases g_flag_updateUG pl sp sp' up tr mapC mono inF sub ops lift obT tM sD ok nr' _ hmd
       (fun b R hb hR => by have := hM₂ b R hb hR; omega) (m := m' + 1) (by omega) upd
       (fun k ek => g_hkL_valUG pl sp sp' up tr mapC mono inF sub ops lift obT tV vne keep k (by omega)) run with
     rfl | ⟨er, extra, mis, f, b, only, hb, rfl, hres, -, -, -, hf⟩

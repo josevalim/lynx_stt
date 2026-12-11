@@ -89,7 +89,7 @@ theorem g_static_old_updUP {X : List (Term × Term)} {b : Term} (hb : mapLookup 
       fld (fun R hR => by have := hM R hR; omega)
       (fun lines hl hc bd a => by
         obtain ⟨ba, Fo, rb, hF, sF⟩ := hkL k rfl lines hl (by omega) bd a
-        exact ⟨ba, Fo, rb, dg_fv_le mono hc hF, sF⟩) res run with
+        exact ⟨ba, Fo, rb, fv_lvl mono hc hF, sF⟩) res run with
     ⟨rfl, nm⟩ | ⟨T, Y, el, f, e, ⟨w₀, hw₀⟩, hT, sT, fT'⟩
   · exact Or.inl ⟨rfl, fun w => by rw [← cv fb]; exact nm w⟩
   · rw [cvF] at fT'

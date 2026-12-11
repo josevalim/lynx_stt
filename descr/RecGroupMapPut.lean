@@ -17,7 +17,7 @@ input with the key set to a value of the type.
 
 * `munion_list`/`munion_all`: `map_union_all/1` over the levels, with the semantics of the class `Ty` (the run of
   each optimized union is the same as an element of the next level and as an element of `Ty`).
-* `mdnf_pop`, `put_linesL`, `put_static_dnfL`, `put_update_staticL`: leveled copies of the phase-1 put chain.
+* `mdnf_pop` and `put_lines` (`ListsRukeymerge`), `put_static_dnfL`, `put_update_staticL`: the leveled put chain.
 * `g_put_map`: `map_put_key/3` on a static map type of a group; the laws `g_put_badmap`, `g_put_subtype`. -/
 
 /-! The put chain: lines of a map field over element types `B`, split at the key and united over the levels, with the
@@ -36,68 +36,6 @@ variable {B Ty : Term → Prop} {V : Type} {den : Term → V → Prop} {K M : Na
   (cv : ∀ {x}, MField B x → ∀ w, denMF B den x w = denMF Ty den x w)
 include ob mz obT mono inB subB sub ops cv
 
-/-- The force clause of `map_update_named_key/5` for a constant on lines over `B`: the maps of the lines with the key
-set to a value of the type, over `Ty`. -/
-theorem put_linesL {n : Nat} (hn : K + 4 ≤ n) (a : String) {v ov : Term} {P : MW V → Prop}
-    (lp : LeafPut Ty den a v ov P) (lines : List Term) (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w)
-    (hc : fcost lines ≤ M) :
-    ∃ bdds : List Term, (∀ (ow : Bool) (Fo : Term),
-        (ow = Bool.true → Elixir.Module.Types.Descr.«map_dnf_fetch_static/2» (D (n + 3)) (Term.list lines) (.atom a) =
-          .ok Fo) →
-        Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 3)) (Term.list lines) (.atom a)
-          (.tuple #[.tuple #[.atom "constant", .tuple #[v, ov]], .atom "force"]) (.atom "true")
-          (boolAtom ow) = .ok (.tuple #[Term.list bdds, if ow then Fo else .atom "nil"])) ∧ bdds.length ≤ 1 ∧
-      (∀ b ∈ bdds, MField Ty b) ∧
-      ∀ w, (∃ b ∈ bdds, denMF Ty den b w = Bool.true) ↔
-        P w ∧ ∃ L ∈ lines, ∃ o, InMLine den L (setK a o w) := by
-  obtain ⟨r, rr, -, kr, sr⟩ := mdnf_pop ob mz obT mono inB subB sub ops cv hn a lines hl hc
-  rcases kr with ⟨k, rfl⟩ | wr
-  · obtain ⟨lit', run, ml', il', sem⟩ := lp.top k
-    refine ⟨[lit'], fun ow Fo hF => ?_, by simp, fun b mb => by
-      rw [List.mem_singleton] at mb; subst mb; obtain ⟨k', x, y, rfl⟩ := il'; exact Or.inr (Bdd.leaf_iff.mpr ml'),
-      fun w => ?_⟩
-    · cases ow
-      · simp [Elixir.Module.Types.Descr.«map_update_named_key/5», rr, Elixir.Module.Types.Descr.«map_put_key_bdd/5»,
-          run, Lynx.Term.isMember, Term.list, boolAtom]
-      · simp [Elixir.Module.Types.Descr.«map_update_named_key/5», rr, Elixir.Module.Types.Descr.«map_put_key_bdd/5»,
-          run, Lynx.Term.isMember, Term.list, boolAtom, hF rfl]
-    · obtain ⟨k', x, y, rfl⟩ := il'
-      have top := (sr w).mp (by simp [denMF_top])
-      simp only [List.mem_singleton, exists_eq_left]
-      rw [denMF_bdd (Bdd.leaf_iff.mpr ml'), eval_leaf, sem, bp_true]
-      exact ⟨fun h => ⟨h, top⟩, fun h => h.1⟩
-  obtain ⟨r', run, wr', sem⟩ := put_bdd a lp _ r wr (fun _ h => h) Bool.false
-  have wr₀ : Bdd (MLit Ty) r := wr.mono fun _ h => h.1
-  by_cases bot : r = .atom "bdd_bot"
-  · subst bot
-    refine ⟨[], fun ow Fo hF => ?_, by simp, by simp, fun w => ?_⟩
-    · cases ow
-      · simp [Elixir.Module.Types.Descr.«map_update_named_key/5», rr, Lynx.Term.isMember, Term.list, boolAtom]
-      · simp [Elixir.Module.Types.Descr.«map_update_named_key/5», rr, Lynx.Term.isMember, Term.list, boolAtom, hF rfl]
-    · simp only [List.not_mem_nil, false_and, exists_false, false_iff, not_and]
-      intro _ h
-      have := (sr w).mpr h
-      simp [denMF_bot] at this
-  refine ⟨[r'], fun ow Fo hF => ?_, by simp, fun b mb => by rw [List.mem_singleton] at mb; subst mb; exact Or.inr wr',
-    fun w => ?_⟩
-  · have run' : Elixir.Module.Types.Descr.«map_put_key_bdd/5» r (.atom a) v ov (.atom "false") = .ok r' := run
-    rcases wr₀.shape with rfl | rfl | ⟨k, x, y, rfl⟩ | ⟨h, lit, c, u, d, rfl⟩
-    · cases ow
-      · simp [Elixir.Module.Types.Descr.«map_update_named_key/5», rr, run', Lynx.Term.isMember, Term.list, boolAtom]
-      · simp [Elixir.Module.Types.Descr.«map_update_named_key/5», rr, run', Lynx.Term.isMember, Term.list, boolAtom,
-          hF rfl]
-    · exact absurd rfl bot
-    all_goals
-      cases ow
-      · simp [Elixir.Module.Types.Descr.«map_update_named_key/5», rr, run', Lynx.Term.isMember, Term.list, boolAtom]
-      · simp [Elixir.Module.Types.Descr.«map_update_named_key/5», rr, run', Lynx.Term.isMember, Term.list, boolAtom,
-          hF rfl]
-  · simp only [List.mem_singleton, exists_eq_left]
-    rw [denMF_bdd wr', ← sr, denMF_bdd wr₀]
-    by_cases hp : P w
-    · rw [(sem w).1 hp]; simp [hp]
-    · rw [(sem w).2 rfl hp]; simp [hp]
-
 theorem put_static_dnfL {n : Nat} (hn : K + 4 ≤ n) (a : String) {v ov : Term} {P : MW V → Prop}
     (lp : LeafPut Ty den a v ov P) (bdd : Term) (lines : List Term)
     (hl : ∀ L ∈ lines, MLine B L ∧ ∃ w, InMLine den L w) (hc : fcost lines ≤ M) :
@@ -105,7 +43,7 @@ theorem put_static_dnfL {n : Nat} (hn : K + 4 ≤ n) (a : String) {v ov : Term} 
         (.tuple #[Term.list [.atom a], .nil, .atom "nil", .nil, .nil])
         (.tuple #[.tuple #[.atom "constant", .tuple #[v, ov]], .atom "force"]) (.atom "false") (.atom "true") =
         .ok (.tuple #[.map [], Y, .nil, .atom "true"]) ∧ PutMaps Ty den a P lines Y := by
-  obtain ⟨bdds, rb, lb, fb, sb⟩ := put_linesL ob mz obT mono inB subB sub ops cv hn a lp lines hl hc
+  obtain ⟨bdds, rb, lb, fb, sb⟩ := put_lines ob mz obT mono inB subB sub ops cv hn a lp lines hl hc
   have rb : Elixir.Module.Types.Descr.«map_update_named_key/5» (D (n + 3)) (Term.list lines) (.atom a)
       (.tuple #[.tuple #[.atom "constant", .tuple #[v, ov]], .atom "force"]) (.atom "true") (.atom "false") =
       .ok (.tuple #[Term.list bdds, .atom "nil"]) := by simpa [boolAtom] using rb Bool.false .nil (by simp)
