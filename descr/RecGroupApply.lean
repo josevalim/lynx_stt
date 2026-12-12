@@ -461,12 +461,8 @@ theorem ga_apply_ok {X : List (Term × Term)} (hX : TDA Nd L N (j + 1) (.map X))
         rw [Erlang.program.«Elixir.Module.Types.Descr:-fun_apply_with_strategy/4-fun-0-/1».pure]
         rcases (hargs a ma).2 with rfl | ⟨Z, rfl, sZ⟩
         · rfl
-        · have nd : ¬∃ x, (Term.atom "dynamic", x) ∈ Z := by
-            rintro ⟨x, hx⟩
-            have := (mapLookup_isSome Z (.atom "dynamic")).mpr ⟨_, hx, by simp⟩
-            rw [sZ] at this; cases this
-          simp [Elixir.Module.Types.Descr.«-fun_apply_with_strategy/4-fun-0-/1», unfold_map,
-            Erlang.erlang.«is_map_key/2», nd, Erlang.erlang.«not/1», boolAtom]
+        · simp [Elixir.Module.Types.Descr.«-fun_apply_with_strategy/4-fun-0-/1», unfold_map,
+            Erlang.erlang.«is_map_key/2», sZ, Erlang.erlang.«not/1», boolAtom]
       simpa [boolAtom] using this
     obtain ⟨r', hr', rr', sr'⟩ := apply_static_lines fe args.length args argE ne rfl Q.reverse
       (fun q mq => nQ.pos q (List.mem_reverse.mp mq))
@@ -680,12 +676,8 @@ theorem ga_apply_domain {X : List (Term × Term)} (hX : TDA Nd L N (j + 1) (.map
       rw [Erlang.program.«Elixir.Module.Types.Descr:-fun_apply_with_strategy/4-fun-0-/1».pure]
       rcases (hargs a ma).2 with rfl | ⟨Z, rfl, sZ⟩
       · rfl
-      · have nd : ¬∃ x, (Term.atom "dynamic", x) ∈ Z := by
-          rintro ⟨x, hx⟩
-          have := (mapLookup_isSome Z (.atom "dynamic")).mpr ⟨_, hx, by simp⟩
-          rw [sZ] at this; cases this
-        simp [Elixir.Module.Types.Descr.«-fun_apply_with_strategy/4-fun-0-/1», unfold_map,
-          Erlang.erlang.«is_map_key/2», nd, Erlang.erlang.«not/1», boolAtom]
+      · simp [Elixir.Module.Types.Descr.«-fun_apply_with_strategy/4-fun-0-/1», unfold_map,
+          Erlang.erlang.«is_map_key/2», sZ, Erlang.erlang.«not/1», boolAtom]
     simpa [boolAtom] using this
   -- Arguments outside the domain of a line: a function of the line that fails on them is in the map, and not in
   -- the arrow to `term()`.

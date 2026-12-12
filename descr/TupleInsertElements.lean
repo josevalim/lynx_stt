@@ -36,21 +36,18 @@ theorem split3_short : ∀ (l acc : List Term) (i : Nat), l.length < i →
     simp only [Term.list] at ih ⊢
     simp [Erlang.erlang.«-/2_integers», ih]
 
-theorem is_list_l (l : List Term) : Erlang.erlang.«is_list/1» (Term.list l) = .ok (.atom "true") := by
-  cases l <;> rfl
-
 theorem split_list (l : List Term) (i : Nat) (h : i ≤ l.length) :
     Erlang.lists.«split/2» (.integer i) (Term.list l) = .ok (.tuple #[Term.list (l.take i), Term.list (l.drop i)]) := by
   have := split3_list l [] i h
   simp only [List.reverse_nil, List.nil_append] at this
   simp [Erlang.lists.«split/2», Erlang.erlang.«>=/2», Int.isGE_compare,
-    is_list_l, Erlang.erlang.«and/2», this]
+    Erlang.erlang.«and/2», this]
 
 theorem split_short (l : List Term) (i : Nat) (h : l.length < i) (r : Term) :
     Erlang.lists.«split/2» (.integer i) (Term.list l) ≠ .ok r := by
   have := split3_short l [] i h
   simp [Erlang.lists.«split/2», Erlang.erlang.«>=/2», Int.isGE_compare,
-    is_list_l, Erlang.erlang.«and/2», this, Erlang.erlang.«error/2»]
+    Erlang.erlang.«and/2», this, Erlang.erlang.«error/2»]
 
 /-- The elements of a literal an element is inserted into: open literals are filled with top types up to the index. -/
 def fillT (tag : String) (l : List Term) (i : Nat) : List Term :=

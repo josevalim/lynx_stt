@@ -536,10 +536,7 @@ theorem nest_tuple_map {k k' : Int} {S : List (Term × Term)} {t : String} (g : 
 
 theorem map_get_lookup {S : List (Term × Term)} {n v : Term} (h : mapLookup S n = some v) :
     Erlang.erlang.«map_get/2» n (.map S) = .ok v := by
-  simp only [mapLookup, Option.map_eq_some_iff] at h
-  obtain ⟨e, he, rfl⟩ := h
-  unfold Erlang.erlang.«map_get/2»
-  simp only [he]
+  simp [Erlang.erlang.«map_get/2», h]
 
 /-- Variables of an equation outside its constructors. -/
 inductive Ung : Term → Term → Prop
@@ -2266,7 +2263,7 @@ theorem unf_sub3 (d : Dispatcher) {a b : Term} {A B : List (Term × Term)} (ha :
   rcases ha with ⟨rfl, ta⟩ | rfl | ⟨⟨x, y, z, rfl⟩, r, ra, ⟨rfl, ta⟩ | rfl⟩ <;>
   rcases hb with ⟨rfl, tb⟩ | rfl | ⟨⟨x', y', z', rfl⟩, r', rb, ⟨rfl, tb⟩ | rfl⟩ <;>
   (try (have e := ta.symm.trans tb; simp only [Except.ok.injEq, Term.map.injEq] at e; subst e)) <;>
-  simp [*, unfold_map, unfold_term, Erlang.erlang.«is_map_key/2», any_key, Lynx.Except.andAlso,
+  simp [*, unfold_map, unfold_term, Erlang.erlang.«is_map_key/2», Lynx.Except.andAlso,
     Erlang.erlang.«/=/2»]
 
 
@@ -2291,7 +2288,7 @@ theorem empty_node_seen (d : Dispatcher) {n : Term} (hn : IsTriple n) {S : List 
   obtain ⟨x, y, z, rfl⟩ := hn
   simp only [seenK] at seen
   rw [Elixir.Module.Types.Descr.«empty_seen?/2».eq_def]
-  simp [Erlang.erlang.«is_map_key/2», seen, Term.true]
+  simp [Erlang.erlang.«is_map_key/2», mapLookup_isSome_any, seen, Term.true]
 
 theorem empty_node_fresh (d : Dispatcher) {n r : Term} (hn : IsTriple n) {S S' : List (Term × Term)}
     (fresh : seenK S n = Bool.false) (put : Erlang.maps.«put/3» n (.atom "true") (.map S) = .ok (.map S'))
@@ -2300,7 +2297,7 @@ theorem empty_node_fresh (d : Dispatcher) {n r : Term} (hn : IsTriple n) {S S' :
   obtain ⟨x, y, z, rfl⟩ := hn
   simp only [seenK] at fresh
   conv => lhs; rw [Elixir.Module.Types.Descr.«empty_seen?/2».eq_def]
-  simp [Erlang.erlang.«is_map_key/2», fresh, Term.false, put, run]
+  simp [Erlang.erlang.«is_map_key/2», mapLookup_isSome_any, fresh, Term.false, put, run]
 
 theorem left_le_nil (U : List Term) (S : List (Term × Term)) : left U S ≤ left U [] := by
   unfold left

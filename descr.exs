@@ -92,10 +92,10 @@
 # Checked against Elixir v1.21.0-rc.1, Erlang/OTP 29.1.2.
 # Source reference: ../elixir/lib/elixir/lib/module/types/descr.ex.
 # These proofs depend on implementation details; rerun after Elixir upgrades.
-# Set LYNX_PATH to verify against a local checkout of Lynx instead of the pinned commit.
+# Set LYNX_PATH to verify against a local checkout of Lynx instead of the released version.
 lynx =
   case System.get_env("LYNX_PATH") do
-    nil -> {:lynx, github: "josevalim/lynx", ref: "0d1c4a35b2156262228118b5fbf61d83baea5a71"}
+    nil -> {:lynx, "~> 0.3.0"}
     path -> {:lynx, path: Path.expand(path)}
   end
 
@@ -8129,7 +8129,7 @@ defmodule STTDescrProofsTest do
         | map X₂ =>
           refine ⟨X₂, rfl, fun h => ?_⟩
           simp [«kept_dynamic?/2», Lynx.Term.getMapKeys_single, hD, Erlang.erlang.«is_map/1»,
-            Erlang.erlang.«is_map_key/2», any_key, h, Lynx.Except.andAlso] at kd
+            Erlang.erlang.«is_map_key/2», h, Lynx.Except.andAlso] at kd
         | _ =>
           simp [«kept_dynamic?/2», Lynx.Term.getMapKeys_single, hD, Erlang.erlang.«is_map/1»,
             Lynx.Except.andAlso] at kd
@@ -8254,7 +8254,7 @@ defmodule STTDescrProofsTest do
         | map Z₂ =>
           refine ⟨Z₂, rfl, fun h => ?_⟩
           simp [«kept_dynamic?/2», Lynx.Term.getMapKeys_single, hD, Erlang.erlang.«is_map/1»,
-            Erlang.erlang.«is_map_key/2», any_key, h, Lynx.Except.andAlso] at kd
+            Erlang.erlang.«is_map_key/2», h, Lynx.Except.andAlso] at kd
         | _ =>
           simp [«kept_dynamic?/2», Lynx.Term.getMapKeys_single, hD, Erlang.erlang.«is_map/1»,
             Lynx.Except.andAlso] at kd
@@ -8355,7 +8355,7 @@ defmodule STTDescrProofsTest do
         | map X₂ =>
           refine ⟨X₂, rfl, fun h => ?_⟩
           simp [«kept_dynamic?/2», Lynx.Term.getMapKeys_single, hD, Erlang.erlang.«is_map/1»,
-            Erlang.erlang.«is_map_key/2», any_key, h, Lynx.Except.andAlso] at kd
+            Erlang.erlang.«is_map_key/2», h, Lynx.Except.andAlso] at kd
         | _ =>
           simp [«kept_dynamic?/2», Lynx.Term.getMapKeys_single, hD, Erlang.erlang.«is_map/1»,
             Lynx.Except.andAlso] at kd
@@ -8369,7 +8369,7 @@ defmodule STTDescrProofsTest do
         | map Z₂ =>
           refine ⟨Z₂, rfl, fun h => ?_⟩
           simp [«kept_dynamic?/2», Lynx.Term.getMapKeys_single, hD, Erlang.erlang.«is_map/1»,
-            Erlang.erlang.«is_map_key/2», any_key, h, Lynx.Except.andAlso] at kd
+            Erlang.erlang.«is_map_key/2», h, Lynx.Except.andAlso] at kd
         | _ =>
           simp [«kept_dynamic?/2», Lynx.Term.getMapKeys_single, hD, Erlang.erlang.«is_map/1»,
             Lynx.Except.andAlso] at kd
@@ -8822,7 +8822,7 @@ defmodule STTDescrProofsTest do
         | map X₂ =>
           refine ⟨X₂, rfl, fun h => ?_⟩
           simp [«kept_dynamic?/2», Lynx.Term.getMapKeys_single, hD, Erlang.erlang.«is_map/1»,
-            Erlang.erlang.«is_map_key/2», any_key, h, Lynx.Except.andAlso] at kd
+            Erlang.erlang.«is_map_key/2», h, Lynx.Except.andAlso] at kd
         | _ =>
           simp [«kept_dynamic?/2», Lynx.Term.getMapKeys_single, hD, Erlang.erlang.«is_map/1»,
             Lynx.Except.andAlso] at kd

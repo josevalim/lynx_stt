@@ -17,6 +17,13 @@ open Lynx Lynx.Term
 @[simp] theorem mapPutAll_singleton (entries : List (Term × Term)) (pair : Term × Term) :
     mapPutAll entries [pair] = mapPut pair.1 pair.2 entries := rfl
 
+/-- A key is bound, as `erlang:is_map_key/2` tests it, when some entry's key is exactly it. -/
+theorem mapLookup_isSome_any (entries : List (Term × Term)) (key : Term) :
+    (mapLookup entries key).isSome =
+      entries.any fun entry => decide (compareExact (fuel key entry.1) key entry.1 = .eq) := by
+  rw [Bool.eq_iff_iff, mapLookup_isSome, List.any_eq_true]
+  simp
+
 /-- Putting the key of the first binding replaces it. -/
 @[simp] theorem mapPut_cons_self (key value old : Term) (rest : List (Term × Term)) :
     mapPut key value ((key, old) :: rest) = (key, value) :: rest := by
@@ -405,14 +412,7 @@ theorem unfold_map (d : Dispatcher) (entries : List (Term × Term)) :
 
 theorem static_map {X : List (Term × Term)} (static : mapLookup X (.atom "dynamic") = none) :
     Erlang.erlang.«is_map_key/2» (.atom "dynamic") (.map X) = .ok (.atom "false") := by
-  have absent : X.any (fun entry => decide (compareExact (fuel (.atom "dynamic") entry.1) (.atom "dynamic") entry.1 = .eq)) = Bool.false := by
-    rw [Bool.eq_false_iff]
-    intro present
-    obtain ⟨entry, member, same⟩ := List.any_eq_true.mp present
-    have := (mapLookup_isSome X (.atom "dynamic")).mpr ⟨entry, member, by simpa using same⟩
-    rw [static] at this
-    cases this
-  simp [Erlang.erlang.«is_map_key/2», absent, Term.false]
+  simp [Erlang.erlang.«is_map_key/2», static, Term.false]
 
 /-- Maps without visible keys hold no entries. -/
 theorem nil_of_lookup_none (entries : List (Term × Term))
@@ -2732,7 +2732,7 @@ theorem bdd_empty_of (dsp : Dispatcher) (kind r : Term) (S : List (Term × Term)
       (.atom "bdd_top") (.map S') = .ok (.atom "true")) :
     Elixir.Module.Types.Descr.«bdd_empty?/3» dsp kind r (.map S) = .ok (.atom "true") := by
   unfold Elixir.Module.Types.Descr.«bdd_empty?/3»
-  by_cases seen : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons kind r) e.1) (.cons kind r) e.1 = .eq)) = Bool.true
+  by_cases seen : (Term.mapLookup S (.cons kind r)).isSome = Bool.true
   · simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», seen, Term.true]
   · simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», seen,
       Term.false, Erlang.maps.«put/3», htop, run]
@@ -3859,20 +3859,6 @@ theorem unfolded_term_fields : ∃ T, Elixir.Module.Types.Descr.«unfolded_term/
     mapLookup T (.atom "fun") = some (.tuple #[.atom "negation", .map []]) ∧
     mapLookup T (.atom "dynamic") = Option.none :=
   ⟨_, rfl, by simp [mapLookup], by simp [mapLookup], by simp [mapLookup], by simp [mapLookup]⟩
-
-end Elixir.STTDescrProofsTest
-
-namespace Elixir.STTDescrProofsTest
-open Lynx Lynx.Term
-open BddProofs
-open BddProofs
-open BddProofs
-open BddProofs
-
-theorem any_key (X : List (Term × Term)) (name : String) :
-    (X.any fun e => decide (compareExact (fuel (.atom name) e.1) (.atom name) e.1 = .eq)) = (mapLookup X (.atom name)).isSome := by
-  rw [Bool.eq_iff_iff, mapLookup_isSome]
-  simp
 
 end Elixir.STTDescrProofsTest
 

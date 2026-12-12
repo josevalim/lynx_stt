@@ -598,14 +598,14 @@ theorem descr_keyGP {Dy : Term} (shD : Dy = .atom "term" ∨ ∃ B, Dy = .map B 
   · cases h : mapLookup B (.atom "map") with
     | none =>
       have k : Elixir.Module.Types.Descr.«descr_key?/2» (.map B) (.atom "map") = .ok (boolAtom Bool.false) := by
-        simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, h, boolAtom]
+        simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», h, boolAtom]
       refine ⟨Bool.false, k, ⟨fun e => (by cases e), fun hb => ?_⟩⟩
       obtain ⟨b, hb⟩ := hb
       rcases hb with ⟨e, -⟩ | ⟨B', e, hb⟩
       · cases e
       · cases e; rw [h] at hb; cases hb
     | some b =>
-      exact ⟨Bool.true, by simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, h,
+      exact ⟨Bool.true, by simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», h,
         boolAtom], iff_of_true rfl ⟨b, Or.inr ⟨B, rfl, h⟩⟩⟩
 
 /-- `map_only?/1` on the static part of a gradual map type of a group runs. -/
@@ -724,7 +724,7 @@ theorem static_gotGP {m : Nat} {X : List (Term × Term)} {key value rS Sd fs : T
   cases hb : mapLookup (rmDyn X) (.atom "map") with
   | none =>
     have kD : Elixir.Module.Types.Descr.«descr_key?/2» (.map (rmDyn X)) (.atom "map") = .ok (boolAtom Bool.false) := by
-      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, boolAtom]
+      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb, boolAtom]
     have fs0 : fs = .atom "false" := nS fun b h => by
       rcases h with ⟨e, -⟩ | ⟨B', e, hb'⟩
       · cases e
@@ -734,7 +734,7 @@ theorem static_gotGP {m : Nat} {X : List (Term × Term)} {key value rS Sd fs : T
     simp [putRes, «got/1», Elixir.Module.Types.Descr.«none/0»]
   | some b =>
     have kD : Elixir.Module.Types.Descr.«descr_key?/2» (.map (rmDyn X)) (.atom "map") = .ok (.atom "true") := by
-      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb]
+      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb]
     rcases eS with ⟨rfl, rfl, rfl⟩ | rfl
     · refine ⟨.map [], ?_, Or.inl ⟨rfl, Or.inl rfl⟩⟩
       rw [supd_badSGP sZ mo kD hSt]
@@ -936,7 +936,7 @@ theorem g_gupd_upperGP {X : List (Term × Term)} {Dy value rS Sd fs rd : Term}
       rcases hb with ⟨e, -⟩ | ⟨B', e, hb⟩
       · cases e
       · cases e
-        simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb]
+        simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb]
     cases bB
     · exact ⟨_, supd_badGP (bk := Bool.true) sB moB kD (Or.inl rfl), Or.inl rfl⟩
     have moB' : Elixir.Module.Types.Descr.«map_only?/1» (D m) (.map B) = .ok (.atom "true") := moB
@@ -2315,11 +2315,11 @@ theorem g_supd2GK {B : List (Term × Term)} (tD : TDA Nd L N (J + 1) (.map B))
   cases hb : mapLookup B (.atom "map") with
   | none =>
     have kD : Elixir.Module.Types.Descr.«descr_key?/2» (.map B) (.atom "map") = .ok (boolAtom Bool.false) := by
-      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, boolAtom]
+      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb, boolAtom]
     exact ⟨_, supd_badGP sB moB kD (Or.inr rfl), Or.inl rfl⟩
   | some b =>
     have kD : Elixir.Module.Types.Descr.«descr_key?/2» (.map B) (.atom "map") = .ok (.atom "true") := by
-      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb]
+      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb]
     cases bB
     · exact ⟨_, supd_badGP (bk := Bool.true) sB moB kD (Or.inl rfl), Or.inl rfl⟩
     have moB' : Elixir.Module.Types.Descr.«map_only?/1» (D m) (.map B) = .ok (.atom "true") := moB
@@ -2775,11 +2775,11 @@ theorem g_supd3GK {B : List (Term × Term)} (tD : TDA Nd L N (J + 1) (.map B))
   cases hb : mapLookup B (.atom "map") with
   | none =>
     have kD : Elixir.Module.Types.Descr.«descr_key?/2» (.map B) (.atom "map") = .ok (boolAtom Bool.false) := by
-      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, boolAtom]
+      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb, boolAtom]
     exact ⟨_, supd_badGP sB moB kD (Or.inr rfl), Or.inl ⟨rfl, Or.inr (Or.inl rfl)⟩⟩
   | some b =>
     have kD : Elixir.Module.Types.Descr.«descr_key?/2» (.map B) (.atom "map") = .ok (.atom "true") := by
-      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb]
+      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb]
     cases bB
     · exact ⟨_, supd_badGP (bk := Bool.true) sB moB kD (Or.inl rfl), Or.inl ⟨rfl, Or.inl moB⟩⟩
     have moB' : Elixir.Module.Types.Descr.«map_only?/1» (D m) (.map B) = .ok (.atom "true") := moB

@@ -280,7 +280,7 @@ theorem gdel {X : List (Term × Term)} (gX : GC (level t (d + 1)) (.map X)) {Dy 
     rcases tD with rfl | ⟨Y, rfl, -⟩
     · simp [Elixir.Module.Types.Descr.«descr_key?/2», dynL, topM, mapLookup, boolAtom, pure, Except.pure]
     · cases h : mapLookup Y (.atom "map") <;>
-        simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, dynL, h, boolAtom]
+        simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», dynL, h, boolAtom]
   rw [stD]
   have onlyIff : (∀ q : PN t (d + 1), ¬denD (.map (rmM (rmDyn X))) q) ↔
       ∀ q : PN t (d + 1), denD (.map (rmDyn X)) q → q.1.1 = "map" :=
@@ -474,12 +474,12 @@ theorem gdel_sem {X : List (Term × Term)} (gX : GC (level t (d + 1)) (.map X)) 
     | none =>
       refine ⟨.atom "badmap", ?_, ⟨fun ⟨_, _, _, h⟩ => (by cases h), fun ⟨_, ⟨w, b, e, _⟩, _⟩ => by rw [hb] at e; cases e⟩,
         fun _ _ _ h => by cases h⟩
-      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Lynx.Except.andAlso,
+      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb, Lynx.Except.andAlso,
         bad, Elixir.Module.Types.Descr.«-map_update_unchecked/4-fun-0-/1»]
     | some b =>
       obtain ⟨dR, sR⟩ := rest_map hX
       have key : Elixir.Module.Types.Descr.«descr_key?/2» (.map X) (.atom "map") = .ok (.atom "true") := by
-        simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Term.true]
+        simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb, Term.true]
       have mo : Elixir.Module.Types.Descr.«map_only?/1» (D (k + 8)) (.map X) =
           .ok (boolAtom (bp (∀ v : PN t (d + 1), ¬denD (.map (rmM X)) v))) := by
         simp only [Elixir.Module.Types.Descr.«map_only?/1», Erlang.maps.«remove/2», Lynx.Except.ok_bind, equalExact_eq_decide]

@@ -946,7 +946,7 @@ theorem g_insert_tuple {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map 
     exfalso
     unfold Elixir.Module.Types.Descr.«tuple_insert_at_checked/3» at run
     simp only [Erlang.maps.«take/2», sD, Lynx.Except.ok_bind] at run
-    simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Lynx.Except.andAlso,
+    simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb, Lynx.Except.andAlso,
       Lynx.Except.guard] at run
     split at run
     · simp [Erlang.erlang.«/=/2»] at run
@@ -972,7 +972,7 @@ theorem g_insert_tuple {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map 
         cases bp (∀ w, ¬GDen Nd L N (n + 1) (.map [(.atom "tuple", b)]) w) <;>
         simp [Lynx.Except.andAlso, Erlang.erlang.«not/1», boolAtom]
     have key : Elixir.Module.Types.Descr.«descr_key?/2» (.map X) (.atom "tuple") = .ok (.atom "true") := by
-      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Term.true]
+      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb, Term.true]
     obtain ⟨c, srun⟩ := checked_static sD key nonEmpty run
     have only : ∀ w, ¬GDen Nd L N (n + 1) (.map (rmT X)) w := by
       simp only [Bool.and_eq_true, bp_true] at c

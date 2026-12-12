@@ -167,10 +167,10 @@ theorem opt_diff_static_runGO (d : Dispatcher) {a : Term} {Y : List (Term × Ter
       Elixir.Module.Types.Descr.«dynamic_difference/3» d a (.map Y) (od0FGO S) := by
   unfold Elixir.Module.Types.Descr.«opt_difference/3»
   rcases ha with rfl | ⟨X, rfl, sX⟩
-  · simp [Erlang.erlang.«==/2», nY, unfold_map, sY, Erlang.erlang.«is_map_key/2», any_key, Lynx.Except.orElse]
+  · simp [Erlang.erlang.«==/2», nY, unfold_map, sY, Erlang.erlang.«is_map_key/2», Lynx.Except.orElse]
   · have c : Term.compare (Term.fuel (.map X) (.atom "term")) (.map X) (.atom "term") ≠ .eq := by
       rw [compare_step]; simp [Compare.compareStep]
-    simp [Erlang.erlang.«==/2», nY, c, unfold_map, sX, sY, Erlang.erlang.«is_map_key/2», any_key,
+    simp [Erlang.erlang.«==/2», nY, c, unfold_map, sX, sY, Erlang.erlang.«is_map_key/2»,
       Lynx.Except.orElse]
 
 theorem ouF_callGO (k : Nat) (S q x y : Term) :

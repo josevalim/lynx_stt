@@ -2129,7 +2129,7 @@ theorem diff_run_grad (d : Dispatcher) {a : Term} {Y : List (Term × Term)} (nY 
   unfold Elixir.Module.Types.Descr.«bare_difference/2»
   rcases ha with rfl | ⟨X, rfl⟩
   · cases hY : mapLookup Y (.atom "dynamic") <;> simp [hY] at g
-    simp [Erlang.erlang.«==/2», nY, unfold_map, hY, Erlang.erlang.«is_map_key/2», any_key, pop_dyn]
+    simp [Erlang.erlang.«==/2», nY, unfold_map, hY, Erlang.erlang.«is_map_key/2», pop_dyn]
     rfl
   · have c : Term.compare (Term.fuel (.map X) (.atom "term")) (.map X) (.atom "term") ≠ .eq := by rw [compare_step]; simp [Compare.compareStep]
     have gr : ((mapLookup X (.atom "dynamic")).isSome || (mapLookup Y (.atom "dynamic")).isSome) = Bool.true := by
@@ -2137,7 +2137,7 @@ theorem diff_run_grad (d : Dispatcher) {a : Term} {Y : List (Term × Term)} (nY 
       · simp only [Term.map.injEq] at e; subst e; simp [h]
       · simp [h]
     cases hX : mapLookup X (.atom "dynamic") <;> cases hY : mapLookup Y (.atom "dynamic") <;> simp [hX, hY] at gr <;>
-      simp [Erlang.erlang.«==/2», nY, c, unfold_map, hX, hY, Erlang.erlang.«is_map_key/2», any_key,
+      simp [Erlang.erlang.«==/2», nY, c, unfold_map, hX, hY, Erlang.erlang.«is_map_key/2»,
         pop_dyn, Lynx.Except.orElse]
 
 theorem opt_diff_run_grad (d : Dispatcher) {a : Term} {Y : List (Term × Term)} (S : Term) (nY : Y ≠ [])
@@ -2152,7 +2152,7 @@ theorem opt_diff_run_grad (d : Dispatcher) {a : Term} {Y : List (Term × Term)} 
   unfold Elixir.Module.Types.Descr.«opt_difference/3»
   rcases ha with rfl | ⟨X, rfl⟩
   · cases hY : mapLookup Y (.atom "dynamic") <;> simp [hY] at g
-    simp [Erlang.erlang.«==/2», nY, unfold_map, hY, Erlang.erlang.«is_map_key/2», any_key, pop_dyn]
+    simp [Erlang.erlang.«==/2», nY, unfold_map, hY, Erlang.erlang.«is_map_key/2», pop_dyn]
     rfl
   · have c : Term.compare (Term.fuel (.map X) (.atom "term")) (.map X) (.atom "term") ≠ .eq := by rw [compare_step]; simp [Compare.compareStep]
     have gr : ((mapLookup X (.atom "dynamic")).isSome || (mapLookup Y (.atom "dynamic")).isSome) = Bool.true := by
@@ -2160,7 +2160,7 @@ theorem opt_diff_run_grad (d : Dispatcher) {a : Term} {Y : List (Term × Term)} 
       · simp only [Term.map.injEq] at e; subst e; simp [h]
       · simp [h]
     cases hX : mapLookup X (.atom "dynamic") <;> cases hY : mapLookup Y (.atom "dynamic") <;> simp [hX, hY] at gr <;>
-      simp [Erlang.erlang.«==/2», nY, c, unfold_map, hX, hY, Erlang.erlang.«is_map_key/2», any_key,
+      simp [Erlang.erlang.«==/2», nY, c, unfold_map, hX, hY, Erlang.erlang.«is_map_key/2»,
         pop_dyn, Lynx.Except.orElse]
 
 /-- Top-level types equal by comparison hold the same points. -/
@@ -2386,7 +2386,7 @@ theorem sstatic_sub {a b : Term} (ha : TC L a) (hb : TC L b) {m : Nat} (hm : L.K
         Elixir.Module.Types.Descr.«subtype_static?/2» (D m) (.map X) (.map Y) := by
     intro X sX Y sY
     unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3»
-    simp [unfold_map, Erlang.erlang.«is_map_key/2», sX.static, sY.static, any_key,
+    simp [unfold_map, Erlang.erlang.«is_map_key/2», sX.static, sY.static,
       Lynx.Except.andAlso, Erlang.erlang.«/=/2», Elixir.Module.Types.Descr.«subtype_static?/2»]
   rcases hb with rfl | ⟨B, rfl, sB⟩
   · exact absurd (fun v _ => denD_term v) incl
@@ -2578,7 +2578,7 @@ theorem gd_sub_maps {X Y : List (Term × Term)} (ga : GC (level t n) (.map X)) (
       rw [bp_congr e]
       simp only [lower] at run ⊢
       unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3»
-      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, hy, any_key, Lynx.Except.andAlso,
+      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, hy, Lynx.Except.andAlso,
         Erlang.erlang.«not/1», Erlang.erlang.«/=/2», Erlang.maps.«remove/2»]
       simpa [rmDyn, Elixir.Module.Types.Descr.«subtype_static?/2»] using run
   | some Dx =>
@@ -2594,7 +2594,7 @@ theorem gd_sub_maps {X Y : List (Term × Term)} (ga : GC (level t n) (.map X)) (
       rw [bp_congr e, upper_dyn hx]
       unfold Elixir.Module.Types.Descr.«subtype_static?/2» at run
       unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3»
-      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, hy, any_key, Lynx.Except.andAlso,
+      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, hy, Lynx.Except.andAlso,
         Erlang.erlang.«not/1», Erlang.erlang.«/=/2», map_get_dyn hx, run]
     | some Dy =>
       have r₁ := next_esub ua ub hm
@@ -2603,7 +2603,7 @@ theorem gd_sub_maps {X Y : List (Term × Term)} (ga : GC (level t n) (.map X)) (
       rw [upper_dyn hx, upper_dyn hy]
       simp only [lower] at r₂ ⊢
       unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3»
-      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, hy, any_key, Lynx.Except.andAlso,
+      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, hy, Lynx.Except.andAlso,
         Erlang.erlang.«not/1», Erlang.erlang.«/=/2»]
       try unfold Elixir.Module.Types.Descr.«subtype_static?/2»
       rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def]
@@ -2707,7 +2707,7 @@ theorem subtype_refl (d : Dispatcher) {a : Term} (h : a = .atom "term" ∨ ∃ X
     intro X
     unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3»
     cases hx : mapLookup X (.atom "dynamic") <;>
-      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, any_key, Lynx.Except.andAlso, Erlang.erlang.«not/1»,
+      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, Lynx.Except.andAlso, Erlang.erlang.«not/1»,
         Erlang.erlang.«/=/2»] <;>
       rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def] <;> simp [Erlang.erlang.«=:=/2»]
   rcases h with rfl | ⟨X, rfl⟩

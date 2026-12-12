@@ -1103,7 +1103,7 @@ theorem box_domainsD (lines : List Term)
         obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
         rw [pureE]
         have nm : Erlang.lists.«member/2» (.atom d) (Term.list (Ds.map Term.atom)) = .ok (.atom "false") := by
-          simpa [up, Term.false] using mem
+          simp [up, Term.false]
         simp [Elixir.Module.Types.Descr.«-map_update_box/6-fun-7-/5», rold n (by omega), nm, rT,
           Elixir.Module.Types.Descr.«-map_update_box/6-fun-6-/3», Erlang.program.«Elixir.Module.Types.Descr:-map_update_box/6-fun-6-/1».pure])
     _ ⟨.atom "closed", [], rfl, fun _ _ => Or.inl rfl, fun kind x => by simp [tagType, nn], fun u mu => by simp at mu,
@@ -3672,7 +3672,7 @@ theorem gupd_g {X : List (Term × Term)} (gX : GC (level t n) (.map X)) {Dy : Te
     rcases tD with rfl | ⟨Y, rfl, -⟩
     · simp [Elixir.Module.Types.Descr.«descr_key?/2», dynL, topM, mapLookup, boolAtom, pure, Except.pure]
     · cases h : mapLookup Y (.atom "map") <;>
-        simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, dynL, h, boolAtom]
+        simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», dynL, h, boolAtom]
   rw [stD]
   rcases Classical.em (¬∀ q : PN t n, ¬denD (.map (rmM (rmDyn X))) q) with hmo | hmo
   · rw [bp_false.mpr hmo] at mo

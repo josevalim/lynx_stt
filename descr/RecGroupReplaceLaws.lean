@@ -110,7 +110,7 @@ theorem g_del_gradU {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL Nd L
     · exact ⟨Bool.true, rfl⟩
     · refine ⟨(mapLookup DX (.atom "tuple")).isSome, ?_⟩
       cases h : (mapLookup DX (.atom "tuple")).isSome <;>
-        simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, boolAtom, h]
+        simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», boolAtom, h]
   by_cases longS : ∀ u, GDen Nd L N (n + 1) (.map (rmDyn X)) (gwTup u) → i < u.length
   rotate_left
   · -- Some tuple of the static part is too short: no map.
@@ -225,7 +225,7 @@ theorem g_del_gradU {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL Nd L
       · have e : Elixir.Module.Types.Descr.«descr_key?/2» (.map DX) (.atom "tuple") =
             .ok (boolAtom (mapLookup DX (.atom "tuple")).isSome) := by
           cases h : (mapLookup DX (.atom "tuple")).isSome <;>
-            simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, boolAtom, h]
+            simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», boolAtom, h]
         rw [e] at rkd
         cases h : mapLookup DX (.atom "tuple") with
         | none => exact absurd hu (gden_tup_none pl₀ h u)

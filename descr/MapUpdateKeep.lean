@@ -659,7 +659,7 @@ theorem box_domains_gen {n : Nat} (hn : K + 3 ≤ n) (lines : List Term)
         refine ⟨_, hR, ?_⟩
         rw [pureE]
         have nm : Erlang.lists.«member/2» (.atom d) (Term.list (Ds.map Term.atom)) = .ok (.atom "false") := by
-          simpa [up, Term.false] using mem
+          simp [up, Term.false]
         simp [Elixir.Module.Types.Descr.«-map_update_box/6-fun-7-/5», rold, nm, rT,
           Elixir.Module.Types.Descr.«-map_update_box/6-fun-6-/3»,
           Erlang.program.«Elixir.Module.Types.Descr:-map_update_box/6-fun-6-/1».pure])

@@ -838,14 +838,9 @@ theorem flat_empty {t : Term} (ht : ElemTerm t) (S : List (Term × Term)) (d : D
       rcases valid.keys (.atom name) (by rw [h]; rfl) with e | e
       · cases e; exact absurd rfl nb
       · cases e; exact absurd rfl na
-  have anyKey : ∀ name, (X.any fun e => decide (compareExact (fuel (.atom name) e.1) (.atom name) e.1 = .eq)) =
-      (mapLookup X (.atom name)).isSome := by
-    intro name
-    rw [Bool.eq_iff_iff, mapLookup_isSome]
-    simp
   rw [Elixir.Module.Types.Descr.«empty_seen?/2».eq_def]
   simp [getMapKeys_single, absent "dynamic" (by decide) (by decide), Erlang.erlang.«==/2»,
-    Erlang.erlang.«is_map_key/2», anyKey, absent "tuple" (by decide) (by decide), absent "map" (by decide) (by decide),
+    Erlang.erlang.«is_map_key/2», absent "tuple" (by decide) (by decide), absent "map" (by decide) (by decide),
     absent "list" (by decide) (by decide), absent "fun" (by decide) (by decide), Term.true, Term.false]
   by_cases empty : X = []
   · simp [empty, boolAtom, isNone]
@@ -1518,29 +1513,15 @@ theorem empty_gone (ops : ElemOk E K) {m : Nat} (hm : K + 2 ≤ m) (I : List (Te
     cases h : mapLookup I (.atom name) with
     | none => rfl
     | some w => rcases only _ w h with ⟨e, -⟩ | ⟨e, -⟩ | ⟨e, -⟩ <;> simp at e <;> simp_all
-  have none : ∀ name, name ≠ "list" → name ≠ "tuple" → name ≠ "map" →
-      I.any (fun e => decide (compareExact (fuel (.atom name) e.1) (.atom name) e.1 = .eq)) = Bool.false := by
-    intro name nl nt nm
-    have := absent name nl nt nm
-    rw [Bool.eq_false_iff]
-    intro hany
-    obtain ⟨e, me, he⟩ := List.any_eq_true.mp hany
-    have := (mapLookup_isSome I (.atom name)).mpr ⟨e, me, by simpa using he⟩
-    simp_all
-  have anyKey : ∀ name, (I.any fun e => decide (compareExact (fuel (.atom name) e.1) (.atom name) e.1 = .eq)) =
-      (mapLookup I (.atom name)).isSome := by
-    intro name
-    rw [Bool.eq_iff_iff, mapLookup_isSome]
-    simp
   simp only [Elixir.Module.Types.Descr.«empty?/1»]
   rw [Elixir.Module.Types.Descr.«empty_seen?/2».eq_def]
   simp [getMapKeys_single, absent "dynamic" (by decide) (by decide) (by decide), Erlang.erlang.«==/2»,
-    Erlang.erlang.«is_map_key/2», none "atom" (by decide) (by decide) (by decide),
-    none "bitmap" (by decide) (by decide) (by decide), none "fun" (by decide) (by decide) (by decide),
+    Erlang.erlang.«is_map_key/2», absent "atom" (by decide) (by decide) (by decide),
+    absent "bitmap" (by decide) (by decide) (by decide), absent "fun" (by decide) (by decide) (by decide),
     Term.true, Term.false]
   by_cases empty : I = []
   · simp [empty]
-  simp only [empty, ite_false, equalExact_eq_decide, anyKey]
+  simp only [empty, ite_false]
   simp [Erlang.erlang.«not/1»]
   have tupleOk : ∀ r, mapLookup I (.atom "tuple") = some r →
       Elixir.Module.Types.Descr.«tuple_empty?/2» (D m) r (.map []) = .ok (.atom "true") := fun r h => by
@@ -1995,7 +1976,7 @@ theorem subtype_term (d : Dispatcher) (T U : List (Term × Term))
     cases this
     simp [mapLookup]
   unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3»
-  simp [term, unfold_map, Erlang.erlang.«is_map_key/2», static, staticT, any_key, Lynx.Except.andAlso,
+  simp [term, unfold_map, Erlang.erlang.«is_map_key/2», static, staticT, Lynx.Except.andAlso,
     Erlang.erlang.«/=/2»]
   try unfold Elixir.Module.Types.Descr.«subtype_static?/2»
   rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def]

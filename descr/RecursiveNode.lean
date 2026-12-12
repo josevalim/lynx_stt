@@ -333,7 +333,8 @@ theorem pure_tuple_empty {t x : Term} (fx : OField (PureLit t) x) (S : List (Ter
   · refine ⟨Bool.true, fun m _ => ?_⟩
     unfold Elixir.Module.Types.Descr.«tuple_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
       Elixir.Module.Types.Descr.«bdd_line_top/1»
-    simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», seen, Term.true, boolAtom]
+    simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», mapLookup_isSome_any, seen,
+      Term.true, boolAtom]
   have fresh : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "tuple") x) e.1) (.cons (.atom "tuple") x) e.1 = .eq)) = Bool.false := by
     simpa using seen
   obtain ⟨S', put⟩ : ∃ S', Erlang.maps.«put/3» (.cons (.atom "tuple") x) (.atom "true") (.map S) = .ok (.map S') :=
@@ -343,7 +344,7 @@ theorem pure_tuple_empty {t x : Term} (fx : OField (PureLit t) x) (S : List (Ter
     intro m
     unfold Elixir.Module.Types.Descr.«tuple_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
       Elixir.Module.Types.Descr.«bdd_line_top/1»
-    simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», fresh,
+    simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», mapLookup_isSome_any, fresh,
       Term.false, put]
   have two : ∀ m, 2 ≤ m → ∃ m', m = m' + 2 := fun m hm => ⟨m - 2, by omega⟩
   rcases fx with ⟨k, rfl⟩ | wx
@@ -686,10 +687,10 @@ theorem empty_pure {t : Term} {M : List (Term × Term)} (pM : PureMap t M) (S : 
   unfold Elixir.Module.Types.Descr.«empty_seen?/2»
   simp [getMapKeys_single, static, Erlang.erlang.«==/2», nonempty]
   cases ha : mapLookup M (.atom "atom") with
-  | some _ => simp [Erlang.erlang.«is_map_key/2», any_key, ha, Lynx.Except.andAlso, boolAtom]
+  | some _ => simp [Erlang.erlang.«is_map_key/2», ha, Lynx.Except.andAlso, boolAtom]
   | none =>
   cases hb : mapLookup M (.atom "bitmap") with
-  | some _ => simp [Erlang.erlang.«is_map_key/2», any_key, ha, hb, Erlang.erlang.«not/1», Lynx.Except.andAlso, boolAtom]
+  | some _ => simp [Erlang.erlang.«is_map_key/2», ha, hb, Erlang.erlang.«not/1», Lynx.Except.andAlso, boolAtom]
   | none =>
   have ab : ∀ x y : Bool,
       Lynx.Except.andAlso (.ok (boolAtom x)) (.ok (boolAtom y)) Bool.true = .ok (boolAtom (x && y)) := by
@@ -713,7 +714,7 @@ theorem empty_pure {t : Term} {M : List (Term × Term)} (pM : PureMap t M) (S : 
     | some x => exact Or.inr ⟨x, rfl, ht m hm' x hx⟩
   rcases tupleV with htu | ⟨x, htu, tB⟩ <;> rcases val mapV with hma | hma <;>
     rcases val listV with hl | hl <;> rcases val funV with hf | hf <;>
-    simp [Erlang.erlang.«is_map_key/2», any_key, Erlang.erlang.«not/1», abT, abF, bt, bf, ha, hb, htu, hma, hl, hf,
+    simp [Erlang.erlang.«is_map_key/2», Erlang.erlang.«not/1», abT, abF, bt, bf, ha, hb, htu, hma, hl, hf,
       mB, nL, nF]
   all_goals first
     | (cases tb <;> cases mb <;> simp [tB, boolAtom, Lynx.Except.andAlso] <;> rfl)

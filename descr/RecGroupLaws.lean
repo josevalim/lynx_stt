@@ -546,7 +546,7 @@ theorem gg_sub_mapsT {X Y : List (Term × Term)} (gX : GGT Nd Ty (.map X)) (gY :
       rw [bp_congr e]
       simp only [lower] at run ⊢
       unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3»
-      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, hy, any_key, Lynx.Except.andAlso,
+      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, hy, Lynx.Except.andAlso,
         Erlang.erlang.«not/1», Erlang.erlang.«/=/2», Erlang.maps.«remove/2»]
       simpa [rmDyn] using run
   | some Dx =>
@@ -561,7 +561,7 @@ theorem gg_sub_mapsT {X Y : List (Term × Term)} (gX : GGT Nd Ty (.map X)) (gY :
         ⟨fun h => h.2, fun h => ⟨fun v hv => h v (iX v hv), h⟩⟩
       rw [bp_congr e]
       unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3»
-      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, hy, any_key, Lynx.Except.andAlso,
+      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, hy, Lynx.Except.andAlso,
         Erlang.erlang.«not/1», Erlang.erlang.«/=/2», map_get_dyn hx, run]
     | some Dy =>
       rw [upper_dyn hx] at uX
@@ -571,7 +571,7 @@ theorem gg_sub_mapsT {X Y : List (Term × Term)} (gX : GGT Nd Ty (.map X)) (gY :
       rw [upper_dyn hx, upper_dyn hy]
       simp only [lower] at r₂ ⊢
       unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3»
-      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, hy, any_key, Lynx.Except.andAlso,
+      simp [unfold_map, Erlang.erlang.«is_map_key/2», hx, hy, Lynx.Except.andAlso,
         Erlang.erlang.«not/1», Erlang.erlang.«/=/2»]
       rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def]
       by_cases sm : compareExact (fuel (.map Y) (.map X)) (.map Y) (.map X) = .eq

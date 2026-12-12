@@ -28,7 +28,7 @@ theorem supd_nokeyUL {m : Nat} {Z : List (Term × Term)} {s op rt : Term} (sZ : 
     (hb : mapLookup Z (.atom "map") = none) :
     Elixir.Module.Types.Descr.«map_update_unchecked/4» (D m) (.map Z) s op rt = .ok (.atom "badmap") := by
   have kD : Elixir.Module.Types.Descr.«descr_key?/2» (.map Z) (.atom "map") = .ok (boolAtom Bool.false) := by
-    simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, boolAtom]
+    simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb, boolAtom]
   rw [Elixir.Module.Types.Descr.«map_update_unchecked/4».eq_def]
   simp only [Erlang.maps.«take/2», sZ]
   simp [kD, Lynx.Except.andAlso, boolAtom, Elixir.Module.Types.Descr.«-map_update_unchecked/4-fun-0-/1»]

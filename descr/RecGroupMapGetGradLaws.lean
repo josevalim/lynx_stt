@@ -254,11 +254,11 @@ theorem g_get_gradKG {X : List (Term × Term)} (gX : GG Nd L N (n + 1) (.map X))
         · cases e; rw [hb] at hb'; cases hb'
       refine ⟨.atom "badmap", ?_, Or.inl rfl, ⟨fun _ ⟨_, w, hw⟩ => noM w hw, fun _ => rfl⟩,
         ⟨fun h => by simp at h, fun ⟨⟨_, w, hw⟩, _⟩ => absurd hw (noM w)⟩, fun _ h => by cases h⟩
-      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Lynx.Except.andAlso,
+      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb, Lynx.Except.andAlso,
         bad, Elixir.Module.Types.Descr.«-map_get/2-fun-0-/1»]
     | some b =>
       have key : Elixir.Module.Types.Descr.«descr_key?/2» (.map X) (.atom "map") = .ok (.atom "true") := by
-        simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Term.true]
+        simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb, Term.true]
       by_cases restE : ∀ w, ¬TDen Nd Tp (.map (rmM X)) w
       rotate_left
       · rw [bp_false.mpr restE] at mo
@@ -302,7 +302,7 @@ theorem g_get_gradKG {X : List (Term × Term)} (gX : GG Nd L N (n + 1) (.map X))
       · exact ⟨Bool.true, rfl, ⟨fun _ => ⟨_, Or.inl ⟨rfl, rfl⟩⟩, fun _ => rfl⟩⟩
       · refine ⟨(mapLookup B (.atom "map")).isSome, ?_, ?_⟩
         · cases h : (mapLookup B (.atom "map")).isSome <;>
-            simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, boolAtom, h]
+            simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», boolAtom, h]
         · constructor
           · intro h
             obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp h

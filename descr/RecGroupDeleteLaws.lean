@@ -544,13 +544,13 @@ theorem g_delete {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
   have inB : ∀ {a}, TDA Nd L N n a → F 0 a := fun h => inF (tda_mono (Nat.le_succ n) h)
   have key : ∀ b, mapLookup X (.atom "tuple") = some b →
       Elixir.Module.Types.Descr.«descr_key?/2» (.map X) (.atom "tuple") = .ok (.atom "true") := fun b hb => by
-    simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Term.true]
+    simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb, Term.true]
   cases hb : mapLookup X (.atom "tuple") with
   | none =>
     refine ⟨.atom "badtuple", fun m hm => ?_, Or.inl ⟨rfl, fun ⟨_, u, hu⟩ => gden_tup_none pl hb u hu⟩⟩
     rw [Elixir.Module.Types.Descr.«tuple_delete_at/2».eq_def]
     simp [Lynx.Except.andAlso, Erlang.erlang.«is_integer/1», Erlang.erlang.«>=/2», Int.isGE_compare,
-      Erlang.maps.«take/2», sD, Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key,
+      Erlang.maps.«take/2», sD, Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2»,
       hb, Elixir.Module.Types.Descr.«tuple_of_size_at_least_static?/2», Erlang.erlang.«/=/2», getMapKeys_single]
   | some b =>
     have fb : TField (TDA Nd L N n) b := fieldC_tuple (sX.fields "tuple" b hb)
@@ -664,7 +664,7 @@ theorem insert_single (ob : OptBase E V den K) (tz : TupEx E V den (K + 1)) {r :
   subst e_false
   have key : Elixir.Module.Types.Descr.«descr_key?/2» (.map [(.atom "tuple", r)]) (.atom "tuple") =
       .ok (.atom "true") := by
-    simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», Term.true]
+    simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», mapLookup, Term.true]
   have size : Lynx.Except.orElse (Erlang.erlang.«==/2» (.integer i) (.integer 0))
       (Elixir.Module.Types.Descr.«tuple_of_size_at_least_static?/2» (D (k + 3)) (.map [(.atom "tuple", r)])
         (.integer i)) = .ok (boolAtom Bool.true) := by

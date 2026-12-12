@@ -599,7 +599,7 @@ theorem fetch_stepG {Mc : Nat} (hM : Kf + 4 + Ke + Kh ≤ Mc) (lines : List Term
   obtain ⟨ty, o, rfl, -⟩ := hf
   by_cases seen : (mapLookup S (.atom s)).isSome = Bool.true
   · refine ⟨S, acc, ?_, hS, (seen_lookup hS.1 s).mp seen, fun e me => me, ha, hlev⟩
-    simp [Elixir.Module.Types.Descr.«-map_to_list_static/3-fun-2-/5», Erlang.erlang.«is_map_key/2», any_key, seen,
+    simp [Elixir.Module.Types.Descr.«-map_to_list_static/3-fun-2-/5», Erlang.erlang.«is_map_key/2», seen,
       Lynx.Term.isMember, Term.true]
   obtain ⟨Fv, rF, hF, sF⟩ := mdnf_fetch ob mz mono inB ops resp s lines hl hc
   have rF := rF Mc (by omega)
@@ -622,7 +622,7 @@ theorem fetch_stepG {Mc : Nat} (hM : Kf + 4 + Ke + Kh ≤ Mc) (lines : List Term
       (lvl_le hmono (Nat.zero_le _) (inH tP)) (m := Mc + 3) (by omega)
     refine ⟨S ++ [(.atom s, .nil)], c, ?_, hS', by simp, fun e me => List.mem_append_left _ me, fun w => ?_,
       by simpa [Nat.add_assoc] using hc'⟩
-    · simp [Elixir.Module.Types.Descr.«-map_to_list_static/3-fun-2-/5», Erlang.erlang.«is_map_key/2», any_key, seen,
+    · simp [Elixir.Module.Types.Descr.«-map_to_list_static/3-fun-2-/5», Erlang.erlang.«is_map_key/2», seen,
         Lynx.Term.isMember, Term.false, rF, Erlang.maps.«put/3», reb (Mc + 3) (by omega), boolAtom,
         mapPut_of_lookup_none sn, Elixir.Module.Types.Descr.«opt_union/2»]
       rw [atom_one]
@@ -643,7 +643,7 @@ theorem fetch_stepG {Mc : Nat} (hM : Kf + 4 + Ke + Kh ≤ Mc) (lines : List Term
         · exact Or.inl (Or.inr ⟨s', m', h⟩)
   · refine ⟨S ++ [(.atom s, .nil)], acc, ?_, hS', by simp, fun e me => List.mem_append_left _ me, fun w => ?_,
       by simpa [Nat.add_assoc] using hmono hlev⟩
-    · simp [Elixir.Module.Types.Descr.«-map_to_list_static/3-fun-2-/5», Erlang.erlang.«is_map_key/2», any_key, seen,
+    · simp [Elixir.Module.Types.Descr.«-map_to_list_static/3-fun-2-/5», Erlang.erlang.«is_map_key/2», seen,
         Lynx.Term.isMember, Term.false, rF, Erlang.maps.«put/3», reb (Mc + 3) (by omega), boolAtom,
         mapPut_of_lookup_none sn]
     · rw [ha w]

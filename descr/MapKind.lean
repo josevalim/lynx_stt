@@ -6724,7 +6724,7 @@ theorem map_empty_step {d : Dispatcher} {x : Term} {S : List (Term × Term)}
       Elixir.Module.Types.Descr.«bdd_lines_empty?/6» d (.atom "map") (.tuple #[.atom "open", .nil]) .nil x (.atom "bdd_top") (.map (S ++ [(.cons (.atom "map") x, .atom "true")])) := by
   unfold Elixir.Module.Types.Descr.«map_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
       Elixir.Module.Types.Descr.«bdd_line_top/1»
-  simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», fresh,
+  simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», mapLookup_isSome_any, fresh,
     Term.false, Erlang.maps.«put/3», mapPut_fresh fresh]
 
 theorem mlit_ok {t : Term} (h : MLit E t) : MapOk E t := by
@@ -7442,7 +7442,7 @@ theorem sub_term_term (d : Dispatcher) :
     Elixir.Module.Types.Descr.«subtype?/2» d (.atom "term") (.atom "term") = .ok (.atom "true") := by
   obtain ⟨T, term, -, -, -, staticT⟩ := unfolded_term_fields
   unfold Elixir.Module.Types.Descr.«subtype?/2» Elixir.Module.Types.Descr.«subtype?/3»
-  simp [term, unfold_map, Erlang.erlang.«is_map_key/2», staticT, any_key, Lynx.Except.andAlso, Erlang.erlang.«/=/2»]
+  simp [term, unfold_map, Erlang.erlang.«is_map_key/2», staticT, Lynx.Except.andAlso, Erlang.erlang.«/=/2»]
   try unfold Elixir.Module.Types.Descr.«subtype_static?/2»
   rw [Elixir.Module.Types.Descr.«subtype_static?/3».eq_def]
   simp [Erlang.erlang.«=:=/2»]
@@ -8174,7 +8174,7 @@ theorem empty_pure_atom {M : List (Term × Term)} (pM : PureMap t M) (S : List (
   obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp ha
   unfold Elixir.Module.Types.Descr.«empty_seen?/2»
   simp [getMapKeys_single, static, Erlang.erlang.«==/2», nonempty]
-  simp [Erlang.erlang.«is_map_key/2», any_key, hx, Lynx.Except.andAlso]
+  simp [Erlang.erlang.«is_map_key/2», hx, Lynx.Except.andAlso]
 
 theorem amemV_isSome {o : Option Term} {q : Term} (h : amemV o q = Bool.true) : o.isSome := by
   cases o
@@ -11441,7 +11441,8 @@ theorem fun_union_sem (cg : DenCongr E den) {K : Nat} (R S : List (Term × Term)
     simp only [Term.list] at dnf
     rw [Erlang.program.«Elixir.Module.Types.Descr:-fun_empty?/2-fun-1-/1».pure]
     simp [Elixir.Module.Types.Descr.«-fun_empty?/2-fun-1-/2», Elixir.Module.Types.Descr.«empty_bdd_seen_key/2»,
-      Erlang.erlang.«is_map_key/2», fresh e me, Term.false, Erlang.maps.«put/3», mapPut_fresh (fresh e me),
+      Erlang.erlang.«is_map_key/2», (mapLookup_isSome_any S _).trans (fresh e me), Term.false, Erlang.maps.«put/3»,
+      mapPut_fresh (fresh e me),
       Elixir.Module.Types.Descr.«bdd_to_dnf/1», dnf, all, allIff]
   have run : ∀ m, K + 2 ≤ m → Erlang.lists.«all/2» (D m)
       (.function false "Elixir.Module.Types.Descr" "-fun_empty?/2-fun-1-" 1 #[.map S])
@@ -13443,7 +13444,7 @@ theorem map_topk_nonempty (d : Dispatcher) (k : Int) {S : List (Term × Term)}
     Elixir.Module.Types.Descr.«map_empty?/2» d (.tuple #[.integer k, .atom "open", .nil]) (.map S) = .ok (.atom "false") := by
   unfold Elixir.Module.Types.Descr.«map_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
       Elixir.Module.Types.Descr.«bdd_line_top/1»
-  simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», fresh,
+  simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», mapLookup_isSome_any, fresh,
     Term.false, Erlang.maps.«put/3»]
   rw [Elixir.Module.Types.Descr.«bdd_lines_empty?/6».eq_def]
   have line := line_inter_open d k .nil

@@ -1891,7 +1891,7 @@ theorem g_fetch {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
   cases hb : mapLookup X (.atom "tuple") with
   | none =>
     refine ⟨.atom "badtuple", ?_, Or.inl ⟨rfl, fun ⟨_, u, hu⟩ => gden_tup_none pl hb u hu⟩⟩
-    simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Lynx.Except.andAlso,
+    simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb, Lynx.Except.andAlso,
       Lynx.Term.isMember]
   | some b =>
     have fb : TField (TDA Nd L N n) b := fieldC_tuple (sX.fields "tuple" b hb)
@@ -1899,7 +1899,7 @@ theorem g_fetch {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
       fun u => by rw [gden_tup pk hb fb u, denTF_congrE (fun e he w => lift_down lift he w)]
     obtain ⟨c, rc, sc⟩ := g_only_run pl hX hb (m := k + 2) (by omega)
     have key : Elixir.Module.Types.Descr.«descr_key?/2» (.map X) (.atom "tuple") = .ok (.atom "true") := by
-      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Term.true]
+      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb, Term.true]
     by_cases ok : TOnlyG Nd L N (n + 1) X
     · have c_true : c = Bool.true := sc.mpr ok
       subst c_true
@@ -2152,7 +2152,7 @@ theorem g_insert_long {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X
   cases hb : mapLookup X (.atom "tuple") with
   | none =>
     exfalso
-    simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Lynx.Except.andAlso,
+    simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb, Lynx.Except.andAlso,
       Lynx.Except.guard] at run
     split at run
     · simp [Erlang.erlang.«/=/2»] at run
@@ -2163,7 +2163,7 @@ theorem g_insert_long {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X
     have tt : ∀ u, GDen Nd L N (n + 1) (.map X) (gwTup u) ↔ denTF (TDA Nd L N n) (TDen Nd Ty) b u = Bool.true :=
       fun u => by rw [gden_tup pk hb fb u, denTF_congrE (fun e he w => lift_down lift he w)]
     have key : Elixir.Module.Types.Descr.«descr_key?/2» (.map X) (.atom "tuple") = .ok (.atom "true") := by
-      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Term.true]
+      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb, Term.true]
     obtain ⟨sz, rsz, ssz⟩ : ∃ sz : Bool, Lynx.Except.orElse (Erlang.erlang.«==/2» (.integer i) (.integer 0))
         (Elixir.Module.Types.Descr.«tuple_of_size_at_least_static?/2» (D (k + 3)) (.map X) (.integer i)) =
           .ok (boolAtom sz) ∧ (sz = Bool.true → ∀ u, GDen Nd L N (n + 1) (.map X) (gwTup u) → i ≤ List.length u) := by

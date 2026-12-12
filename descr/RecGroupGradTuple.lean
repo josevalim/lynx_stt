@@ -486,7 +486,7 @@ theorem g_vals_grad {X : List (Term × Term)} (gX : GG Nd L N (n + 1) (.map X)) 
       cases hk : mapLookup B (.atom "tuple") with
       | none =>
         simp [boolAtom, Lynx.Except.andAlso, Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2»,
-          any_key, hk, Elixir.Module.Types.Descr.«-tuple_values/1-fun-0-/1», pure, Except.pure] at run
+          hk, Elixir.Module.Types.Descr.«-tuple_values/1-fun-0-/1», pure, Except.pure] at run
         exact absurd run.symm nb
       | some b => exact ⟨b, rfl⟩
     have sB : DescrT Nd L N n B := tda_succ_fields pk.gc.shape tDy
@@ -499,7 +499,7 @@ theorem g_vals_grad {X : List (Term × Term)} (gX : GG Nd L N (n + 1) (.map X)) 
     have tB : TDA Nd L N (n + 1) (.map [(.atom "tuple", b)]) :=
       tda_map (descrC_put descrC_nil fb) (hashD_single_tuple (tda_hashD tDy) hk)
     simp [boolAtom, Lynx.Except.andAlso, Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2»,
-      any_key, hk, getMapKeys_single] at run
+      hk, getMapKeys_single] at run
   all_goals
     obtain ⟨eb, reb⟩ : ∃ eb : Bool, Elixir.Module.Types.Descr.«tuple_empty?/2» (D (k + 3)) b (.map []) =
         .ok (boolAtom eb) :=
@@ -874,7 +874,7 @@ theorem g_fetch_grad {X : List (Term × Term)} (gX : GG Nd L N (n + 1) (.map X))
     · exact ⟨Bool.true, rfl⟩
     · refine ⟨(mapLookup DX (.atom "tuple")).isSome, ?_⟩
       cases h : (mapLookup DX (.atom "tuple")).isSome <;>
-        simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, boolAtom, h]
+        simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», boolAtom, h]
   rw [Elixir.Module.Types.Descr.«tuple_fetch/2».eq_def] at run
   simp [Erlang.erlang.«</2», Int.compare_eq_lt, Erlang.maps.«take/2», hD, Elixir.Module.Types.Descr.«tuple_only?/1»,
     Erlang.maps.«remove/2»] at run
@@ -1229,7 +1229,7 @@ theorem g_vals_run {X : List (Term × Term)} (gX : GG Nd L N (n + 1) (.map X)) {
     cases hk : mapLookup B (.atom "tuple")
     case none =>
       simp [boolAtom, Lynx.Except.andAlso, Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2»,
-        any_key, hk, Elixir.Module.Types.Descr.«-tuple_values/1-fun-0-/1», pure, Except.pure] at hrun
+        hk, Elixir.Module.Types.Descr.«-tuple_values/1-fun-0-/1», pure, Except.pure] at hrun
       refine ⟨.atom "badtuple", hrun.symm, ?_⟩
       simp only [true_iff]
       rintro ⟨-, u, hu⟩
@@ -1245,7 +1245,7 @@ theorem g_vals_run {X : List (Term × Term)} (gX : GG Nd L N (n + 1) (.map X)) {
     have tB : TDA Nd L N (n + 1) (.map [(.atom "tuple", b)]) :=
       tda_map (descrC_put descrC_nil fb) (hashD_single_tuple (tda_hashD tDy) hk)
     simp [boolAtom, Lynx.Except.andAlso, Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2»,
-      any_key, hk, getMapKeys_single] at hrun
+      hk, getMapKeys_single] at hrun
   all_goals
     have single : ∀ u, GDen Nd L N (n + 1) (.map [(.atom "tuple", b)]) (gwTup u) ↔
         denTF (TDA Nd L N n) (GDen Nd L N (n + 1)) b u = Bool.true :=
@@ -1499,7 +1499,7 @@ theorem g_fetch_run {X : List (Term × Term)} (gX : GG Nd L N (n + 1) (.map X)) 
     · exact ⟨Bool.true, rfl, fun h => by cases h⟩
     · refine ⟨(mapLookup DX (.atom "tuple")).isSome, ?_, fun h u hu => ?_⟩
       · cases h : (mapLookup DX (.atom "tuple")).isSome <;>
-          simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, boolAtom, h]
+          simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», boolAtom, h]
       · cases hk : mapLookup DX (.atom "tuple") with
         | none => exact gden_tup_none pl hk u hu
         | some b => rw [hk] at h; cases h

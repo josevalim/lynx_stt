@@ -416,9 +416,6 @@ theorem usort_atoms (ks : List Term) (ha : ∀ k ∈ ks, ∃ s, k = .atom s) :
 section
 variable {E : Term → Prop} {V : Type} {den : Term → V → Prop} {K : Nat}
 
-theorem is_list_list (ks : List Term) : Erlang.erlang.«is_list/1» (Term.list ks) = .ok (.atom "true") := by
-  cases ks <;> rfl
-
 /-- A domain pair joins its value into the domains at its kinds. -/
 theorem step_domain (ob : OptBase E V den K) (ks : List Term) (hks : ∀ k ∈ ks, ∃ s, k = .atom s)
     {v : Term} (hv : E v) (F : List Term) (dl : List (Term × Term)) (hd : DomL E dl) (b : Bool) :
@@ -434,7 +431,7 @@ theorem step_domain (ob : OptBase E V den K) (ks : List Term) (hks : ∀ k ∈ k
   refine ⟨dl', fun m hm => ?_, hd', fun e he => ?_, fun s => ?_⟩
   · rw [pairs_domain_list m ks sv]
     simp [Elixir.Module.Types.Descr.«map_descr_domain/3», accT, split_static sv,
-      Elixir.Module.Types.Descr.«map_put_domain/3», is_list_list, ru, run m hm, Lynx.Except.orElse]
+      Elixir.Module.Types.Descr.«map_put_domain/3», ru, run m hm, Lynx.Except.orElse]
   · rcases keys e he with h | h
     · exact Or.inl h
     · exact Or.inr ((mr _).mp h)
@@ -1034,7 +1031,7 @@ theorem dv_run (ob : OptBase E V den K) (s : String) : ∀ (rest P : List Term),
           have run := run m hm
           rw [Term.list_cons, Elixir.STTDescrProofsTest.«domain_value/4».eq_def]
           simp only [boolAtom, ↓reduceIte] at run
-          simp [is_list_list, ki, boolAtom, exact_ok, run]
+          simp [ki, boolAtom, exact_ok, run]
         · obtain ⟨c, hc, rc, sc⟩ := ob.union he hv
           obtain ⟨U, run, hU, h1, h2⟩ := dv_run ob s rest (P ++ [Term.tuple #[Term.list ks, v]]) hr' c Bool.true hc
             (by simp [anyP, mem]) (fun _ x => by rw [memP, sc x, hd rfl x]; simp [mem])
@@ -1042,7 +1039,7 @@ theorem dv_run (ob : OptBase E V den K) (s : String) : ∀ (rest P : List Term),
           have run := run m hm
           rw [Term.list_cons, Elixir.STTDescrProofsTest.«domain_value/4».eq_def]
           simp only [boolAtom, ↓reduceIte] at run
-          simp [is_list_list, ki, boolAtom, rc m hm, run]
+          simp [ki, boolAtom, rc m hm, run]
       · have bf : b = Bool.false := by cases b <;> simp_all
         subst bf
         obtain ⟨U, run, hU, h1, h2⟩ := dv_run ob s rest (P ++ [Term.tuple #[Term.list ks, v]]) hr' acc found he
@@ -1050,7 +1047,7 @@ theorem dv_run (ob : OptBase E V den K) (s : String) : ∀ (rest P : List Term),
         refine ⟨U, fun m hm => ?_, hU, by rw [app]; exact h1, by rw [app]; exact h2⟩
         have run := run m hm
         rw [Term.list_cons, Elixir.STTDescrProofsTest.«domain_value/4».eq_def]
-        cases found <;> simp only [boolAtom, ↓reduceIte, Bool.false_eq_true] at run ⊢ <;> simp [is_list_list, ki, boolAtom, run]
+        cases found <;> simp only [boolAtom, ↓reduceIte, Bool.false_eq_true] at run ⊢ <;> simp [ki, boolAtom, run]
 
 end
 

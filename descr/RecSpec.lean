@@ -235,9 +235,9 @@ theorem eqOk_args : ∀ {l : List Term}, (∀ a ∈ l, Canonical a ∧ EqOk S a)
 theorem is_map_key_true {q : Term} (h : Erlang.erlang.«is_map_key/2» q (.map S) = .ok Term.true) : VarOf S q := by
   unfold Erlang.erlang.«is_map_key/2» at h
   simp only [VarOf]
-  simp [equalExact_eq_decide, Term.true, Term.false] at h
-  obtain ⟨a, ⟨x, mx⟩, e⟩ := h
-  exact (mapLookup_isSome S q).mpr ⟨(a, x), mx, e⟩
+  cases hs : (mapLookup S q).isSome
+  · simp [hs, Term.true, Term.false] at h
+  · rfl
 
 theorem sizeOf_lt_tuple2 (a b : Term) : sizeOf b < sizeOf (Term.tuple ⟨[a, b]⟩) := by
   simp only [Term.tuple.sizeOf_spec, Array.mk.sizeOf_spec, List.cons.sizeOf_spec, List.nil.sizeOf_spec]; omega

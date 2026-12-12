@@ -1628,7 +1628,7 @@ theorem map_opt_diff1 {J mx my : Nat} (hJ : J + mapClimb mx my ≤ M) {a b : Ter
         rw [Erlang.program.«Elixir.Module.Types.Descr:-opt_difference/3-anonymous-0-/3».pure]
         simpa [Elixir.Module.Types.Descr.«-opt_difference/3-anonymous-0-/4»] using run)
     unfold Elixir.Module.Types.Descr.«opt_difference/2» Elixir.Module.Types.Descr.«opt_difference/3»
-    simp [Erlang.erlang.«==/2», unfold_map, Erlang.erlang.«is_map_key/2»]
+    simp [Erlang.erlang.«==/2», unfold_map, Erlang.erlang.«is_map_key/2», mapLookup]
     unfold Elixir.Module.Types.Descr.«dynamic_difference/3»
     simp [Erlang.erlang.«==/2», Erlang.maps.«fold/3», step]
   refine ⟨_, res, ?_⟩

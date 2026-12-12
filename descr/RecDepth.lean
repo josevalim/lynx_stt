@@ -3684,7 +3684,8 @@ theorem tuple_empty_seen {d : Dispatcher} {x : Term} {S : List (Term × Term)}
     Elixir.Module.Types.Descr.«tuple_empty?/2» d x (.map S) = .ok (.atom "true") := by
   simp only [seenK] at seen
   unfold Elixir.Module.Types.Descr.«tuple_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
-  simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», seen, Term.true]
+  simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», mapLookup_isSome_any, seen,
+    Term.true]
 
 section
 variable {Nd : List Term} {Ty : Term → Prop} {K : Nat} {exp : Term → Term} (gc : GClass FunTop Nd Ty exp K)
@@ -3745,7 +3746,8 @@ theorem list_empty_seen {d : Dispatcher} {x : Term} {S : List (Term × Term)}
   split
   · exact absurd rfl nt
   · unfold Elixir.Module.Types.Descr.«bdd_empty?/3»
-    simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», seen, Term.true]
+    simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», mapLookup_isSome_any, seen,
+      Term.true]
 
 section
 variable {Nd : List Term} {Ty : Term → Prop} {K : Nat} {exp : Term → Term} (gc : GClass FunTop Nd Ty exp K)
@@ -3799,7 +3801,8 @@ theorem map_empty_seen {d : Dispatcher} {x : Term} {S : List (Term × Term)}
     Elixir.Module.Types.Descr.«map_empty?/2» d x (.map S) = .ok (.atom "true") := by
   simp only [seenK] at seen
   unfold Elixir.Module.Types.Descr.«map_empty?/2» Elixir.Module.Types.Descr.«bdd_empty?/3»
-  simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», seen, Term.true]
+  simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», mapLookup_isSome_any, seen,
+    Term.true]
 
 section
 variable {Nd : List Term} {Ty : Term → Prop} {K : Nat} {exp : Term → Term} (gc : GClass FunTop Nd Ty exp K)
@@ -4017,13 +4020,8 @@ theorem disj_seen_true {d : Dispatcher} {kind : String} {x y : Term} {S : List (
   · exact absurd rfl xb
   · exact absurd rfl yb
   · simp only [seenK, disjKey] at seen
-    have seen' : (S.any fun entry => Term.equalExact (Term.fuel ((Term.tuple #[.atom "disjoint", .atom kind]).cons
-        (x.cons y)) entry.fst) ((Term.tuple #[.atom "disjoint", .atom kind]).cons (x.cons y)) entry.fst) = Bool.true := by
-      obtain ⟨e, me, he⟩ := List.any_eq_true.mp seen
-      exact List.any_eq_true.mpr ⟨e, me, by simpa [Term.equalExact_eq_decide] using of_decide_eq_true he⟩
-    simp [Erlang.erlang.«=:=/2», ne, Term.false, Erlang.erlang.«is_map_key/2»]
-    rw [ite_eq_left_of_eq_true (c := _ = _) _ _ (eq_true seen')]
-    rfl
+    have seen' := (mapLookup_isSome_any S _).trans seen
+    simp [Erlang.erlang.«=:=/2», ne, Term.false, Erlang.erlang.«is_map_key/2», seen', Term.true]
 
 section
 variable {Nd : List Term} {Ty : Term → Prop} {K : Nat} {exp : Term → Term} (gc : GClass FunTop Nd Ty exp K)

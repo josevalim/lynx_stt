@@ -320,7 +320,7 @@ theorem g_ins_grad_pre {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL N
       · exact ⟨Bool.true, rfl⟩
       · refine ⟨(mapLookup DX (.atom "tuple")).isSome, ?_⟩
         cases h : (mapLookup DX (.atom "tuple")).isSome <;>
-          simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, boolAtom, h]
+          simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», boolAtom, h]
     obtain ⟨sz, rsz⟩ : ∃ sz : Bool, Lynx.Except.orElse (Erlang.erlang.«==/2» (.integer i) (.integer 0))
         (Elixir.Module.Types.Descr.«tuple_of_size_at_least_static?/2» (D m) (.map (rmDyn X)) (.integer i)) =
         .ok (boolAtom sz) := by
@@ -460,7 +460,7 @@ theorem g_del_grad_core {Nd L : List Term} {N : Nat} (pkL : ∀ d, ∃ K, GPkgL 
     · exact ⟨Bool.true, rfl⟩
     · refine ⟨(mapLookup DX (.atom "tuple")).isSome, ?_⟩
       cases h : (mapLookup DX (.atom "tuple")).isSome <;>
-        simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, boolAtom, h]
+        simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», boolAtom, h]
   by_cases longS : ∀ u, GDen Nd L N (n + 1) (.map (rmDyn X)) (gwTup u) → i < u.length
   rotate_left
   · -- Some tuple of the static part is too short: no map.

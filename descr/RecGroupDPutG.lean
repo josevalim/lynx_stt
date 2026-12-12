@@ -274,7 +274,7 @@ theorem g_dput_map {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
     · obtain ⟨k, rfl⟩ : ∃ k, m = k + 10 := ⟨m - 10, by omega⟩
       rw [Elixir.Module.Types.Descr.«map_update_unchecked/4».eq_def]
       simp only [Erlang.maps.«take/2», sD]
-      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Lynx.Except.andAlso,
+      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb, Lynx.Except.andAlso,
         bad k, Elixir.Module.Types.Descr.«-map_update_unchecked/4-fun-0-/1»]
     · have hn := h₁ w hw
       rw [TDen, gdw_map_iff sp'.gc, hn, hb, dn_none] at hw
@@ -305,7 +305,7 @@ theorem g_dput_map {X : List (Term × Term)} (hX : TDA Nd L N (n + 1) (.map X))
         rw [TDen, gdw_map_iff sp'.gc, hn, hb, hfs b (by simp)]
         exact hw
     have key : Elixir.Module.Types.Descr.«descr_key?/2» (.map X) (.atom "map") = .ok (.atom "true") := by
-      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», any_key, hb, Term.true]
+      simp [Elixir.Module.Types.Descr.«descr_key?/2», Erlang.erlang.«is_map_key/2», hb, Term.true]
     have mo : ∀ k, K₀ + K₀ + 3 + Kp + Kl + K + Kb ≤ k → Elixir.Module.Types.Descr.«map_only?/1» (D (k + 10)) (.map X) =
         .ok (boolAtom (bp (∀ w, ¬TDen Nd Tp (.map (rmM X)) w))) := fun k hk => by
       simp only [Elixir.Module.Types.Descr.«map_only?/1», Erlang.maps.«remove/2», Lynx.Except.ok_bind,

@@ -658,7 +658,7 @@ theorem all_static_gg {args : List Term} (h : ∀ a ∈ args, GA a) (m : Nat) :
   · rfl
   · cases e : mapLookup X (.atom "dynamic") <;>
       simp only [Elixir.Module.Types.Descr.«-fun_apply_with_strategy/4-fun-0-/1», unfold_map,
-        Erlang.erlang.«is_map_key/2», equalExact_eq_decide, any_key] <;>
+        Erlang.erlang.«is_map_key/2»] <;>
       simp [Erlang.erlang.«not/1», boolAtom, isDynB, e]
 
 /-- Subtyping of tuple domains compares their tuples. -/

@@ -46,7 +46,7 @@ theorem expand_node_of {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) {k : In
   unfold Elixir.Module.Types.Descr.«rec_eval/3»
   simp [Lynx.Except.orElse, Lynx.Except.andAlso, Erlang.erlang.«is_map/1», varT,
     Erlang.erlang.«==/2», Erlang.erlang.«tuple_size/1»,
-    Erlang.erlang.«map_get/2»]
+    Erlang.erlang.«map_get/2», mapLookup]
   unfold Elixir.Module.Types.Descr.«rec_eval/3»
   simp [Lynx.Except.orElse, Lynx.Except.andAlso, Erlang.erlang.«is_map/1», eqT,
     Erlang.erlang.«==/2», Erlang.erlang.«tuple_size/1», Erlang.erlang.«element/2»,
@@ -95,7 +95,8 @@ theorem empty_node {nk : Int} {e : Term} (h : NodeAt nk e) (m : Nat) (S : List (
   rw [Elixir.Module.Types.Descr.«empty_seen?/2».eq_def]
   cases hs : S.any fun p => decide (Term.compareExact (Term.fuel (.tuple #[.integer nk, varT, envT]) p.1)
       (.tuple #[.integer nk, varT, envT]) p.1 = .eq) <;>
-    simp [Erlang.erlang.«is_map_key/2», hs, Term.true, Term.false, Erlang.maps.«put/3», run, empty_expN, boolAtom]
+    simp [Erlang.erlang.«is_map_key/2», mapLookup_isSome_any, hs, Term.true, Term.false, Erlang.maps.«put/3», run,
+      empty_expN, boolAtom]
 
 /-- Whether a seen set holds the node `e`. -/
 def idIn (e : Term) (S : List (Term × Term)) : Bool := S.any fun p => decide (Term.compareExact (Term.fuel e p.1) e p.1 = .eq)
@@ -2350,7 +2351,8 @@ theorem list_empty_val (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS 
       Elixir.Module.Types.Descr.«bdd_line_top/1»
     split
     · exact absurd rfl top
-    · simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», seen, Term.true]
+    · simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», mapLookup_isSome_any,
+        seen, Term.true]
   have fresh : S.any (fun e => decide (Term.compareExact (Term.fuel (.cons (.atom "list") r) e.1) (.cons (.atom "list") r) e.1 = .eq)) = Bool.false := by
     simpa using seen
   obtain ⟨S', put⟩ : ∃ S', Erlang.maps.«put/3» (.cons (.atom "list") r) (.atom "true") (.map S) = .ok (.map S') := by
@@ -2363,7 +2365,8 @@ theorem list_empty_val (ops : ElemOk E K) (dops : ElemDiff E K) (sem : ElemSemS 
     Elixir.Module.Types.Descr.«bdd_line_top/1»
   split
   · exact absurd rfl top
-  · simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», fresh, Term.false, put]
+  · simp [Elixir.Module.Types.Descr.«empty_bdd_seen_key/2», Erlang.erlang.«is_map_key/2», mapLookup_isSome_any, fresh,
+      Term.false, put]
     simpa [Term.list] using walk
 
 /-! Lists of basic types. -/
