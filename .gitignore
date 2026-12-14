@@ -1,3 +1,6 @@
 /_build/
 /tmp/
+/thesis-duboc/
 erl_crash.dump
+
+/.lake/

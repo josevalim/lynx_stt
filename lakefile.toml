@@ -1,0 +1,10 @@
+name = "proofstt"
+version = "0.1.0"
+defaultTargets = ["ProofSTT", "proofstt"]
+
+[[lean_lib]]
+name = "ProofSTT"
+
+[[lean_exe]]
+name = "proofstt"
+root = "Main"
