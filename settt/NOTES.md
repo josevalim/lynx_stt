@@ -77,7 +77,7 @@ derivations shrink to the logical steps.
 - **No impredicative universe of propositions as values.**
 - **No completeness proof** for the old SetTT subtyping algorithm. (The STT algorithm is proven
   complete for data types, recursive ones included, and provably incomplete for function types;
-  see "Completeness for data types" in `DESIGN.md`.)
+  see "Completeness for data types first" in `DESIGN.md`.)
 - **Typed funext stays out by design:** a function belongs to many arrow types.
 
 ## The minimal core (`STT/`)
@@ -143,10 +143,11 @@ Decisions (see `DESIGN.md` for the reasoning and costs):
 - **Closures may be members of sets; no ε.** Resolved by the domain split: closures capture
   program values only, so they have rank 0. Mathematical functions are graphs, which programs
   cannot call; application of a graph is a description type (`app`, not yet written).
-- **`μ` is positive-only** (least fixpoint). Still open. Under least fixpoints, recursion
-  through arrows (`μX. int → X`) is inherently non-admissible for fixpoint induction; a
-  contractive (greatest-fixpoint) reading would fix that, and recursion through arrow domains
-  would need step-indexing.
+- **`μ` is positive-only** (least fixpoint). Greatest fixpoints are definable without a new
+  former: `νX. F(X) = ¬μY. ¬F(¬Y)`, a legal positive `μ` when `X` is positive in `F`. Under
+  least fixpoints, recursion through arrow codomains (`μX. int → X`) is inherently
+  non-admissible for fixpoint induction; its greatest fixpoint `νX. int → X` is expressible, and
+  making `ν` types admissible is open. Recursion through arrow domains would need step-indexing.
 - **Recursion**: total correctness by an accessibility type `acc A L` or Park with β; partial
   correctness by fixpoint induction.
 - **Arrows are partial** (Castagna's reading: every result on the domain is in the codomain;
@@ -309,7 +310,11 @@ Open:
 - **Gradual typing**: Elixir's `dynamic()` is not modelled.
 - **Elixir's other data**: maps (open and closed records), tuples of any arity, binaries,
   floats, pids, references.
-- **Recursion beyond positive types**: the contractive reading (see decisions above).
+- **Coinductive types**: a library rule for coinduction (Park on the dual), admissibility of `ν`
+  types for fixpoint induction (covers recursion through arrow codomains).
+- **Inductive types**: examples of inductive predicates and indexed families; a declaration
+  syntax elaborating to `μ` and its rules.
+- **Recursion through arrow domains** (`μX. X → int`): would need step-indexing.
 - **Library**: graph application `app`, the program-to-graph bridge, a global choice constant if
   needed.
 - **Completeness against the relational model** (optional).

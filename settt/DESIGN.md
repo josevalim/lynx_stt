@@ -106,7 +106,7 @@ continuous, so more inclusions hold:
 
 The algorithm rejects both, though they are true. Neither affects mathematics (ZFC and higher-order
 logic do not use arrow types; mathematical functions are graphs). Both are facts about programs.
-For data types, the algorithm is complete (see below).
+For data types, the algorithm is complete (see "Completeness for data types first" below).
 
 ## Decisions made by José
 
@@ -140,19 +140,98 @@ Castagna (`int → 0` was empty). Cost: deriving total arrows needed a new theor
 respects equality, by Howe's method), and total-arrow variance is no longer automatic; a derived
 rule restores it (`Sub.tarr`).
 
-**Do not pursue exactness.** Exactness for programs is impossible (both gaps above). It could be
-had by changing the semantics: membership in arrow types by declared interface (CDuce), or
-nondeterministic function values (relations). Both were rejected: the first loses the
-behavioural reading of arrows that program proofs rely on; the second loses determinism, on which
-most of the metatheory rests. No proof assistant has semantic exactness in this sense; Lean and
-Isabelle have no semantic subtyping at all, and their functions are deterministic.
-Cost: some true inclusions about programs need manual derivations, or are out of reach until a
-rule is added (a determinism rule was added: `Sub.det`; continuity has none).
+**Do not pursue exactness** (`Conserv.lean`). Castagna's algorithm stays sound but incomplete
+for function types in our semantics. The semantics is not changed to make it exact.
 
-**Completeness for data types first, the relational model later.** Completeness of the
-algorithm holds where the gaps cannot arise, so it is proven there first. Completeness against
-Castagna's relational model (which would verify Elixir's checker against its intended meaning)
-is optional future work.
+- *What exactness would mean.* For types built from Castagna's formers, the algorithm says yes
+  exactly when the inclusion holds. Then a "no" would mean the inclusion is false (Elixir's
+  checker could report definite type errors), every true inclusion between pure types would be
+  automatic, and the proof assistant would be a specification of Elixir's checker: we could
+  prove the checker correct and complete against it. (With `{x}`, `⋃` and `el`, inclusion
+  encodes ZFC, so exactness can only ever be about Castagna's own types.)
+- *Root cause.* Castagna's algorithm is exact for his model, in which functions are arbitrary
+  relations. Our functions are programs, which are deterministic and continuous, so more
+  inclusions hold than the algorithm accepts. Two gaps are proven:
+  - *Continuity* (`gap_holds`, `gap_rejected`):
+    `((int → int) → :a) ∧ ((fn ∖ (int → int)) → :b) ≤ (any → 0) → 0`. A function that returns
+    on an argument that never returns cannot have called it, so it returns the same on
+    `fun _ -> true`, which must give `:b`. A relation may map the two to different results.
+  - *Determinism* (`det_holds`, `det_rejected`): `fn ∖ ({1} → {2}) ≤ {1} → ¬{2}`. A function
+    returns at most one value on `1`; a relation may return both `2` and `3`. This gap appears
+    already with first-order domains.
+- *The options considered.*
+  - **A. Membership by declared interface** (as in CDuce): closures carry their type, and
+    `f ∈ A → B` when the interface is below `A → B`. Exact, by Frisch, Castagna and Benzaken's
+    theorem. Rejected: arrows would stop describing behaviour, so specifications like
+    `⋂ x : A. {x} ⇒ B` (used for `toInt`, `max`, recursion) would need another former for
+    application results, and values would have to be well-typed closures, putting a program type
+    system inside the semantics.
+  - **B. All functions in arrow types, not only programs.** With deterministic functions it is
+    still inexact (the determinism gap). With nondeterministic function values (relations) it is
+    likely exact, being Castagna's own model. Rejected: evaluation would become
+    nondeterministic, and most of the metatheory rests on determinism (the congruence proof,
+    the derived total arrow, fixpoint induction).
+  - **C. Exactness for programs on first-order domains only.** False: the determinism gap is
+    first-order.
+- *Why this decision.* Exactness for programs is impossible, and both ways to recover it trade
+  away something the proof assistant relies on. Exactness matters for verifying Elixir's
+  checker, not for proving things: the missed inclusions are true and exotic, needing a
+  function-typed argument with a negation, or negated arrows on a domain with one value. No
+  proof assistant has semantic exactness in this sense: Lean, Rocq, Agda and Isabelle have no
+  semantic subtyping at all, their checkers are exact only for their own syntactic rules, and
+  their functions are deterministic, so the determinism gap is a theorem there too. Castagna's
+  relational model is the outlier, chosen for the algorithm, not for faithfulness to programs.
+- *What it costs.*
+  - For function types, a "no" from the algorithm does not mean false.
+  - True inclusions the algorithm misses need derivations in the calculus. Determinism has a
+    rule (`Sub.det`: on a domain with at most one value, a function returning outside `B`
+    never returns inside it). Continuity has none; it would need a rule about functions that do
+    not call their argument, to be added only if a proof needs it. Some such inclusions remain
+    out of reach of the calculus, as some truths always will (Gödel).
+  - Elixir's checker is not verified complete against anything yet; see the next decision.
+- *What it keeps.* One semantics for everything: deterministic, behavioural, the one every
+  proof uses. The algorithm is proven sound for it (`subAlg_sound`), so everything Elixir's
+  checker accepts is true in the proof assistant.
+
+**Completeness for data types first, the relational model later** (`Complete.lean`,
+`CompleteRec.lean`, `Unfold.lean`).
+
+- *What was proven.* For data types (atoms, integers, pairs, unions, negations, the set and
+  function kinds, and positive guarded recursion: lists, trees, mutually recursive types), if
+  `A ⊆ B` then with enough fuel the algorithm says yes (`subAlg_complete`,
+  `subAlg_complete_rec`). For these types, a "no" with ample fuel means the inclusion is false.
+- *Root cause, why data types.* Both gaps need arrows. On types without arrows (other than the
+  function kind itself), our semantics and Castagna's relational model agree, so the algorithm
+  can be complete for the model we use, with no second model. Data types are most Elixir
+  types: tuples, lists, atoms, integers, recursive structures.
+- *Why this order.* Data-type completeness is a guarantee in the model every proof uses, and the
+  relational proof can reuse its machinery: the normal form, the product decomposition, the
+  finiteness argument for recursive types, and the witness construction. Only the arrow case
+  differs (relations as witnesses, by Castagna's construction).
+- *The proof.* Each clause of the normal form is shown empty, kind by kind: if a kind's check
+  failed, an explicit value would satisfy the clause (a fresh atom or integer, a set of the right
+  rank, a closure, or a pair of witnesses for the components). Non-recursive types go by
+  induction on the nesting of pairs. For recursive types, every type the algorithm reaches is
+  built from the closed instances of the input's subterms (the closure `cl`; the key equation is
+  that unfolding a closed `μ` extends the environment, `open1_tup`), so the explored types come
+  from a finite universe, and the induction is on the types of that universe not yet assumed
+  empty by the memo.
+- *What it gives.* A definite answer for data types, which is what most type checks are.
+  Completeness also explains the fuel: for data types enough fuel always exists.
+- *What it costs.*
+  - A change to the algorithm: pair components are deduplicated, so the types it explores come
+    from a finite set (needed for termination on recursive types; soundness is unaffected).
+  - Recursion must be guarded (the variable under a pair), as well as positive: unguarded types
+    like `μX. X ∨ int` make the normal form loop.
+  - The fuel bound is existential: the proof shows enough fuel exists but does not compute it, so
+    `alg` takes the fuel as a parameter (`Sub.algFuel`).
+  - Function types, and types using `{x}`, `⋃`, `el`, are outside the theorem.
+- *The relational model, later.* A second semantics for pure Castagna types only, with functions
+  as relations, used to state that the algorithm is exact for Elixir's intended meaning (the
+  Frisch–Castagna–Benzaken theorem, formalized). It would verify Elixir's checker; nothing in
+  the proof assistant would use it, and the inclusion from relations to programs is already
+  `subAlg_sound`. Deferred because it is a verification project for the checker, not part of the
+  proof assistant, and it requires no change to the foundation.
 
 **Split the domain: programs never contain sets** (`Domain.lean`, `Split.lean`). Program values
 (`PV`: atoms, integers, pairs, closures) form their own small type, and closures capture only
@@ -222,9 +301,13 @@ convenience. Cost: two notions of function, bridged by the specification above; 
 choice constant (one could be added, conservatively).
 
 **Recursive types are positive-only, interpreted as least fixpoints.** Why: least fixpoints give
-induction (Park), the natural reading for finite Elixir data. Cost: Castagna also allows
-recursion through negation and arrow domains (`μX. X → int`), which is not expressible; a
-contractive recursion would add it. Deferred.
+induction (Park), the natural reading for finite Elixir data. Greatest fixpoints need no new
+former: types have complement, so `νX. F(X) = ¬μY. ¬F(¬Y)`, which is a legal positive `μ`
+whenever `X` is positive in `F`. Cost: Castagna also allows recursion through arrow domains
+(`μX. X → int`), which is not expressible; it would need step-indexing. Recursion through arrow
+codomains is not admissible for fixpoint induction as a least fixpoint (`μX. int → X` holds only
+of functions whose chains of returns end), but its greatest fixpoint `νX. int → X` is
+expressible; making `ν` types admissible is open.
 
 **Propositions as 0/1 types, logic derived.** Why: no separate logic layer; the type algebra is
 the logic. Cost: propositional reasoning needs its own rule (`taut`, decided exactly by truth
@@ -286,33 +369,28 @@ affects soundness (running out answers "no"); a proof can request more on large 
 separately (2^25 rows for 8 atoms), found while writing Cantor's theorem; atoms are now
 deduplicated.
 
-## Completeness for data types
+## Inductive and coinductive types
 
-For data types (atoms, integers, pairs, unions, negations, the set and function kinds, and
-positive guarded recursion: lists, trees, mutually recursive types), the algorithm is complete:
-if `A ⊆ B` then with enough fuel it says so. So for these types, a "no" with ample fuel means
-the inclusion is false.
+Inductive types are `μ` types: no new primitive, and no per-declaration extension of the kernel.
+Positivity is a checked function (`Ty.pol`), and folding, unfolding and induction were proven
+sound once for every `μ` (`fold`, `unfold`, `park`).
 
-- `subAlg_complete` (`Complete.lean`): non-recursive types, by induction on the nesting of pairs.
-- `subAlg_complete_rec` (`CompleteRec.lean`): recursive types.
-
-Both proofs show each clause of the normal form empty, kind by kind. If a kind's check failed, an
-explicit value would satisfy the clause: a fresh atom or integer, a set of the right rank, a
-closure, or a pair of witnesses for the components.
-
-For recursive types, unfolding does not decrease anything, so termination needs finiteness:
-
-1. **A change to the algorithm**: pair components are deduplicated, so the types it explores are
-   Boolean combinations of a finite set.
-2. **The closure** (`cl`): every type the algorithm reaches is built from the closed instances of
-   the input's subterms, with free type variables replaced by their enclosing `μ` types. The key
-   equation is that unfolding a closed `μ` is the same as extending that environment
-   (`open1_tup`, `Unfold.lean`).
-3. **The induction** is on the number of types of this finite universe not yet assumed empty by
-   the memo. Each recursive call assumes one more, so the witness argument applies unchanged.
-
-The recursion must be guarded (the variable occurs under a pair) as well as positive. Unguarded
-types like `μX. X ∨ int` make the normal form loop.
+- **Data types**: `nat = μX. :zero ∨ ({:succ} × X)`. Constructors are tagged tuples, so values
+  are Elixir data; pattern matching is `case`.
+- **Induction**: Park, `F(P) ⊆ P` gives `μF ⊆ P`. **Recursion**: `acc` or Park with β (total),
+  fixpoint induction (partial).
+- **Inductive predicates** (`Even`, `≤`): `μ` types over values, with arithmetic through program
+  constants and singletons.
+- **Indexed families** (vectors of length `n`): pair the index with the value under one `μ`,
+  then select by the index.
+- **Set-sized definitions** (`ω`, closures under rules): the least set closed under the rules,
+  by the ZFC rules.
+- **Coinductive types**: `νX. F(X) = ¬μY. ¬F(¬Y)`. Coinduction (`P ⊆ F(P)` gives `P ⊆ νF`) is
+  Park on the dual. Not yet a library rule; `ν` types are not yet admissible for fixpoint
+  induction.
+- **Not available**: non-positive types (`μX. X → int`), induction-recursion, inductive types of
+  types (types are not values; codes exist as sets through `univ`/`el`), and a declaration
+  syntax (`defdata nat = :zero | {:succ, nat}` elaborating to the `μ` type and its rules).
 
 ## Summary of costs
 
@@ -337,4 +415,7 @@ types like `μX. X ∨ int` make the normal form loop.
   domain.
 - Polymorphism: prenex type variables with explicit instantiation; tallying later.
 - Gradual typing (`dynamic()`).
-- Deferred: recursion beyond positive types.
+- Coinductive types: a library rule for coinduction (Park on the dual), admissibility of `ν`
+  types for fixpoint induction (which would cover recursion through arrow codomains).
+- Inductive types: examples of inductive predicates and indexed families; a declaration syntax.
+- Deferred: recursion through arrow domains (step-indexing).
