@@ -253,11 +253,22 @@ def emptyInt (c : Clause) : Bool :=
 def emptySet (c : Clause) : Bool :=
   conflict .set c || (univPos c).any fun n => (univNeg c).any fun m => decide (n ≤ m)
 
+/-- Remove duplicates. The components of pairs are deduplicated so that, for recursive types,
+the types the algorithm explores come from a finite set. -/
+def dedupT (l : List Ty) : List Ty := l.foldr List.insert []
+
+theorem mem_dedupT {l : List Ty} {a : Ty} : a ∈ dedupT l ↔ a ∈ l := by
+  induction l with
+  | nil => simp [dedupT]
+  | cons b l ih =>
+    simp only [dedupT, List.foldr_cons] at ih ⊢
+    rw [List.mem_insert_iff, ih, List.mem_cons]
+
 def emptyProd (recP : Ty → Bool) (c : Clause) : Bool :=
   conflict .prod c ||
     (splits (prodNeg c)).all fun sr =>
-      recP (.and (bigAnd ((prodPos c).map Prod.fst)) (.not (bigOr (sr.1.map Prod.fst)))) ||
-      recP (.and (bigAnd ((prodPos c).map Prod.snd)) (.not (bigOr (sr.2.map Prod.snd))))
+      recP (.and (bigAnd (dedupT ((prodPos c).map Prod.fst))) (.not (bigOr (dedupT (sr.1.map Prod.fst))))) ||
+      recP (.and (bigAnd (dedupT ((prodPos c).map Prod.snd))) (.not (bigOr (dedupT (sr.2.map Prod.snd)))))
 
 def emptyFun (sub : Ty → Ty → Bool) (c : Clause) : Bool :=
   conflict .fn c ||
@@ -425,17 +436,17 @@ theorem emptyProd_sound {recP : Ty → Bool}
   rcases h sr hm with h | h
   · apply hrec _ h v₁ (by simp [D.depth]; omega)
     refine (den_and _ _ _ _ _).2 ⟨den_bigAnd.mpr fun A hA => ?_, fun h' => ?_⟩
-    · obtain ⟨AB, hAB, rfl⟩ := List.mem_map.mp hA
+    · obtain ⟨AB, hAB, rfl⟩ := List.mem_map.mp (mem_dedupT.1 hA)
       exact (hpos AB hAB).1
     · obtain ⟨C, hC, h'⟩ := den_bigOr.mp h'
-      obtain ⟨CD, hCD, rfl⟩ := List.mem_map.mp hC
+      obtain ⟨CD, hCD, rfl⟩ := List.mem_map.mp (mem_dedupT.1 hC)
       exact hS CD hCD h'
   · apply hrec _ h v₂ (by simp [D.depth]; omega)
     refine (den_and _ _ _ _ _).2 ⟨den_bigAnd.mpr fun A hA => ?_, fun h' => ?_⟩
-    · obtain ⟨AB, hAB, rfl⟩ := List.mem_map.mp hA
+    · obtain ⟨AB, hAB, rfl⟩ := List.mem_map.mp (mem_dedupT.1 hA)
       exact (hpos AB hAB).2
     · obtain ⟨D, hD, h'⟩ := den_bigOr.mp h'
-      obtain ⟨CD, hCD, rfl⟩ := List.mem_map.mp hD
+      obtain ⟨CD, hCD, rfl⟩ := List.mem_map.mp (mem_dedupT.1 hD)
       exact hneg CD ((splits_sub hm).2 CD hCD) ⟨Classical.not_not.mp (hR CD hCD), h'⟩
 
 theorem emptyFun_sound {sub : Ty → Ty → Bool}

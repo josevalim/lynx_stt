@@ -30,6 +30,21 @@ def Ty.leaf : Ty → Bool
   | .arr .empty (.not .empty) => true
   | _ => false
 
+/-- Leaves with a kind: what the witness constructions need. -/
+def Ty.kleaf : Ty → Bool
+  | .atom _ | .atoms | .num _ | .ints | .univ _ | .prod _ _ => true
+  | .arr .empty (.not .empty) => true
+  | _ => false
+
+set_option linter.unusedSimpArgs false in
+theorem Ty.leaf_kleaf {T : Ty} (h : T.leaf = true) : T.kleaf = true := by
+  cases T <;> try simp_all [Ty.leaf, Ty.kleaf]
+  rename_i A B
+  cases A <;> try simp_all [Ty.leaf, Ty.kleaf]
+  cases B <;> try simp_all [Ty.leaf, Ty.kleaf]
+  rename_i C
+  cases C <;> simp_all [Ty.leaf, Ty.kleaf]
+
 /-- Depth of pairs. -/
 def Ty.pd : Ty → Nat
   | .prod A B => max A.pd B.pd + 1
@@ -192,12 +207,12 @@ theorem dnf_total : ∀ (f : Nat) (p : Bool) (T : Ty), T.dt = true → T.hgt ≤
 section Witness
 variable {ρ : Env} {η : TEnv} {c : Clause}
 
-theorem leaf_kind {T : Ty} (h : T.leaf = true) : ∃ k, T.kind = some k := by
-  cases T <;> simp_all [Ty.leaf, Ty.kind]
+theorem leaf_kind {T : Ty} (h : T.kleaf = true) : ∃ k, T.kind = some k := by
+  cases T <;> simp_all [Ty.kleaf, Ty.kind]
 
 /-- A value of kind `k` satisfies a clause of leaves without conflict when it satisfies the
 literals of kind `k`. -/
-theorem clause_of_kind {k : Kind} {v : D} (hk : v.kind = k) (hl : ∀ l ∈ c, l.ty.leaf = true)
+theorem clause_of_kind {k : Kind} {v : D} (hk : v.kind = k) (hl : ∀ l ∈ c, l.ty.kleaf = true)
     (hc : conflict k c = false) (h : ∀ l ∈ c, l.ty.kind = some k → l.den ρ η v) :
     Clause.den ρ η v c := by
   intro l hl'
@@ -238,7 +253,7 @@ theorem fresh_int (l : List Int) : ∃ n : Int, n ∉ l := by
     omega
   exact ⟨L + 1, fun h => by have := hL _ h; omega⟩
 
-theorem atom_witness (hl : ∀ l ∈ c, l.ty.leaf = true) (h : emptyAtom c = false) :
+theorem atom_witness (hl : ∀ l ∈ c, l.ty.kleaf = true) (h : emptyAtom c = false) :
     ∃ v, Clause.den ρ η v c := by
   simp only [emptyAtom, Bool.or_eq_false_iff] at h
   obtain ⟨⟨hconf, hatoms⟩, hm⟩ := h
@@ -272,7 +287,7 @@ theorem atom_witness (hl : ∀ l ∈ c, l.ty.leaf = true) (h : emptyAtom c = fal
     · simp only [List.contains_eq_mem, decide_eq_false_iff_not] at hatoms
       exact absurd hl' hatoms
 
-theorem int_witness (hl : ∀ l ∈ c, l.ty.leaf = true) (h : emptyInt c = false) :
+theorem int_witness (hl : ∀ l ∈ c, l.ty.kleaf = true) (h : emptyInt c = false) :
     ∃ v, Clause.den ρ η v c := by
   simp only [emptyInt, Bool.or_eq_false_iff] at h
   obtain ⟨⟨hconf, hints⟩, hm⟩ := h
@@ -328,7 +343,7 @@ theorem max_above (l : List Nat) :
     have := ih.2 n h₂
     omega
 
-theorem set_witness (hl : ∀ l ∈ c, l.ty.leaf = true) (h : emptySet c = false) :
+theorem set_witness (hl : ∀ l ∈ c, l.ty.kleaf = true) (h : emptySet c = false) :
     ∃ v, Clause.den ρ η v c := by
   simp only [emptySet, Bool.or_eq_false_iff] at h
   obtain ⟨hconf, hm⟩ := h
@@ -378,14 +393,14 @@ theorem splits_cover {α : Type} : ∀ {l : List α} {sr : List α × List α}, 
 
 /-- The two component types of a product split. -/
 def X₁ (c : Clause) (sr : List (Ty × Ty) × List (Ty × Ty)) : Ty :=
-  .and (bigAnd ((prodPos c).map Prod.fst)) (.not (bigOr (sr.1.map Prod.fst)))
+  .and (bigAnd (dedupT ((prodPos c).map Prod.fst))) (.not (bigOr (dedupT (sr.1.map Prod.fst))))
 def X₂ (c : Clause) (sr : List (Ty × Ty) × List (Ty × Ty)) : Ty :=
-  .and (bigAnd ((prodPos c).map Prod.snd)) (.not (bigOr (sr.2.map Prod.snd)))
+  .and (bigAnd (dedupT ((prodPos c).map Prod.snd))) (.not (bigOr (dedupT (sr.2.map Prod.snd))))
 
-theorem prod_witness (hl : ∀ l ∈ c, l.ty.leaf = true) (hconf : conflict .prod c = false)
+theorem prod_witness (hl : ∀ l ∈ c, l.ty.kleaf = true) (hconf : conflict .prod c = false)
     {sr : List (Ty × Ty) × List (Ty × Ty)} (hsr : sr ∈ splits (prodNeg c)) {a b : D}
     (ha : den (X₁ c sr) ρ η a) (hb : den (X₂ c sr) ρ η b) : Clause.den ρ η (.pair a b) c := by
-  simp only [X₁, X₂, den_and, den_bigAnd, den_bigOr, den, List.mem_map] at ha hb
+  simp only [X₁, X₂, den_and, den_bigAnd, den_bigOr, den, mem_dedupT, List.mem_map] at ha hb
   refine clause_of_kind (k := .prod) rfl hl hconf fun l hl' hk => ?_
   cases l with
   | pos T =>
@@ -403,7 +418,7 @@ theorem prod_witness (hl : ∀ l ∈ c, l.ty.leaf = true) (hconf : conflict .pro
     · exact ha.2 ⟨A, ⟨_, h, rfl⟩, hA⟩
     · exact hb.2 ⟨B, ⟨_, h, rfl⟩, hB⟩
 
-theorem fn_witness (hl : ∀ l ∈ c, l.ty.leaf = true) (hconf : conflict .fn c = false)
+theorem fn_witness (hl : ∀ l ∈ c, l.ty.kleaf = true) (hconf : conflict .fn c = false)
     (hn : arrNeg c = []) : ∃ v, Clause.den ρ η v c := by
   refine ⟨.clo (fun _ => default) (.var 0), clause_of_kind (k := .fn) rfl hl hconf fun l hl' hk => ?_⟩
   cases l with
@@ -412,7 +427,7 @@ theorem fn_witness (hl : ∀ l ∈ c, l.ty.leaf = true) (hconf : conflict .fn c 
     rename_i A B
     have := hl _ hl'
     simp only [Lit.ty] at this
-    cases A <;> simp [Ty.leaf] at this
+    cases A <;> simp [Ty.kleaf] at this
     exact ⟨⟨_, _, rfl⟩, fun _ h => h.elim⟩
   | neg T =>
     cases T <;> simp [Ty.kind, Lit.ty] at hk
@@ -452,11 +467,11 @@ theorem emp_empty_and {Y : Ty} (hY : Y.dt = true) (M : List Ty) : emp (Y.hgt + 4
   rw [show h + 1 + 4 = (h + 4) + 1 from rfl, emp, key]
   simp
 
-theorem leaf_arr {A B : Ty} (h : (Ty.arr A B).leaf = true) : A = .empty := by
-  cases A <;> simp [Ty.leaf] at h ⊢
+theorem leaf_arr {A B : Ty} (h : (Ty.arr A B).kleaf = true) : A = .empty := by
+  cases A <;> simp [Ty.kleaf] at h ⊢
 
 /-- Every leaf arrow is `0 → 1`. -/
-theorem arr_leaf {c : Clause} (hl : ∀ l ∈ c, l.ty.leaf = true) {A B : Ty} :
+theorem arr_leaf {c : Clause} (hl : ∀ l ∈ c, l.ty.kleaf = true) {A B : Ty} :
     ((A, B) ∈ arrPos c ∨ (A, B) ∈ arrNeg c) → A = .empty := by
   rintro (h | h)
   all_goals
@@ -467,7 +482,7 @@ theorem arr_leaf {c : Clause} (hl : ∀ l ∈ c, l.ty.leaf = true) {A B : Ty} :
     obtain ⟨e1, -⟩ := e
     exact e1 ▸ leaf_arr this
 
-theorem fn_fuel {c : Clause} (hl : ∀ l ∈ c, l.ty.leaf = true) (hn : arrNeg c ≠ []) :
+theorem fn_fuel {c : Clause} (hl : ∀ l ∈ c, l.ty.kleaf = true) (hn : arrNeg c ≠ []) :
     ∃ f, emptyFun (fun A B => emp f [] (.and A (.not B))) c = true := by
   obtain ⟨⟨C, E⟩, hCE⟩ := List.exists_mem_of_ne_nil _ hn
   have hC : C = .empty := arr_leaf hl (.inr hCE)
@@ -559,7 +574,7 @@ theorem complete {ρ : Env} {η : TEnv} (hη : ∀ X, Closed (η X)) : ∀ (n : 
     have hc : ∀ c ∈ d, ∃ f, clauseEmpty (emp f (T :: M)) (fun A B => emp f [] (.and A (.not B))) c = true := by
       intro c hcd
       have hlit := hlits c hcd
-      have hl : ∀ l ∈ c, l.ty.leaf = true := fun l hl => (hlit l hl).1
+      have hl : ∀ l ∈ c, l.ty.kleaf = true := fun l hl => Ty.leaf_kleaf (hlit l hl).1
       have hE' := hcE c hcd
       have hA : emptyAtom c = true := Classical.byContradiction fun h => by
         obtain ⟨v, hv⟩ := atom_witness (ρ := ρ) (η := η) hl (by simpa using h); exact hE' v hv
@@ -575,17 +590,17 @@ theorem complete {ρ : Env} {η : TEnv} (hη : ∀ X, Closed (η X)) : ∀ (n : 
               ∃ f, emp f (T :: M) (X₁ c sr) = true ∨ emp f (T :: M) (X₂ c sr) = true := by
             intro sr hsr
             have hsub := splits_sub hsr
-            have fst₁ : ∀ A ∈ (prodPos c).map Prod.fst, A.dt = true ∧ A.pd < T.pd := by
-              intro A hA; obtain ⟨⟨A', B'⟩, hm, rfl⟩ := List.mem_map.1 hA
+            have fst₁ : ∀ A ∈ dedupT ((prodPos c).map Prod.fst), A.dt = true ∧ A.pd < T.pd := by
+              intro A hA; obtain ⟨⟨A', B'⟩, hm, rfl⟩ := List.mem_map.1 (mem_dedupT.1 hA)
               have := comp_facts hlit (.inl hm); exact ⟨this.1, this.2.2.1⟩
-            have snd₁ : ∀ A ∈ (prodPos c).map Prod.snd, A.dt = true ∧ A.pd < T.pd := by
-              intro A hA; obtain ⟨⟨A', B'⟩, hm, rfl⟩ := List.mem_map.1 hA
+            have snd₁ : ∀ A ∈ dedupT ((prodPos c).map Prod.snd), A.dt = true ∧ A.pd < T.pd := by
+              intro A hA; obtain ⟨⟨A', B'⟩, hm, rfl⟩ := List.mem_map.1 (mem_dedupT.1 hA)
               have := comp_facts hlit (.inl hm); exact ⟨this.2.1, this.2.2.2⟩
-            have fst₂ : ∀ A ∈ sr.1.map Prod.fst, A.dt = true ∧ A.pd < T.pd := by
-              intro A hA; obtain ⟨⟨A', B'⟩, hm, rfl⟩ := List.mem_map.1 hA
+            have fst₂ : ∀ A ∈ dedupT (sr.1.map Prod.fst), A.dt = true ∧ A.pd < T.pd := by
+              intro A hA; obtain ⟨⟨A', B'⟩, hm, rfl⟩ := List.mem_map.1 (mem_dedupT.1 hA)
               have := comp_facts hlit (.inr (hsub.1 _ hm)); exact ⟨this.1, this.2.2.1⟩
-            have snd₂ : ∀ A ∈ sr.2.map Prod.snd, A.dt = true ∧ A.pd < T.pd := by
-              intro A hA; obtain ⟨⟨A', B'⟩, hm, rfl⟩ := List.mem_map.1 hA
+            have snd₂ : ∀ A ∈ dedupT (sr.2.map Prod.snd), A.dt = true ∧ A.pd < T.pd := by
+              intro A hA; obtain ⟨⟨A', B'⟩, hm, rfl⟩ := List.mem_map.1 (mem_dedupT.1 hA)
               have := comp_facts hlit (.inr (hsub.2 _ hm)); exact ⟨this.2.1, this.2.2.2⟩
             obtain ⟨dt₁, pd₁⟩ := X_dt fst₁ fst₂
             obtain ⟨dt₂, pd₂⟩ := X_dt snd₁ snd₂
@@ -600,7 +615,7 @@ theorem complete {ρ : Env} {η : TEnv} (hη : ∀ X, Closed (η X)) : ∀ (n : 
                     by have := comp_facts hlit (.inl hx); omega
                   have hN : sr.2 = [] := List.eq_nil_iff_forall_not_mem.2 fun x hx =>
                     by have := comp_facts hlit (.inr (hsub.2 _ hx)); omega
-                  simp [X₂, hP, hN, bigAnd, bigOr, den_and, den]⟩
+                  simp [X₂, hP, hN, dedupT, bigAnd, bigOr, den_and, den]⟩
                 obtain ⟨f, hf⟩ := ih (X₂ c sr) (T :: M) dt₂ (by have h' : (X₂ c sr).pd < T.pd := pd₂ hp; omega)
                   fun v hv => e₂ ⟨v, hv⟩
                 exact ⟨f, .inr hf⟩
@@ -609,7 +624,7 @@ theorem complete {ρ : Env} {η : TEnv} (hη : ∀ X, Closed (η X)) : ∀ (n : 
                   by have := comp_facts hlit (.inl hx); omega
                 have hN : sr.1 = [] := List.eq_nil_iff_forall_not_mem.2 fun x hx =>
                   by have := comp_facts hlit (.inr (hsub.1 _ hx)); omega
-                simp [X₁, hP, hN, bigAnd, bigOr, den_and, den]⟩
+                simp [X₁, hP, hN, dedupT, bigAnd, bigOr, den_and, den]⟩
               obtain ⟨f, hf⟩ := ih (X₁ c sr) (T :: M) dt₁ (by have h' : (X₁ c sr).pd < T.pd := pd₁ hp; omega)
                 fun v hv => e₁ ⟨v, hv⟩
               exact ⟨f, .inl hf⟩

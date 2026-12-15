@@ -217,23 +217,31 @@ deduplicated.
 
 ## Completeness for data types
 
-`subAlg_complete` (`Complete.lean`): for data types (atoms, integers, pairs, unions, negations,
-the set and function kinds, without recursion), if `A ⊆ B` then with enough fuel the algorithm
-says so. So for these types, a "no" with ample fuel means the inclusion is false.
+For data types (atoms, integers, pairs, unions, negations, the set and function kinds, and
+positive guarded recursion: lists, trees, mutually recursive types), the algorithm is complete:
+if `A ⊆ B` then with enough fuel it says so. So for these types, a "no" with ample fuel means
+the inclusion is false.
 
-The proof shows each clause of the normal form empty, kind by kind. If a kind's check failed, an
+- `subAlg_complete` (`Complete.lean`): non-recursive types, by induction on the nesting of pairs.
+- `subAlg_complete_rec` (`CompleteRec.lean`): recursive types.
+
+Both proofs show each clause of the normal form empty, kind by kind. If a kind's check failed, an
 explicit value would satisfy the clause: a fresh atom or integer, a set of the right rank, a
-closure, or a pair of witnesses for the components. For pairs, the components have fewer nested
-pairs, so induction applies.
+closure, or a pair of witnesses for the components.
 
-**Not yet: recursive types** (lists, trees). The induction on pair depth no longer applies, since
-unfolding a recursive type does not decrease it. The plan:
+For recursive types, unfolding does not decrease anything, so termination needs finiteness:
 
-1. Make the algorithm deduplicate the component lists of pairs, so that the types it explores
-   come from a finite set (the subterms of the type, closed under unfolding).
-2. Prove that set finite.
-3. Replace induction on pair depth by induction on the number of unexplored types, using the
-   memo: the same witness argument then works unchanged.
+1. **A change to the algorithm**: pair components are deduplicated, so the types it explores are
+   Boolean combinations of a finite set.
+2. **The closure** (`cl`): every type the algorithm reaches is built from the closed instances of
+   the input's subterms, with free type variables replaced by their enclosing `μ` types. The key
+   equation is that unfolding a closed `μ` is the same as extending that environment
+   (`open1_tup`, `Unfold.lean`).
+3. **The induction** is on the number of types of this finite universe not yet assumed empty by
+   the memo. Each recursive call assumes one more, so the witness argument applies unchanged.
+
+The recursion must be guarded (the variable occurs under a pair) as well as positive. Unguarded
+types like `μX. X ∨ int` make the normal form loop.
 
 ## Summary of costs
 
@@ -250,7 +258,6 @@ unfolding a recursive type does not decrease it. The plan:
 
 ## Open
 
-- Completeness for recursive data types (plan above).
 - Completeness against Castagna's relational model (optional; verifies Elixir's checker).
 - A surface syntax with named variables and goal-directed tactics.
 - Mathematics: induction on ω, arithmetic in the calculus, the infinitude of primes.

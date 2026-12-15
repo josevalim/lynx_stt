@@ -258,8 +258,9 @@ total arrows from partial ones; generally useful for rewriting under programs.
 `subAlg_complete`: for non-recursive data types (atoms, integers, pairs, Boolean combinations,
 set and function kinds), `A ⊆ B` implies the algorithm accepts with enough fuel. Proof: per
 clause and kind, a failed check yields a witness value; pairs by induction on pair depth.
-Recursive types: plan in `DESIGN.md` (deduplicate component lists, finite closure under
-unfolding, induction on unexplored memo entries).
+`subAlg_complete_rec` (`CompleteRec.lean`, `Unfold.lean`): recursive data types with positive
+guarded recursion. The algorithm now deduplicates pair components; the explored types lie in a
+finite universe built from the closure `cl`; induction on unexplored memo entries.
 
 Rules added: `Sub.tarr` (total-arrow variance), `Sub.det` (determinism on singleton domains),
 `Sub.algFuel` (algorithm with chosen fuel); in `Prov` and the kernel, with parity.
