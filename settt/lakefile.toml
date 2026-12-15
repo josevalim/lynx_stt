@@ -1,5 +1,8 @@
 name = "settt"
-defaultTargets = ["SetTT"]
+defaultTargets = ["SetTT", "STT"]
 
 [[lean_lib]]
 name = "SetTT"
+
+[[lean_lib]]
+name = "STT"
