@@ -276,6 +276,11 @@ Rules added: `Sub.tarr` (total-arrow variance), `Sub.det` (determinism on single
   `Sub.fixIndAdm`), including arrows and recursion through pairs; `Rn.ext` (renaming closures'
   code preserves equality); `iter_partial` returns functions.
 
+Fixpoint induction, extended: singletons and program constants (`adm_ext`, via the reverse
+simulation `Eval.approxRev`), complements of arrows and products (`den_dn` down-closure),
+dependent codomains (`Sub.fixIndDep`, kernel `fixIndDep`, example `same_partial`). Recursion
+through arrows is inherently non-admissible under least fixpoints.
+
 Open:
 - **Surface language** with named variables and goal-directed tactics: the main obstacle to use.
 - **Induction on ω**, arithmetic on von Neumann naturals or on integers in `Prov` (the kernel has

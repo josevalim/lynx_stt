@@ -243,26 +243,38 @@ a β-rule for constants (`valFix`). Why: total correctness needs well-foundednes
 correctness has its own rule (below).
 
 **Fixpoint induction for admissible codomains** (`FixInd.lean`). A new judgment `hasP` (every
-result of the program is in the type) and the rule: if the body maps `A` into `B` assuming the
-function does, then the function is in `A → B`, with no termination proof. Why: this is how
-Elixir's checker types recursive functions. Examples: a function that loops on odd numbers is
-typed `int → :done` (`down_partial`); `iter (n, g)`, which returns the function `g` after `n`
-steps, is typed `(int × (int → int)) → (int → int)` (`iter_partial`).
+result of the program is in the type) and the rules: if the body maps `x ∈ A` into `B` assuming
+the function does, then the function is in `A → B` (`Sub.fixIndAdm`), or with a dependent
+codomain in `⋂ x : A. {x} → B(x)` (`Sub.fixIndDep`). No termination proof. Why: this is how
+Elixir's checker types recursive functions. Examples: `down_partial` (`int → :done`, loops on
+odd numbers), `iter_partial` (returns a function), `same_partial` (returns its argument:
+`⋂ x : int. {x} → {x}`).
 
-- *The condition.* Fixpoint induction is unsound for types not closed under limits ("diverges
-  somewhere" holds of every finite unfolding of a total function, but not of the function). The
-  codomain must be admissible (`Ty.adm`, `den_adm`): data; products, unions and intersections of
-  admissible types; complements of closure-free types; partial arrows into admissible types (any
-  domain); and recursive types whose recursion goes through pairs, such as `list (int → int)`.
-  Not admissible: complements of types with closures, singletons, and recursion through arrows.
-- *The proof.* The function is compared with its finite unfoldings, which each map `A` into `B`
-  by induction. A terminating run is matched by deep enough unfoldings, whose results
-  approximate the real result; admissibility puts the limit in `B`. For arrows, an application
-  of the limit is matched by applications of deep approximations; for recursive types, induction
-  on the nesting of pairs. Renaming the code of closures (needed to build the unfoldings) is
-  proven not to change them (`Rn.ext`).
-- *Earlier version.* The codomain had to contain no closures at all. The general version removed
-  that restriction where it matters: functions returning functions, and data holding functions.
+- *Admissible codomains* (`Ty.adm`, `den_adm`): data; singletons `{x}`, of data or of closures;
+  program constants; products, unions and intersections; partial arrows into admissible types,
+  with any domain; recursive types whose recursion goes through pairs (`list (int → int)`); and
+  complements of closure-free types, of arrows into down-closed types (`¬(A → B)`: "returns a
+  bad result somewhere"), and of products of such.
+- *What it cannot do, by definition.*
+  1. Anything the never-returning function fails: termination, totality, "returns on some
+     input". The first unfolding never returns, so only partial correctness is provable; total
+     correctness uses well-founded induction (`acc`, Park with β).
+  2. Codomain properties that fail in the limit: "the returned function diverges somewhere",
+     "the result is not the function `g`" (`¬{g}`), infinite unions over conditions on
+     functions, finiteness of returned functions. With least-fixpoint recursion this includes
+     recursion through arrows: `μX. int → X` holds only of functions whose chains of returns
+     end, which every unfolding of `fn _ -> f` satisfies and the function does not. A
+     contractive (greatest-fixpoint) reading of such recursion would make it admissible; that is
+     the deferred decision on recursion beyond positive types.
+- *The proof.* The function is compared with its finite unfoldings, which each meet the
+  specification by induction. A terminating run of the function is matched by deep enough
+  unfoldings (`Eval.approx`); conversely, a run of an unfolding is matched by a run of the
+  function (`Eval.approxRev`: the unfoldings are below the function). Admissibility puts the
+  limit of the unfoldings' results in the codomain: for arrows, through applications of deep
+  approximations; for singletons, by a bisimulation that uses both directions (`adm_ext`); for
+  recursive types, by induction on the nesting of pairs; for complements, through
+  down-closure (`den_dn`). Renaming the code of closures, used to build the unfoldings, does not
+  change them (`Rn.ext`).
 
 **Keep the behavioural semantics, with the algorithm sound and incomplete.** See the
 exactness decision above; the gap theorems document exactly what is lost.
@@ -311,7 +323,7 @@ types like `μX. X ∨ int` make the normal form loop.
 | Classical logic | Forced by Castagna; propositional steps by truth tables |
 | Partial arrows | Total arrows derived (needs Howe congruence); variance by a derived rule |
 | Behavioural semantics | Algorithm incomplete for arrows (continuity, determinism) |
-| Fixpoint induction | Codomain must be admissible (no complements of closure types, no recursion through arrows) |
+| Fixpoint induction | Partial correctness only; codomain must be admissible (inherent: no `¬{g}`, no recursion through arrows under least fixpoints) |
 | Programs without sets | Closures cannot hold mathematical sets; `letIn`/`fix` need program-valued captures |
 | De Bruijn indices | Proofs verbose until a surface syntax exists |
 | ZFC as target | No universes or large cardinals |
@@ -321,8 +333,8 @@ types like `μX. X ∨ int` make the normal form loop.
 - Completeness against Castagna's relational model (optional; verifies Elixir's checker).
 - A surface syntax with named variables and goal-directed tactics.
 - Mathematics: induction on ω, arithmetic in the calculus, the infinitude of primes.
-- Programs: more partial-correctness rules, dependent codomains in fixpoint induction, Elixir's
-  other data (lists, maps, binaries) in the domain.
+- Programs: more partial-correctness rules, Elixir's other data (lists, maps, binaries) in the
+  domain.
 - Polymorphism: prenex type variables with explicit instantiation; tallying later.
 - Gradual typing (`dynamic()`).
 - Deferred: recursion beyond positive types.

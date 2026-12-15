@@ -171,6 +171,8 @@ inductive Deriv where
   | caseP (d₁ d₂ : Deriv)
   /-- Fixpoint induction, for admissible or closure-free codomains. -/
   | fixInd (A B : Ty) (d₁ d₂ : Deriv)
+  /-- Fixpoint induction with a dependent, admissible codomain. -/
+  | fixIndDep (A B : Ty) (d : Deriv)
   /-- The algorithm with more fuel. -/
   | algF (n : Nat)
   | tarrSub (A₁ A₂ B₁ B₂ : Ty) (d₁ d₂ : Deriv)
@@ -518,6 +520,12 @@ def Deriv.check : Ctx → Facts → J → Deriv → Bool
     | .sub (.val (.fix b)) Y => Y == .arr A B && (Tm.fix b).closedAt 0 &&
         (B.adm && B.tfree 0 || d₁.check Γ Φ (.sub B .noClo)) &&
         d₂.check (A.shift :: .arr A B :: Γ) Φ.shift.shift (.hasP b B.shift.shift)
+    | _ => false
+  | Γ, Φ, j, .fixIndDep A B d =>
+    match j with
+    | .sub (.val (.fix b)) Y => Y == A.all (.arr (.sing 0) B) && (Tm.fix b).closedAt 0 &&
+        B.adm && B.tfree 0 &&
+        d.check (A.shift :: A.all (.arr (.sing 0) B) :: Γ) Φ.shift.shift (.hasP b (B.rename (Ty.up Nat.succ)))
     | _ => false
   | _, _, j, .algF n =>
     match j with
@@ -990,6 +998,14 @@ theorem Deriv.sound (d : Deriv) : ∀ (Γ : Ctx) (Φ : Facts) (j : J), d.check �
     rcases h₁ with ⟨ha, h0⟩ | h₁
     · exact Sub.fixIndAdm hc ha h0 (ih₂ _ _ (.hasP _ _) h₂ ((hΦ.shift _).shift _))
     · exact Sub.fixInd hc (ih₁ Γ Φ (.sub _ _) h₁ hΦ) (ih₂ _ _ (.hasP _ _) h₂ ((hΦ.shift _).shift _))
+  | fixIndDep A B d ih =>
+    intro Γ Φ j h hΦ
+    rcases j with ⟨X, Y⟩ | _ | _ <;> simp only [Deriv.check, Bool.false_eq_true] at h
+    cases X <;> try simp only [Bool.false_eq_true] at h
+    rename_i t
+    cases t <;> simp only [Bool.false_eq_true, Bool.and_eq_true, beq_iff_eq] at h
+    obtain ⟨⟨⟨⟨rfl, hc⟩, ha⟩, h0⟩, h⟩ := h
+    exact Sub.fixIndDep hc ha h0 (ih _ _ (.hasP _ _) h ((hΦ.shift _).shift _))
   | algF n =>
     intro Γ Φ j h _
     cases j <;> simp only [Deriv.check, Bool.false_eq_true] at h
