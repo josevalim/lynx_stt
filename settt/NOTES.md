@@ -1,5 +1,7 @@
 # Working notes
 
+See `DESIGN.md` for the explanation of the design, its decisions and their costs.
+
 State of the SetTT proof of concept: a proof assistant on Castagna-style set-theoretic types,
 formalized in Lean 4 (`v4.36.0`, no dependencies, `lake build`). About 8,300 lines. No `sorry`,
 no warnings. Theorems use only `propext`, `Classical.choice`, `Quot.sound`. Untracked on branch
@@ -250,6 +252,17 @@ total arrows from partial ones; generally useful for rewriting under programs.
 - About 170 lines. Propositional steps and kind reasoning are automatic (`taut` by truth tables,
   `alg`); the cost is de Bruijn bookkeeping, which a surface syntax with names would remove.
 - Found and fixed: the truth-table check enumerated duplicate atoms (2^25 rows for 8 atoms).
+
+## Completeness for data types (`Complete.lean`)
+
+`subAlg_complete`: for non-recursive data types (atoms, integers, pairs, Boolean combinations,
+set and function kinds), `A ⊆ B` implies the algorithm accepts with enough fuel. Proof: per
+clause and kind, a failed check yields a witness value; pairs by induction on pair depth.
+Recursive types: plan in `DESIGN.md` (deduplicate component lists, finite closure under
+unfolding, induction on unexplored memo entries).
+
+Rules added: `Sub.tarr` (total-arrow variance), `Sub.det` (determinism on singleton domains),
+`Sub.algFuel` (algorithm with chosen fuel); in `Prov` and the kernel, with parity.
 
 Open:
 - **Surface language** with named variables and goal-directed tactics: the main obstacle to use.
