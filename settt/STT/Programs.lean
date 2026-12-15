@@ -89,10 +89,10 @@ def run : Nat → (Nat → D) → Tm → Option D
       match ← run f σ a with
       | .pair _ w => pure w
       | _ => none
-    | .fix b => some (.clo σ b)
+    | .fix b => some (.clo (toPVE σ) b)
     | .app g a => do
       match ← run f σ g with
-      | .clo τ b => run f ((← run f σ a) ⊳ .clo τ b ⊳ τ) b
+      | .clo τ b => run f ((← run f σ a) ⊳ .clo τ b ⊳ embE τ) b
       | _ => none
     | .case e t e₁ e₂ => do if t.check (← run f σ e) then run f σ e₁ else run f σ e₂
     | .prim p a b => do primOp p (← run f σ a) (← run f σ b)
@@ -192,21 +192,13 @@ theorem cmp {p : Prim} (hp : p = .lt ∨ p = .le) {a b : Tm}
   · exact ⟨_, .prim hva hvb rfl, ofBool_bool _ ρ η₀⟩
   · exact ⟨_, .prim hva hvb rfl, ofBool_bool _ ρ η₀⟩
 
-theorem Rk_zero_data {v : D} (h : Rk v 0) : v.isData = true := by
-  induction v with
-  | atom | int => rfl
-  | pair a b iha ihb => simp only [D.isData, iha h.1, ihb h.2, Bool.and_self]
-  | clo => exact h.elim
-  | set => exact h.elim
-
-theorem eqv {a b : Tm} (ha : Has Γ a (Ty.rank 0)) (hb : Has Γ b (Ty.rank 0)) :
+theorem eqv {a b : Tm} (ha : Has Γ a Ty.dataT) (hb : Has Γ b Ty.dataT) :
     Has Γ (.prim .eqv a b) boolTy := by
   intro ρ hρ
   obtain ⟨A, hva, hA⟩ := ha ρ hρ
   obtain ⟨B, hvb, hB⟩ := hb ρ hρ
-  rw [den_rank] at hA hB
   refine ⟨_, .prim hva hvb ?_, ofBool_bool (A.dataEq B) ρ η₀⟩
-  simp [primOp, Rk_zero_data hA, Rk_zero_data hB]
+  simp [primOp, den_dataT _ _ hA, den_dataT _ _ hB]
 
 /-- Closed computation: a closed program that runs to data has the type of that data. -/
 theorem run {t : Tm} {v : D} {T : Ty} (hc : t.closedAt 0 = true)

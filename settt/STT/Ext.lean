@@ -113,7 +113,7 @@ theorem pair_inv {a b w : D} (h : Ext (.pair a b) w) : ∃ c d, w = .pair c d �
   cases w <;> simp only [Step] at hs
   exact ⟨_, _, rfl, hs⟩
 
-theorem clo_inv {σ : Nat → D} {b : Tm} {w : D} (h : Ext (.clo σ b) w) : ∃ τ c, w = .clo τ c := by
+theorem clo_inv {σ : Nat → PV} {b : Tm} {w : D} (h : Ext (.clo σ b) w) : ∃ τ c, w = .clo τ c := by
   have hs := step h
   cases w <;> simp only [Step] at hs
   exact ⟨_, _, rfl⟩

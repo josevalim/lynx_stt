@@ -194,9 +194,9 @@ theorem big_necessary :
 
 /-- Values of rank `n`, and sets of level `n`, without the `univ` former. -/
 def rankDef : Nat → Ty
-  | 0 => .mu (.or .atoms (.or .ints (.prod (.tvar 0) (.tvar 0))))
+  | 0 => .mu (.or .atoms (.or .ints (.or (.prod (.tvar 0) (.tvar 0)) (.arr .empty .any))))
   | n + 1 => .mu (.or .atoms (.or .ints (.or (.prod (.tvar 0) (.tvar 0))
-      (.big .sets (.and (.sing 0) (.le (.el 0) (rankDef n)))))))
+      (.or (.arr .empty .any) (.big .sets (.and (.sing 0) (.le (.el 0) (rankDef n))))))))
 
 def univDef (n : Nat) : Ty := .big .sets (.and (.sing 0) (.le (.el 0) (rankDef n)))
 
@@ -239,18 +239,19 @@ theorem den_rankDef : ∀ (n : Nat) (ρ : Env) (η : TEnv) (v : D), den (rankDef
     constructor
     · intro h
       refine h _ hRk fun w hw => ?_
-      rcases hw with ⟨a, rfl⟩ | ⟨k, rfl⟩ | ⟨a, b, rfl, ha, hb⟩ | hw
+      rcases hw with ⟨a, rfl⟩ | ⟨k, rfl⟩ | ⟨a, b, rfl, ha, hb⟩ | ⟨⟨σ, b, rfl⟩, -⟩ | hw
       · trivial
       · trivial
       · exact ⟨ha, hb⟩
+      · trivial
       · exact ((hU _ _ w).1 hw).2
     · intro h X _ hpre
       induction v with
       | atom a => exact hpre _ (.inl ⟨a, rfl⟩)
       | int k => exact hpre _ (.inr (.inl ⟨k, rfl⟩))
       | pair a b iha ihb => exact hpre _ (.inr (.inr (.inl ⟨a, b, rfl, iha h.1, ihb h.2⟩)))
-      | clo => exact h.elim
-      | set α f => exact hpre _ (.inr (.inr (.inr ((hU _ _ _).2 ⟨trivial, h⟩))))
+      | clo σ b => exact hpre _ (.inr (.inr (.inr (.inl ⟨⟨σ, b, rfl⟩, fun _ h => h.elim⟩))))
+      | set α f => exact hpre _ (.inr (.inr (.inr (.inr ((hU _ _ _).2 ⟨trivial, h⟩)))))
 
 /-- **`univ` is definable** from singletons, the binder and `el`. -/
 theorem den_univDef (n : Nat) (ρ : Env) (η : TEnv) (v : D) : den (univDef n) ρ η v ↔ den (.univ n) ρ η v :=

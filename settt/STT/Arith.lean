@@ -18,7 +18,7 @@ namespace STT
 /-- A binary primitive as a function on pairs. -/
 def primC (p : Prim) : Tm := .fix (.prim p (.fst (.var 0)) (.snd (.var 0)))
 
-theorem apply_primC {p : Prim} {σ : Nat → D} {u w : D} :
+theorem apply_primC {p : Prim} {σ : Nat → PV} {u w : D} :
     Apply (.clo σ (.prim p (.fst (.var 0)) (.snd (.var 0)))) u w ↔ ∃ A B, u = .pair A B ∧ primOp p A B = some w := by
   constructor
   · intro h
@@ -26,9 +26,15 @@ theorem apply_primC {p : Prim} {σ : Nat → D} {u w : D} :
     | prim ha hb hp =>
       cases ha with
       | fst h₁ =>
-        cases h₁
         cases hb with
-        | snd h₂ => cases h₂; exact ⟨_, _, rfl, hp⟩
+        | snd h₂ =>
+          have e₁ := Eval.det (Eval.var _ 0) h₁
+          have e₂ := Eval.det (Eval.var _ 0) h₂
+          simp only [cons_zero] at e₁ e₂
+          subst e₁
+          simp only [D.pair.injEq] at e₂
+          obtain ⟨rfl, rfl⟩ := e₂
+          exact ⟨_, _, rfl, hp⟩
   · rintro ⟨A, B, rfl, hp⟩
     exact .prim (.fst (.var _ 0)) (.snd (.var _ 0)) hp
 

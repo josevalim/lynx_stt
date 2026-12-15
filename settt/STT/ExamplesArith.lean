@@ -77,9 +77,16 @@ private def compD : Deriv :=
       (.have (.sing 2) .ints .lookup
         (.have (.prod (.sing 3) (.sing 2)) (.prod (.sing 3) (.and (.sing 2) .ints)) (.prod .alg .alg) .alg)))))
 
+/-- The body of the inner function sees the pair `x` (variable `0`), a program value. -/
+private def capD : Deriv :=
+  .have .any (Ty.mem 0 (Ty.rank 0))
+    (memI 0 (Ty.rank 0) (trans (.sing 0) (.prod (.sing 3) (.sing 2)) (Ty.rank 0) .lookup
+      (trans (.prod (.sing 3) (.sing 2)) (.prod .ints .ints) (Ty.rank 0) (.prod .lookup .lookup) .alg)))
+    .alg
+
 def maxD : Deriv :=
   .valFix (.prod (.sing 1) (.sing 0)) res <|
-  .sub (.big (cmpTy .le 3 2) resB.shift) (.letIn compD (.case branchT branchF)) (.bigElim .alg)
+  .sub (.big (cmpTy .le 3 2) resB.shift) (.letIn 1 capD compD (.case branchT branchF)) (.bigElim .alg)
 
 /-- **`max` is an upper bound**, for all integers `a` and `b` (the context). -/
 theorem max_ok : maxD.check [.ints, .ints] [] (.sub (.val maxTm) spec) = true := by decide +kernel

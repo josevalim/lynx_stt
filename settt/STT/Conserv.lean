@@ -29,17 +29,23 @@ inductive Rl (h g : D) : D → D → Prop
   | atom (a : String) : Rl h g (.atom a) (.atom a)
   | int (n : Int) : Rl h g (.int n) (.int n)
   | pair {a b a' b' : D} : Rl h g a a' → Rl h g b b' → Rl h g (.pair a b) (.pair a' b')
-  | clo {σ σ' : Nat → D} (b : Tm) : (∀ i, Rl h g (σ i) (σ' i)) → Rl h g (.clo σ b) (.clo σ' b)
+  | clo {σ σ' : Nat → PV} (b : Tm) : (∀ i, Rl h g (σ i).emb (σ' i).emb) → Rl h g (.clo σ b) (.clo σ' b)
   | set (α : Type) (f : α → D) : Rl h g (.set α f) (.set α f)
   | swap : Rl h g h g
 
 variable {h g : D}
 
+theorem Rl.reflPV : ∀ p : PV, Rl h g p.emb p.emb
+  | .atom a => .atom a
+  | .int n => .int n
+  | .pair a b => .pair (reflPV a) (reflPV b)
+  | .clo σ b => .clo b fun i => reflPV (σ i)
+
 theorem Rl.refl : ∀ v : D, Rl h g v v
   | .atom a => .atom a
   | .int n => .int n
   | .pair a b => .pair (refl a) (refl b)
-  | .clo σ b => .clo b fun i => refl (σ i)
+  | .clo σ b => .clo b fun i => reflPV (σ i)
   | .set α f => .set α f
 
 /-- `h` and `g` are closures, and `h` never returns. -/
@@ -48,7 +54,7 @@ structure Div (h g : D) : Prop where
   gclo : ∃ σ b, g = .clo σ b
   div : ∀ u w, ¬Apply h u w
 
-theorem check_clo (t : Test) {σ σ' : Nat → D} {b b' : Tm} :
+theorem check_clo (t : Test) {σ σ' : Nat → PV} {b b' : Tm} :
     t.check (.clo σ b) = t.check (.clo σ' b') := by
   induction t <;> simp_all [Test.check]
 
@@ -79,6 +85,20 @@ theorem Rl.data (hd : Div h g) {v v' : D} (hr : Rl h g v v') (hv : v.isData = tr
   | set => simp [D.isData] at hv
   | swap => obtain ⟨_, _, rfl⟩ := hd.hclo; simp [D.isData] at hv
 
+theorem Rl.toPV (hd : Div h g) {v v' : D} (hr : Rl h g v v') : Rl h g v.toPV.emb v'.toPV.emb := by
+  induction hr with
+  | atom a => exact .atom a
+  | int n => exact .int n
+  | pair _ _ ih₁ ih₂ => exact .pair ih₁ ih₂
+  | clo b hσ => exact .clo b hσ
+  | set => exact .atom _
+  | swap =>
+    obtain ⟨_, _, e₁⟩ := hd.hclo
+    obtain ⟨_, _, e₂⟩ := hd.gclo
+    rw [e₁, e₂] at *
+    rw [← e₁, ← e₂]
+    exact .swap
+
 /-- Evaluation cannot tell `h` from `g`: it can only call `h`, which never returns. -/
 theorem Eval.rl (hd : Div h g) {σ : Nat → D} {t : Tm} {v : D} (he : Eval σ t v) :
     ∀ σ', (∀ i, Rl h g (σ i) (σ' i)) → ∃ v', Eval σ' t v' ∧ Rl h g v v' := by
@@ -103,7 +123,7 @@ theorem Eval.rl (hd : Div h g) {σ : Nat → D} {t : Tm} {v : D} (he : Eval σ t
     cases hs with
     | pair _ h₂ => exact ⟨_, .snd hz, h₂⟩
     | swap => obtain ⟨_, _, e⟩ := hd.hclo; cases e
-  | fix σ b => intro σ' hσ; exact ⟨_, .fix σ' b, .clo b hσ⟩
+  | fix σ b => intro σ' hσ; exact ⟨_, .fix σ' b, .clo b fun i => (hσ i).toPV hd⟩
   | app hf _ hb ihf iha ihb =>
     intro σ' hσ
     obtain ⟨z, hz, hs⟩ := ihf σ' hσ
@@ -137,9 +157,9 @@ theorem Eval.rl (hd : Div h g) {σ : Nat → D} {t : Tm} {v : D} (he : Eval σ t
     exact ⟨_, .prim ha hb hp, Rl.refl _⟩
 
 /-- A function that returns on `h` returns the same on `g`, up to `h ↦ g`. -/
-theorem apply_swap (hd : Div h g) {σ : Nat → D} {b : Tm} {w : D} (he : Apply (.clo σ b) h w) :
+theorem apply_swap (hd : Div h g) {σ : Nat → PV} {b : Tm} {w : D} (he : Apply (.clo σ b) h w) :
     ∃ w', Apply (.clo σ b) g w' ∧ Rl h g w w' :=
-  Eval.rl hd (σ := h ⊳ .clo σ b ⊳ σ) he _ (by
+  Eval.rl hd (σ := h ⊳ .clo σ b ⊳ embE σ) he _ (by
     intro i; rcases i with _ | _ | i
     · exact .swap
     · exact Rl.refl _

@@ -265,6 +265,17 @@ finite universe built from the closure `cl`; induction on unexplored memo entrie
 Rules added: `Sub.tarr` (total-arrow variance), `Sub.det` (determinism on singleton domains),
 `Sub.algFuel` (algorithm with chosen fuel); in `Prov` and the kernel, with parity.
 
+## Domain split and admissible fixpoint induction
+
+- `Domain.lean`: program values `PV` (atoms, integers, pairs, closures) are a separate small type;
+  closures capture `PV` environments (`Eval.fix` projects the environment, `Apply` embeds it).
+  Closures have rank 0; every function type is a set (`arr_set`). `rank 0` is Elixir's
+  `term()`. `letIn` and `fix` require the captured variables to hold program values
+  (`Ty.capt`); `eqv` uses `Ty.dataT`.
+- `FixInd.lean`: fixpoint induction for admissible codomains (`Ty.adm`, `den_adm`,
+  `Sub.fixIndAdm`), including arrows and recursion through pairs; `Rn.ext` (renaming closures'
+  code preserves equality); `iter_partial` returns functions.
+
 Open:
 - **Surface language** with named variables and goal-directed tactics: the main obstacle to use.
 - **Induction on ω**, arithmetic on von Neumann naturals or on integers in `Prov` (the kernel has

@@ -53,17 +53,23 @@ inductive How : D → D → Prop
   | atom {a : String} {v' : D} : Ext (.atom a) v' → How (.atom a) v'
   | int {n : Int} {v' : D} : Ext (.int n) v' → How (.int n) v'
   | pair {a b a₀ b₀ v' : D} : How a a₀ → How b b₀ → Ext (.pair a₀ b₀) v' → How (.pair a b) v'
-  | clo {σ σ₀ : Nat → D} {b : Tm} {v' : D} : (∀ i, How (σ i) (σ₀ i)) → Ext (.clo σ₀ b) v' →
+  | clo {σ σ₀ : Nat → PV} {b : Tm} {v' : D} : (∀ i, How (σ i).emb (σ₀ i).emb) → Ext (.clo σ₀ b) v' →
       How (.clo σ b) v'
   | set {α : Type} {f : α → D} {v' : D} : Ext (.set α f) v' → How (.set α f) v'
 
 namespace How
 
+theorem reflPV : ∀ p : PV, How p.emb p.emb
+  | .atom _ => .atom (Ext.refl _)
+  | .int _ => .int (Ext.refl _)
+  | .pair a b => .pair (reflPV a) (reflPV b) (Ext.refl _)
+  | .clo σ _ => .clo (fun i => reflPV (σ i)) (Ext.refl _)
+
 theorem refl : ∀ v : D, How v v
   | .atom _ => .atom (Ext.refl _)
   | .int _ => .int (Ext.refl _)
   | .pair a b => .pair (refl a) (refl b) (Ext.refl _)
-  | .clo σ _ => .clo (fun i => refl (σ i)) (Ext.refl _)
+  | .clo σ _ => .clo (fun i => reflPV (σ i)) (Ext.refl _)
   | .set _ _ => .set (Ext.refl _)
 
 theorem ext_right {v v' w : D} (h : How v v') (e : Ext v' w) : How v w := by
@@ -114,6 +120,25 @@ theorem data {v v' : D} (h : How v v') (hd : v.isData = true) : v' = v := by
 
 end How
 
+/-- Taking the program part preserves `How`. -/
+theorem How.toPV : ∀ (v v' : D), How v v' → How v.toPV.emb v'.toPV.emb := by
+  intro v
+  induction v with
+  | atom a => intro v' h; cases h with | atom e => rw [Ext.atom_iff.1 e]; exact How.refl _
+  | int n => intro v' h; cases h with | int e => rw [Ext.int_iff.1 e]; exact How.refl _
+  | pair a b iha ihb =>
+    intro v' h
+    obtain ⟨c, d, rfl, k₁, k₂⟩ := h.pair_inv
+    exact .pair (iha _ k₁) (ihb _ k₂) (Ext.refl _)
+  | clo σ b =>
+    intro v' h
+    obtain ⟨τ, c, rfl⟩ : ∃ τ c, v' = .clo τ c := by cases h with | clo _ e => exact Ext.clo_inv e
+    exact h
+  | set α f =>
+    intro v' h
+    cases h with
+    | set e => obtain ⟨_, _, rfl, -⟩ := Ext.set_inv e; exact How.refl _
+
 /-- **Howe's key lemma.** Evaluation preserves `How`. -/
 theorem Eval.how {σ : Nat → D} {t : Tm} {v : D} (h : Eval σ t v) :
     ∀ σ', (∀ i, How (σ i) (σ' i)) → ∃ v', Eval σ' t v' ∧ How v v' := by
@@ -136,7 +161,7 @@ theorem Eval.how {σ : Nat → D} {t : Tm} {v : D} (h : Eval σ t v) :
     obtain ⟨z, hz, hs⟩ := ih σ' hσ
     obtain ⟨c, d, rfl, _, h₂⟩ := hs.pair_inv
     exact ⟨d, .snd hz, h₂⟩
-  | fix σ b => intro σ' hσ; exact ⟨_, .fix σ' b, .clo hσ (Ext.refl _)⟩
+  | fix σ b => intro σ' hσ; exact ⟨_, .fix σ' b, .clo (fun i => How.toPV _ _ (hσ i)) (Ext.refl _)⟩
   | app _ _ _ ihf iha ihb =>
     intro σ' hσ
     obtain ⟨z, hz, hs⟩ := ihf σ' hσ
@@ -176,7 +201,7 @@ theorem Apply.how {f f' u u' w : D} (h : Apply f u w) (hf : How f f') (hu : How 
   | clo τ b =>
     cases hf with
     | clo hτ e =>
-      obtain ⟨w₀, hw₀, hs⟩ := Eval.how (σ := u ⊳ .clo τ b ⊳ τ) h (u' ⊳ .clo _ b ⊳ _) (by
+      obtain ⟨w₀, hw₀, hs⟩ := Eval.how (σ := u ⊳ .clo τ b ⊳ embE τ) h (u' ⊳ .clo _ b ⊳ _) (by
         intro i; rcases i with _ | _ | i
         · exact hu
         · exact .clo hτ (Ext.refl _)

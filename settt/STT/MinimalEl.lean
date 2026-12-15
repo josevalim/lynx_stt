@@ -31,7 +31,7 @@ inductive Sw : D → D → Prop
   | atom (a : String) : Sw (.atom a) (.atom a)
   | int (n : Int) : Sw (.int n) (.int n)
   | pair {a b a' b' : D} : Sw a a' → Sw b b' → Sw (.pair a b) (.pair a' b')
-  | clo {σ σ' : Nat → D} (b : Tm) : (∀ i, Sw (σ i) (σ' i)) → Sw (.clo σ b) (.clo σ' b)
+  | clo {σ σ' : Nat → PV} (b : Tm) : (∀ i, Sw (σ i).emb (σ' i).emb) → Sw (.clo σ b) (.clo σ' b)
   | swap {s s' : D} : Ext s s₁ → Ext s' s₂ → Sw s s'
   | swap' {s s' : D} : Ext s s₂ → Ext s' s₁ → Sw s s'
   | keep {s s' : D} : IsSet s → Ext s s' → ¬Ext s s₁ → ¬Ext s s₂ → Sw s s'
@@ -46,20 +46,26 @@ theorem Sw.symm {v v' : D} (h : Sw v v') : Sw v' v := by
   | swap' h₁ h₂ => exact .swap h₂ h₁
   | keep hs e n₁ n₂ => exact .keep (hs.ext e) e.symm (fun h => n₁ (e.trans h)) (fun h => n₂ (e.trans h))
 
+theorem Sw.reflPV : ∀ p : PV, Sw p.emb p.emb
+  | .atom a => .atom a
+  | .int n => .int n
+  | .pair a b => .pair (reflPV a) (reflPV b)
+  | .clo σ b => .clo b fun i => reflPV (σ i)
+
 open Classical in
-/-- A partner of every value. -/
+/-- A partner of every value. Closures hold no sets, so they are their own partners. -/
 noncomputable def sw : D → D
   | .atom a => .atom a
   | .int n => .int n
   | .pair a b => .pair (sw a) (sw b)
-  | .clo σ b => .clo (fun i => sw (σ i)) b
+  | .clo σ b => .clo σ b
   | .set α f => if Ext (.set α f) s₁ then s₂ else if Ext (.set α f) s₂ then s₁ else .set α f
 
 theorem Sw.partner : ∀ v : D, Sw v (sw v)
   | .atom a => .atom a
   | .int n => .int n
   | .pair a b => .pair (partner a) (partner b)
-  | .clo σ b => .clo b fun i => partner (σ i)
+  | .clo σ b => .clo b fun i => Sw.reflPV (σ i)
   | .set α f => by
     by_cases h₁ : Ext (.set α f) s₁
     · simp only [sw, h₁, ite_true]; exact .swap h₁ (Ext.refl _)
@@ -91,8 +97,8 @@ theorem Sw.pair_inv {a b v' : D} (h : Sw (.pair a b) v') :
   | swap' h₁ _ => exact False.elim (setOf₂ h₁)
   | keep hs _ _ _ => exact False.elim hs
 
-theorem Sw.clo_inv {σ : Nat → D} {b : Tm} {v' : D} (h : Sw (.clo σ b) v') :
-    ∃ σ', v' = .clo σ' b ∧ ∀ i, Sw (σ i) (σ' i) := by
+theorem Sw.clo_inv {σ : Nat → PV} {b : Tm} {v' : D} (h : Sw (.clo σ b) v') :
+    ∃ σ', v' = .clo σ' b ∧ ∀ i, Sw (σ i).emb (σ' i).emb := by
   cases h with
   | clo _ h => exact ⟨_, rfl, h⟩
   | swap h₁ _ => exact False.elim (setOf₁ h₁)
@@ -158,6 +164,19 @@ theorem Sw.check {v v' : D} (h : Sw v v') : ∀ t : Test, t.check v = t.check v'
   | swap' h₁ h₂ => intro t; exact check_of_set t (setOf₂ h₁) (setOf₁ h₂)
   | keep hs e _ _ => intro t; exact check_of_set t hs (hs.ext e)
 
+theorem toPV_set {v : D} (h : IsSet v) : v.toPV = .atom "nil" := by
+  cases v <;> simp_all [IsSet, D.toPV]
+
+theorem Sw.toPV {v v' : D} (h : Sw v v') : Sw v.toPV.emb v'.toPV.emb := by
+  induction h with
+  | atom a => exact .atom a
+  | int n => exact .int n
+  | pair _ _ ih₁ ih₂ => exact .pair ih₁ ih₂
+  | clo b h => exact .clo b h
+  | swap h₁ h₂ => rw [toPV_set (setOf₁ h₁), toPV_set (setOf₂ h₂)]; exact .atom _
+  | swap' h₁ h₂ => rw [toPV_set (setOf₂ h₁), toPV_set (setOf₁ h₂)]; exact .atom _
+  | keep hs e _ _ => rw [toPV_set hs, toPV_set (hs.ext e)]; exact .atom _
+
 theorem Eval.sw {σ : Nat → D} {t : Tm} {v : D} (h : Eval σ t v) :
     ∀ σ', (∀ i, Sw (σ i) (σ' i)) → ∃ v', Eval σ' t v' ∧ Sw v v' := by
   induction h with
@@ -179,13 +198,13 @@ theorem Eval.sw {σ : Nat → D} {t : Tm} {v : D} (h : Eval σ t v) :
     obtain ⟨z, hz, hs⟩ := ih σ' hσ
     obtain ⟨a', b', rfl, _, h₂⟩ := hs.pair_inv
     exact ⟨b', .snd hz, h₂⟩
-  | fix σ b => intro σ' hσ; exact ⟨_, .fix σ' b, .clo b hσ⟩
+  | fix σ b => intro σ' hσ; exact ⟨_, .fix σ' b, .clo b fun i => (hσ i).toPV⟩
   | app _ _ _ ihf iha ihb =>
     intro σ' hσ
     obtain ⟨z, hz, hs⟩ := ihf σ' hσ
     obtain ⟨τ', rfl, hτ⟩ := hs.clo_inv
     obtain ⟨u', hu, hsu⟩ := iha σ' hσ
-    obtain ⟨w', hw, hsw⟩ := ihb (u' ⊳ .clo τ' _ ⊳ τ') (by
+    obtain ⟨w', hw, hsw⟩ := ihb (u' ⊳ .clo τ' _ ⊳ embE τ') (by
       intro i; rcases i with _ | _ | i
       · exact hsu
       · exact .clo _ hτ
@@ -215,7 +234,7 @@ theorem Apply.sw {f f' u u' w : D} (h : Apply f u w) (hf : Sw f f') (hu : Sw u u
   cases f with
   | clo τ b =>
     obtain ⟨τ', rfl, hτ⟩ := hf.clo_inv
-    exact Eval.sw (σ := u ⊳ .clo τ b ⊳ τ) h _ (by
+    exact Eval.sw (σ := u ⊳ .clo τ b ⊳ embE τ) h _ (by
       intro i; rcases i with _ | _ | i
       · exact hu
       · exact .clo b hτ
@@ -301,7 +320,7 @@ theorem Sw.rk {v v' : D} (h : Sw v v') : ∀ n, Rk v n → Rk v' n := by
   | atom => intro n _; trivial
   | int => intro n _; trivial
   | pair _ _ ih₁ ih₂ => intro n h; exact ⟨ih₁ n h.1, ih₂ n h.2⟩
-  | clo => intro n h; exact h.elim
+  | clo => intro n _; trivial
   | swap h₁ h₂ => intro n h; exact Rk.ext h₂.symm (rk₁₂ n (Rk.ext h₁ h))
   | swap' h₁ h₂ => intro n h; exact Rk.ext h₂.symm (rk₂₁ n (Rk.ext h₁ h))
   | keep _ e _ _ => intro n h; exact Rk.ext e h

@@ -128,8 +128,9 @@ inductive Deriv where
   | app (A : Ty) (d₁ d₂ : Deriv)
   | appAll (A B : Ty) (d₁ d₂ : Deriv)
   | case (d₁ d₂ : Deriv)
-  | letIn (d₁ d₂ : Deriv)
-  | fix (A L B : Ty) (dacc d : Deriv)
+  /-- `n`: the variables the body can see; `dcap` shows they hold program values. -/
+  | letIn (n : Nat) (dcap d₁ d₂ : Deriv)
+  | fix (A L B : Ty) (n : Nat) (dcap dacc d : Deriv)
   | self (A : Ty) (d : Deriv)
   | arith (d₁ d₂ : Deriv)
   | cmp (d₁ d₂ : Deriv)
@@ -168,7 +169,7 @@ inductive Deriv where
   | fstP (B : Ty) (d : Deriv)
   | sndP (A : Ty) (d : Deriv)
   | caseP (d₁ d₂ : Deriv)
-  /-- Fixpoint induction, for closure-free codomains. -/
+  /-- Fixpoint induction, for admissible or closure-free codomains. -/
   | fixInd (A B : Ty) (d₁ d₂ : Deriv)
   /-- The algorithm with more fuel. -/
   | algF (n : Nat)
@@ -345,16 +346,17 @@ def Deriv.check : Ctx → Facts → J → Deriv → Bool
       d₁.check (refine Γ x (testTy t)) Φ (.has e₁ C) &&
         d₂.check (refine Γ x (.not (testTy t))) Φ (.has e₂ C)
     | _ => false
-  | Γ, Φ, j, .letIn d₁ d₂ =>
+  | Γ, Φ, j, .letIn n dcap d₁ d₂ =>
     match j with
     | .has (.app (.fix b) a) (.big A B) =>
-      d₁.check Γ Φ (.has a A) &&
+      b.closedAt (n + 2) && dcap.check Γ Φ (.sub .any (Ty.capt n)) && d₁.check Γ Φ (.has a A) &&
         d₂.check (A.shift :: .arr .empty .any :: Γ) Φ.shift.shift (.has b (B.rename (Ty.up Nat.succ)))
     | _ => false
-  | Γ, Φ, j, .fix A L B dacc d =>
+  | Γ, Φ, j, .fix A L B n dcap dacc d =>
     match j with
     | .has (.fix b) C =>
-      C == A.pi B && dacc.check Γ Φ (.sub A (Ty.acc A L)) &&
+      C == A.pi B && b.closedAt (n + 2) && dcap.check Γ Φ (.sub .any (Ty.capt n)) &&
+        dacc.check Γ Φ (.sub A (Ty.acc A L)) &&
         d.check (.big A.shift (.and (.sing 0) (Has.recHyp A L B)) :: .arr .empty .any :: Γ)
           Φ.shift.shift (.has b (B.rename (Ty.up Nat.succ)))
     | _ => false
@@ -378,7 +380,7 @@ def Deriv.check : Ctx → Facts → J → Deriv → Bool
     match j with
     | .has (.prim p a b) T =>
       T == boolTy && p == .eqv &&
-        d₁.check Γ Φ (.has a (Ty.rank 0)) && d₂.check Γ Φ (.has b (Ty.rank 0))
+        d₁.check Γ Φ (.has a Ty.dataT) && d₂.check Γ Φ (.has b Ty.dataT)
     | _ => false
   | _, _, j, .run =>
     match j with
@@ -514,7 +516,7 @@ def Deriv.check : Ctx → Facts → J → Deriv → Bool
   | Γ, Φ, j, .fixInd A B d₁ d₂ =>
     match j with
     | .sub (.val (.fix b)) Y => Y == .arr A B && (Tm.fix b).closedAt 0 &&
-        d₁.check Γ Φ (.sub B .noClo) &&
+        (B.adm && B.tfree 0 || d₁.check Γ Φ (.sub B .noClo)) &&
         d₂.check (A.shift :: .arr A B :: Γ) Φ.shift.shift (.hasP b B.shift.shift)
     | _ => false
   | _, _, j, .algF n =>
@@ -786,19 +788,22 @@ theorem Deriv.sound (d : Deriv) : ∀ (Γ : Ctx) (Φ : Facts) (j : J), d.check �
     rename_i s _ _ _
     cases s <;> simp only [Bool.false_eq_true, Bool.and_eq_true] at h
     exact Has.case (ih₁ _ Φ (.has _ _) h.1 (hΦ.refine _ _)) (ih₂ _ Φ (.has _ _) h.2 (hΦ.refine _ _))
-  | letIn d₁ d₂ ih₁ ih₂ =>
+  | letIn n dcap d₁ d₂ ihc ih₁ ih₂ =>
     intro Γ Φ j h hΦ
     rcases j with _ | ⟨e, C⟩ <;> simp only [Deriv.check, Bool.false_eq_true] at h
     cases e <;> try simp only [Bool.false_eq_true] at h
     rename_i f _
     cases f <;> cases C <;> simp only [Bool.false_eq_true, Bool.and_eq_true] at h
-    exact Has.letIn (ih₁ Γ Φ (.has _ _) h.1 hΦ) (ih₂ _ _ (.has _ _) h.2 ((hΦ.shift _).shift _))
-  | fix A L B dacc d ihacc ih =>
+    obtain ⟨⟨⟨hc, hcap⟩, h₁⟩, h₂⟩ := h
+    exact Has.letIn hc (ihc Γ Φ (.sub _ _) hcap hΦ) (ih₁ Γ Φ (.has _ _) h₁ hΦ)
+      (ih₂ _ _ (.has _ _) h₂ ((hΦ.shift _).shift _))
+  | fix A L B n dcap dacc d ihc ihacc ih =>
     intro Γ Φ j h hΦ
     rcases j with _ | ⟨e, C⟩ <;> simp only [Deriv.check, Bool.false_eq_true] at h
     cases e <;> simp only [Bool.false_eq_true, Bool.and_eq_true, beq_iff_eq] at h
-    obtain ⟨⟨rfl, hacc⟩, h⟩ := h
-    exact Has.fix (ihacc Γ Φ (.sub _ _) hacc hΦ) (ih _ _ (.has _ _) h ((hΦ.shift _).shift _))
+    obtain ⟨⟨⟨⟨rfl, hc⟩, hcap⟩, hacc⟩, h⟩ := h
+    exact Has.fix hc (ihc Γ Φ (.sub _ _) hcap hΦ) (ihacc Γ Φ (.sub _ _) hacc hΦ)
+      (ih _ _ (.has _ _) h ((hΦ.shift _).shift _))
   | self A d ih =>
     intro Γ Φ j h hΦ
     rcases j with _ | ⟨e, T⟩ <;> simp only [Deriv.check, Bool.false_eq_true] at h
@@ -981,7 +986,10 @@ theorem Deriv.sound (d : Deriv) : ∀ (Γ : Ctx) (Φ : Facts) (j : J), d.check �
     rename_i t
     cases t <;> simp only [Bool.false_eq_true, Bool.and_eq_true, beq_iff_eq] at h
     obtain ⟨⟨⟨rfl, hc⟩, h₁⟩, h₂⟩ := h
-    exact Sub.fixInd hc (ih₁ Γ Φ (.sub _ _) h₁ hΦ) (ih₂ _ _ (.hasP _ _) h₂ ((hΦ.shift _).shift _))
+    simp only [Bool.or_eq_true, Bool.and_eq_true] at h₁
+    rcases h₁ with ⟨ha, h0⟩ | h₁
+    · exact Sub.fixIndAdm hc ha h0 (ih₂ _ _ (.hasP _ _) h₂ ((hΦ.shift _).shift _))
+    · exact Sub.fixInd hc (ih₁ Γ Φ (.sub _ _) h₁ hΦ) (ih₂ _ _ (.hasP _ _) h₂ ((hΦ.shift _).shift _))
   | algF n =>
     intro Γ Φ j h _
     cases j <;> simp only [Deriv.check, Bool.false_eq_true] at h

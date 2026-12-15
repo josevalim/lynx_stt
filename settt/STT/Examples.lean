@@ -89,7 +89,7 @@ def accAllD : Deriv :=
   .alg
 
 /-- `id : Π x : 1. {x}`: the identity returns its argument. -/
-theorem id_ok : (Deriv.fix .any .empty (.sing 0) accAllD .var).check [] [] (.has idTm (Ty.pi .any (.sing 0))) = true := by
+theorem id_ok : (Deriv.fix .any .empty (.sing 0) 0 .alg accAllD .var).check [] [] (.has idTm (Ty.pi .any (.sing 0))) = true := by
   decide
 
 /-! ## Verifying a recursive program from outside -/

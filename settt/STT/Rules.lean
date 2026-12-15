@@ -1,5 +1,6 @@
 import STT.Semantics
 import STT.Congr
+import STT.Closed
 
 /-!
 # Judgments and rules
@@ -34,8 +35,14 @@ def tarr (A B : Ty) : Ty := .and (.arr A B) (.all A (.not (.arr (.sing 0) .empty
 def pi (A B : Ty) : Ty := .and (.arr .empty .any) (.all A (Ty.tarr (.sing 0) B))
 /-- Values of rank at most `n`: data and sets of level below `n`. -/
 def rank : Nat → Ty
-  | 0 => .mu (.or .atoms (.or .ints (.prod (.tvar 0) (.tvar 0))))
-  | n + 1 => .mu (.or .atoms (.or .ints (.or (.prod (.tvar 0) (.tvar 0)) (.univ n))))
+  | 0 => .mu (.or .atoms (.or .ints (.or (.prod (.tvar 0) (.tvar 0)) (.arr .empty .any))))
+  | n + 1 => .mu (.or .atoms (.or .ints (.or (.prod (.tvar 0) (.tvar 0)) (.or (.arr .empty .any) (.univ n)))))
+/-- The variables below `n` hold program values. -/
+def capt : Nat → Ty
+  | 0 => .any
+  | n + 1 => .and (.mem n (rank 0)) (capt n)
+/-- Data: atoms, integers and pairs of data. -/
+def dataT : Ty := .mu (.or .atoms (.or .ints (.prod (.tvar 0) (.tvar 0))))
 /-- The values accessible for the relation "`y` is below `z`", given as the type `L` of the
 `y` in `A` below the variable `0`. -/
 def acc (A L : Ty) : Ty :=
@@ -124,34 +131,50 @@ theorem den_rank (n : Nat) (v : D) : den (Ty.rank n) ρ η v ↔ Rk v n := by
     constructor
     · intro h
       refine h _ hRk fun w hw => ?_
-      rcases hw with ⟨a, rfl⟩ | ⟨k, rfl⟩ | ⟨a, b, rfl, ha, hb⟩
+      rcases hw with ⟨a, rfl⟩ | ⟨k, rfl⟩ | ⟨a, b, rfl, ha, hb⟩ | ⟨⟨σ, b, rfl⟩, -⟩
       · trivial
       · trivial
       · exact ⟨ha, hb⟩
+      · trivial
     · intro h X _ hpre
       induction v with
       | atom a => exact hpre _ (.inl ⟨a, rfl⟩)
       | int k => exact hpre _ (.inr (.inl ⟨k, rfl⟩))
-      | pair a b iha ihb => exact hpre _ (.inr (.inr ⟨a, b, rfl, iha h.1, ihb h.2⟩))
-      | clo => exact h.elim
+      | pair a b iha ihb => exact hpre _ (.inr (.inr (.inl ⟨a, b, rfl, iha h.1, ihb h.2⟩)))
+      | clo σ b => exact hpre _ (.inr (.inr (.inr ⟨⟨σ, b, rfl⟩, fun _ h => h.elim⟩)))
       | set => exact h.elim
   | succ m =>
     simp only [Ty.rank, den, cons_zero]
     constructor
     · intro h
       refine h _ hRk fun w hw => ?_
-      rcases hw with ⟨a, rfl⟩ | ⟨k, rfl⟩ | ⟨a, b, rfl, ha, hb⟩ | ⟨_, hr⟩
+      rcases hw with ⟨a, rfl⟩ | ⟨k, rfl⟩ | ⟨a, b, rfl, ha, hb⟩ | ⟨⟨σ, b, rfl⟩, -⟩ | ⟨_, hr⟩
       · trivial
       · trivial
       · exact ⟨ha, hb⟩
+      · trivial
       · exact hr
     · intro h X _ hpre
       induction v with
       | atom a => exact hpre _ (.inl ⟨a, rfl⟩)
       | int k => exact hpre _ (.inr (.inl ⟨k, rfl⟩))
       | pair a b iha ihb => exact hpre _ (.inr (.inr (.inl ⟨a, b, rfl, iha h.1, ihb h.2⟩)))
-      | clo => exact h.elim
-      | set => exact hpre _ (.inr (.inr (.inr ⟨trivial, h⟩)))
+      | clo σ b => exact hpre _ (.inr (.inr (.inr (.inl ⟨⟨σ, b, rfl⟩, fun _ h => h.elim⟩))))
+      | set => exact hpre _ (.inr (.inr (.inr (.inr ⟨trivial, h⟩))))
+
+/-- Data types denote data. -/
+theorem den_dataT {v : D} (h : den Ty.dataT ρ η v) : v.isData = true := by
+  refine h (fun w => w.isData = true) (fun v w hv e => by rw [Ext.data e hv]; exact hv) fun w hw => ?_
+  rcases hw with ⟨a, rfl⟩ | ⟨k, rfl⟩ | ⟨a, b, rfl, ha, hb⟩
+  · rfl
+  · rfl
+  · simp only [D.isData, Bool.and_eq_true]; exact ⟨ha, hb⟩
+
+/-- Program values (Elixir's `term()`): the values of rank 0, which contain no sets. -/
+theorem rk_zero_setFree : ∀ {v : D}, Rk v 0 → v.setFree
+  | .atom _, _ | .int _, _ | .clo _ _, _ => trivial
+  | .pair _ _, h => ⟨rk_zero_setFree h.1, rk_zero_setFree h.2⟩
+  | .set _ _, h => h.elim
 
 end Lemmas
 
@@ -372,20 +395,54 @@ theorem case {x : Nat} {t : Test} {e₁ e₂ : Tm} {C : Ty}
     obtain ⟨w, hw, hC⟩ := h₂ ρ (good _ hcl Γ x ρ hρ hx)
     exact ⟨w, .caseF (.var ρ x) hc hw, hC⟩
 
+theorem capt_setFree {n : Nat} (h : Sub Γ .any (Ty.capt n)) (ρ : Env) (hρ : Good Γ ρ) :
+    ∀ i, i < n → (ρ i).setFree := by
+  have hv := h ρ hρ (.atom "x") (fun h => h)
+  clear h
+  induction n with
+  | zero => intro i hi; omega
+  | succ n ih =>
+    simp only [Ty.capt, den_and] at hv
+    intro i hi
+    rcases Nat.lt_or_ge i n with hl | hl
+    · exact ih hv.2 i hl
+    · obtain rfl : i = n := by omega
+      exact rk_zero_setFree ((den_rank ρ η₀ 0 _).1 ((den_mem ρ η₀_closed i _ _).1 hv.1))
+
+/-- A closure's body runs in the captured environment, which agrees with the real one on the
+program-valued variables the body can see. -/
+theorem body_proj {ρ : Env} {n : Nat} {b : Tm} (hc : b.closedAt (n + 2) = true)
+    (hsf : ∀ i, i < n → (ρ i).setFree) (u c : D) {w : D} (h : Eval (u ⊳ c ⊳ ρ) b w) :
+    ∃ w', Eval (u ⊳ c ⊳ embE (toPVE ρ)) b w' ∧ Ext w w' := by
+  obtain ⟨w', h', r⟩ := Eval.rel h (u ⊳ c ⊳ embE (toPVE ρ)) (n + 2) hc fun i hi => by
+    match i with
+    | 0 => exact .refl _
+    | 1 => exact .refl _
+    | i + 2 =>
+      show Rel (ρ i) (ρ i).toPV.emb
+      rw [D.emb_toPV (hsf i (by omega))]
+      exact .refl _
+  exact ⟨w', h', r.ext⟩
+
 /-- A non-recursive function applied to an argument: `let x = a in b`. In `b`, variable `0`
-is `x`, variable `1` is the (unused) function itself, and `i + 2` is variable `i` of `Γ`. -/
-theorem letIn {a b : Tm} {A B : Ty} (ha : Has Γ a A)
+is `x`, variable `1` is the (unused) function itself, and `i + 2` is variable `i` of `Γ`. The
+variables the body can see hold program values, since closures capture only those. -/
+theorem letIn {a b : Tm} {A B : Ty} {n : Nat} (hc : b.closedAt (n + 2) = true)
+    (hcap : Sub Γ .any (Ty.capt n)) (ha : Has Γ a A)
     (hb : Has (A.shift :: .arr .empty .any :: Γ) b (B.rename (Ty.up Nat.succ))) :
     Has Γ (.app (.fix b) a) (.big A B) := by
   intro ρ hρ
+  have hsf := capt_setFree hcap ρ hρ
   obtain ⟨u, hu, hA⟩ := ha ρ hρ
-  have hgood : Good (A.shift :: .arr .empty .any :: Γ) (u ⊳ .clo ρ b ⊳ ρ) :=
-    ⟨(den_shift _ _ _ _ _).2 hA, ⟨⟨ρ, b, rfl⟩, fun _ h => h.elim⟩, hρ⟩
+  have hgood : Good (A.shift :: .arr .empty .any :: Γ) (u ⊳ .clo (toPVE ρ) b ⊳ ρ) :=
+    ⟨(den_shift _ _ _ _ _).2 hA, ⟨⟨_, b, rfl⟩, fun _ h => h.elim⟩, hρ⟩
   obtain ⟨w, hw, hB⟩ := hb _ hgood
-  refine ⟨w, .app (.fix ρ b) hu hw, u, hA, ?_⟩
+  obtain ⟨w', hw', e⟩ := body_proj hc hsf u _ hw
+  refine ⟨w', .app (.fix ρ b) hu hw', u, hA, ?_⟩
   rw [den_rename] at hB
-  have : (u ⊳ D.clo ρ b ⊳ ρ) ∘ Ty.up Nat.succ = u ⊳ ρ := by funext i; cases i <;> rfl
-  rwa [this] at hB
+  have : (u ⊳ D.clo (toPVE ρ) b ⊳ ρ) ∘ Ty.up Nat.succ = u ⊳ ρ := by funext i; cases i <;> rfl
+  rw [this] at hB
+  exact den_closed B _ η₀ η₀_closed _ _ hB e
 
 /-- The induction hypothesis of a recursive function, in the context `z :: f :: Γ`: `f`
 returns a value of `B` on every `y` of `A` below `z`, as given by `L`. -/
@@ -397,13 +454,15 @@ def recHyp (A L B : Ty) : Ty :=
 the relation `L`, and the body returns a value of `B` assuming that the recursive calls on
 elements below the argument do. In the body, variable `0` is the argument, which carries the
 induction hypothesis in its type, and variable `1` is the function itself. -/
-theorem fix {b : Tm} {A L B : Ty} (hacc : Sub Γ A (Ty.acc A L))
+theorem fix {b : Tm} {A L B : Ty} {n : Nat} (hc : b.closedAt (n + 2) = true)
+    (hcap : Sub Γ .any (Ty.capt n)) (hacc : Sub Γ A (Ty.acc A L))
     (hb : Has (.big A.shift (.and (.sing 0) (recHyp A L B)) :: .arr .empty .any :: Γ) b
       (B.rename (Ty.up Nat.succ))) :
     Has Γ (.fix b) (A.pi B) := by
   intro ρ hρ
-  refine ⟨_, .fix ρ b, (den_pi ρ η₀_closed A B _).2 ⟨⟨ρ, b, rfl⟩, ?_⟩⟩
-  let c := D.clo ρ b
+  have hsf := capt_setFree hcap ρ hρ
+  refine ⟨_, .fix ρ b, (den_pi ρ η₀_closed A B _).2 ⟨⟨_, b, rfl⟩, ?_⟩⟩
+  let c := D.clo (toPVE ρ) b
   let P : D → Prop := fun u => ∀ u', Ext u u' → den A ρ η₀ u' →
     ∃ w, Apply c u' w ∧ den B (u' ⊳ ρ) η₀ w
   have hP : Closed P := fun u v hu e u' e' => hu u' (e.trans e')
@@ -423,7 +482,7 @@ theorem fix {b : Tm} {A L B : Ty} (hacc : Sub Γ A (Ty.acc A L))
   have up₁ : (u' ⊳ c ⊳ ρ) ∘ Ty.up Nat.succ = u' ⊳ ρ := by funext i; cases i <;> rfl
   have hgood : Good (.big A.shift (.and (.sing 0) (recHyp A L B)) :: .arr .empty .any :: Γ)
       (u' ⊳ c ⊳ ρ) := by
-    refine ⟨⟨u', (den_shift _ _ _ _ _).2 hA, ?_⟩, ⟨⟨ρ, b, rfl⟩, fun _ h => h.elim⟩, hρ⟩
+    refine ⟨⟨u', (den_shift _ _ _ _ _).2 hA, ?_⟩, ⟨⟨_, b, rfl⟩, fun _ h => h.elim⟩, hρ⟩
     change den (.and (.sing 0) (recHyp A L B)) (u' ⊳ c ⊳ ρ) η₀ u'
     rw [den_and, recHyp, den_mem _ η₀_closed, den_all]
     refine ⟨Ext.refl _, fun y hy => ?_⟩
@@ -435,7 +494,7 @@ theorem fix {b : Tm} {A L B : Ty} (hacc : Sub Γ A (Ty.acc A L))
       | zero => exact eu
       | succ => exact Ext.refl _
     rw [den_tarr]; simp only [den]
-    refine ⟨⟨ρ, b, rfl⟩, fun y' ey => ?_⟩
+    refine ⟨⟨_, b, rfl⟩, fun y' ey => ?_⟩
     obtain ⟨w, hw, hB⟩ := below y hyA hyL y' ey.symm (den_closed A ρ η₀ η₀_closed _ _ hyA ey.symm)
     refine ⟨w, hw, ?_⟩
     rw [den_rename]
@@ -447,7 +506,8 @@ theorem fix {b : Tm} {A L B : Ty} (hacc : Sub Γ A (Ty.acc A L))
     | succ => exact Ext.refl _
   obtain ⟨w, hw, hB⟩ := hb _ hgood
   rw [den_rename, up₁] at hB
-  exact ⟨w, hw, hB⟩
+  obtain ⟨w', hw', e⟩ := body_proj hc hsf u' c hw
+  exact ⟨w', hw', den_closed B _ η₀ η₀_closed _ _ hB e⟩
 
 end Has
 

@@ -61,8 +61,8 @@ theorem Tm.closedAt_bound (t : Tm) : t.closedAt t.bound = true := by
 inductive Rel : D → D → Prop where
   | refl (v : D) : Rel v v
   | pair {a b c d : D} : Rel a c → Rel b d → Rel (.pair a b) (.pair c d)
-  | clo {σ σ' : Nat → D} {b : Tm} (n : Nat) : b.closedAt (n + 2) = true →
-      (∀ i, i < n → Rel (σ i) (σ' i)) → Rel (.clo σ b) (.clo σ' b)
+  | clo {σ σ' : Nat → PV} {b : Tm} (n : Nat) : b.closedAt (n + 2) = true →
+      (∀ i, i < n → Rel (σ i).emb (σ' i).emb) → Rel (.clo σ b) (.clo σ' b)
 
 namespace Rel
 
@@ -77,8 +77,8 @@ theorem pair_inv {a b w : D} (h : Rel (.pair a b) w) : ∃ c d, w = .pair c d �
   | refl => exact ⟨a, b, rfl, .refl _, .refl _⟩
   | pair h₁ h₂ => exact ⟨_, _, rfl, h₁, h₂⟩
 
-theorem clo_inv {τ : Nat → D} {b : Tm} {w : D} (h : Rel (.clo τ b) w) :
-    ∃ τ' m, w = .clo τ' b ∧ b.closedAt (m + 2) = true ∧ ∀ i, i < m → Rel (τ i) (τ' i) := by
+theorem clo_inv {τ : Nat → PV} {b : Tm} {w : D} (h : Rel (.clo τ b) w) :
+    ∃ τ' m, w = .clo τ' b ∧ b.closedAt (m + 2) = true ∧ ∀ i, i < m → Rel (τ i).emb (τ' i).emb := by
   cases h with
   | refl => exact ⟨τ, b.bound, rfl, b.closedAt_mono (by omega) b.closedAt_bound, fun i _ => .refl _⟩
   | clo m hb hτ => exact ⟨_, m, rfl, hb, hτ⟩
@@ -130,6 +130,13 @@ theorem primOp {A A' B B' : D} (ha : Rel A A') (hb : Rel B B') (p : Prim) :
 
 end Rel
 
+/-- Taking the program part preserves `Rel`. -/
+theorem Rel.toPV {v w : D} (h : Rel v w) : Rel v.toPV.emb w.toPV.emb := by
+  induction h with
+  | refl => exact .refl _
+  | pair _ _ iha ihb => exact .pair iha ihb
+  | clo n hb hσ => exact .clo n hb hσ
+
 /-- Evaluation in related environments gives related results. -/
 theorem Eval.rel {σ : Nat → D} {t : Tm} {v : D} (h : Eval σ t v) :
     ∀ (σ' : Nat → D) (n : Nat), t.closedAt n = true → (∀ i, i < n → Rel (σ i) (σ' i)) →
@@ -159,14 +166,14 @@ theorem Eval.rel {σ : Nat → D} {t : Tm} {v : D} (h : Eval σ t v) :
     exact ⟨d, .snd hp, rd⟩
   | fix σ b =>
     intro σ' n hc hσ
-    exact ⟨_, .fix σ' b, .clo n hc hσ⟩
+    exact ⟨_, .fix σ' b, .clo n hc fun i hi => (hσ i hi).toPV⟩
   | @app σ f a τ b u w _ _ _ ihf iha ihb =>
     intro σ' n hc hσ
     simp only [Tm.closedAt, Bool.and_eq_true] at hc
     obtain ⟨F, hF, rF⟩ := ihf σ' n hc.1 hσ
     obtain ⟨τ', m, rfl, hb, hτ⟩ := rF.clo_inv
     obtain ⟨u', hu, ru⟩ := iha σ' n hc.2 hσ
-    obtain ⟨w', hw, rw⟩ := ihb (u' ⊳ .clo τ' b ⊳ τ') (m + 2) hb fun i hi => by
+    obtain ⟨w', hw, rw⟩ := ihb (u' ⊳ .clo τ' b ⊳ embE τ') (m + 2) hb fun i hi => by
       match i with
       | 0 => exact ru
       | 1 => exact .clo m hb hτ
@@ -204,8 +211,8 @@ theorem Rel.ext {v w : D} (h : Rel v w) : Ext v w := by
     | set => exact ⟨fun a => ⟨a, .refl _⟩, fun b => ⟨b, .refl _⟩⟩
   | pair h₁ h₂ => exact ⟨h₁, h₂⟩
   | @clo σ σ' b n hb hσ =>
-    have env : ∀ (u : D) (σ₁ σ₂ : Nat → D), (∀ i, i < n → Rel (σ₁ i) (σ₂ i)) →
-        ∀ i, i < n + 2 → Rel ((u ⊳ D.clo σ₁ b ⊳ σ₁) i) ((u ⊳ D.clo σ₂ b ⊳ σ₂) i) := by
+    have env : ∀ (u : D) (σ₁ σ₂ : Nat → PV), (∀ i, i < n → Rel (σ₁ i).emb (σ₂ i).emb) →
+        ∀ i, i < n + 2 → Rel ((u ⊳ D.clo σ₁ b ⊳ embE σ₁) i) ((u ⊳ D.clo σ₂ b ⊳ embE σ₂) i) := by
       intro u σ₁ σ₂ h i hi
       match i with
       | 0 => exact .refl u

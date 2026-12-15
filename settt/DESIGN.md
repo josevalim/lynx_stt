@@ -87,7 +87,7 @@ calculus (`Prov`) and an executable checker (`Deriv.check`), both proven sound (
 **A richer domain.** Values include sets, so the semantics needs extensional equality
 (coinductive), ranks, and a tower of small representatives to justify comprehension
 (`Rank.lean`). Programs cannot inspect sets: they fail every runtime test, and no primitive
-accepts them. Sets are a new kind of value, which the algorithm handles like any kind.
+accepts them. Closures never capture sets, so they have rank 0 (see the domain split below). Sets are a new kind of value, which the algorithm handles like any kind.
 
 **Classical logic is forced.** Negation is complement, so `P ∨ ¬P` holds for every proposition,
 and propositional reasoning is by truth tables. This was not a choice: a constructive negation
@@ -154,12 +154,49 @@ algorithm holds where the gaps cannot arise, so it is proven there first. Comple
 Castagna's relational model (which would verify Elixir's checker against its intended meaning)
 is optional future work.
 
+**Split the domain: programs never contain sets** (`Domain.lean`, `Split.lean`). Program values
+(`PV`: atoms, integers, pairs, closures) form their own small type, and closures capture only
+program values. A closure created where a variable holds a set captures the atom `nil` instead.
+Programs can still receive and return sets; they never store them in closures.
+
+- *Root cause.* A closure could capture any value, including a set of any rank. A type like
+  `int → int` constrains only behaviour on integers, so it contained closures such as
+  `fn x -> if is_integer(x), do: x + 1, else: s` for every set `s`. Its members had unbounded
+  rank, so it was a proper class, not a set. Since closures had no rank at all, no set built by
+  the rules could contain a closure, and quantifying over sets (`⋂ a : sets. … el a …`) could
+  never range over function types. That blocked the set-based polymorphic type of `map` at
+  function types, and kept the earlier "closures as members of sets" question open.
+- *Why this fix.* Elixir's runtime values never include mathematical sets; sets entered closures
+  only because the model let environments hold any value. Removing the environment altogether
+  would also make function types sets, but captures are essential (`fn x -> x + y end`,
+  currying). Removing only the sets is exactly what Elixir needs.
+- *What it gives.* Closures have rank 0, like data. Every function type is a set
+  (`arr_set`), closures can be members of sets, and set quantification reaches function types,
+  so `map ∈ ⋂ a : sets. ⋂ b : sets. ((el a ⇒ el b) ⇒ list (el a) ⇒ list (el b))` covers lists of
+  functions. The deferred decision on closures in sets is settled, without a choice operator.
+  Elixir's `term()` is the type of program values, `rank 0`.
+- *What it costs.*
+  - Programs cannot hold mathematical sets in closures (`fn _ -> s` for a set `s`); Elixir code
+    never does.
+  - The rules that create closures under a context (`letIn`, `fix`) require the variables the
+    body can see to hold program values (`Ty.capt`, with the body's closedness bound).
+  - `rank 0` now includes closures, so equality of data (`eqv`) needs its own data type
+    (`Ty.dataT`).
+  - A total arrow whose domain contains sets is empty (applying a closure to a set captures
+    nothing of it, and no Elixir function receives sets); total arrows are stated over program
+    values. Partial arrows are unaffected.
+  - A refactor of the domain, equality, congruence, ranks and the program proofs. Mathematics
+    (ZFC, higher-order logic, Cantor) was untouched.
+- *Rejected alternative.* Ranking closures by what they capture keeps set-capturing closures:
+  each rank slice of `int → int` is a set, but `int → int` itself stays a class, and
+  polymorphism over sets works only slice by slice.
+
 ## Decisions made by Claude
 
-**The domain** (`Domain.lean`): atoms, integers, pairs, closures with environments, and
-Aczel sets `set (α : Type) (f : α → D)`, so `D : Type 1`. Why: Aczel sets model ZFC inside Lean;
-closures with environments give a direct big-step semantics. Cost: one universe level up, and
-sets indexed by types rather than built from data.
+**The domain** (`Domain.lean`): atoms, integers, pairs, closures with environments of program
+values, and Aczel sets `set (α : Type) (f : α → D)`, so `D : Type 1`. Why: Aczel sets model ZFC
+inside Lean; closures with environments give a direct big-step semantics. Cost: one universe
+level up, and sets indexed by types rather than built from data.
 
 **Sets are opaque to programs.** They fail every runtime test, and no primitive accepts them.
 Why: programs then cannot distinguish sets, which is what makes the minimality and congruence
@@ -170,11 +207,19 @@ compute with mathematical sets; mathematics happens in types and proofs.
 closures with the same behaviour are equal. Why: extensionality for both sets and functions.
 Cost: a coinductive definition, and a congruence proof (Howe's method, `Congr.lean`).
 
-**Closures are not members of sets, and there is no choice operator ε.** Mathematical functions
-are graphs. Why: allowing closures in sets together with ε makes the definition of equality
-circular (ε compares members by equality, which runs programs, which call ε). Cost: no "set of
-programs", and programs cannot apply graphs. Deferred, with candidate fixes (stratification by
-rank, step-indexing).
+**Mathematical functions are graphs, programs cannot call them, and there is no choice
+operator ε.** Programs are closures; mathematical functions are sets of pairs. Application of a
+graph is a type, by definite description: `app f a = ⋃ b : any. {b} ∩ ‖({a} × {b}) ∩ el f‖`,
+which is the singleton `{f(a)}` when `f` is functional at `a` (a library definition, not yet
+written). A program computing a
+mathematical function `g` on `A` is specified by `p ∈ ⋂ a : A. {a} ⇒ app g a`; conversely, a
+program's graph on a set of inputs is a set (programs are countable), automatically functional
+(evaluation is deterministic), and total exactly where the program terminates (not yet
+formalized). Choosing an
+element is `⋃`-elimination; ZFC choice is a rule. Why: callable graphs would put sets back into
+programs, undoing the split, and make evaluation non-computable; ε would add a former for a
+convenience. Cost: two notions of function, bridged by the specification above; no global
+choice constant (one could be added, conservatively).
 
 **Recursive types are positive-only, interpreted as least fixpoints.** Why: least fixpoints give
 induction (Park), the natural reading for finite Elixir data. Cost: Castagna also allows
@@ -197,13 +242,27 @@ re-deriving them. Cost: none significant.
 a β-rule for constants (`valFix`). Why: total correctness needs well-foundedness. Partial
 correctness has its own rule (below).
 
-**Fixpoint induction for closure-free codomains** (`FixInd.lean`). A new judgment `hasP` (every
+**Fixpoint induction for admissible codomains** (`FixInd.lean`). A new judgment `hasP` (every
 result of the program is in the type) and the rule: if the body maps `A` into `B` assuming the
-function does, then the function is in `A → B`, with no termination proof. Example: a function
-that loops on odd numbers is typed `int → :done` (`down_partial`). Why: this is how Elixir's
-checker types recursive functions. Cost: the codomain must contain no closures. Some restriction
-is unavoidable: fixpoint induction is unsound for types not closed under limits. The proof
-compares the function with its finite unfoldings.
+function does, then the function is in `A → B`, with no termination proof. Why: this is how
+Elixir's checker types recursive functions. Examples: a function that loops on odd numbers is
+typed `int → :done` (`down_partial`); `iter (n, g)`, which returns the function `g` after `n`
+steps, is typed `(int × (int → int)) → (int → int)` (`iter_partial`).
+
+- *The condition.* Fixpoint induction is unsound for types not closed under limits ("diverges
+  somewhere" holds of every finite unfolding of a total function, but not of the function). The
+  codomain must be admissible (`Ty.adm`, `den_adm`): data; products, unions and intersections of
+  admissible types; complements of closure-free types; partial arrows into admissible types (any
+  domain); and recursive types whose recursion goes through pairs, such as `list (int → int)`.
+  Not admissible: complements of types with closures, singletons, and recursion through arrows.
+- *The proof.* The function is compared with its finite unfoldings, which each map `A` into `B`
+  by induction. A terminating run is matched by deep enough unfoldings, whose results
+  approximate the real result; admissibility puts the limit in `B`. For arrows, an application
+  of the limit is matched by applications of deep approximations; for recursive types, induction
+  on the nesting of pairs. Renaming the code of closures (needed to build the unfoldings) is
+  proven not to change them (`Rn.ext`).
+- *Earlier version.* The codomain had to contain no closures at all. The general version removed
+  that restriction where it matters: functions returning functions, and data holding functions.
 
 **Keep the behavioural semantics, with the algorithm sound and incomplete.** See the
 exactness decision above; the gap theorems document exactly what is lost.
@@ -252,7 +311,8 @@ types like `μX. X ∨ int` make the normal form loop.
 | Classical logic | Forced by Castagna; propositional steps by truth tables |
 | Partial arrows | Total arrows derived (needs Howe congruence); variance by a derived rule |
 | Behavioural semantics | Algorithm incomplete for arrows (continuity, determinism) |
-| Fixpoint induction | Codomain must be closure-free |
+| Fixpoint induction | Codomain must be admissible (no complements of closure types, no recursion through arrows) |
+| Programs without sets | Closures cannot hold mathematical sets; `letIn`/`fix` need program-valued captures |
 | De Bruijn indices | Proofs verbose until a surface syntax exists |
 | ZFC as target | No universes or large cardinals |
 
@@ -263,4 +323,6 @@ types like `μX. X ∨ int` make the normal form loop.
 - Mathematics: induction on ω, arithmetic in the calculus, the infinitude of primes.
 - Programs: more partial-correctness rules, dependent codomains in fixpoint induction, Elixir's
   other data (lists, maps, binaries) in the domain.
-- Deferred: recursion beyond positive types; closures as members of sets.
+- Polymorphism: prenex type variables with explicit instantiation; tallying later.
+- Gradual typing (`dynamic()`).
+- Deferred: recursion beyond positive types.

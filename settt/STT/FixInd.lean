@@ -1,4 +1,6 @@
 import STT.Sets
+import STT.Unfold
+import STT.Algorithm
 
 /-!
 # Fixpoint induction
@@ -7,13 +9,16 @@ Partial correctness of recursive functions, as Elixir's checker types them: if t
 `A` into `B` whenever the function itself does, then the function maps `A` into `B`
 (`Sub.fixInd`). No termination argument is needed, since arrows are partial.
 
-The codomain must be free of closures (data, and sets). Some condition is needed: fixpoint
-induction is unsound for types that are not closed under limits.
+The codomain must be admissible: closed under limits of the unfoldings (`Ty.adm`). This covers
+data, products, unions, intersections, complements of data, partial arrows into admissible types,
+and recursive types whose recursion goes through pairs, such as lists of functions. Some
+condition is needed: fixpoint induction is unsound for types that are not closed under limits.
 
 Proof: the closure `c` is compared with its unfoldings `cs m`, which recurse `m` times and then
 diverge. Each unfolding maps `A` into `B`, by induction on `m` (`cs_arr`). A terminating run of
 `c` makes finitely many recursive calls, so a deep enough unfolding runs the same way
-(`Eval.approx`), and returns the same value since it has no closures.
+(`Eval.approx`), and its result is the limit of the unfoldings' results, which lie in the
+codomain; admissibility (`den_adm`) puts the limit there too.
 -/
 
 namespace STT
@@ -66,6 +71,42 @@ theorem case {e e₁ e₂ : Tm} {t : Test} {C : Ty} (h₁ : HasP Γ e₁ C) (h�
 
 end HasP
 
+/-- Closure-free types: data and sets, built positively. -/
+def Ty.cf : Ty → Bool
+  | .atom _ | .atoms | .num _ | .ints | .empty | .univ _ | .tvar _ => true
+  | .prod A B | .or A B => A.cf && B.cf
+  | .not (.or (.not A) (.not B)) => A.cf && B.cf
+  | .mu A => A.cf
+  | _ => false
+
+/-- Type variable `X` occurs only under a product (arrow codomains are closed, see `adm`). -/
+def Ty.pg : Nat → Ty → Bool
+  | X, .tvar Y => Y != X
+  | X, .or A B => A.pg X && B.pg X
+  | X, .not A => A.pg X
+  | X, .mu A => A.pg (X + 1)
+  | _, _ => true
+
+mutual
+/-- **Admissible codomains** for fixpoint induction: data, products, unions, intersections,
+negations of closure-free types, partial arrows into admissible types, and recursive types
+whose recursion goes through pairs (lists and trees of functions, for example). -/
+def Ty.adm : Ty → Bool
+  | .prod A B | .or A B => A.adm && B.adm
+  | .not C => C.nadm
+  | .arr _ B => B.adm && B.tfree 0
+  | .mu A => A.adm && A.pg 0 && A.tfree 1 && A.pol true 0
+  | .atom _ | .atoms | .num _ | .ints | .empty | .univ _ | .tvar _ => true
+  | _ => false
+
+/-- The complement of the type is admissible: complements of closure-free types, and by
+De Morgan, intersections (`¬(X ∨ Y)`) and double complements. -/
+def Ty.nadm : Ty → Bool
+  | .or X Y => X.nadm && Y.nadm
+  | .not A => A.adm
+  | C => C.cf && C.tfree 0
+end
+
 namespace Fix
 
 theorem up_id : Ty.up id = id := by funext n; cases n <;> rfl
@@ -88,7 +129,46 @@ def NoClo : D → Prop
   | .pair a b => NoClo a ∧ NoClo b
   | .clo _ _ => False
 
-theorem check_clo (t : Test) {σ σ' : Nat → D} {b b' : Tm} :
+theorem noClo_ext : ∀ {v w : D}, NoClo v → Ext v w → NoClo w
+  | .atom _, w, _, e => by rw [Ext.atom_iff.1 e]; trivial
+  | .int _, w, _, e => by rw [Ext.int_iff.1 e]; trivial
+  | .pair _ _, w, h, e => by
+    obtain ⟨c, d, rfl, e₁, e₂⟩ := Ext.pair_inv e
+    exact ⟨noClo_ext h.1 e₁, noClo_ext h.2 e₂⟩
+  | .clo _ _, _, h, _ => h.elim
+  | .set _ _, w, _, e => by obtain ⟨_, _, rfl, -⟩ := Ext.set_inv e; trivial
+
+/-- Closure-free types contain no closures. -/
+theorem den_cf : ∀ (A : Ty), A.cf = true → ∀ (k : Nat), A.tfree k = true → ∀ (ρ : Env) (η : TEnv),
+    (∀ X w, X < k → η X w → NoClo w) → ∀ w, den A ρ η w → NoClo w
+  | .atom _, _, _, _, _, _, _, w, h => by rw [show w = _ from h]; trivial
+  | .atoms, _, _, _, _, _, _, w, ⟨_, h⟩ => by rw [h]; trivial
+  | .num _, _, _, _, _, _, _, w, h => by rw [show w = _ from h]; trivial
+  | .ints, _, _, _, _, _, _, w, ⟨_, h⟩ => by rw [h]; trivial
+  | .empty, _, _, _, _, _, _, _, h => h.elim
+  | .univ _, _, _, _, _, _, _, w, ⟨hs, _⟩ => by cases w <;> simp_all [IsSet, NoClo]
+  | .tvar X, _, _, hf, _, _, hη, w, h => hη X w (by simpa [Ty.tfree] using hf) h
+  | .prod A B, hc, k, hf, ρ, η, hη, w, ⟨a, b, e, ha, hb⟩ => by
+    simp only [Ty.cf, Ty.tfree, Bool.and_eq_true] at hc hf
+    subst e
+    exact ⟨den_cf A hc.1 k hf.1 ρ η hη a ha, den_cf B hc.2 k hf.2 ρ η hη b hb⟩
+  | .or A B, hc, k, hf, ρ, η, hη, w, h => by
+    simp only [Ty.cf, Ty.tfree, Bool.and_eq_true] at hc hf
+    rcases h with h | h
+    · exact den_cf A hc.1 k hf.1 ρ η hη w h
+    · exact den_cf B hc.2 k hf.2 ρ η hη w h
+  | .not (.or (.not A) (.not B)), hc, k, hf, ρ, η, hη, w, h => by
+    simp only [Ty.cf, Ty.tfree, Bool.and_eq_true] at hc hf
+    exact den_cf A hc.1 k hf.1 ρ η hη w (Classical.byContradiction fun h' => h (.inl h'))
+  | .mu A, hc, k, hf, ρ, η, hη, w, h => by
+    simp only [Ty.cf, Ty.tfree] at hc hf
+    refine h NoClo (fun v w h e => noClo_ext h e) fun w' hw' => ?_
+    refine den_cf A hc (k + 1) hf ρ _ (fun X v hX hv => ?_) w' hw'
+    cases X with
+    | zero => exact hv
+    | succ X => exact hη X v (by omega) hv
+
+theorem check_clo (t : Test) {σ σ' : Nat → PV} {b b' : Tm} :
     t.check (.clo σ b) = t.check (.clo σ' b') := by
   induction t <;> simp_all [Test.check]
 
@@ -98,7 +178,7 @@ theorem check_clo (t : Test) {σ σ' : Nat → D} {b b' : Tm} :
 inductive Rn : D → D → Prop
   | refl (v : D) : Rn v v
   | pair {a b a' b' : D} : Rn a a' → Rn b b' → Rn (.pair a b) (.pair a' b')
-  | clo {σ σ' : Nat → D} {b : Tm} (r : Nat → Nat) : (∀ i, Rn (σ i) (σ' (r i))) →
+  | clo {σ σ' : Nat → PV} {b : Tm} (r : Nat → Nat) : (∀ i, Rn (σ i).emb (σ' (r i)).emb) →
       Rn (.clo σ b) (.clo σ' (b.rename (Ty.up (Ty.up r))))
 
 theorem Rn.check {v v' : D} (h : Rn v v') (t : Test) : t.check v = t.check v' := by
@@ -124,6 +204,12 @@ theorem Rn.noClo {v v' : D} (h : Rn v v') (hv : NoClo v) : v' = v := by
   | refl => rfl
   | pair _ _ ih₁ ih₂ => rw [ih₁ hv.1, ih₂ hv.2]
   | clo => exact hv.elim
+
+theorem Rn.toPV {v v' : D} (h : Rn v v') : Rn v.toPV.emb v'.toPV.emb := by
+  induction h with
+  | refl => exact .refl _
+  | pair _ _ ih₁ ih₂ => exact .pair ih₁ ih₂
+  | clo r h => exact .clo r h
 
 /-- A run of renamed code is a run of the original code. -/
 theorem Eval.unrename {σ' : Nat → D} {t' : Tm} {v' : D} (h : Eval σ' t' v') :
@@ -169,7 +255,7 @@ theorem Eval.unrename {σ' : Nat → D} {t' : Tm} {v' : D} (h : Eval σ' t' v') 
     intro t r σ ht hσ
     cases t <;> simp only [Tm.rename, Tm.fix.injEq, reduceCtorEq] at ht
     subst ht
-    exact ⟨_, .fix σ _, .clo r hσ⟩
+    exact ⟨_, .fix σ _, .clo r fun i => (hσ i).toPV⟩
   | app _ _ _ ihf iha ihb =>
     intro t r σ ht hσ
     cases t <;> simp only [Tm.rename, Tm.app.injEq, reduceCtorEq] at ht
@@ -178,14 +264,14 @@ theorem Eval.unrename {σ' : Nat → D} {t' : Tm} {v' : D} (h : Eval σ' t' v') 
     obtain ⟨u, hu, ku⟩ := iha _ r σ rfl hσ
     cases kz with
     | refl =>
-      obtain ⟨w, hw, kw⟩ := ihb _ id (u ⊳ _ ⊳ _) (Tm.rename_id _).symm (by
+      obtain ⟨w, hw, kw⟩ := ihb _ id (u ⊳ _ ⊳ embE _) (Tm.rename_id _).symm (by
         intro i; rcases i with _ | _ | i
         · exact ku
         · exact .refl _
         · exact .refl _)
       exact ⟨w, .app hz hu hw, kw⟩
     | clo r₀ hτ =>
-      obtain ⟨w, hw, kw⟩ := ihb _ (Ty.up (Ty.up r₀)) (u ⊳ _ ⊳ _) rfl (by
+      obtain ⟨w, hw, kw⟩ := ihb _ (Ty.up (Ty.up r₀)) (u ⊳ _ ⊳ embE _) rfl (by
         intro i; rcases i with _ | _ | i
         · exact ku
         · exact .clo r₀ hτ
@@ -216,10 +302,105 @@ theorem Eval.unrename {σ' : Nat → D} {t' : Tm} {v' : D} (h : Eval σ' t' v') 
     obtain rfl := kB.data dB
     exact ⟨_, .prim hA hB hp, .refl _⟩
 
+theorem Rn.dataL {v v' : D} (h : Rn v v') (hd : v.isData = true) : v' = v := by
+  induction h with
+  | refl => rfl
+  | pair _ _ ih₁ ih₂ =>
+    simp only [D.isData, Bool.and_eq_true] at hd; rw [ih₁ hd.1, ih₂ hd.2]
+  | clo => simp [D.isData] at hd
+
+/-- A run of the original code is a run of renamed code. -/
+theorem Eval.rename {σ : Nat → D} {t : Tm} {v : D} (h : Eval σ t v) :
+    ∀ (r : Nat → Nat) (σ' : Nat → D), (∀ i, Rn (σ i) (σ' (r i))) →
+      ∃ v', Eval σ' (t.rename r) v' ∧ Rn v v' := by
+  induction h with
+  | var σ i => exact fun r σ' hσ => ⟨_, .var _ _, hσ i⟩
+  | atom σ a => exact fun r σ' _ => ⟨_, .atom _ _, .refl _⟩
+  | int σ n => exact fun r σ' _ => ⟨_, .int _ _, .refl _⟩
+  | pair _ _ iha ihb =>
+    intro r σ' hσ
+    obtain ⟨v', hv, k₁⟩ := iha r σ' hσ
+    obtain ⟨w', hw, k₂⟩ := ihb r σ' hσ
+    exact ⟨_, .pair hv hw, .pair k₁ k₂⟩
+  | fst _ ih =>
+    intro r σ' hσ
+    obtain ⟨z, hz, k⟩ := ih r σ' hσ
+    cases k with
+    | refl => exact ⟨_, .fst hz, .refl _⟩
+    | pair k₁ _ => exact ⟨_, .fst hz, k₁⟩
+  | snd _ ih =>
+    intro r σ' hσ
+    obtain ⟨z, hz, k⟩ := ih r σ' hσ
+    cases k with
+    | refl => exact ⟨_, .snd hz, .refl _⟩
+    | pair _ k₂ => exact ⟨_, .snd hz, k₂⟩
+  | fix σ b => exact fun r σ' hσ => ⟨_, .fix _ _, .clo r fun i => (hσ i).toPV⟩
+  | app _ _ _ ihf iha ihb =>
+    intro r σ' hσ
+    obtain ⟨z, hz, kz⟩ := ihf r σ' hσ
+    obtain ⟨u', hu, ku⟩ := iha r σ' hσ
+    cases kz with
+    | refl =>
+      obtain ⟨w', hw, kw⟩ := ihb id (u' ⊳ _ ⊳ embE _) (by
+        intro i; rcases i with _ | _ | i
+        · exact ku
+        · exact .refl _
+        · exact .refl _)
+      rw [Tm.rename_id] at hw
+      exact ⟨w', .app hz hu hw, kw⟩
+    | clo r₀ hτ =>
+      obtain ⟨w', hw, kw⟩ := ihb (Ty.up (Ty.up r₀)) (u' ⊳ _ ⊳ embE _) (by
+        intro i; rcases i with _ | _ | i
+        · exact ku
+        · exact .clo r₀ hτ
+        · exact hτ i)
+      exact ⟨w', .app hz hu hw, kw⟩
+  | caseT _ hc _ ihe ih₁ =>
+    intro r σ' hσ
+    obtain ⟨v', he, kv⟩ := ihe r σ' hσ
+    obtain ⟨w', h₁, kw⟩ := ih₁ r σ' hσ
+    exact ⟨w', .caseT he (by rw [← kv.check]; exact hc) h₁, kw⟩
+  | caseF _ hc _ ihe ih₂ =>
+    intro r σ' hσ
+    obtain ⟨v', he, kv⟩ := ihe r σ' hσ
+    obtain ⟨w', h₂, kw⟩ := ih₂ r σ' hσ
+    exact ⟨w', .caseF he (by rw [← kv.check]; exact hc) h₂, kw⟩
+  | prim _ _ hp iha ihb =>
+    intro r σ' hσ
+    obtain ⟨A', ha, kA⟩ := iha r σ' hσ
+    obtain ⟨B', hb, kB⟩ := ihb r σ' hσ
+    obtain ⟨dA, dB, _⟩ := primOp_data hp
+    obtain rfl := kA.dataL dA
+    obtain rfl := kB.dataL dB
+    exact ⟨_, .prim ha hb hp, .refl _⟩
+
+/-- **Renaming the code of closures does not change them.** -/
+theorem Rn.ext {v v' : D} (h : Rn v v') : Ext v v' := by
+  refine Ext.coind (R := fun a b => Rn a b ∨ Ext a b) ?_ (.inl h)
+  rintro a b (h | e)
+  · cases h with
+    | refl v => exact Step.mono (fun _ _ h => .inr h) _ _ (Ext.step (Ext.refl _))
+    | pair h₁ h₂ => exact ⟨.inl h₁, .inl h₂⟩
+    | @clo σ σ' b r hσ =>
+      have env : ∀ u, ∀ i, Rn ((u ⊳ D.clo σ b ⊳ embE σ) i)
+          ((u ⊳ D.clo σ' (b.rename (Ty.up (Ty.up r))) ⊳ embE σ') (Ty.up (Ty.up r) i)) := by
+        intro u i; rcases i with _ | _ | i
+        · exact .refl _
+        · exact .clo r hσ
+        · exact hσ i
+      refine ⟨fun u w hw => ?_, fun u w' hw' => ?_⟩
+      · obtain ⟨w', hw', k⟩ := Eval.rename (show Eval (u ⊳ D.clo σ b ⊳ embE σ) b w from hw) _ _ (env u)
+        exact ⟨w', hw', .inl k⟩
+      · obtain ⟨w, hw, k⟩ := Eval.unrename hw' b _ (u ⊳ D.clo σ b ⊳ embE σ) rfl (env u)
+        exact ⟨w, hw, .inl k⟩
+  · exact Step.mono (fun _ _ h => .inr h) _ _ (Ext.step e)
+
 /-! ## Unfoldings -/
 
 /-- A closure that never returns. -/
 def Ω : D := .clo (fun _ => default) (.app (.var 1) (.var 0))
+
+def ΩP : PV := .clo (fun _ => default) (.app (.var 1) (.var 0))
 
 theorem Ω_div : ∀ {σ : Nat → D} {t : Tm} {w : D}, Eval σ t w → t = .app (.var 1) (.var 0) → σ 1 = Ω → False := by
   intro σ t w h
@@ -237,11 +418,13 @@ theorem Ω_div : ∀ {σ : Nat → D} {t : Tm} {w : D}, Eval σ t w → t = .app
 theorem Ω_apply {u w : D} : ¬Apply Ω u w := fun h => Ω_div h rfl rfl
 
 /-- `cs m` runs the body with itself replaced by `cs (m - 1)`; `cs 0` never returns. -/
-def cs (τ₀ : Nat → D) (b₀ : Tm) : Nat → D
-  | 0 => Ω
-  | m + 1 => .clo (cs τ₀ b₀ m ⊳ τ₀) (b₀.rename (Ty.up Nat.succ))
+def csP (τ₀ : Nat → PV) (b₀ : Tm) : Nat → PV
+  | 0 => ΩP
+  | m + 1 => .clo (csP τ₀ b₀ m ⊳ τ₀) (b₀.rename (Ty.up Nat.succ))
 
-theorem cs_clo (τ₀ : Nat → D) (b₀ : Tm) : ∀ m, ∃ σ b, cs τ₀ b₀ m = .clo σ b
+def cs (τ₀ : Nat → PV) (b₀ : Tm) (m : Nat) : D := (csP τ₀ b₀ m).emb
+
+theorem cs_clo (τ₀ : Nat → PV) (b₀ : Tm) : ∀ m, ∃ σ b, cs τ₀ b₀ m = .clo σ b
   | 0 => ⟨_, _, rfl⟩
   | _ + 1 => ⟨_, _, rfl⟩
 
@@ -249,12 +432,17 @@ theorem cs_clo (τ₀ : Nat → D) (b₀ : Tm) : ∀ m, ∃ σ b, cs τ₀ b₀ 
 inductive Ap (c : D) (cs : Nat → D) : Nat → D → D → Prop
   | refl (K : Nat) (v : D) : Ap c cs K v v
   | pair {K : Nat} {a b a' b' : D} : Ap c cs K a a' → Ap c cs K b b' → Ap c cs K (.pair a b) (.pair a' b')
-  | clo {K : Nat} {σ σ' : Nat → D} {b : Tm} (r : Nat → Nat) : (∀ i, Ap c cs K (σ i) (σ' (r i))) →
+  | clo {K : Nat} {σ σ' : Nat → PV} {b : Tm} (r : Nat → Nat) : (∀ i, Ap c cs K (σ i).emb (σ' (r i)).emb) →
       Ap c cs K (.clo σ b) (.clo σ' (b.rename (Ty.up (Ty.up r))))
   | approx {K m : Nat} : K ≤ m → Ap c cs K c (cs m)
 
+/-- `P` is admissible at `w` for the unfoldings of `clo τ₀ b₀`: it holds at `w` when it holds at
+approximations of `w` by arbitrarily deep unfoldings. -/
+def AdmAt (τ₀ : Nat → PV) (b₀ : Tm) (P : D → Prop) (w : D) : Prop :=
+  (∀ L, ∃ K w', L ≤ K ∧ Ap (.clo τ₀ b₀) (cs τ₀ b₀) K w w' ∧ P w') → P w
+
 section
-variable {τ₀ : Nat → D} {b₀ : Tm}
+variable {τ₀ : Nat → PV} {b₀ : Tm}
 
 theorem Ap.mono {K K' : Nat} {v v' : D} (h : Ap (.clo τ₀ b₀) (cs τ₀ b₀) K v v') (hK : K' ≤ K) :
     Ap (.clo τ₀ b₀) (cs τ₀ b₀) K' v v' := by
@@ -298,6 +486,17 @@ theorem Ap.noClo {K : Nat} {v v' : D} (h : Ap (.clo τ₀ b₀) (cs τ₀ b₀) 
     obtain ⟨_, _, e⟩ := cs_clo τ₀ b₀ ‹_›
     rw [e] at hv; exact hv.elim
 
+theorem Ap.toPV {K : Nat} {v v' : D} (h : Ap (.clo τ₀ b₀) (cs τ₀ b₀) K v v') :
+    Ap (.clo τ₀ b₀) (cs τ₀ b₀) K v.toPV.emb v'.toPV.emb := by
+  induction h with
+  | refl => exact .refl _ _
+  | pair _ _ ih₁ ih₂ => exact .pair ih₁ ih₂
+  | clo r h => exact .clo r h
+  | approx hm =>
+    show Ap _ _ _ (D.clo τ₀ b₀) (cs τ₀ b₀ _).toPV.emb
+    rw [cs, PV.toPV_emb]
+    exact .approx hm
+
 /-- A terminating run is matched by deep enough unfoldings. -/
 theorem Eval.approx {σ : Nat → D} {t : Tm} {v : D} (h : Eval σ t v) :
     ∃ N, ∀ (K : Nat) (r : Nat → Nat) (σ' : Nat → D), N < K →
@@ -328,7 +527,7 @@ theorem Eval.approx {σ : Nat → D} {t : Tm} {v : D} (h : Eval σ t v) :
     cases k with
     | refl => exact ⟨_, .snd hz, .refl _ _⟩
     | pair _ k₂ => exact ⟨_, .snd hz, k₂⟩
-  | fix σ b => exact ⟨0, fun K r σ' _ hσ => ⟨_, .fix _ _, .clo r hσ⟩⟩
+  | fix σ b => exact ⟨0, fun K r σ' _ hσ => ⟨_, .fix _ _, .clo r fun i => (hσ i).toPV⟩⟩
   | app _ _ _ ihf iha ihb =>
     obtain ⟨Nf, ihf⟩ := ihf
     obtain ⟨Na, iha⟩ := iha
@@ -340,7 +539,7 @@ theorem Eval.approx {σ : Nat → D} {t : Tm} {v : D} (h : Eval σ t v) :
     have ku' := ku.mono (K' := K - Nf - Na) (by omega)
     cases kz' with
     | refl =>
-      obtain ⟨w', hw, kw⟩ := ihb (K - Nf - Na) id (u' ⊳ _ ⊳ _) (by omega) (by
+      obtain ⟨w', hw, kw⟩ := ihb (K - Nf - Na) id (u' ⊳ _ ⊳ embE _) (by omega) (by
         intro i; rcases i with _ | _ | i
         · exact ku'
         · exact .refl _ _
@@ -348,7 +547,7 @@ theorem Eval.approx {σ : Nat → D} {t : Tm} {v : D} (h : Eval σ t v) :
       rw [Tm.rename_id] at hw
       exact ⟨w', .app hz hu hw, kw.mono (by omega)⟩
     | clo r₀ hτ =>
-      obtain ⟨w', hw, kw⟩ := ihb (K - Nf - Na) (Ty.up (Ty.up r₀)) (u' ⊳ _ ⊳ _) (by omega) (by
+      obtain ⟨w', hw, kw⟩ := ihb (K - Nf - Na) (Ty.up (Ty.up r₀)) (u' ⊳ _ ⊳ embE _) (by omega) (by
         intro i; rcases i with _ | _ | i
         · exact ku'
         · exact .clo r₀ hτ
@@ -357,7 +556,7 @@ theorem Eval.approx {σ : Nat → D} {t : Tm} {v : D} (h : Eval σ t v) :
     | @approx m hm =>
       obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
       obtain ⟨w', hw, kw⟩ := ihb (K - Nf - Na - 1) (Ty.up Nat.succ)
-        (u' ⊳ cs τ₀ b₀ (m' + 1) ⊳ cs τ₀ b₀ m' ⊳ τ₀) (by omega) (by
+        (u' ⊳ cs τ₀ b₀ (m' + 1) ⊳ embE (csP τ₀ b₀ m' ⊳ τ₀)) (by omega) (by
         intro i; rcases i with _ | _ | i
         · exact ku'.mono (by omega)
         · exact .approx (by omega)
@@ -388,36 +587,240 @@ theorem Eval.approx {σ : Nat → D} {t : Tm} {v : D} (h : Eval σ t v) :
     obtain rfl := kB.data dB
     exact ⟨_, .prim ha hb hp, .refl _ _⟩
 
+theorem Ap.pair_invR {K : Nat} {w w' a' b' : D} (h : Ap (.clo τ₀ b₀) (cs τ₀ b₀) K w w')
+    (e : w' = .pair a' b') :
+    ∃ a b, w = .pair a b ∧ Ap (.clo τ₀ b₀) (cs τ₀ b₀) K a a' ∧ Ap (.clo τ₀ b₀) (cs τ₀ b₀) K b b' := by
+  cases h with
+  | refl => subst e; exact ⟨_, _, rfl, .refl _ _, .refl _ _⟩
+  | pair h₁ h₂ => cases e; exact ⟨_, _, rfl, h₁, h₂⟩
+  | clo => cases e
+  | approx =>
+    obtain ⟨_, _, he⟩ := cs_clo τ₀ b₀ ‹_›
+    rw [he] at e; cases e
+
+theorem Ap.isClo {K : Nat} {w w' : D} (h : Ap (.clo τ₀ b₀) (cs τ₀ b₀) K w w')
+    (e : ∃ σ b, w' = .clo σ b) : ∃ σ b, w = .clo σ b := by
+  cases h with
+  | refl => exact e
+  | pair => obtain ⟨_, _, e⟩ := e; cases e
+  | clo => exact ⟨_, _, rfl⟩
+  | approx => exact ⟨_, _, rfl⟩
+
+/-- An application is matched by deep enough approximations of the function. -/
+theorem Apply.approx {w u r : D} (h : Apply w u r) : ∃ M, ∀ (K : Nat) (w' : D), M < K →
+    Ap (.clo τ₀ b₀) (cs τ₀ b₀) K w w' →
+      ∃ r', Apply w' u r' ∧ Ap (.clo τ₀ b₀) (cs τ₀ b₀) (K - M) r r' := by
+  cases w with
+  | clo τ b =>
+    obtain ⟨N, hN⟩ := Eval.approx (τ₀ := τ₀) (b₀ := b₀) (show Eval (u ⊳ .clo τ b ⊳ embE τ) b r from h)
+    refine ⟨N + 1, fun K w' hK hw => ?_⟩
+    cases hw with
+    | refl =>
+      obtain ⟨r', hr', k⟩ := hN K id (u ⊳ .clo τ b ⊳ embE τ) (by omega) (fun i => .refl _ _)
+      rw [Tm.rename_id] at hr'
+      exact ⟨r', hr', k.mono (by omega)⟩
+    | @clo _ σ' _ r₀ hτ =>
+      obtain ⟨r', hr', k⟩ := hN K (Ty.up (Ty.up r₀))
+        (u ⊳ D.clo σ' (b.rename (Ty.up (Ty.up r₀))) ⊳ embE σ') (by omega) (by
+        intro i; rcases i with _ | _ | i
+        · exact .refl _ _
+        · exact .clo r₀ hτ
+        · exact hτ i)
+      exact ⟨r', hr', k.mono (by omega)⟩
+    | @approx m hm =>
+      obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
+      obtain ⟨r', hr', k⟩ := hN (K - 1) (Ty.up Nat.succ)
+        (u ⊳ cs τ₀ b₀ (m' + 1) ⊳ embE (csP τ₀ b₀ m' ⊳ τ₀)) (by omega) (by
+        intro i; rcases i with _ | _ | i
+        · exact .refl _ _
+        · exact .approx (by omega)
+        · exact .refl _ _)
+      exact ⟨r', hr', k.mono (by omega)⟩
+  | _ => exact h.elim
+
+theorem Ap.noCloL {K : Nat} {w w' : D} (h : Ap (.clo τ₀ b₀) (cs τ₀ b₀) K w w') (hw : NoClo w) :
+    w' = w := by
+  induction h with
+  | refl => rfl
+  | pair _ _ ih₁ ih₂ => rw [ih₁ hw.1, ih₂ hw.2]
+  | clo => exact hw.elim
+  | approx => exact hw.elim
+
+theorem adm_noClo {P : D → Prop} (hP : ∀ v, P v → NoClo v) (w : D) : AdmAt τ₀ b₀ P w := by
+  intro hco
+  obtain ⟨K, w', -, hk, hw'⟩ := hco 0
+  rw [hk.noClo (hP _ hw')]
+  exact hw'
+
+mutual
+/-- **Admissible types are admissible.** The bound on depths lets recursive types be handled by
+induction on the nesting of pairs: their variable occurs only under a pair. -/
+theorem den_adm : ∀ (B : Ty), B.adm = true → ∀ (k : Nat), B.tfree k = true → ∀ (ρ : Env) (η : TEnv),
+    (∀ X, Closed (η X)) → ∀ (w : D),
+    (∀ X v, X < k → v.depth + (if B.pg X then 1 else 0) ≤ w.depth → AdmAt τ₀ b₀ (η X) v) →
+    AdmAt τ₀ b₀ (den B ρ η) w
+  | .atom _, _, _, _, _, _, _, w, _ => adm_noClo (fun v h => by rw [show v = _ from h]; trivial) w
+  | .atoms, _, _, _, _, _, _, w, _ => adm_noClo (fun v ⟨_, h⟩ => by rw [h]; trivial) w
+  | .num _, _, _, _, _, _, _, w, _ => adm_noClo (fun v h => by rw [show v = _ from h]; trivial) w
+  | .ints, _, _, _, _, _, _, w, _ => adm_noClo (fun v ⟨_, h⟩ => by rw [h]; trivial) w
+  | .empty, _, _, _, _, _, _, w, _ => adm_noClo (fun _ h => h.elim) w
+  | .univ _, _, _, _, _, _, _, w, _ =>
+    adm_noClo (fun v ⟨hs, _⟩ => by cases v <;> simp_all [IsSet, NoClo]) w
+  | .tvar X, _, k, hf, ρ, η, _, w, hyp =>
+    hyp X w (by simpa [Ty.tfree] using hf) (by simp [Ty.pg])
+  | .prod A B, hB, k, hf, ρ, η, hη, w, hyp => by
+    simp only [Ty.adm, Ty.tfree, Bool.and_eq_true] at hB hf
+    intro hco
+    obtain ⟨K₀, w₀, -, hk₀, ⟨a₀, b₀', e₀, -, -⟩⟩ := hco 0
+    obtain ⟨a, b, rfl, -, -⟩ := hk₀.pair_invR e₀
+    have comp : ∀ L, ∃ K a' b', L ≤ K ∧ Ap (.clo τ₀ b₀) (cs τ₀ b₀) K a a' ∧
+        Ap (.clo τ₀ b₀) (cs τ₀ b₀) K b b' ∧ den A ρ η a' ∧ den B ρ η b' := by
+      intro L
+      obtain ⟨K, w', hL, hk, ⟨a', b', e, ha, hb⟩⟩ := hco L
+      obtain ⟨a₁, b₁, e₁, k₁, k₂⟩ := hk.pair_invR e
+      cases e₁
+      exact ⟨K, a', b', hL, k₁, k₂, ha, hb⟩
+    have hsub : ∀ (C : Ty) (v : D), v.depth < (D.pair a b).depth →
+        ∀ X u, X < k → u.depth + (if C.pg X then 1 else 0) ≤ v.depth → AdmAt τ₀ b₀ (η X) u := by
+      intro C v hv X u hX hu
+      refine hyp X u hX ?_
+      split at hu <;> split <;> omega
+    refine ⟨a, b, rfl, ?_, ?_⟩
+    · refine den_adm A hB.1 k hf.1 ρ η hη a (hsub A a (by simp [D.depth]; omega)) fun L => ?_
+      obtain ⟨K, a', -, hL, k₁, -, ha, -⟩ := comp L
+      exact ⟨K, a', hL, k₁, ha⟩
+    · refine den_adm B hB.2 k hf.2 ρ η hη b (hsub B b (by simp [D.depth]; omega)) fun L => ?_
+      obtain ⟨K, -, b', hL, -, k₂, -, hb⟩ := comp L
+      exact ⟨K, b', hL, k₂, hb⟩
+  | .or A B, hB, k, hf, ρ, η, hη, w, hyp => by
+    simp only [Ty.adm, Ty.tfree, Bool.and_eq_true] at hB hf
+    have hyp' : ∀ (C : Ty), (∀ X, (Ty.or A B).pg X = true → C.pg X = true) →
+        ∀ X v, X < k → v.depth + (if C.pg X then 1 else 0) ≤ w.depth → AdmAt τ₀ b₀ (η X) v := by
+      intro C hC X v hX hv
+      refine hyp X v hX ?_
+      have := hC X
+      split at hv <;> split <;> simp_all <;> omega
+    intro hco
+    by_cases hA : ∀ L, ∃ K w', L ≤ K ∧ Ap (.clo τ₀ b₀) (cs τ₀ b₀) K w w' ∧ den A ρ η w'
+    · exact .inl (den_adm A hB.1 k hf.1 ρ η hη w (hyp' A fun X h => by
+        simp only [Ty.pg, Bool.and_eq_true] at h; exact h.1) hA)
+    · obtain ⟨L₀, hL₀⟩ := Classical.not_forall.mp hA
+      refine .inr (den_adm B hB.2 k hf.2 ρ η hη w (hyp' B fun X h => by
+        simp only [Ty.pg, Bool.and_eq_true] at h; exact h.2) fun L => ?_)
+      obtain ⟨K, w', hL, hk, hw'⟩ := hco (max L L₀)
+      rcases hw' with hw' | hw'
+      · exact (hL₀ ⟨K, w', by omega, hk, hw'⟩).elim
+      · exact ⟨K, w', by omega, hk, hw'⟩
+  | .not C, hB, k, hf, ρ, η, hη, w, hyp =>
+    den_nadm C (by simpa [Ty.adm] using hB) k (by simpa [Ty.tfree] using hf) ρ η hη w
+      (fun X v hX hv => hyp X v hX hv)
+  | .arr A' B', hB, k, hf, ρ, η, hη, w, hyp => by
+    simp only [Ty.adm, Bool.and_eq_true] at hB
+    intro hco
+    obtain ⟨K₀, w₀, -, hk₀, ⟨hc₀, -⟩⟩ := hco 0
+    refine ⟨hk₀.isClo hc₀, fun u hu r hr => ?_⟩
+    obtain ⟨M, hM⟩ := Apply.approx (τ₀ := τ₀) (b₀ := b₀) hr
+    refine den_adm B' hB.1 0 hB.2 ρ η hη r (fun X _ hX => absurd hX (Nat.not_lt_zero _)) fun L => ?_
+    obtain ⟨K, w', hL, hk, ⟨-, hf'⟩⟩ := hco (L + M + 1)
+    obtain ⟨r', hr', k'⟩ := hM K w' (by omega) hk
+    exact ⟨K - M, r', by omega, k', hf' u hu r' hr'⟩
+  | .mu A, hB, k, hf, ρ, η, hη, w, _ => by
+    simp only [Ty.adm, Bool.and_eq_true] at hB
+    obtain ⟨⟨⟨hA, hpg⟩, hf1⟩, hpol⟩ := hB
+    have hμ : Closed (den (.mu A) ρ η) := den_closed _ ρ η hη
+    suffices ∀ n, ∀ w : D, w.depth < n → AdmAt τ₀ b₀ (den (.mu A) ρ η) w from this _ w (Nat.lt_succ_self _)
+    intro n
+    induction n with
+    | zero => intro w h; omega
+    | succ n ih =>
+      intro w hw hco
+      have unf : ∀ v, den (.mu A) ρ η v ↔ den A ρ (den (.mu A) ρ η ⊳ η) v := by
+        intro v; rw [den_mu_iff hpol ρ hη v, den_open1]
+      rw [unf]
+      refine den_adm A hA 1 hf1 ρ _ (closed_tcons hμ hη) w (fun X v hX hv => ?_) fun L => ?_
+      · obtain rfl : X = 0 := by omega
+        simp only [hpg, ite_true] at hv
+        exact ih v (by omega)
+      · obtain ⟨K, w', hL, hk, hw'⟩ := hco L
+        exact ⟨K, w', hL, hk, (unf w').1 hw'⟩
+  | .sing _, h, _, _, _, _, _, _, _ => by simp [Ty.adm] at h
+  | .big _ _, h, _, _, _, _, _, _, _ => by simp [Ty.adm] at h
+  | .el _, h, _, _, _, _, _, _, _ => by simp [Ty.adm] at h
+  | .val _, h, _, _, _, _, _, _, _ => by simp [Ty.adm] at h
+
+/-- Complements of `nadm` types are admissible. -/
+theorem den_nadm : ∀ (C : Ty), C.nadm = true → ∀ (k : Nat), C.tfree k = true → ∀ (ρ : Env) (η : TEnv),
+    (∀ X, Closed (η X)) → ∀ (w : D),
+    (∀ X v, X < k → v.depth + (if C.pg X then 1 else 0) ≤ w.depth → AdmAt τ₀ b₀ (η X) v) →
+    AdmAt τ₀ b₀ (fun v => ¬den C ρ η v) w
+  | .or X Y, hC, k, hf, ρ, η, hη, w, hyp => by
+    simp only [Ty.nadm, Ty.tfree, Bool.and_eq_true] at hC hf
+    have hyp' : ∀ (C : Ty), (∀ Z, (Ty.or X Y).pg Z = true → C.pg Z = true) →
+        ∀ Z v, Z < k → v.depth + (if C.pg Z then 1 else 0) ≤ w.depth → AdmAt τ₀ b₀ (η Z) v := by
+      intro C hC' Z v hZ hv
+      refine hyp Z v hZ ?_
+      have := hC' Z
+      split at hv <;> split <;> simp_all <;> omega
+    intro hco hw
+    have nX := den_nadm X hC.1 k hf.1 ρ η hη w (hyp' X fun Z h => by
+      simp only [Ty.pg, Bool.and_eq_true] at h; exact h.1) fun L => by
+        obtain ⟨K, w', hL, hk, hw'⟩ := hco L
+        exact ⟨K, w', hL, hk, fun h => hw' (.inl h)⟩
+    have nY := den_nadm Y hC.2 k hf.2 ρ η hη w (hyp' Y fun Z h => by
+      simp only [Ty.pg, Bool.and_eq_true] at h; exact h.2) fun L => by
+        obtain ⟨K, w', hL, hk, hw'⟩ := hco L
+        exact ⟨K, w', hL, hk, fun h => hw' (.inr h)⟩
+    rcases hw with h | h
+    · exact nX h
+    · exact nY h
+  | .not A, hC, k, hf, ρ, η, hη, w, hyp => by
+    simp only [Ty.nadm] at hC
+    intro hco hn
+    refine hn (den_adm A hC k (by simpa [Ty.tfree] using hf) ρ η hη w
+      (fun X v hX hv => hyp X v hX hv) fun L => ?_)
+    obtain ⟨K, w', hL, hk, hw'⟩ := hco L
+    exact ⟨K, w', hL, hk, Classical.byContradiction hw'⟩
+  | .atom _, hC, _, _, ρ, η, _, w, _ | .atoms, hC, _, _, ρ, η, _, w, _
+  | .num _, hC, _, _, ρ, η, _, w, _ | .ints, hC, _, _, ρ, η, _, w, _
+  | .empty, hC, _, _, ρ, η, _, w, _ | .univ _, hC, _, _, ρ, η, _, w, _
+  | .tvar _, hC, _, _, ρ, η, _, w, _ | .prod _ _, hC, _, _, ρ, η, _, w, _
+  | .arr _ _, hC, _, _, ρ, η, _, w, _ | .mu _, hC, _, _, ρ, η, _, w, _
+  | .sing _, hC, _, _, ρ, η, _, w, _ | .big _ _, hC, _, _, ρ, η, _, w, _
+  | .el _, hC, _, _, ρ, η, _, w, _ | .val _, hC, _, _, ρ, η, _, w, _ => by
+    have hC' := hC
+    simp only [Ty.nadm, Bool.and_eq_true] at hC'
+    intro hco hw
+    have hnc := den_cf _ hC'.1 0 hC'.2 ρ η (fun X _ h => absurd h (Nat.not_lt_zero _)) w hw
+    obtain ⟨K, w', -, hk, hw'⟩ := hco 0
+    rw [hk.noCloL hnc] at hw'
+    exact hw' hw
+end
+
 /-- The unfoldings map `A` into `B`. -/
 theorem cs_arr {A B : Ty} {ρ : Env}
-    (hB : ∀ v, den B ρ η₀ v → NoClo v)
-    (H : ∀ f u w, den (.arr A B) ρ η₀ f → den A ρ η₀ u → Eval (u ⊳ f ⊳ τ₀) b₀ w → den B ρ η₀ w) :
+    (H : ∀ f u w, den (.arr A B) ρ η₀ f → den A ρ η₀ u → Eval (u ⊳ f ⊳ embE τ₀) b₀ w → den B ρ η₀ w) :
     ∀ m, den (.arr A B) ρ η₀ (cs τ₀ b₀ m)
   | 0 => ⟨⟨_, _, rfl⟩, fun _ _ _ h => (Ω_apply h).elim⟩
   | m + 1 => by
     refine ⟨⟨_, _, rfl⟩, fun u hu w hw => ?_⟩
-    obtain ⟨w₀, hw₀, k⟩ := Eval.unrename hw b₀ (Ty.up Nat.succ) (u ⊳ cs τ₀ b₀ m ⊳ τ₀) rfl (by
+    obtain ⟨w₀, hw₀, k⟩ := Eval.unrename hw b₀ (Ty.up Nat.succ) (u ⊳ cs τ₀ b₀ m ⊳ embE τ₀) rfl (by
       intro i; rcases i with _ | _ | i <;> exact .refl _)
-    have h₀ := H _ _ _ (cs_arr hB H m) hu hw₀
-    rw [k.noClo (hB _ h₀)]
-    exact h₀
+    exact den_closed B ρ η₀ η₀_closed _ _ (H _ _ _ (cs_arr H m) hu hw₀) k.ext
 
-/-- **Fixpoint induction, semantically.** -/
-theorem fix_arr {A B : Ty} {ρ : Env}
-    (hB : ∀ v, den B ρ η₀ v → NoClo v)
-    (H : ∀ f u w, den (.arr A B) ρ η₀ f → den A ρ η₀ u → Eval (u ⊳ f ⊳ τ₀) b₀ w → den B ρ η₀ w) :
+/-- **Fixpoint induction, semantically**, for an admissible codomain. -/
+theorem fix_arr {A B : Ty} {ρ : Env} (hadm : ∀ w, AdmAt τ₀ b₀ (den B ρ η₀) w)
+    (H : ∀ f u w, den (.arr A B) ρ η₀ f → den A ρ η₀ u → Eval (u ⊳ f ⊳ embE τ₀) b₀ w → den B ρ η₀ w) :
     den (.arr A B) ρ η₀ (.clo τ₀ b₀) := by
   refine ⟨⟨_, _, rfl⟩, fun u hu w hw => ?_⟩
-  obtain ⟨N, hN⟩ := Eval.approx (τ₀ := τ₀) (b₀ := b₀) (show Eval (u ⊳ .clo τ₀ b₀ ⊳ τ₀) b₀ w from hw)
-  obtain ⟨w', hw', k⟩ := hN (N + 1) (Ty.up Nat.succ) (u ⊳ cs τ₀ b₀ (N + 2) ⊳ cs τ₀ b₀ (N + 1) ⊳ τ₀)
-    (by omega) (by
+  obtain ⟨N, hN⟩ := Eval.approx (τ₀ := τ₀) (b₀ := b₀) (show Eval (u ⊳ .clo τ₀ b₀ ⊳ embE τ₀) b₀ w from hw)
+  refine hadm w fun L => ?_
+  obtain ⟨w', hw', k⟩ := hN (N + L + 1) (Ty.up Nat.succ)
+    (u ⊳ cs τ₀ b₀ (N + L + 2) ⊳ embE (csP τ₀ b₀ (N + L + 1) ⊳ τ₀)) (by omega) (by
       intro i; rcases i with _ | _ | i
       · exact .refl _ _
       · exact .approx (Nat.le_refl _)
       · exact .refl _ _)
-  have hB' : den B ρ η₀ w' := (cs_arr hB H (N + 2)).2 u hu w' hw'
-  rw [k.noClo (hB _ hB')]
-  exact hB'
+  exact ⟨N + L + 1 - N, w', by omega, k, (cs_arr H (N + L + 2)).2 u hu w' hw'⟩
 
 end
 end Fix
@@ -447,16 +850,16 @@ theorem den_noClo {ρ : Env} {η : TEnv} {v : D} (h : den Ty.noClo ρ η v) : No
     cases w <;> simp_all [IsSet, NoClo]
   · exact ⟨ha, hb⟩
 
-/-- **Fixpoint induction.** A recursive function maps `A` into a closure-free `B` when its body
-does, assuming the function itself does. -/
-theorem Sub.fixInd {Γ : Ctx} {b : Tm} {A B : Ty} (hc : (Tm.fix b).closedAt 0 = true)
-    (hB : Sub Γ B Ty.noClo) (h : HasP (A.shift :: .arr A B :: Γ) b B.shift.shift) :
+/-- Fixpoint induction from admissibility of the codomain. -/
+theorem fixInd_of {Γ : Ctx} {b : Tm} {A B : Ty} (hc : (Tm.fix b).closedAt 0 = true)
+    (hB : ∀ ρ, Good Γ ρ → ∀ w, AdmAt (toPVE fun _ => default) b (den B ρ η₀) w)
+    (h : HasP (A.shift :: .arr A B :: Γ) b B.shift.shift) :
     Sub Γ (.val (.fix b)) (.arr A B) := by
   intro ρ hρ x ⟨c, hc', e⟩
   cases hc'
   have hcl : b.closedAt 2 = true := hc
   refine den_closed _ ρ η₀ η₀_closed _ _ ?_ e.symm
-  refine fix_arr (fun v hv => den_noClo (hB ρ hρ v hv)) fun f u w hf hu hw => ?_
+  refine fix_arr (hB ρ hρ) fun f u w hf hu hw => ?_
   have hgood : Good (A.shift :: .arr A B :: Γ) (u ⊳ f ⊳ ρ) :=
     ⟨(den_shift _ _ _ _ _).2 hu, hf, hρ⟩
   obtain ⟨w', hw', rel⟩ := Eval.rel hw (u ⊳ f ⊳ ρ) 2 hcl fun i hi => by
@@ -466,5 +869,20 @@ theorem Sub.fixInd {Γ : Ctx} {b : Tm} {A B : Ty} (hc : (Tm.fix b).closedAt 0 = 
   have := h _ hgood w' hw'
   rw [den_shift, den_shift] at this
   exact den_closed B ρ η₀ η₀_closed _ _ this rel.ext.symm
+
+/-- **Fixpoint induction**, for a closure-free codomain. -/
+theorem Sub.fixInd {Γ : Ctx} {b : Tm} {A B : Ty} (hc : (Tm.fix b).closedAt 0 = true)
+    (hB : Sub Γ B Ty.noClo) (h : HasP (A.shift :: .arr A B :: Γ) b B.shift.shift) :
+    Sub Γ (.val (.fix b)) (.arr A B) :=
+  fixInd_of hc (fun ρ hρ w => adm_noClo (fun v hv => den_noClo (hB ρ hρ v hv)) w) h
+
+/-- **Fixpoint induction**, for an admissible codomain: data, products, unions, intersections,
+complements of data, partial arrows into admissible types, and recursion through pairs. For
+example, codomains like `int → int`, `list (int → int)` or `{:ok, int → int} ∨ :error`. -/
+theorem Sub.fixIndAdm {Γ : Ctx} {b : Tm} {A B : Ty} (hc : (Tm.fix b).closedAt 0 = true)
+    (hB : B.adm = true) (hB0 : B.tfree 0 = true) (h : HasP (A.shift :: .arr A B :: Γ) b B.shift.shift) :
+    Sub Γ (.val (.fix b)) (.arr A B) :=
+  fixInd_of hc (fun ρ _ w => den_adm B hB 0 hB0 ρ η₀ η₀_closed w
+    fun _ _ hX => absurd hX (Nat.not_lt_zero _)) h
 
 end STT

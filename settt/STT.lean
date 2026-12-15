@@ -34,3 +34,4 @@ import STT.ExamplesFix
 import STT.Complete
 import STT.Unfold
 import STT.CompleteRec
+import STT.Split
