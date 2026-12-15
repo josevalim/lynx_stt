@@ -4,8 +4,9 @@ See `DESIGN.md` for the explanation of the design, its decisions and their costs
 
 State of the SetTT proof of concept: a proof assistant on Castagna-style set-theoretic types,
 formalized in Lean 4 (`v4.36.0`, no dependencies, `lake build`). About 8,300 lines. No `sorry`,
-no warnings. Theorems use only `propext`, `Classical.choice`, `Quot.sound`. Untracked on branch
-`jv-dt-cc` (nothing committed). The README has the full design and theorem table.
+no warnings. Theorems use only `propext`, `Classical.choice`, `Quot.sound`. Committed on branch
+`jv-dt-cc` (`0c03d52`); the STT core below is committed on top. The README has the full design
+and theorem table.
 
 ## Base assumptions
 
@@ -74,7 +75,9 @@ derivations shrink to the logical steps.
 - **Quotient types:** now feasible through extensional equality; not yet written.
 - **Definitional η and reduction under binders in the normalizer:** sound but not implemented.
 - **No impredicative universe of propositions as values.**
-- **No completeness proof** for the subtyping algorithm.
+- **No completeness proof** for the old SetTT subtyping algorithm. (The STT algorithm is proven
+  complete for data types, recursive ones included, and provably incomplete for function types;
+  see "Completeness for data types" in `DESIGN.md`.)
 - **Typed funext stays out by design:** a function belongs to many arrow types.
 
 ## The minimal core (`STT/`)
@@ -83,28 +86,41 @@ The question: what is the smallest extension of Castagna's algebra that serves a
 general-purpose proof assistant? The answer being formalized:
 
 - **Three type formers:** `sing x` (singleton of a variable), `big A B` (`⋃ x : A. B`, the
-  only binder), `univ n` / `el x` (sets of level `n` as values, and their members).
-- **Commitments:** values include sets; equality is extensional; arrows are total; `μ` is a
-  least fixpoint.
+  only binder), `el x` (the members of the set held by `x`). `univ n` (sets of level `n`) is
+  kept as a convenience; it is definable (`den_univDef`).
+- **Commitments:** values include sets; closures capture program values only, so they have
+  rank 0 and every function type is a set; equality is extensional; arrows are partial, total
+  arrows derived; `μ` is a least fixpoint.
 - **Propositions are `0`/`1` types:** `‖A‖ = ⋃ x : A. 1`. ∀, ∃, =, ∈, ⊆, Π, Σ and refinements
   are all definitions. Types contain variables, never program terms.
 
 | File | Content |
 |---|---|
 | `Syntax.lean` | programs, types (Castagna + the formers + `val t` constants), renaming, type substitution, polarity |
-| `Domain.lean` | `D : Type 1` (atoms, ints, pairs, environment closures, Aczel sets), evaluation |
+| `Domain.lean` | program values `PV` (atoms, ints, pairs, closures over `PV`); `D : Type 1` adds Aczel sets; evaluation |
 | `Ext.lean` | coinductive bisimilarity `Ext`, an equivalence; set membership `Mem` |
+| `Congr.lean` | `Ext` is a congruence for evaluation and application (Howe's method) |
 | `Closed.lean` | closed programs evaluate equally in every environment (syntactic relation `Rel ⊆ Ext`) |
-| `Rank.lean` | ranks; a tower of small representatives; **comprehension** |
+| `Rank.lean` | ranks (closures rank 0); a tower of small representatives; **comprehension** |
 | `Semantics.lean` | `den`; closure under `Ext`; invariance under the environment; μ fold, unfold, Park |
-| `Rules.lean` | derived types (∀, ⊆, ∈, Π, rank, acc); `Sub`/`Has`; core rules proven sound |
+| `Rules.lean` | derived types (∀, ⊆, ∈, Π, total arrows, rank, data, acc, capt); `Sub`/`Has`; core rules proven sound |
+| `Split.lean` | function types are sets (`arr_set`) |
 | `Programs.lean` | constants (`Has.self`, `valHas`, β-rule `valFix`), primitives, `run`, `accSub`, distributivity, pair naming, unpacking |
 | `Arith.lean` | arithmetic atoms as facts about primitive constants; `linarith` with certificates; `cmpAtom` |
-| `Algorithm.lean` | Castagna's DNF algorithm; new formers are opaque literals; memo sound by induction on pair depth |
-| `Kernel.lean` | one derivation type `Deriv` for both judgments, with facts (`have`, `alg`); `Deriv.sound`, `consistent` |
+| `Algorithm.lean` | Castagna's DNF algorithm (pair components deduplicated); new formers are opaque literals; memo sound by induction on pair depth |
+| `Taut.lean`, `MoreRules.lean` | truth-table check (`tautCheck_iff`); structural, determinism and total-arrow rules |
+| `FixInd.lean` | partial correctness `HasP`; fixpoint induction for admissible codomains, dependent or not |
+| `Kernel.lean` | one derivation type `Deriv` for the judgments `sub`, `has`, `hasP`, with facts (`have`, `alg`); `Deriv.sound`, `consistent` |
 | `Library.lean` | derived rules: ∀/→ intro, ∀ elim, ⊆ and ∈ intro/elim, transitivity |
+| `Prov.lean`, `ProvLib.lean`, `Parity.lean`, `Results.lean` | the calculus as an inductive relation; parity with the kernel |
+| `TST.lean`, `TSTSound.lean`, `Sets.lean`, `SetRules.lean`, `ZF.lean`, `ZFSound.lean` | higher-order logic and ZFC, with adequacy |
+| `Minimal.lean`, `MinimalEl.lean`, `MinimalSing.lean` | each former is necessary; singletons only for urelements |
+| `Conserv.lean` | relation to Castagna's subtyping: the continuity and determinism gaps |
+| `Unfold.lean`, `Complete.lean`, `CompleteRec.lean` | completeness of the algorithm for data types |
+| `Cantor.lean` | Cantor's theorem in the calculus |
 | `Examples.lean` | list covariance, symmetry of `=`, Leibniz, comprehension, `id : Π x. {x}`, `toInt` total on naturals (Park + β) |
 | `ExamplesArith.lean` | `max` is an upper bound for all integers (`cmpAtom` + `linarith`) |
+| `ExamplesFix.lean` | partial correctness by fixpoint induction: `down`, `iter`, `same` |
 
 How a recursive program is verified: Park induction over its argument type, at the level of
 inclusions (where variables are introduced freely by `⋃`); each case uses the β-rule `valFix` to
@@ -123,17 +139,16 @@ Old SetTT features and their counterparts in the core:
 - `decide` → `run` (done); `linarith` → `linarith` on arithmetic atoms (done).
 - `find`, funext/η examples: not redone.
 
-Decisions taken in this first version (to revisit):
-- **No ε, closures not members of sets.** Arrows are programs: computable, and blind to sets.
-  Mathematical functions are graphs. Variants and their consequences for what is true:
-  ε makes arrows full function spaces; ε plus an `exec` former keeps both readings; closures
-  in sets allow sets of programs; ε together with closures in sets has a circular definition
-  (ε compares members by `Ext`, which runs programs, which call ε), with candidate fixes:
-  stratification by rank, step-indexing, a non-extensional ε, or ε restricted to sets
-  without programs.
-- **`μ` is positive-only** (least fixpoint). Contractive recursion under pairs could be added
-  as a separate binder; recursion through arrow domains would need step-indexing.
-- **Recursion** is justified by an accessibility type `acc A L`.
+Decisions (see `DESIGN.md` for the reasoning and costs):
+- **Closures may be members of sets; no ε.** Resolved by the domain split: closures capture
+  program values only, so they have rank 0. Mathematical functions are graphs, which programs
+  cannot call; application of a graph is a description type (`app`, not yet written).
+- **`μ` is positive-only** (least fixpoint). Still open. Under least fixpoints, recursion
+  through arrows (`μX. int → X`) is inherently non-admissible for fixpoint induction; a
+  contractive (greatest-fixpoint) reading would fix that, and recursion through arrow domains
+  would need step-indexing.
+- **Recursion**: total correctness by an accessibility type `acc A L` or Park with β; partial
+  correctness by fixpoint induction.
 - **Arrows are partial** (Castagna's reading: every result on the domain is in the codomain;
   the closure that never returns is in every arrow). Total arrows are derived:
   `A ⇒ B = (A → B) ∧ ⋂ x : A. ¬({x} → 0)` (`Ty.tarr`, `den_tarr`), used by the rules that need
@@ -209,7 +224,8 @@ total arrows from partial ones; generally useful for rewriting under programs.
 
 - The extension is conservative over the program model: the meaning of a pure Castagna type is
   unchanged, so the inclusions between pure types are the same facts. Sets are one more kind of
-  value, which the algorithm handles like any kind (Elixir's `term()` reads as `¬sets`).
+  value, which the algorithm handles like any kind. Elixir's `term()` is the type of program
+  values, `rank 0` (not `¬sets`, which also contains pairs holding sets).
 - Castagna's algorithm is sound (`subAlg_sound`) but **not complete** for programs, independently
   of the extension. Membership in an arrow type is decided by behaviour, and programs are
   continuous: `((int → int) → :a) ∧ ((fn ∖ (int → int)) → :b) ≤ (any → 0) → 0` holds
@@ -220,10 +236,13 @@ total arrows from partial ones; generally useful for rewriting under programs.
 - With total arrows the gap was larger (`int → 0` was empty); partial arrows remove that one.
 - **Determinism gap** (`det_holds`, `det_rejected`): `fn ∖ ({1} → {2}) ≤ {1} → ¬{2}` holds for
   any deterministic functions, already at first order, and the algorithm rejects it: Castagna's
-  model uses relations, which may return both `2` and `3` on `1`. So exactness fails for programs
-  even with first-order domains (option C is false), and for option B with functions; it needs
-  relations (B with nondeterministic values) or membership by declared interface (A, where the
-  interface `{1} → any` inhabits the type).
+  model uses relations, which may return both `2` and `3` on `1`. So exactness fails for any
+  deterministic functions, programs or not, even with first-order domains. It would need
+  nondeterministic function values, or membership in arrow types by declared interface (as in
+  CDuce, where the interface `{1} → any` inhabits the type).
+- **Decision:** exactness is not pursued. The algorithm stays sound and incomplete for function
+  types; it is proven complete for data types. Completeness against Castagna's relational model
+  (verifying Elixir's checker against its intended meaning) is optional future work.
 
 ## Fixpoint induction (`FixInd.lean`, `ExamplesFix.lean`)
 
@@ -231,8 +250,9 @@ total arrows from partial ones; generally useful for rewriting under programs.
   partial arrows, pairs, projections, case, subsumption; in the kernel as the judgment `hasP`.
 - `Sub.fixInd`: if the body maps `A` into `B` assuming the function does, the function is in
   `A → B`, for closure-free `B` (`Ty.noClo`). No termination proof. Proof: compare with the
-  unfoldings `cs m` (`Eval.approx`, `Eval.unrename`, `cs_arr`). Some restriction on `B` is
-  necessary: fixpoint induction is unsound for types not closed under limits.
+  unfoldings `cs m` (`Eval.approx`, `Eval.unrename`). Some restriction on `B` is necessary:
+  fixpoint induction is unsound for types not closed under limits. This first version is
+  generalized to admissible codomains below.
 - `down_partial`: `n ↦ if n == 0 then :done else down (n - 2)` is in `int → :done`, though it loops
   on odd and negative numbers.
 
@@ -285,5 +305,13 @@ Open:
 - **Surface language** with named variables and goal-directed tactics: the main obstacle to use.
 - **Induction on ω**, arithmetic on von Neumann naturals or on integers in `Prov` (the kernel has
   integer arithmetic; `Prov` does not), the infinitude of primes.
+- **Polymorphism**: prenex type variables with explicit instantiation; tallying later.
+- **Gradual typing**: Elixir's `dynamic()` is not modelled.
+- **Elixir's other data**: maps (open and closed records), tuples of any arity, binaries,
+  floats, pids, references.
+- **Recursion beyond positive types**: the contractive reading (see decisions above).
+- **Library**: graph application `app`, the program-to-graph bridge, a global choice constant if
+  needed.
+- **Completeness against the relational model** (optional).
 - **Strength beyond ZFC** (inaccessibles, universe levels as terms) was judged unnecessary.
 - **Statically typed Elixir** would simplify program proofs; it does not change the foundations.
