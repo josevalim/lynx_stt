@@ -1,4 +1,4 @@
-import ProofSTT.Binding
+import ProofSTT.Certificates
 
 namespace ProofSTT.Portable
 open Ty
@@ -13,6 +13,7 @@ inductive Deriv where
   | app (domain : Code) (fn arg : Deriv)
   | recList (base step : Deriv)
   | ifHeadNil (yes no : Deriv)
+  | poly (body : Deriv)
   | inter (l r : Deriv)
   | sub (src : Code) (p : Deriv) (s : Sub)
   deriving Repr
@@ -35,6 +36,7 @@ def check : Deriv → List Code → Expr → Code → Bool
     check p Γ z b && check q (b :: a :: .list a :: Γ) s b
   | .ifHeadNil p q, a :: Γ, .ifNil (.var 0) y n, b =>
     check p (.meet a .nil :: Γ) y b && check q (.meet a (.neg .nil) :: Γ) n b
+  | .poly p, Γ, e, .all b => check p (Γ.map Code.up) e b
   | .inter p q, Γ, e, .meet a b => check p Γ e a && check q Γ e b
   | .sub a p s, Γ, e, b => check p Γ e a && s.check a b
   | _, _, _, _ => false
@@ -143,6 +145,11 @@ theorem reconstruct {p : Deriv} (ok : p.check Γ e a = true) (fit : Fits M Γ ρ
         change u = x at eq
         subst eq
         exact Classical.choice (j ok.2 (tail.push (a := .meet dom (.neg .nil)) ⟨h,nn⟩))
+  | poly _ i =>
+    cases a <;> try contradiction
+    rename_i b
+    exact ⟨.poly (fun A => b.den (extend A M))
+      fun A => Classical.choice (i ok (fit.shift A))⟩
   | inter _ _ i j =>
     cases a <;> simp [check] at ok
     exact ⟨.inter (Classical.choice (i ok.1 fit)) (Classical.choice (j ok.2 fit))⟩

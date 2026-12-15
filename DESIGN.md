@@ -1,5 +1,11 @@
 # Design and scope
 
+## Scope of these notes
+
+These notes describe the earlier Lean embedding and its `proofstt` command. The [current foundation](CLOSURES.md) and `foundation` command use executable closures with separate success, failure and divergence. Throughout the older embedding below, runtime arrows require successful evaluation. In the revised foundation that contract is derived from ordinary arrows and indexed union. [The earlier algebra](FOUNDATIONS.md) documents the `algebra` command and the nested finite-graph model, including its [locality theorem](ProofSTT/Algebra/Static/Locality.lean) and [identity observer](ProofSTT/Algebra/Static/Observer.lean).
+
+For the revised design see [the boundary of the plain algebra](EXPRESSIVENESS.md#how-much-of-indexed-union-is-essential), the [least fixed point construction](CLOSURES.md#6-least-fixed-points-and-program-recursion) and the [finite-type comparison](EXPRESSIVENESS.md#what-changes-as-ranks-increase). The new hierarchy encodes higher functions by extensional graphs internally. The following notes about shallow Lean functions and guarded recursion concern the earlier embedding.
+
 ## The foundational choice
 
 Fix a carrier D and write Ty D for predicates on D. The judgment x ∈ A means A x. An inclusion A ⊑ B is a proof that every member of A belongs to B. It preserves the underlying value. For example, a closure seen through either half of an intersection has the same code and environment. The two paths through a chain of inclusions agree by `Space.coherent`.
@@ -16,7 +22,7 @@ The starting point is Duboc's [typing background](thesis-duboc/chapters/03_typin
 
 `Graph D` represents a finite relation by a list of pairs. Edge order and duplicates do not affect arrow membership. The input marker is the universal probe, and the output marker denotes failure. Every observed edge whose input belongs to A or is the probe must return a real member of B. The empty graph satisfies every arrow. No existence of an edge follows from membership.
 
-`Graph.arrow_sub` proves that A → B is below C → E exactly when C ⊑ A and B ⊑ E. A singleton error edge witnesses a domain violation. A singleton probe edge witnesses a codomain violation, even for an empty domain. This is the unary graph clause parameterized by D. The development does not construct Duboc's entire recursively nested domain or formalize the multi-arity, gradual or BDD algorithms.
+`Graph.arrow_sub` proves that A → B is below C → E exactly when C ⊑ A and B ⊑ E. A singleton error edge witnesses a domain violation. A singleton probe edge witnesses a codomain violation, even for an empty domain. This is the unary graph clause parameterized by D. The [new static domain](ProofSTT/Algebra/Static/Domain.lean) instantiates this clause recursively. Multi-arity, gradual and BDD algorithms remain outside the experiment.
 
 ### Executable closures
 
@@ -56,17 +62,38 @@ Two recursion principles have different obligations.
 
 The universe of codes for level u lives at level u+1. Dependent function introduction, application, pairing, projections, equality elimination J and indexed tree elimination have checked computation laws. These are semantic constructions in Lean. There is no syntactic translation of all Lean declarations, normalization proof for a new dependent kernel, or claim to implement arbitrary inductive families, quotients or tactics independently.
 
+## Mixed mathematical proofs
+
+[Judgment Γ p](ProofSTT/Deduction.lean) uses a list of propositions as its context and an inductive proof tree to justify p. This supports statements where a single fixed D in Formula D would be inconvenient. The statement and its terms are shallow Lean expressions. The proof steps are constructors. `Judgment.sound` checks that all rules preserve validity. Its corollary `Judgment.consistent` rules out a closed derivation of False relative to Lean. The shorthand `Math.D` uses the same universe level for the source and target. The two-level judgment can also quantify over families A → Type v for A : Type u.
+
+The rules distinguish equality elimination over a dependent motive, equality of mathematical functions by extensionality, and equality of predicates by pointwise logical equivalence. Extensional equality of mathematical functions does not identify runtime closure representations. Mutual inclusion gives predicate equality and hence substitution into any predicate on semantic types. The system can use successful program or subtyping certificates directly as premises.
+
+[Declarations](ProofSTT/Declarations.lean) associate two interpretations with a schema. Labels, side conditions, positions and child indices are fixed before introducing the recursive reference. Recursion occurs positively, once per child position. The data interpretation retains the tree. The propositional interpretation is a least predicate on indices. Induction has one obligation per label with both the recursive premises and induction hypotheses available. Classical choice is used when recovering witness trees from mere inhabitation of all child fibers. Concrete uses include [vectors and paths](ProofSTT/Inductive.lean).
+
+[Recursion](ProofSTT/Recursion.lean) builds functions with a natural-valued rank. Each recursive call takes a proof tree for strict decrease. The induced well-founded fixed point has an unfolding rule. A separate bounded evaluator starts with rank plus one. Its zero case is unreachable, so even dependent result types need no default element. Correctness follows by induction on the bound. The general well-founded induction rule accepts an explicit Lean well-foundedness witness.
+
+[Quotient rules](ProofSTT/Quotients.lean) use Lean's Quot as their model. A relation step justifies equality of classes. The lifting API consumes a closed proof tree that the proposed function sends related representatives to equal results. Induction on representatives gives extensionality of lifts. This is a relative model using Lean's quotient principle.
+
 ## Decision procedures and certificates
 
 `BExpr.check` examines every Boolean valuation of n atoms. It is complete for validity under all interpretations. A failed check can still describe a true inclusion in a particular model where atoms are correlated.
 
 `Graph.check` decides Boolean combinations of n fixed graph arrows given a finite set of representative edges. Its correctness theorem requires `Covers`. Every possible edge must agree with some representative on all n tests. For each of the 2^n subsets of positive requirements, the algorithm takes the largest graph of representatives satisfying them. For the subset consisting of exactly the tests a graph passes, this construction preserves every failure too, since an offending edge has an equivalent representative. Thus every realizable truth vector is checked. The example covers infinitely many naturals with two representatives. Neither algorithm is intended as a production optimizer.
 
-`Request.sound` proves the shared contract of the three certificate formats after decoding.
+`Request.sound` proves the shared contract of the four certificate formats after decoding.
 
 * `program` checks a derivation against a separate expression and type. `Deriv.reconstruct` yields a typing derivation for any model of the free type parameters and any matching environment. The CLI starts with an empty environment. Variables are zero-based, innermost first. In a list recursion step the first three variables are the recursive result, head and tail. A dependent Pi binds the argument singleton as type parameter zero in the body. Older parameters shift by one. The portable specialization rule supports syntactic singletons built from atoms, nil and cons. The portable list recursor uses a constant result type. Lean's full rule permits a dependent motive.
 * `inclusion` checks explicit proofs of semantic subtyping, including contravariant domain reasoning and list induction. For Pi subtyping the codomain certificate is checked under the argument singleton, with the same binding convention as in program checking. Every successful certificate works for every interpretation of the parameters. The available rules are sufficient conditions. For instance, there is no complete search for inclusions between dependent programs.
+* `deduction` checks natural deduction over quantified propositions, inclusion claims and typing claims. `Deduction.reconstruct` turns acceptance into inhabitation of the mixed proof judgment. The context can supply inclusions for function variance and program subsumption. In particular, a local proof assumption can justify a widening that cannot be established unconditionally.
 * `equation` checks universally quantified natural-number identities by congruence, symmetry, transitivity, defining equations for addition and multiplication, and induction. An induction discards the ambient hypothesis, which could depend on the variable being changed. Only the step receives the induction hypothesis. The soundness proof uses the same semantic Peano operator as the natural-deduction proof.
+
+### Binding and quantification in JSON
+
+[Code](ProofSTT/Code.lean) binds a predicate in `all` and `ex`. These denote intersection and union over every predicate on Val. Introduction of `all` checks one erased expression with the existing context shifted under a fresh parameter. Termination for any one instance supplies a value and determinism shows that this value satisfies all other instances. Elimination substitutes a type expression. Existential elimination shifts the result type to prevent a local witness from escaping.
+
+A [family](ProofSTT/FamilyCode.lean) F is represented by a predicate R such that R (cons x y) means F x y. The code `fiber R S` takes the union of the fibers over indices in S. At {x} this is F x. Every family admits such a representation. Quantifying over R therefore covers every value-indexed type family when R is used through its fibers. Applying this encoding to arbitrary higher-kinded constructors is outside the portable fragment.
+
+[Sentence](ProofSTT/Propositions.lean) has separate namespaces for proposition and type parameters. `all` and `ex` bind propositions, while `types` and `existsType` bind semantic types in a proposition. A formula substituted beneath a type binder must shift its free type parameters even if the substitution targets a proposition variable. The denotation lemmas verify both substitution operations. The mathematical and portable views are exercised together in [the capability tests](tests/Capabilities.lean).
 
 The JSON examples are produced from the constructor definitions by Lean's JSON instances. The parser, generated machine code and system I/O are outside the proof of `Request.sound`. Input size and resource use are unbounded in this local prototype. For a trusted workflow, recheck the concrete certificate by reduction in Lean, as in `mapChecked` and `assoc_checked`. The axiom audit allows only Lean's standard propositional extensionality, choice and quotient soundness.
 
@@ -74,4 +101,4 @@ The JSON examples are produced from the constructor definitions by Lean's JSON i
 
 `sub_encodes` reduces arbitrary propositions to unrestricted semantic inclusion. More concretely, `no_runtime_decider` rules out a total in-language procedure for even the query {f} ⊑ ({f} → {nil}) on all callable f. The proof builds a closure which feeds its argument to the proposed tester and reverses the nil answer. This is a theorem about the defined machine and the specified encoding of answers. It does not rule out decidability of the static Elixir fragment.
 
-A practical integration could retain the existing static solver for its supported types, emit inclusion or program certificates for additional claims, and request proof terms for unresolved obligations. A translation would still need to relate actual Elixir evaluation, failures, effects and type descriptors to this model. No Elixir execution or compiler integration is assumed here.
+A practical integration could retain the existing static solver for its supported types, emit inclusion or program certificates for additional claims, and request proof terms for unresolved obligations. A translation would still need to relate actual Elixir evaluation, failures, effects and type descriptors to this model. The standalone Elixir verifier checks proof data about the modeled language. It makes no claim about arbitrary BEAM execution or compiler integration.

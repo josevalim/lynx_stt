@@ -5,3 +5,11 @@ import ProofSTT.Guarded
 import ProofSTT.Boundary
 import ProofSTT.Realization
 import ProofSTT.Transfer
+import ProofSTT.Propositions
+import ProofSTT.Interaction
+import ProofSTT.Inductive
+import ProofSTT.Recursion
+import ProofSTT.Quotients
+import ProofSTT.FamilyCode
+import ProofSTT.Algebra
+import ProofSTT.Foundation

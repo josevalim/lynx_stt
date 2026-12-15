@@ -21,6 +21,7 @@ inductive Typing : Env → Expr → VTy → Type where
       (∀ x xs r, A x → lists A xs → P xs r →
         Typing (r :: x :: xs :: ρ) b (P (.cons x xs))) →
       Typing ρ (.recList z b) (dep (lists A) P)
+  | poly (B : VTy → VTy) : (∀ A, Typing ρ e (B A)) → Typing ρ e (fun v => ∀ A, B A v)
   | inter : Typing ρ e A → Typing ρ e B → Typing ρ e (A ⋒ B)
   | sub : Typing ρ e A → Proof [] (.incl A B) → Typing ρ e B
 
@@ -91,6 +92,9 @@ theorem sound (d : Typing ρ e A) : (eval ρ e).Has A := by
     obtain ⟨v,⟨n,h⟩,a⟩ := i
     refine ⟨.recList v b ρ,⟨n+1,?_⟩,rec_sound a j⟩
     simp [run,layer,h]
+  | poly _ _ i =>
+    obtain ⟨v,r,_⟩ := i Ty.any
+    exact ⟨v,r,fun A => (i A).result r⟩
   | inter _ _ i j => exact i.both j
   | sub _ p i => exact i.weaken p.check
 

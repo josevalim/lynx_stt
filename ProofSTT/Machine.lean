@@ -66,7 +66,7 @@ def run : Nat → Cmd → Option Val
   | 0 => fun _ => none
   | n+1 => layer (run n)
 
-private theorem layer_mono {f g : Cmd → Option Val}
+theorem layer_mono {f g : Cmd → Option Val}
     (h : ∀ c v, f c = some v → g c = some v) (c : Cmd) (v : Val) :
     layer f c = some v → layer g c = some v := by
   cases c with

@@ -1,6 +1,6 @@
 name = "proofstt"
 version = "0.1.0"
-defaultTargets = ["ProofSTT", "proofstt"]
+defaultTargets = ["ProofSTT", "proofstt", "algebra", "foundation"]
 
 [[lean_lib]]
 name = "ProofSTT"
@@ -8,3 +8,11 @@ name = "ProofSTT"
 [[lean_exe]]
 name = "proofstt"
 root = "Main"
+
+[[lean_exe]]
+name = "algebra"
+root = "AlgebraMain"
+
+[[lean_exe]]
+name = "foundation"
+root = "FoundationMain"

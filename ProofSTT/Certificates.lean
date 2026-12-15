@@ -1,43 +1,7 @@
-import ProofSTT.Typing
+import ProofSTT.Binding
 
-/-! First-order certificates. No Lean predicates or proof arguments appear in
-the input. Parameters are universally interpreted by the soundness theorem. -/
 namespace ProofSTT.Portable
 open Ty
-
-inductive Code where
-  | param (i : Nat)
-  | top
-  | bot
-  | atom (a : String)
-  | nil
-  | join (a b : Code)
-  | meet (a b : Code)
-  | neg (a : Code)
-  | cell (a b : Code)
-  | arr (a b : Code)
-  | list (a : Code)
-  | pi (domain body : Code)
-  deriving Repr, DecidableEq
-
-abbrev Model := Nat → VTy
-def extend {α : Type} (x : α) (f : Nat → α) : Nat → α
-  | 0 => x
-  | n+1 => f n
-
-def Code.den : Model → Code → VTy
-  | M, .param i => M i
-  | _, .top => Ty.any
-  | _, .bot => Ty.empty
-  | _, .atom a => one (.atom a)
-  | _, .nil => one .nil
-  | M, .join a b => den M a ⋓ den M b
-  | M, .meet a b => den M a ⋒ den M b
-  | M, .neg a => ∼ₜ (den M a)
-  | M, .cell a b => ProofSTT.cell (den M a) (fun _ => den M b)
-  | M, .arr a b => den M a ⇛ den M b
-  | M, .list a => lists (den M a)
-  | M, .pi a b => dep (den M a) (fun x => den (extend (one x) M) b)
 
 inductive Sub where
   | refl | top | bot
@@ -47,8 +11,17 @@ inductive Sub where
   | contra | excluded
   | neg (p : Sub)
   | cell (l r : Sub)
+  | fiber (relation indices : Sub)
   | arr (dom cod : Sub)
   | pi (dom cod : Sub)
+  | allR (p : Sub)
+  | allL (arg : Code) (p : Sub)
+  | exR (arg : Code) (p : Sub)
+  | exL (p : Sub)
+  | toPi (p : Sub)
+  | fromSelf (dom cod : Sub)
+  | disjointArrows (arg : Code) (dom₁ dom₂ apart : Sub)
+  | nilAtom
   | fold (p : Sub)
   | induct (step : Sub)
   deriving Repr
@@ -66,7 +39,17 @@ def check : Sub → Code → Code → Bool
   | .contra, .meet a (.neg b), _ | .excluded, _, .join a (.neg b) => decide (a = b)
   | .neg p, .neg a, .neg b => check p b a
   | .cell p q, .cell a b, .cell c d => check p a c && check q b d
+  | .fiber p q, .fiber a b, .fiber c d => check p a c && check q b d
   | .arr p q, .arr a b, .arr c d | .pi p q, .pi a b, .pi c d => check p c a && check q b d
+  | .allR p, a, .all b => check p a.up b
+  | .allL c p, .all a, b => check p (a.inst c) b
+  | .exR c p, a, .ex b => check p a (b.inst c)
+  | .exL p, .ex a, b => check p a b.up
+  | .toPi p, a, .pi d b => check p a.up (.arr (.meet (.param 0) d.up) b)
+  | .fromSelf p q, .pi a (.param 0), .arr c d => check p c a && check q c d
+  | .disjointArrows x p q r, .arr a b, .neg (.arr c d) =>
+    x.singleton && check p x a && check q x c && check r b (.neg d)
+  | .nilAtom, .nil, .neg (.atom _) => true
   | .fold p, a, .list b => check p a (.join .nil (.cell b (.list b)))
   | .induct p, .list a, b => check p (.join .nil (.cell a (.meet (.list a) b))) b
   | _, _, _ => false
@@ -120,6 +103,11 @@ theorem sound {M : Model} {d : Sub} {a b : Code} (ok : d.check a b = true) :
     intro x h
     cases x <;> try contradiction
     exact ⟨i ok.1 _ h.1,j ok.2 _ h.2⟩
+  | fiber _ _ i j =>
+    cases a <;> try contradiction
+    cases b <;> simp [check] at ok
+    rintro y ⟨x,m,r⟩
+    exact ⟨x,j ok.2 x m,i ok.1 _ r⟩
   | arr _ _ i j =>
     cases a <;> try contradiction
     cases b <;> simp [check] at ok
@@ -128,6 +116,66 @@ theorem sound {M : Model} {d : Sub} {a b : Code} (ok : d.check a b = true) :
     cases a <;> try contradiction
     cases b <;> simp [check] at ok
     exact dep_sub (i ok.1) (fun x _ => j (M := extend (one x) M) ok.2)
+  | allR _ i =>
+    cases b <;> try contradiction
+    intro x h A
+    apply i (M := extend A M) ok x
+    rwa [Code.den_up]
+  | allL c _ i =>
+    cases a <;> try contradiction
+    intro x h
+    apply i ok x
+    rw [Code.den_inst]
+    exact h _
+  | exR c _ i =>
+    cases b <;> try contradiction
+    intro x h
+    have r := i (M := M) ok x h
+    rw [Code.den_inst] at r
+    exact ⟨_,r⟩
+  | exL _ i =>
+    cases a <;> try contradiction
+    rintro x ⟨A,h⟩
+    have r := i (M := extend A M) ok x h
+    rwa [Code.den_up] at r
+  | toPi _ i =>
+    cases b <;> try contradiction
+    rename_i dom cod
+    intro f h
+    have k (x : Val) := i (M := extend (one x) M) ok f
+    simp only [Code.den, Code.den_up, extend] at k
+    exact ⟨(k .nil h).1,fun x a => (k x h).2 x ⟨rfl,a⟩⟩
+  | fromSelf _ _ i j =>
+    cases a <;> try contradiction
+    rename_i dom body
+    cases body <;> try contradiction
+    rename_i n
+    cases n <;> try contradiction
+    cases b <;> simp [check] at ok
+    intro f h
+    refine ⟨h.1,fun x a => ?_⟩
+    obtain ⟨v,r,e⟩ := h.2 x (i ok.1 _ a)
+    exact ⟨v,r,(show v = x from e).symm ▸ j ok.2 x a⟩
+  | disjointArrows arg _ _ _ i j k =>
+    cases a <;> try contradiction
+    cases b <;> try contradiction
+    rename_i b
+    cases b <;> simp [check] at ok
+    obtain ⟨⟨⟨sg,p⟩,q⟩,r⟩ := ok
+    obtain ⟨x,e⟩ := Code.singleton_sound M sg
+    have m : arg.den M x := by rw [e]; rfl
+    intro f h g
+    obtain ⟨y,run,t⟩ := h.2 x (i p _ m)
+    exact k r y t ((g.2 x (j q _ m)).result run)
+  | nilAtom =>
+    cases a <;> try contradiction
+    cases b <;> try contradiction
+    rename_i b
+    cases b <;> try contradiction
+    intro x e r
+    change x = .nil at e
+    subst e
+    cases r
   | fold _ i =>
     cases b <;> simp [check] at ok
     exact Ty.trans (i ok) (listOp _).fold

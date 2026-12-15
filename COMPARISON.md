@@ -1,6 +1,14 @@
 # Could ProofSTT make formalization faster than Lean?
 
-## Work completed
+## New evidence from the type algebra
+
+[The current foundation](CLOSURES.md) derives logic, dependent contracts and induction from a closure-based type algebra. At level zero the formal language has a semantic correspondence with full standard second-order arithmetic. Every successive rank [strictly increases definability on the naturals](ProofSTT/Foundation/Hierarchy/Rank/Numeric/Strict.lean). Across all finite levels [the upper and lower bounds coincide](EXPRESSIVENESS.md#what-changes-as-ranks-increase) with standard finite-type arithmetic, both for validity questions and for definability on numerals. [The roadmap](ROADMAP.md) separates semantic results from replayable proofs. Neither a timing advantage nor proof-theoretic parity with Lean follows from these results.
+
+A concrete limitation of the **finite-rank** calculus is [Rank.missing](ProofSTT/Foundation/Hierarchy/Rank/Limit.lean). Lean defines this predicate by interpreting arbitrary finite ranks. Each candidate from that calculus disagrees with it on its own code. The [limit model](LIMIT.md) ranges over all finite levels in one expression. The [well-founded model](INNER.md) goes further and supports smaller universes closed under dependent products. The finite-rank obstruction alone says nothing about a translation into these larger models.
+
+The distinction between two function spaces affects any comparison. Ordinary executable arrows admit divergence. Derived total arrows guarantee results. Higher [mathematical functions](ProofSTT/Foundation/Hierarchy/Relations.lean) are extensional relations, and the full space of maps from a rank to two points cannot always live at that rank. The [dependent calculus](CALCULUS.md) now supports impredicative propositions, cumulative data sorts, equality elimination, quotients and [indexed declarations](DECLARATIONS.md). Its compiler verifies typing and type formation separately. [Remaining differences with Lean](CALCULUS.md#remaining-differences-with-lean) include the scope of automatic conversion, universe parameters and declaration elaboration.
+
+## Work completed in the earlier Lean embedding
 
 **ProofSTT is a working proof assistant prototype embedded in Lean 4.** It uses semantic subtyping for both program verification and mathematical proofs. Lean has verified that every program accepted by the typing rules terminates with a unique result in its declared type, and that every closed proof in the natural-deduction calculus establishes a true proposition under the model.
 
@@ -10,7 +18,7 @@
 | [Higher-order programs](ProofSTT/Typing.lean) | An executable evaluator, dependent function contracts and overlapping specifications. A [transfer theorem](ProofSTT/Transfer.lean) shows when graph inclusions justify runtime subtyping. |
 | [Mathematical proofs](ProofSTT/Logic.lean) | Explicit proof trees for quantification over values and predicates, equality, refinement and induction. The [mathematical layer](ProofSTT/Families.lean) also supports universe levels, dependent pairs and polymorphic identity. |
 | [Recursive types](ProofSTT/Guarded.lean) | Least fixed points for monotone definitions, guarded negative recursion on smaller data and [dependent elimination for indexed trees](ProofSTT/Trees.lean). |
-| [Portable certificates](Main.lean) | A JSON command-line checker for program typing, subtype inclusions and arithmetic identities. Lean proves the soundness of the checker on decoded requests. |
+| [Portable certificates](Main.lean) | A JSON command-line checker for program typing, subtype inclusions, natural deduction and arithmetic identities. Lean proves the soundness of the checker on decoded requests. |
 
 Worked proofs include [addition associativity by induction](ProofSTT/Equations.lean), [the identity law for map on lists, including lists of functions](ProofSTT/Programs.lean), and [the impossibility of a universal runtime subtype test](ProofSTT/Boundary.lean). The clean build, regression suite and fresh Lean kernel replay passed. The [README](README.md) gives commands to reproduce these checks.
 
@@ -64,12 +72,12 @@ Lean already has a general language of dependent terms, a kernel that checks ela
 ProofSTT currently depends on that infrastructure. Three distinctions matter when assessing expressive power.
 
 1. **A model in Lean and an autonomous calculus are different milestones.** [The mathematical layer](ProofSTT/Families.lean) provides universe levels, dependent products and sums, equality elimination and polymorphic identity. [Indexed trees](ProofSTT/Trees.lean) support dependent elimination. Lean supplies the underlying binders, recursion and universe discipline. We have no translation covering general Lean declarations, inductive families or quotients.
-2. **The full proof language exceeds the portable fragment.** [Natural deduction](ProofSTT/Logic.lean) permits semantic premises proved in Lean. The [JSON checker](Main.lean) checks explicit certificates for programs, inclusions and natural-number equations. It lacks a general elaborator, tactic framework and mathematical library comparable to Lean with Mathlib.
+2. **The full proof language exceeds the portable fragment.** [Natural deduction](ProofSTT/Logic.lean) permits semantic premises proved in Lean. The [JSON checker](Main.lean) checks explicit certificates for programs, inclusions, quantified propositions and natural-number equations. It lacks a general elaborator, tactic framework and mathematical library comparable to Lean with Mathlib.
 3. **Mathematical functions and executable closures have different scopes.** [`Realization.dep_iff`](ProofSTT/Realization.lean) connects a total typed closure to a unique mathematical function on its domain. The same file proves that some mathematical functions cannot be implemented by any closure in the machine. A foundation must specify which terms are executable and what computational guarantees their proofs provide.
 
 ### Do we quantify over types?
 
-Yes, at several levels. [`Formula.types`](ProofSTT/Logic.lean) quantifies over all predicates on one carrier. [`Space.polyId`](ProofSTT/Families.lean) quantifies over type codes from a lower universe. Free parameters in [portable certificates](ProofSTT/Certificates.lean) are interpreted universally by the soundness theorem.
+Yes, at several levels. [`Formula.types`](ProofSTT/Logic.lean) quantifies over all predicates on one carrier. [`Space.polyId`](ProofSTT/Families.lean) quantifies over type codes from a lower universe. Free parameters in [portable certificates](ProofSTT/Certificates.lean) are interpreted universally by the soundness theorem. [Mixed judgments](ProofSTT/Deduction.lean) bind carriers, families, sections and higher-kinded constructors.
 
 There is a further distinction between **giving a type a meaning** and **writing it in portable syntax**. Since a runtime type is a predicate, the Lean embedding can already describe a single closure satisfying every instance of a contract.
 
@@ -88,14 +96,14 @@ example (f : Val) (h : preservesEveryType f) (x : Val) :
 
 Choosing the singleton {x} forces the result to be x. This argument uses the full space of predicates, including singletons. It demonstrates a useful consequence of type quantification without establishing a general parametricity theorem.
 
-The portable language still needs explicit type quantifiers that can occur inside intersections, complements and higher-order arguments. One candidate semantics on a fixed carrier is
+The [portable language](ProofSTT/Code.lean) now has local type quantifiers that can occur inside intersections, complements and higher-order arguments. On the fixed runtime carrier their semantics is
 
 ```text
 ∀ A. T(A) = ⋂ A. T(A)
 ∃ A. T(A) = ⋃ A. T(A)
 ```
 
-This proposal raises concrete questions. Does every instance share one erased program? Can existential elimination recover a computational witness, or only use its existence in proofs? Which universe contains the quantified types? How does negation interact with the evidence required by the checker? Answering these questions is part of the research.
+The universal rule checks one erased program under a fresh predicate parameter. Determinism identifies its result across instantiations. Existential elimination in the portable logic keeps the witness scoped to the proof. [Mathematical packages](ProofSTT/Mathematics.lean) can retain a witness as data. See the [roadmap](ROADMAP.md) for checked examples and limits.
 
 ## What could actually be faster?
 
@@ -130,11 +138,11 @@ A solver that exhausts its budget should report an unresolved obligation. A coun
 
 ## Research priorities
 
-1. **Add first-class quantified types.** Extend portable syntax, substitution and certificates. Verify introduction and elimination under nested binders and test interaction with Boolean operations.
-2. **Specify a common core.** Give programs, types, propositions and proofs explicit formation and computation rules. Determine where propositions as refinements suffice and where proof-relevant data must be retained.
-3. **Measure expressive power by translation.** Start with a dependent calculus containing universes, dependent products and sums, identity and indexed induction. Prove preservation of typing, substitution and computation. State exactly which source features are covered. A one-way translation alone would leave questions about equivalence open.
+1. **Measure quantified subtyping.** The portable language now supports local quantified types. Evaluate proof search, certificate size and replay costs under nested binders and complement.
+2. **Extend the common core.** Test which dependent eliminators require additional proof-relevant data beyond inclusion evidence.
+3. **Measure expressive power by translation.** Specify a fragment of Lean whose declarations can be translated to the [source calculus](CALCULUS.md). Prove preservation of typing, substitution and computation for the fragment. Record where explicit evidence is needed. A one-way translation alone would leave questions about equivalence open.
 4. **Build automation and measure it.** Use the verified checkers as references for optimized solvers. Track both the cost of generating evidence and the cost of replaying it.
-5. **Connect to Elixir.** Prove that a selected fragment of Elixir and its type descriptors translate faithfully. Begin with pattern matching and guards on pure data before treating effects and partial functions.
+5. **Check the independent verifier.** Establish a formal correspondence between the Elixir and Lean checkers on decoded certificates. Account for parsing separately.
 
 ## A fair comparison with Lean
 
