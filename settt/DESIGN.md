@@ -73,6 +73,28 @@ singletons become primitive, as in ZFA.
 **What became definable**: the types of sets of each level (`univ n`, `den_univDef`), pure sets
 (`V`), the kind of all sets (`sets`, which is plain Castagna: the complement of the other kinds).
 
+**If HOL-level strength is sufficient, `el` can be replaced by a tower.** `el` reads sets that
+already exist in the domain. The alternative keeps values to program values only and builds sets
+on top:
+
+- type quantification `∀α. T`, with `α` ranging over all subsets of the values (impredicative,
+  harmless because types are never values), and
+- a tower of levels: a `box` former turns a type at level `n` into a value at level `n+1`.
+
+Type quantification alone reaches second-order arithmetic. Level `n` reaches arithmetic of order
+`n+2`, and all finite levels together reach higher-order logic, the strength of Isabelle/HOL and
+HOL Light. That covers mainstream mathematics, and program verification needs far less. It stops
+below ZFC, because Replacement is missing:
+
+- Borel determinacy is not provable;
+- V_{ω+ω}, ℵ_ω and ℶ_ω are not available;
+- set theory itself (forcing, independence proofs) is out of reach.
+
+Getting there needs levels indexed by ordinals, which amounts to putting sets back in the domain.
+Every term also carries a level, so a theorem stated once for all levels needs level variables, as
+with Lean's universe polymorphism. With ZFC as the target, `el` is the smaller design. With HOL as
+the target, the tower with prenex type variables is the conventional one.
+
 ### What they cost
 
 **Inclusion becomes undecidable.** With the three formers, inclusion encodes ZFC. The algorithm
